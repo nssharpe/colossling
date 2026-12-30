@@ -81,7 +81,7 @@ ${R.done ? `<p>${D.name} is a friend, and helps out around the island now and th
   // Side on, with both of them in the picture and room for the buttons underneath.
   film(T) {
     const C = this.g.controls, k = Math.max(T.foe.size, this.w.s.creature.size * (this.w.s.creature.big || 1)), q = C.want; if (!this.was) this.was = { x: q.x, z: q.z, dist: q.dist, yaw: q.yaw, pitch: q.pitch }; C.cancel(); C.setCasting(false); C.chase = null;
-    const side = [T.a + Math.PI / 2, T.a - Math.PI / 2].map((a) => ({ a, d: Math.abs(Math.atan2(Math.sin(a - C.cam.yaw), Math.cos(a - C.cam.yaw))), up: this.w.h(T.x + Math.sin(a) * 14, T.z + Math.cos(a) * 14) + this.clutter(T, a) })).sort((p, o) => p.up + p.d * 2 - o.up - o.d * 2)[0].a;
+    const side = [1.57, 1.15, 2, -1.57, -1.15, -2].map((o) => T.a + o).map((a) => ({ a, d: Math.abs(Math.atan2(Math.sin(a - C.cam.yaw), Math.cos(a - C.cam.yaw))), up: this.w.h(T.x + Math.sin(a) * 14, T.z + Math.cos(a) * 14) + this.clutter(T, a) })).sort((p, o) => p.up + p.d * 2 - o.up - o.d * 2)[0].a;
     C.flyTo(T.x, T.z, 9 + 6.4 * k); q.yaw = side; q.pitch = 0.24;
   }
   // How much stands between the ring and a camera on that side.

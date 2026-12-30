@@ -4,6 +4,7 @@
 import { clamp, dist2, angleTo, dampAngle } from '../util.js';
 import { has, offerKnack } from './growth.js';
 import { dropHeld } from './creature.js';
+import { giveWhelk } from './whelks.js';
 
 export const TITANS = {
   grumble: {
@@ -155,7 +156,7 @@ function settle(w, T, how, who) {
   for (const v of w.s.villages) w.deed('god', how === 'happy' ? 'befriend' : 'conquer', v.x, v.z, 1);
   if (c) c.aspects = [...new Set([...(c.aspects || []), D.aspect])], c.aspect = D.aspect;
   w.s.verses = [...new Set([...(w.s.verses || []), T.id])]; w.fx(how === 'happy' ? 'mend' : 'dust', T.x, T.z, { big: true });
-  w.emit('titan', { id: T.id, st: how, who }); if (c) offerKnack(w);
+  w.emit('titan', { id: T.id, st: how, who }); if (c) offerKnack(w); giveWhelk(w);
 }
 
 export function titanFeels(w, who, m, x, z) {

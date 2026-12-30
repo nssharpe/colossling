@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, MIRACLES } from '../js/sim/world.js';
+import { endTrial, TRIALS } from '../js/sim/trials.js';
+import { sootheTitan } from '../js/sim/titans.js';
 import { corked, SHELF, addWhelk, fromShelf, usingWhelk, giveWhelk, looseWhelks, shelve } from '../js/sim/whelks.js';
 
 const run = (w, sec) => { for (let i = 0; i < sec * 20; i++) w.step(0.05); };
@@ -63,4 +65,9 @@ test('the shelf travels, prizes always arrive, and odd files are cleaned', () =>
 
 test('whelks draw on their own luck, so nothing else on the island changes', () => {
   const a = grown(), b = grown(); b.s.whelkIn = 1; run(a, 20); run(b, 20); assert.ok(looseWhelks(b).length); assert.equal(a.rand.getState(), b.rand.getState()); assert.equal(typeof shelve, 'function');
+});
+test('the first gold in a challenge and a settled giant each come with a whelk, once', () => {
+  const w = grown(), gold = (n) => { w.s.trial = { id: 'shapes', n, t: 1, x: 0, z: 0, ids: [] }; endTrial(w, true); }, top = TRIALS.shapes.medals[2];
+  gold(top - 1); assert.equal((w.s.shelf || []).length, 0); gold(top); assert.equal(w.s.shelf.length, 1); gold(top + 5); assert.equal(w.s.shelf.length, 1);
+  const e = grown().sail('ember'); e.s.titan.st = 'awake'; for (let i = 0; i < 60 && !e.s.titan.done; i++) sootheTitan(e, `x${i}`, 30, 'god'); assert.equal(e.s.titan.done, 'happy'); assert.equal(e.s.shelf.length, 1);
 });

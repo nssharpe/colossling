@@ -4,6 +4,7 @@ import { newFolk } from './village.js';
 import { giveFinery } from './growth.js';
 import { dry } from './tales.js';
 import { dropHeld } from './creature.js';
+import { giveWhelk } from './whelks.js';
 
 // A looping path of gates around a point, kept to places a creature can run.
 function gates(w, cx, cz, n, r0, r1, turns = 1) {
@@ -122,6 +123,7 @@ export function endTrial(w, finished) {
   const all = (s.medals ||= {}), was = all[T.id] || { medal: -1 }, better = finished && (was.best === undefined || (D.timed ? score < was.best : score > was.best));
   if (better) all[T.id] = { best: Math.round(score * 10) / 10, medal: Math.max(medal, was.medal) };
   if (medal > was.medal) { s.god.wonder = Math.min(s.god.max, s.god.wonder + 30 * (medal + 1)); const v = w.nearest(s.villages, T.x, T.z); w.deed('god', 'trial', v.x, v.z, 1 + medal * 0.25); if (medal >= 1 && D.prize && giveFinery(w, D.prize, true)) prize = D.prize; }
+  if (medal === 2 && was.medal < 2) giveWhelk(w); // the first gold in each
   w.emit('trial', { id: T.id, st: 'end', score, medal: MEDAL[medal] || null, better, best: all[T.id]?.best, finished, prize });
 }
 // The hand clicked near something the trial put out. Returns true if the trial used it.

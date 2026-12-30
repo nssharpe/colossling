@@ -317,15 +317,23 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     const low = clamp(1 - (h.y - w.h(h.x, h.z)) / 7); P[0].set(h.x, h.z, 2.6, low * 0.9); landU.uFar.value = this.lean ? 80 : 130; for (const m of this.meadow) { const b = m.boundingSphere; m.visible = cp.distanceTo(b.center) - b.radius < (this.lean ? 80 : m.userData.far); }
   }
 
-  updateThings() {
+  // While two creatures tussle, whatever stands between them and the camera sinks out of the way.
+  aside(e) {
+    const T = this.world.s.tussle, k = this.asides ||= new Map(); if (!T && !k.size) return 1;
+    let to = 1; if (T && e.mode === 'rest') { const p = this.camera.position, dx = p.x - T.x, dz = p.z - T.z, D = Math.hypot(dx, dz) || 1, x = e.x - T.x, z = e.z - T.z, f = (x * dx + z * dz) / D; if (f > 3 && f < D + 4 && Math.abs(x * dz - z * dx) / D < 4 + f * 0.3) to = 0.02; }
+    const v = damp(k.get(e.id) ?? 1, to, 7, this.dt || 0); if (to === 1 && v > 0.985) { k.delete(e.id); return 1; } k.set(e.id, v); return v;
+  }
+
+  updateThings(dt) {
+    this.dt = dt;
     const s = this.world.s, t = this.t, n = { t: [0, 0, 0], rock: 0, food: 0, wood: 0, poop: 0, woollop: 0 }; let balls = 0; const T = this.tmp.c;
     for (const e of s.things) {
       const air = e.mode !== 'rest', tumble = e.mode === 'fly' ? t * 6 : 0;
       if (e.kind === 'tree') {
-        const m = this.trees[e.type], i = n.t[e.type]++; if (i >= 420) continue; const k = e.size * 1.05;
+        const m = this.trees[e.type], i = n.t[e.type]++; if (i >= 420) continue; const k = e.size * 1.05 * this.aside(e);
         this.put(m, i, e.x, e.y - (air ? k * 1.2 : 0.05), e.z, e.ry, k, k * (0.92 + (e.id % 5) * 0.05), k, tumble * 0.5, e.mode === 'held' ? 0.35 : 0); m.setColorAt(i, e.burn > 0 ? T.set('#fff').lerp(tmpDark, clamp(e.burn / 7)) : T.set('#fff').offsetHSL(0, 0, -((e.id * 7) % 10) * 0.012));
         if (e.burn > 0 && Math.random() < 0.5) this.fx.flame(e.x, e.y + 1.5 * e.size + Math.random() * 1.6, e.z, 0.9);
-      } else if (e.kind === 'rock' || (e.kind === 'boulder' && !e.look)) { if (n.rock < 130) this.put(this.rocks, n.rock++, e.x, e.y - 0.08, e.z, e.ry, e.size * (e.kind === 'boulder' ? 1.7 : 1), undefined, undefined, tumble); }
+      } else if (e.kind === 'rock' || (e.kind === 'boulder' && !e.look)) { if (n.rock < 130) this.put(this.rocks, n.rock++, e.x, e.y - 0.08, e.z, e.ry, e.size * (e.kind === 'boulder' ? 1.7 : 1) * this.aside(e), undefined, undefined, tumble); }
       else if (e.kind === 'food') { if (n.food < 80) this.put(this.food, n.food++, e.x, e.y, e.z, e.ry, 0.7 + e.amount * 0.045); }
       else if (e.kind === 'wood') { if (n.wood < 40) this.put(this.wood, n.wood++, e.x, e.y, e.z, e.ry, 1); }
       else if (e.kind === 'poop') { if (n.poop < 20) this.put(this.poop, n.poop++, e.x, e.y, e.z, e.ry, e.size); }
