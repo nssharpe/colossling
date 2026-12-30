@@ -9,6 +9,7 @@ import { has, maxSize, findShell } from './growth.js';
 import { finished } from './voyage.js';
 import { TALES, stepOf } from './tales.js';
 import { ballCaught, ballBack, nearDoor } from './play.js';
+import { tussling } from './tussle.js';
 
 // How big it is right now, counting the Mighty miracle.
 export const bulk = (c) => c.size * (c.big || 1);
@@ -45,6 +46,7 @@ export function stepCreature(w, dt) {
 
   const held = c.hold && w.get(c.hold);
   if (held) { const a = c.ry; held.x = c.x + Math.sin(a) * 0.75 * big; held.z = c.z + Math.cos(a) * 0.75 * big; held.y = c.y + 1.25 * big; }
+  if (tussling(w)) return; // tussle.js has it
   if (c.sad > 0 && !c.plan) { setAnim(c, 'cower'); return; }
   // Food on its way over? It stops what it was about to do and waits for it.
   const treat = !asleep && c.hunger > 0.2 && !c.hold && !c.plan?.started && w.hand.hold && w.get(w.hand.hold);
@@ -63,7 +65,7 @@ export function stepCreature(w, dt) {
 
 function setAnim(c, name) { if (c.anim !== name) { c.anim = name; c.animT = 0; } }
 
-function goTo(w, c, x, z, near, dt) {
+export function goTo(w, c, x, z, near, dt) {
   const d = dist2(c.x, c.z, x, z);
   if (d <= near) return true;
   const speed = (3.4 + bulk(c) * 1.25) * SPECIES[c.species].speed * (c.hold ? 0.85 : 1) * (has(c, 'longlegs') ? 1.25 : 1);
@@ -105,7 +107,7 @@ function followOrder(w, c, dt) {
 const trouble = (w) => awake(w.s.titan) || !!(w.s.peril && (w.s.peril.on || w.s.peril.warned));
 export function callCreature(w, x, z) {
   const c = w.s.creature;
-  if (!c) return;
+  if (!c || w.s.tussle) return;
   if (c.anim === 'sleep' && c.energy < (trouble(w) ? 0.12 : 0.35)) { w.toast(`${c.name} is too sleepy to come. ${w.s.god.skills.mend ? 'Mend would perk it right up.' : 'Give it a minute.'}`); return; }
   const T = w.s.titan, giant = awake(T) && dist2(x, z, T.x, T.z) < 11;
   if (!giant && w.h(x, z) < 0) { const p = w.ashore(x, z); x = p.x; z = p.z; w.toast(`${c.name} will wait at the water’s edge.`); }
@@ -214,6 +216,8 @@ export function makePlan(w, c, id, v) {
     case 'poop_field': { if (c.tummy < 0.45 || !close) return null; const f = find(s.fields); return f && plan(id, [{ do: 'goto', x: f.x, z: f.z, near: 1.5 }, anim('squat', 1.9), { do: 'poop', field: f.id, deed: 'poop_field' }]); }
     case 'poop_village': { if (c.tummy < 0.45 || !close) return null; const p = spot(v.x, v.z, 5); return plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('squat', 1.9), { do: 'poop', deed: 'poop_village' }]); }
     case 'poop_wild': { if (c.tummy < 0.45) return null; const p = spot(c.x, c.z, 14); return w.h(p.x, p.z) > 0.5 && plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('squat', 1.9), { do: 'poop' }]); }
+    case 'help_up': return s.tussle?.st === 'after' && plan(id, [anim('give', 1.7), { do: 'deed', type: 'help_up' }, anim('happy', 1.6)]);
+    case 'gloat': return s.tussle?.st === 'after' && plan(id, [anim('roar', 1.7), { do: 'deed', type: 'gloat' }, anim('dance', 1.8)]);
     case 'play_ball': { const t = c.energy > 0.2 && find(s.things, (o) => o.kind === 'ball' && o.mode === 'rest', 45); return t && ballPlan(c, t); }
     case 'watch': return plan(id, [{ do: 'follow', t: 6 + r() * 4 }]);
     case 'explore': { const p = spot(c.x, c.z, 12 + r() * 16); return w.h(p.x, p.z) > 0.6 && dist2(p.x, p.z, w.isle.roam.x, w.isle.roam.z) < w.isle.roam.r && plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('look', 2)]); }

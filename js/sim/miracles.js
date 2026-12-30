@@ -77,6 +77,8 @@ export const DEEDS = {
   build:        { moral: 0.25, awe: 7 },
   trial:        { moral: 0, awe: 10 },
   chase:        { moral: 0.3, awe: 7 },
+  help_up:      { moral: 0.5, awe: 12 },
+  gloat:        { moral: -0.45, awe: 12 },
 };
 
 const folkNear = (w, x, z, r) => w.s.folk.filter((f) => !f.gone && f.mode === 'walk' && dist2(f.x, f.z, x, z) < r);

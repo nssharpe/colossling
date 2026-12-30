@@ -41,6 +41,8 @@ export const ACTIONS = {
   poop_field:  { verb: 'poop', target: 'field', moral: 0.15, say: 'pooping in the fields (great fertilizer)', doing: 'looking for a quiet field' },
   poop_village:{ verb: 'poop', target: 'village', moral: -0.15, say: 'pooping in the village', doing: 'looking for a spot to go' },
   poop_wild:   { verb: 'poop', target: 'wild', moral: 0, say: 'pooping out in the wild', doing: 'looking for a private bush' },
+  help_up:     { verb: 'cuddle', target: 'rival', moral: 0.5, after: true, say: 'helping a beaten rival up', doing: 'helping the other one up' },
+  gloat:       { verb: 'show', target: 'rival', moral: -0.45, after: true, say: 'gloating over a beaten rival', doing: 'gloating' },
   play_ball:   { verb: 'play', target: 'toy', moral: 0, say: 'playing ball', doing: 'after the ball' },
   watch:       { verb: 'watch', target: 'hand', moral: 0, quiet: true, say: 'watching you', doing: 'watching you closely' },
   explore:     { verb: 'explore', target: 'wild', moral: 0, quiet: true, say: 'exploring', doing: 'exploring' },
@@ -156,7 +158,7 @@ export function decide(mind, ctx, options, rand) {
   let best = null;
   for (const id of options) {
     const a = ACTIONS[id];
-    if (a.skill && !((mind.skills[a.skill] || 0) >= 1)) continue;
+    if (a.after || (a.skill && !((mind.skills[a.skill] || 0) >= 1))) continue; // `after`: only at the end of a tussle
     const { total, parts } = appeal(mind, id, ctx);
     const op = opinion(mind, id);
     // A firmly learned "no" also stops idle experiments.

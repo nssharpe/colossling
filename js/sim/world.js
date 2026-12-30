@@ -16,6 +16,7 @@ import { stepPeril, stepMurk, perilHears } from './perils.js';
 import { stepGrowth, hideShells, findShell, offerKnack, has } from './growth.js';
 import { placeTrials, stepTrial, trialTake, trialFree } from './trials.js';
 import { townOf } from './town.js';
+import { stepTussle, tidyBouts } from './tussle.js';
 import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } from './whelks.js';
 
 export const SAVE_VERSION = 2;
@@ -88,7 +89,7 @@ export class World {
     }
     // Challenges start over, and half a snowball isn't worth keeping.
     const loose = (t) => t.kind === 'fireball' || t.kind === 'cinder' || t.trial;
-    copy.things = copy.things.filter((t) => !loose(t)); copy.folk = copy.folk.filter((f) => !f.trial); copy.trial = null;
+    copy.things = copy.things.filter((t) => !loose(t)); copy.folk = copy.folk.filter((f) => !f.trial); copy.trial = null; copy.tussle = null;
     return squeeze(copy);
   }
 
@@ -476,8 +477,9 @@ export class World {
     this.stepThings(dt);
     this.stepClouds(dt); stepCharms(this, dt); stepPlay(this, dt); stepWhelks(this, dt);
     stepVillages(this, dt);
-    stepTitan(this, dt); stepPeril(this, dt); stepTrial(this, dt);
+    if (!s.tussle) { stepTitan(this, dt); stepPeril(this, dt); } stepTrial(this, dt); // giants and storms wait for a tussle to finish
     if (s.creature) { stepCreature(this, dt); if (s.t % 0.5 < dt) { noticeChanges(this); stepGrowth(this); } }
+    stepTussle(this, dt);
     stepWishes(this, dt);
     if (this.dirty) { this.dirty = false; for (const key of ['things', 'folk', 'buildings']) s[key] = s[key].filter((e) => !e.gone); }
   }
@@ -652,7 +654,7 @@ function upgrade(s) {
   if (s.v === 1) Object.assign(s, { v: 2, isle: 'home', atlas: {}, charms: [], shells: [], spots: {}, titan: null, peril: null, bag: [], medals: {}, verses: [] });
   if (s.v !== SAVE_VERSION || !Object.hasOwn(ISLES, s.isle) || !Object.keys(s.atlas).every((id) => Object.hasOwn(ISLES, id))) return false;
   const who = s.creature || s.egg; if (!who || !Object.hasOwn(SPECIES, who.species)) return false;
-  tidyPlay(s); tidyWhelks(s);
+  tidyPlay(s); tidyWhelks(s); tidyBouts(s);
   // Names of places come from the game, never from the file.
   for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas)]) for (const v of part.villages) { const own = ISLES[id].villages.find((o) => o.id === v.id); if (!own) return false; v.name = own.name; }
   return true;
