@@ -1,4 +1,5 @@
 // Panels, labels and menus. All text sits on solid panels, because the sky and land behind change color.
+import { PERILS } from './sim/perils.js';
 import { MIRACLES, belief, FAITH } from './sim/world.js';
 import { SOLO } from './sim/miracles.js';
 import { ACTIONS, SPECIES, opinion, alignWord } from './sim/brain.js';
@@ -19,7 +20,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const glyph = (shape, size = 34) => `<svg viewBox="-6 -6 112 112" width="${size}" height="${size}" aria-hidden="true"><polyline points="${SHAPES[shape].map(([x, y]) => `${(x * 100).toFixed(1)},${(y * 100).toFixed(1)}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const eggArt = (sp) => { const [a, b] = eggColors(sp); return `<svg viewBox="0 0 100 124" width="84" height="104" aria-hidden="true"><path d="M50 4C76 4 94 48 94 76c0 27-19 44-44 44S6 103 6 76C6 48 24 4 50 4z" fill="${a}"/><g fill="${b}"><ellipse cx="34" cy="46" rx="11" ry="14"/><ellipse cx="66" cy="66" rx="14" ry="11"/><ellipse cx="33" cy="88" rx="13" ry="10"/><ellipse cx="62" cy="28" rx="7" ry="8"/><ellipse cx="70" cy="98" rx="8" ry="6"/></g><path d="M28 22c-8 10-13 24-15 36" stroke="#fff" stroke-opacity=".55" stroke-width="6" stroke-linecap="round" fill="none"/></svg>`; };
-const ITEM_NAMES = { pie: 'A very large pie', postbag: 'Postbag', letter: 'Letter', cake: 'Cake', warmegg: 'Warm egg', kettle: 'The kettle', bell: 'Bell', mitten: 'Mitten', ferry: 'Little ferry', chest: 'Chest', pearl: 'Pearl', shard: 'Glass shard', spirehat: 'A hat, extremely large', kitestand: 'Kite stand', lamp: 'Lamp', shadow: 'Somebody’s shadow', bellstone: 'Bellstone' };
+const ITEM_NAMES = { pie: 'A very large pie', postbag: 'Postbag', letter: 'Letter', cake: 'Cake', warmegg: 'Warm egg', kettle: 'The kettle', bell: 'Bell', mitten: 'Mitten', ferry: 'Little ferry', chest: 'Chest', pearl: 'Pearl', shard: 'Glass shard', spirehat: 'A hat, extremely large', kitestand: 'Kite stand', lamp: 'Lamp', shadow: 'Somebody’s shadow', bellstone: 'Bellstone', spring: 'Hot spring', springfull: 'Hot spring', sixlegs: 'Somebody with six legs' };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 export class UI {
@@ -29,7 +30,7 @@ export class UI {
 <div id="hud" hidden>
   <section id="goal" class="panel" aria-live="polite"><h2></h2><p></p><p id="main" hidden></p><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button></div></section>
   <div id="top"><div id="villages"></div>
-    <section id="storm" class="panel" hidden aria-live="polite"><b></b> <span></span></section>
+    <section id="storm" class="panel" hidden aria-live="polite"><b></b> <span></span> <button class="link" id="seestorm" hidden>Show me</button></section>
     <section id="giant" class="panel" hidden><header><b></b><button class="link" id="seegiant">Show me</button></header><div class="gauge"><i class="calm"></i><i class="hurt"></i></div><div class="ends"><span id="gc"></span><span id="gh"></span></div><p></p></section>
     <section id="trial" class="panel" hidden><h2></h2><div class="time"></div><div class="score"></div><p></p><button class="link" id="quittrial">Give up</button></section></div>
   <div id="ask" class="panel" hidden></div>
@@ -43,14 +44,15 @@ export class UI {
     <button id="knackbtn" hidden>Pick a new knack</button>
   </section>
   <section id="mind" class="panel" hidden></section>
-  <div id="bottom"><div id="toasts" aria-live="polite"></div>
+  <div id="bottom"><div id="toasts" aria-live="polite"></div><div id="drawhint" class="panel" hidden></div>
     <section id="miracles" class="panel"><button id="castbtn" title="Draw a miracle (Space)">Draw<kbd>Space</kbd></button><div id="slots"></div><div id="wonder" title="Wonder powers miracles. More believers, more Wonder."><span>Wonder</span><span class="bar"><i></i></span><b></b></div></section></div>
   <button id="chartbtn" class="panel" title="Sea chart (T)" hidden>Sea chart <kbd>T</kbd></button>
   <button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button>
   <div id="label" class="panel" hidden></div>
-  <canvas id="trail"></canvas><div id="drawhint" class="panel" hidden></div>
+  <canvas id="trail"></canvas>
 </div>
 <div id="screen" hidden></div>`;
+    $('#seestorm').onclick = () => { const p = PERILS[game.world.isle.hazard]?.at?.(game.world); if (p) game.controls.flyTo(p.x, p.z, 46); };
     $('#showme').onclick = () => { const p = this.goalSpot(); if (p) game.controls.flyTo(p.x, p.z, 30); };
     $('#chartbtn').onclick = () => this.panels.chart(); $('#knackbtn').onclick = () => this.panels.knacks(); $('#quittrial').onclick = () => this.panels.quitTrial(); $('#seegiant').onclick = () => { const T = game.world.s.titan; if (T) game.controls.frame([-6, 6].flatMap((o) => [0, 12].map((up) => ({ x: T.x + o * T.size, z: T.z, y: T.y + up * T.size }))), T.ry, 0.62, 34, 275, 225); };
     $('#villages').onclick = (e) => { const v = e.target.closest('[data-v]'); if (v) this.panels.village(v.dataset.v); };
@@ -128,7 +130,7 @@ export class UI {
   unsay(text) { for (const t of [...$('#toasts').children]) if (t.textContent === text) t.remove(); }
   setCasting(on) {
     const h = $('#drawhint'); document.body.classList.toggle('casting', on); h.hidden = !on; $('#castbtn').setAttribute('aria-pressed', on);
-    if (on) { const k = this.g.world.s.god.skills; h.innerHTML = `<b>Hold the mouse button and draw a shape</b><div>${Object.entries(MIRACLES).filter(([m]) => k[m]).map(([, m]) => `<span>${glyph(m.shape, 42)}${m.name}</span>`).join('')}</div>`; }
+    if (on) { const k = this.g.world.s.god.skills; h.innerHTML = `<b>Hold the mouse button and draw a shape</b><div>${Object.entries(MIRACLES).filter(([m]) => k[m]).map(([, m]) => `<span>${glyph(m.shape, 30)}${m.name}</span>`).join('')}</div>`; }
     if (on) $('#mind').hidden = true;
     this.drawTrail([]);
   }
@@ -142,7 +144,8 @@ export class UI {
     if (!w.s.won && q.lesson < LESSONS.length) { const l = LESSONS[q.lesson]; return { title: `First steps, ${q.lesson + 1} of ${LESSONS.length}`, text: typeof l.text === 'function' ? l.text(w) : l.text, at: l.at && l.at(w) }; }
     const left = w.s.villages.filter((v) => !v.faithful), ids = Object.keys(q.open), id = ids[(this.pick || 0) % (ids.length || 1)];
     const main = left[0] ? `Main goal: win over ${left[0].name}, ${Math.round(belief(left[0]))}/${FAITH}` : awake(T) ? `Main goal: settle ${TITANS[T.id].name}` : null;
-    if (id) { const o = wishInfo(w, id); return { title: o.title, text: o.text.replaceAll('{n}', w.s.creature?.name || 'your creature'), at: o.at, more: ids.length - 1, main }; }
+    const isles = !main && w.s.won && this.panels.unsailed ? 'More islands are waiting. Open the sea chart (T).' : null;
+    if (id) { const o = wishInfo(w, id); return { title: o.title, text: o.text.replaceAll('{n}', w.s.creature?.name || 'your creature'), at: o.at, more: ids.length - 1, main: main || isles }; }
     if (left.length) return { title: `Win over ${left[0].name}`, text: `Call your creature there so your power reaches, then amaze people. Kindness works. So does terror. Repeats impress them less.`, at: left[0] };
     if (awake(T)) return { title: `Settle ${TITANS[T.id].name}`, text: `Every village here believes in you. Only ${TITANS[T.id].name} doesn’t. Make friends with it, or beat it. Your creature can help with either.`, at: T };
     if (T && !T.done) return { title: 'Something is stirring', text: 'Every village here believes in you, and the ground has started to hum. Get ready.', at: T };

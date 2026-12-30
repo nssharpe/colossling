@@ -59,10 +59,10 @@ export const FINERY = {
   anklets:    { slot: 'legs', name: 'Leafy anklets', from: 'Silver or better at Hoop run' },
 };
 const SHELL_PRIZE = { home: 'shellcrown', ember: 'bracers', snow: 'bobble', tide: 'beads', sand: 'sunhat', gloam: 'toadcap', crown: 'cape' };
-export function giveFinery(w, id) {
+export function giveFinery(w, id, quiet) {
   const bag = (w.s.bag ||= []); if (bag.includes(id)) return false;
   bag.push(id); const c = w.s.creature; if (c && !c.wear?.[FINERY[id].slot]) (c.wear ||= {})[FINERY[id].slot] = id;
-  w.emit('finery', { id }); return true;
+  if (!quiet) w.emit('finery', { id }); return true;
 }
 export function wear(w, id) { const c = w.s.creature, slot = FINERY[id].slot; c.wear ||= {}; if (c.wear[slot] === id) delete c.wear[slot]; else if (w.s.bag?.includes(id)) c.wear[slot] = id; }
 

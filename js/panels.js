@@ -29,25 +29,27 @@ export class Panels {
   // A card over the game. The clock stops while it's up.
   card(html, { wide = false, cls = '' } = {}) {
     const g = this.g; g.controls.cancel(); g.controls.setCasting(false); g.paused = true;
-    const s = this.ui.show(`<div class="card ${wide ? 'wide' : ''} ${cls}" role="dialog" aria-modal="true">${html}</div>`); s.onkeydown = null; this.open = true;
+    const s = this.ui.show(`<div class="card ${wide ? 'wide' : ''} ${cls}" role="dialog" aria-modal="true">${html}</div>`); s.onkeydown = null; this.open = true; this.charting = false;
     s.onclick = (e) => { if (e.target.closest('[data-a="close"]')) this.close(); };
     (s.querySelector('.go') || s.querySelector('button'))?.focus({ preventScroll: true }); return s;
   }
-  close() { if (!this.open) return false; this.open = false; this.ui.hide(); this.g.paused = false; return true; }
+  close() { if (!this.open) return false; this.open = this.charting = false; this.ui.hide(); this.g.paused = false; return true; }
 
   // ---- the sea chart ---------------------------------------------------------------------------
   get chartReady() { const s = this.w.s; return finished(s) > 0 || Object.keys(s.atlas).length > 0; }
+  // Somewhere to go that nobody has been yet.
+  get unsailed() { const s = this.w.s; return !Object.keys(s.atlas).length && Object.keys(ISLES).some((id) => canSail(s, id)); }
   chart() {
-    if (!this.g.playing) return; if (this.open) return void this.close(); if (this.g.paused) return;
+    if (!this.g.playing) return; if (this.w.s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain'); if (this.open) return void this.close(); if (this.g.paused) return;
     if (!this.chartReady) return this.ui.toast('Win over all three villages here, and the sea chart will have more on it.');
     const s = this.w.s, n = finished(s); let pick = s.isle;
     const el = this.card(`<header class="bar-head"><h1>Sea chart</h1><button data-a="close">Close</button></header>
 <div class="chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ROADS.map(([a, b]) => { const [x, y] = SPOTS[a], [u, v] = SPOTS[b], open = progress(s, a).done && (progress(s, b).visited || canSail(s, b)); return `<path d="M${x} ${y}Q${(x + u) / 2 + (v - y) / 6} ${(y + v) / 2 - (u - x) / 6} ${u} ${v}" class="${open ? 'open' : ''}"/>`; }).join('')}</svg>
-${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canSail(s, id), here = id === s.isle, known = here || can || p.visited; return `<button class="isle ${here ? 'here' : ''} ${p.done ? 'done' : ''} ${known ? '' : 'far'}" data-i="${id}" style="left:${SPOTS[id][0]}%;top:${SPOTS[id][1]}%"><svg viewBox="0 0 80 70" width="74" height="65" aria-hidden="true"><path d="${BLOBS[id]}" fill="${known ? I.look.land[1] : '#3d6670'}" fill-rule="evenodd" stroke="${known ? I.look.land[0] : '#54808a'}" stroke-width="5"/></svg><b>${known ? I.name : '?'}</b></button>`; }).join('')}</div><div id="isleinfo"></div>`, { wide: true, cls: 'sea' });
+${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canSail(s, id), here = id === s.isle, known = here || can || p.visited; return `<button class="isle ${here ? 'here' : ''} ${p.done ? 'done' : ''} ${known ? '' : 'far'}" data-i="${id}" style="left:${SPOTS[id][0]}%;top:${SPOTS[id][1]}%"><svg viewBox="0 0 80 70" width="74" height="65" aria-hidden="true"><path d="${BLOBS[id]}" fill="${known ? I.look.land[1] : '#3d6670'}" fill-rule="evenodd" stroke="${known ? I.look.land[0] : '#54808a'}" stroke-width="5"/></svg><b>${known ? I.name : '?'}</b></button>`; }).join('')}</div><div id="isleinfo"></div>`, { wide: true, cls: 'sea' }); this.charting = true;
     const info = () => {
       const id = pick, I = ISLES[id], p = progress(s, id), here = id === s.isle, can = canSail(s, id), known = here || can || p.visited; el.querySelectorAll('.isle').forEach((b) => b.setAttribute('aria-pressed', b.dataset.i === id));
       const T = I.titan && TITANS[I.titan], medals = I.trials.map((t) => `${TRIALS[t].name}: ${s.medals?.[t]?.medal >= 0 ? MEDALS[s.medals[t].medal].toLowerCase() : 'no medal yet'}`);
-      $('#isleinfo').innerHTML = known ? `<div><h2>${I.name}</h2><p>${I.blurb}</p>${p.visited ? `<ul class="facts"><li>${p.won} of ${p.of} villages believe</li>${T ? `<li>${p.giant === 'open' ? 'A giant is still unsettled here' : `${T.name} is ${p.giant === 'happy' ? 'a friend' : 'beaten'}`}</li>` : ''}<li>${p.shells} of 5 singing shells</li><li>${medals.join('. ')}</li></ul>` : ''}</div>${here ? '<p class="soft">You are here.</p>' : `<button class="big go" data-go="${id}">${p.visited ? 'Go back there' : 'Set off'}</button>`}`
+      $('#isleinfo').innerHTML = known ? `<div><h2>${I.name}</h2><p>${I.blurb}</p>${p.visited ? `<ul class="facts"><li>${p.won} of ${p.of} villages believe</li>${T ? `<li>${p.giant === 'open' ? 'A giant is still unsettled here' : `${T.name} is ${p.giant === 'happy' ? 'a friend' : 'beaten'}`}</li>` : ''}<li>${p.stones} of ${I.glyphs.length} carved stones</li><li>${p.shells} of 5 singing shells</li><li>${medals.join('. ')}</li></ul>` : ''}</div>${here ? '<p class="soft">You are here.</p>' : `<button class="big go" data-go="${id}">${p.visited ? 'Go back there' : 'Set off'}</button>`}`
         : `<div><h2>Somewhere past the fog</h2><p>${I.needs - n === 1 ? 'Finish one more island' : `Finish ${I.needs - n} more islands`} and your creature will be big enough to wade out there.</p></div>`;
     }; info();
     el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'close') this.close(); else if (b.dataset.i) { pick = b.dataset.i; info(); } else if (b.dataset.go) { this.open = false; this.g.sail(b.dataset.go); } };
@@ -60,7 +62,7 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
   // ---- challenges --------------------------------------------------------------------------------
   askTrial(id) {
     const T = TRIALS[id], best = this.w.s.medals?.[id]; if (!this.w.s.creature) return;
-    const s = this.card(`<h1>${T.name}</h1><p class="lead">${T.text}</p><div class="medals">${MEDALS.map((m, i) => `<div class="medal m${i} ${best?.medal >= i ? 'got' : ''}"><b>${m}</b><span>${T.timed ? `under ${T.medals[i]} s` : `${T.medals[i]} points`}</span></div>`).join('')}</div>${best?.best !== undefined ? `<p>Your best: ${score(T, best.best)}</p>` : ''}${T.prize && !this.w.s.bag?.includes(T.prize) ? `<p class="soft">Silver or better wins ${esc(this.w.s.creature.name)} something to wear: ${FINERY[T.prize].name.toLowerCase()}.</p>` : ''}<div class="row"><button class="big" data-a="close">Not now</button><button class="big go" data-a="go">Start</button></div>`);
+    const s = this.card(`<h1>${T.name}</h1><p class="lead">${T.text}</p><div class="medals">${MEDALS.map((m, i) => `<div class="medal m${i} ${best?.medal >= i ? 'got' : ''}"><b>${m}</b><span>${T.timed ? `under ${T.medals[i]} s` : `${T.medals[i]} points`}</span></div>`).join('')}</div>${best?.best !== undefined ? `<p>Your best: ${score(T, best.best)}</p>` : ''}${T.prize && !this.w.s.bag?.includes(T.prize) ? `<p class="soft">Silver or better wins ${esc(this.w.s.creature.name)} something to wear: ${FINERY[T.prize].name.toLowerCase()}.</p>` : T.prize ? '' : '<p class="soft">Nothing to wear for this one. Medals fill up your Wonder, though.</p>'}<div class="row"><button class="big" data-a="close">Not now</button><button class="big go" data-a="go">Start</button></div>`);
     s.onclick = (e) => { const a = e.target.closest('button')?.dataset.a; if (a) this.close(); if (a === 'go') startTrial(this.w, id); };
   }
   trialOn(id) {
@@ -71,11 +73,10 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
       const ring = id === 'pearls' ? [0, 1, 2, 3, 4, 5].map((i) => ({ x: T.x + Math.cos(i * 1.05) * 21, z: T.z + Math.sin(i * 1.05) * 21 })) : [], bits = [T.heap, ...(T.heaps || []), T.bed, ...(T.targets || []), ...(T.tables || []), ...(T.pins || []), ...(T.shells || []), ...(T.holes || []), ...(T.fires || []), ...(id === 'pearls' ? [] : (T.ids || []).map((i) => this.w.get(i))), ...ring];
       C.frame([{ x: T.x, z: T.z }, ...bits.filter(Boolean).map((p) => ({ x: p.x, z: p.z }))], T.bed ? 0 : 0.5, 0.85, 34);
     }
-    if (id === 'shapes') setTimeout(() => { if (this.w.s.trial === T) C.setCasting(true); }, 3100);
   }
   trialOver(e) {
     const T = TRIALS[e.id], got = MEDALS.findIndex((m) => m.toLowerCase() === e.medal), next = T.medals[got + 1];
-    const s = this.card(`<h1>${!e.finished ? (this.gaveUp ? 'Another time, then' : 'Out of time') : got >= 0 ? `${MEDALS[got]}!` : 'So close'}</h1><p class="lead">${T.name}: ${e.finished ? score(T, T.timed ? e.score : Math.round(e.score)) : 'not finished this time'}.${e.better ? ' That’s your best yet.' : e.best !== undefined ? ` Your best is ${score(T, e.best)}.` : ''}</p>${next !== undefined ? `<p class="soft">${MEDALS[got + 1]} needs ${T.timed ? `under ${next} seconds` : `${next} points`}.</p>` : ''}<div class="row"><button class="big" data-a="again">Try again</button><button class="big go" data-a="close">Done</button></div>`);
+    const s = this.card(`<h1>${!e.finished ? (this.gaveUp ? 'Another time, then' : 'Out of time') : got >= 0 ? `${MEDALS[got]}!` : (T.timed ? e.score < T.medals[0] * 1.4 : e.score >= T.medals[0] * 0.6) ? 'So close' : 'Not this time'}</h1><p class="lead">${T.name}: ${e.finished ? score(T, T.timed ? e.score : Math.round(e.score)) : 'not finished this time'}.${e.better && (T.timed || e.score > 0) ? ' That’s your best yet.' : e.best ? ` Your best is ${score(T, e.best)}.` : ''}</p>${next !== undefined ? `<p class="soft">${MEDALS[got + 1]} needs ${T.timed ? `under ${next} seconds` : `${next} points`}.</p>` : ''}${e.prize ? `<p><b>${esc(this.w.s.creature.name)} won something to wear: ${FINERY[e.prize].name.toLowerCase()}.</b> Look under Mind, then Wardrobe.</p>` : ''}<div class="row"><button class="big" data-a="again">Try again</button><button class="big go" data-a="close">Done</button></div>`);
     s.onclick = (ev) => { const a = ev.target.closest('button')?.dataset.a; if (a) this.close(); if (a === 'again') startTrial(this.w, e.id); };
   }
 
@@ -97,8 +98,10 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
   }
   wardrobe() {
     const s = this.w.s, c = s.creature, bag = s.bag || [];
-    return `<p>${bag.length ? 'Click something to put it on or take it off.' : 'Nothing yet. Singing shells and challenge medals both win things to wear.'}</p><div class="wardrobe">${Object.entries(FINERY).sort((a, b) => bag.includes(b[0]) - bag.includes(a[0])).map(([id, F]) => { const have = bag.includes(id), on = c.wear?.[F.slot] === id; return `<button data-w="${id}" aria-pressed="${on}" ${have ? '' : 'aria-disabled="true"'}><b>${have ? F.name : 'Not found yet'}</b><span>${have ? `${on ? 'Wearing it' : 'In the basket'} (${F.slot})` : F.from}</span></button>`; }).join('')}</div>`;
+    return `<p>${bag.length ? 'Click something to put it on or take it off.' : 'Nothing yet. Singing shells and challenge medals both win things to wear.'}</p><div class="wardrobe">${Object.entries(FINERY).sort((a, b) => bag.includes(b[0]) - bag.includes(a[0])).map(([id, F]) => { const have = bag.includes(id), on = c.wear?.[F.slot] === id; return `<button data-w="${id}" aria-pressed="${on}" ${have ? '' : 'aria-disabled="true"'}><b>${F.name}</b><span>${have ? (on ? `Wearing it on its ${F.slot}` : `Click to put it on its ${F.slot}`) : `Not found yet. ${this.whence(F.from)}`}</span></button>`; }).join('')}</div>`;
   }
+  // No spoiling islands that are still a question mark on the chart.
+  whence(from) { const s = this.w.s; for (const [id, I] of Object.entries(ISLES)) if (id !== s.isle && !progress(s, id).visited && !canSail(s, id)) from = from.replace(new RegExp(`(on|in) ${I.name}`), 'on an island past the fog'); return from; }
   journal() {
     const s = this.w.s, c = s.creature, I = this.w.isle, found = s.shells.filter((g) => g.found);
     return `<h3>${esc(c.name)}, ${ageName(c).toLowerCase()}</h3><p>${c.knacks?.length ? c.knacks.map((k) => `<b>${KNACKS[k].name}.</b> ${KNACKS[k].text}`).join('<br>') : 'No knacks yet. It gets to pick one each time it has a growth spurt.'}</p>
@@ -109,11 +112,14 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
   // ---- things that show while you play ------------------------------------------------------------------
   hud() {
     const w = this.w, s = w.s, T = s.titan, gi = $('#giant'), tr = $('#trial'), st = $('#storm'), c = s.creature;
-    $('#chartbtn').hidden = !this.chartReady || !!s.trial; $('#knackbtn').hidden = !c?.choices?.length || !!s.trial;
+    $('#chartbtn').hidden = !this.chartReady || !!s.trial; $('#chartbtn').classList.toggle('new', this.unsailed);
+    if (s.trial?.ask && s.trial.count <= 0 && !this.g.paused && !this.g.controls.casting) this.g.controls.setCasting(true); // this challenge is all drawing
+    $('#knackbtn').hidden = !c?.choices?.length || !!s.trial;
     const up = awake(T) && !s.trial; gi.hidden = !up;
-    if (up) { const N = TITANS[T.id]; this.ui.put('#giant b', N.name); $('#giant .calm').style.width = `${T.calm}%`; $('#giant .hurt').style.width = `${T.hurt}%`; this.ui.put('#giant p', N.hint); this.ui.put('#gc', `Calm ${Math.round(T.calm)}`); this.ui.put('#gh', `Beaten ${Math.round(T.hurt)}`); }
+    if (up) { const N = TITANS[T.id]; this.ui.put('#giant b', N.name); $('#giant .calm').style.width = `${T.calm / 2}%`; $('#giant .hurt').style.width = `${T.hurt / 2}%`; this.ui.put('#giant p', N.hint); this.ui.put('#gc', `Calm ${Math.round(T.calm)}`); this.ui.put('#gh', `Beaten ${Math.round(T.hurt)}`); }
     const p = s.peril, P = PERILS[w.isle.hazard], stormy = p && (p.on || p.warned) && !s.trial; st.hidden = !stormy;
-    if (stormy) { this.ui.put('#storm b', p.on ? P.name.replace(/([^!])$/, '$1.') : `${P.name.replace(/!$/, '')}, any moment now.`); this.ui.put('#storm span', w.isle.hazard === 'murks' ? `${s.god.skills.lantern ? 'Lantern light turns them into glims' : 'Fling them, or bring your creature close to scare them off'}. ${Math.max(0, Math.ceil(p.t))} s` : `${P.stops.map((m) => (s.god.skills[m] ? MIRACLES[m].name : null)).filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1') || 'You don’t know the miracle that stops it yet. It'} ${P.stops.some((m) => s.god.skills[m]) ? 'would stop it' : 'will pass'}. ${Math.max(0, Math.ceil(p.t))} s`); }
+    $('#seestorm').hidden = !(stormy && P.at);
+    if (stormy) { this.ui.put('#storm b', p.on ? P.name.replace(/([^!])$/, '$1.') : `${P.name.replace(/!$/, '')}, any moment now.`); this.ui.put('#storm span', w.isle.hazard === 'murks' ? `${s.god.skills.lantern ? 'Lantern light turns them into glims' : 'Fling them, or bring your creature close to scare them off'}. ${Math.max(0, Math.ceil(p.t))} s` : `${P.stops.map((m) => (s.god.skills[m] ? MIRACLES[m].name : null)).filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1') || 'You don’t know the miracle that stops it yet. It'} ${P.stops.some((m) => s.god.skills[m]) ? `${P.over || ''} would stop it` : 'will pass'}. ${Math.max(0, Math.ceil(p.t))} s`); }
     const t = s.trial; tr.hidden = !t; if (!t) { $('#ask').hidden = true; this.asked = null; } document.body.classList.toggle('trialing', !!t);
     if (t) {
       const D = TRIALS[t.id]; this.ui.put('#trial h2', D.name); this.ui.put('#trial .time', t.count > 0 ? Math.ceil(t.count) : clock(D.timed ? t.t : trialClock(w)));

@@ -118,11 +118,11 @@ export function stepTrial(w, dt) {
 export function endTrial(w, finished) {
   const T = w.s.trial; if (!T) return; const D = TRIALS[T.id], s = w.s; s.trial = null;
   for (const id of T.ids || []) { const e = w.get(id); if (e) { if (e.pen) e.pen = null; w.remove(e); } }
-  const score = D.timed ? T.t : T.n, medal = !finished ? -1 : D.medals.reduce((m, at, i) => ((D.timed ? score <= at : score >= at) ? i : m), -1);
+  let prize = null; const score = D.timed ? T.t : T.n, medal = !finished ? -1 : D.medals.reduce((m, at, i) => ((D.timed ? score <= at : score >= at) ? i : m), -1);
   const all = (s.medals ||= {}), was = all[T.id] || { medal: -1 }, better = finished && (was.best === undefined || (D.timed ? score < was.best : score > was.best));
   if (better) all[T.id] = { best: Math.round(score * 10) / 10, medal: Math.max(medal, was.medal) };
-  if (medal > was.medal) { s.god.wonder = Math.min(s.god.max, s.god.wonder + 30 * (medal + 1)); const v = w.nearest(s.villages, T.x, T.z); w.deed('god', 'trial', v.x, v.z, 1 + medal * 0.25); if (medal >= 1 && D.prize) giveFinery(w, D.prize); }
-  w.emit('trial', { id: T.id, st: 'end', score, medal: MEDAL[medal] || null, better, best: all[T.id]?.best, finished });
+  if (medal > was.medal) { s.god.wonder = Math.min(s.god.max, s.god.wonder + 30 * (medal + 1)); const v = w.nearest(s.villages, T.x, T.z); w.deed('god', 'trial', v.x, v.z, 1 + medal * 0.25); if (medal >= 1 && D.prize && giveFinery(w, D.prize, true)) prize = D.prize; }
+  w.emit('trial', { id: T.id, st: 'end', score, medal: MEDAL[medal] || null, better, best: all[T.id]?.best, finished, prize });
 }
 // The hand clicked near something the trial put out. Returns true if the trial used it.
 export function trialTap(w, x, z) {

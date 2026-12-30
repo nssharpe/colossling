@@ -46,7 +46,7 @@ export const ISLES = {
       return -9 + land * 12 + land * rolling(x, z, seed + 5, 8) + 27 * smoothstep(50, 9, d) ** 1.25 * (0.86 + 0.14 * rib) - 13 * smoothstep(12, 6, d);
     },
     scatter: { trees: 210, rocks: 70 }, trials: ['shapes', 'brigade'],
-    look: { land: ['#4b444c', '#8a8a5c', '#6c6a4a', '#a88a5a', '#584c50', '#7a5a50', '#2c4650', '#8c7460'], water: ['#6fc4b4', '#1d5f78'], sky: ['#c98a6a', 0.3], drift: 'ash', grass: 0.55, lushness: 0.5 },
+    look: { moon: 1.7, land: ['#4b444c', '#8a8a5c', '#6c6a4a', '#a88a5a', '#584c50', '#7a5a50', '#2c4650', '#8c7460'], water: ['#6fc4b4', '#1d5f78'], sky: ['#c98a6a', 0.3], drift: 'ash', grass: 0.55, lushness: 0.5 },
     tales: ['kettle', 'hotstones', 'ashfall', 'cinderbaby', 'glassblower', 'smokesignal', 'warmbaths'],
   }),
 

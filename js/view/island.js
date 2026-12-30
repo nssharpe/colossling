@@ -235,8 +235,8 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     this.scene.fog.color.copy(low).lerp(top, 0.12); this.waterU.uFog.value.copy(this.scene.fog.color); this.waterU.uSky.value.copy(low); this.waterU.uSun.value.copy(dir); this.waterU.uTime.value = this.t; this.waterU.uLight.value = lerp(0.42, 1, day);
     this.waterU.uShallow.value.copy(this.waterC[0]).lerp(T.set('#7a5a5e'), bad * 0.7); this.waterU.uDeep.value.copy(this.waterC[1]).lerp(T.set('#2b1a2e'), bad * 0.75);
     this.flash = Math.max(0, this.flash - dt * 3.5); this.boltT -= dt; this.bolt.visible = this.boltT > 0;
-    this.sun.color.set('#8fa3e6').lerp(T.set('#fff0cf'), day).lerp(T.set('#ffa866'), dusk * 0.6).lerp(T.set('#ff9a78'), bad * 0.35); this.sun.intensity = lerp(0.85, 2.7, day) * (1 - bad * 0.18) + this.flash * 5;
-    this.hemi.color.copy(top).lerp(T.set('#ffffff'), 0.45); this.hemi.groundColor.set('#8a7a5a').lerp(T.set('#5a3a3a'), bad); this.hemi.intensity = lerp(0.85, 1.45, day) + this.flash * 2;
+    this.sun.color.set('#8fa3e6').lerp(T.set('#fff0cf'), day).lerp(T.set('#ffa866'), dusk * 0.6).lerp(T.set('#ff9a78'), bad * 0.35); this.sun.intensity = lerp(0.85 * (L.moon || 1), 2.7, day) * (1 - bad * 0.18) + this.flash * 5;
+    this.hemi.color.copy(top).lerp(T.set('#ffffff'), 0.45); this.hemi.groundColor.set('#8a7a5a').lerp(T.set('#5a3a3a'), bad); this.hemi.intensity = lerp(0.85 * (L.moon || 1), 1.45, day) + this.flash * 2;
     this.cloudMat.color.set('#5a6590').lerp(T.set('#ffffff'), day).lerp(T.set('#8a5a62'), bad * 0.6); this.clouds.forEach((c, i) => { c.position.x += dt * (0.7 + (i % 3) * 0.3); if (c.position.x > 320) c.position.x = -320; });
     const f = cam.focus, e = clamp(cam.dist * 0.95, 26, 85), sc = this.sun.shadow.camera, snap = (e * 2) / 2048;
     if (this.shE !== e) { this.shE = e; sc.left = sc.bottom = -e; sc.right = sc.top = e; sc.near = 10; sc.far = 260; sc.updateProjectionMatrix(); }

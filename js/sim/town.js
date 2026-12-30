@@ -5,7 +5,7 @@ import { VILLAGE } from './isles.js';
 export const TOWN = {
   well:     { name: 'Well', wood: 18, pop: 0, text: 'Fields stay watered.' },
   play:     { name: 'Playground', wood: 22, pop: 12, text: 'Families grow faster.' },
-  lamp:     { name: 'Lamp tower', wood: 26, pop: 12, text: 'Keeps folk warm and murks away.' },
+  lamp:     { name: 'Lamp tower', wood: 26, pop: 12, text: 'Keeps folk warm, and keeps off murks, the small thieves that come out in the dark.' },
   mill:     { name: 'Windmill', wood: 34, pop: 15, text: 'Every harvest goes further.' },
   bell:     { name: 'Storm bell', wood: 30, pop: 15, text: 'Warns people in time, so storms and giants do half the harm.' },
   school:   { name: 'School', wood: 40, pop: 18, text: 'Your creature learns faster near here.' },

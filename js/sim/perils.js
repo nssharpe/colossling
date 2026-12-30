@@ -5,9 +5,12 @@ import { villageOf } from './village.js';
 const nearVillage = (w, x, z, r = 34) => w.s.villages.some((v) => dist2(v.x, v.z, x, z) < r);
 // A storm bell halves the harm: people had time to get things indoors.
 const rung = (w, o) => { const v = villageOf(w, o.vid); return v && w.town(v, 'bell') ? 0.5 : 1; };
-const fieldsHit = (w, growth, dry) => { for (const f of w.s.fields) if (!w.warded(f.x, f.z)) { const k = rung(w, f); f.growth = Math.max(Math.min(f.growth, 0.02), f.growth - growth * k); if (dry) f.wet = Math.max(0, f.wet - 0.05 * k); } };
+const hurt = (w) => { if (w.s.peril) w.s.peril.harm = (w.s.peril.harm || 0) + 1; };
+const fieldsHit = (w, growth, dry) => { for (const f of w.s.fields) if (!w.warded(f.x, f.z)) { const k = rung(w, f); hurt(w); f.growth = Math.max(Math.min(f.growth, 0.02), f.growth - growth * k); if (dry) f.wet = Math.max(0, f.wet - 0.05 * k); } };
+export const WARN = 18; // seconds to get there after the warning
 export const PERILS = {
   eruption: {
+    over: 'over the crater', at: (w) => w.isle.crater, cost: 'There are scorch marks where some of it landed.',
     name: 'The mountain is coughing', warn: 'The mountain is clearing its throat. Rain or Frost over the crater would settle it.', secs: 24, gap: 150, stops: ['rain', 'frost'],
     where: (w, x, z) => dist2(x, z, w.isle.crater.x, w.isle.crater.z) < 24, won: 'The mountain hiccups, and goes quiet.',
     tick(w, p) {
@@ -17,22 +20,26 @@ export const PERILS = {
     },
   },
   blizzard: {
+    over: 'near a village', cost: 'Half the crops are frozen, and so are half the farmers.',
     name: 'Blizzard', warn: 'The sky has gone the color of milk. A Gust could turn the storm, and a Lantern would keep people warm.', secs: 38, gap: 160, stops: ['gust', 'dawn'], where: nearVillage, won: 'The storm blows itself out over the sea.', slow: 0.5,
     tick(w) { fieldsHit(w, 0.012); for (const f of w.s.folk) if (f.mode === 'walk' && f.hp > 0.35 && !w.warm(f.x, f.z)) { const k = rung(w, f); f.hp -= 0.014 * k; f.hunger = Math.min(1.1, f.hunger + 0.006 * k); } },
   },
   tide: {
+    over: 'near the shore', cost: 'The sea helped itself to some of the food.',
     name: 'High water', warn: 'The sea is drawing back, a long way back. Frost would freeze the wave. A Ward keeps a village dry.', secs: 34, gap: 150, stops: ['frost'], where: (w, x, z) => w.h(x, z) < 2 || nearVillage(w, x, z), won: 'The wave freezes solid, looks embarrassed, and melts away.', slow: 0.6,
     tick(w) {
       for (const f of w.s.fields) if (f.y < 3.4 && !w.warded(f.x, f.z)) f.growth = Math.max(Math.min(f.growth, 0.02), f.growth - 0.022 * rung(w, f));
-      for (const v of w.s.villages) if (!w.warded(v.x, v.z)) v.food = Math.min(v.food, Math.max(4, v.food * (w.town(v, 'bell') ? 0.9925 : 0.985)));
+      for (const v of w.s.villages) if (!w.warded(v.x, v.z) && v.food > 4) hurt(w), v.food = Math.min(v.food, Math.max(4, v.food * (w.town(v, 'bell') ? 0.9925 : 0.985)));
       for (const t of w.s.things) if (t.kind === 'food' && t.mode === 'rest' && t.y < 2 && !t.item && !w.warded(t.x, t.z)) { w.fx('splash', t.x, t.z, { y: 1.6 }); w.remove(t); }
     },
   },
   sandstorm: {
+    over: 'near a village', cost: 'The fields are full of sand, and so are the beds.',
     name: 'Sandstorm', warn: 'The dunes are humming. A Gust or a good Rain would lay the sand to rest.', secs: 34, gap: 160, stops: ['gust', 'rain'], where: nearVillage, won: 'The sand settles. Everyone empties their shoes.', slow: 0.55,
     tick(w) { fieldsHit(w, 0.014, true); for (const b of w.s.buildings) if (b.hp > 0.5 && !w.warded(b.x, b.z)) b.hp -= 0.004 * rung(w, b); },
   },
   murks: {
+    cost: 'The murks made off with some of the food.',
     name: 'Murks!', warn: 'Something is giggling between the trees. Murks steal food in the dark. Lantern light turns them into glims.', secs: 46, gap: 130, stops: ['dawn'], where: () => true, won: 'Sunrise! The murks blink, sneeze, and turn into glims.',
     start(w, p) {
       p.left = 0; p.got = 0;
@@ -42,8 +49,9 @@ export const PERILS = {
     end(w, stopped) { for (const t of w.s.things) if (t.kind === 'murk' && !t.gone) { if (stopped) w.toGlim(t); else { w.fx('poof', t.x, t.z); w.remove(t); } } },
   },
   silence: {
+    cost: 'People are a little less sure of you than they were.',
     name: 'A silence falls', warn: 'The birds have stopped. Make some noise: Lightning, an Echo, or a creature that roars or dances.', secs: 36, gap: 140, stops: ['lightning', 'echo', 'dawn', 'quake', 'skyfall'], where: () => true, won: 'The silence cracks down the middle, and all the sound falls back in.', slow: 0.15,
-    tick(w) { for (const v of w.s.villages) { v.love = Math.max(0, v.love - 0.12); v.fear = Math.max(0, v.fear - 0.12); } },
+    tick(w) { for (const v of w.s.villages) { if (v.love + v.fear > 0) hurt(w); v.love = Math.max(0, v.love - 0.12); v.fear = Math.max(0, v.fear - 0.12); } },
   },
 };
 
@@ -57,8 +65,8 @@ export function stepPeril(w, dt) {
     p.tk = (p.tk || 0) + dt;
     if (p.tk >= 1) { p.tk -= 1; p.k++; P.tick?.(w, p); }
     if (p.t <= 0 || (p.k > 4 && P.early?.(w))) finish(w, p, P, p.t > 0 && (p.got || 0) * 2 < p.left);
-  } else if (p.warned) { if (p.t <= 0) { p.on = true; p.k = 0; p.tk = 0; p.t = P.secs; p.n++; P.start?.(w, p); w.emit('peril', { kind, st: 'on' }); } }
-  else if (p.t <= 0) { p.warned = true; p.t = 13; w.emit('peril', { kind, st: 'warn' }); for (const v of s.villages) if (w.town(v, 'bell')) w.emit('sfx', { name: 'bell', x: v.x, z: v.z }); }
+  } else if (p.warned) { if (p.t <= 0) { p.on = true; p.harm = 0; p.k = 0; p.tk = 0; p.t = P.secs; p.n++; P.start?.(w, p); w.emit('peril', { kind, st: 'on' }); } }
+  else if (p.t <= 0) { p.warned = true; p.t = WARN; w.emit('peril', { kind, st: 'warn' }); for (const v of s.villages) if (w.town(v, 'bell')) w.emit('sfx', { name: 'bell', x: v.x, z: v.z }); }
 }
 function finish(w, p, P, stopped, who) {
   P.end?.(w, stopped);
@@ -67,7 +75,7 @@ function finish(w, p, P, stopped, who) {
   Object.assign(p, { on: false, warned: false, t: P.gap * calm * (0.85 + w.rand() * 0.4), passed: p.passed + 1 });
   if (stopped) { p.stopped++; const v = [...w.s.villages].sort((a, b) => a.love + a.fear - b.love - b.fear)[0]; w.deed(who || 'god', 'shelter', v.x, v.z); }
   else for (const v of w.s.villages) if (v.fear > v.love && !w.warded(v.x, v.z)) v.fear = Math.min(100, v.fear + 4); // they think it was you
-  w.emit('peril', { kind: w.isle.hazard, st: stopped ? 'stopped' : 'over' });
+  w.emit('peril', { kind: w.isle.hazard, st: stopped ? 'stopped' : 'over', harm: p.harm || 0 });
 }
 // A miracle landed. Does the weather mind?
 export function perilFeels(w, who, m, x, z) {
@@ -88,7 +96,7 @@ export function stepMurk(w, t, dt) {
   const scared = c && c.anim !== 'sleep' && dist2(c.x, c.z, t.x, t.z) < 5 + c.size * 1.5 ? c : w.s.charms.find((o) => o.m === 'ward' && dist2(o.x, o.z, t.x, t.z) < o.r + 1) || (!t.loot && w.s.buildings.find((b) => b.kind === 'lamp' && b.progress >= 1 && dist2(b.x, b.z, t.x, t.z) < 17));
   if (scared) { tx = t.x + (t.x - scared.x) * 5; tz = t.z + (t.z - scared.z) * 5; speed = 4.2; }
   const d = dist2(t.x, t.z, tx, tz), a = Math.atan2(tx - t.x, tz - t.z);
-  if (d < 2.4 && !scared) { if (t.loot) { gotAway(w, t); return; } const n = Math.min(6, v.food); if (n < 0.5) { w.fx('poof', t.x, t.z); w.remove(t); return; } v.food -= n; t.loot = n; w.fx('nibble', t.x, t.z); w.emit('sfx', { name: 'giggle', x: t.x, z: t.z }); return; }
+  if (d < 2.4 && !scared) { if (t.loot) { gotAway(w, t); return; } const n = Math.min(6, v.food); if (n < 0.5) { w.fx('poof', t.x, t.z); w.remove(t); return; } v.food -= n; t.loot = n; hurt(w); w.fx('nibble', t.x, t.z); w.emit('sfx', { name: 'giggle', x: t.x, z: t.z }); return; }
   t.ry = a; const nx = t.x + Math.sin(a) * speed * dt, nz = t.z + Math.cos(a) * speed * dt;
   if (w.h(nx, nz) > 0.3) { t.x = clamp(nx, -110, 110); t.z = clamp(nz, -110, 110); } else if (t.loot) return gotAway(w, t);
   t.y = w.h(t.x, t.z);

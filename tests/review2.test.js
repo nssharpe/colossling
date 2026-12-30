@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../js/sim/world.js';
 import { startAt } from '../tools/pace.mjs';
-import { startTrial, endTrial } from '../js/sim/trials.js';
+import { startTrial, endTrial, TRIALS } from '../js/sim/trials.js';
 import { TALES, startTale, checkTale, doable } from '../js/sim/tales.js';
 import { PERILS, stepMurk } from '../js/sim/perils.js';
 import { TITANS } from '../js/sim/titans.js';
+import { callCreature } from '../js/sim/creature.js';
 import { offerKnack, chooseKnack } from '../js/sim/growth.js';
 
 const run = (w, secs) => { for (let i = 0; i < secs * 20; i++) w.step(1 / 20); };
@@ -74,4 +75,32 @@ test('growth spurts left unpicked are all still there later', () => {
 
 test('rain cools a cinder', () => {
   const w = startAt('ember', 'puddlefin'), v = w.s.villages[0]; const e = w.addThing('cinder', v.x + 5, v.z, { mode: 'rest', size: 1 }); w.s.clouds.push({ x: v.x + 5, z: v.z, t: 9, who: 'god' }); run(w, 1); assert.ok(e.gone);
+});
+
+// ---- from the first-timer's playtest ----
+test('standing stones never take a click meant for something you can pick up', () => {
+  const w = startAt('ember', 'puddlefin'), g = w.s.spots.trials[0], y = w.h(g.x, g.z), from = [g.x, y + 30, g.z + 30], aim = (x, yy, z) => { const d = [x - from[0], yy - from[1], z - from[2]], n = Math.hypot(...d); return w.pick(...from, ...d.map((v) => v / n)).hit; };
+  for (const t of [...w.s.things]) if (Math.hypot(t.x - g.x, t.z - g.z) < 12) w.remove(t); w.s.folk.length = 0; w.s.creature.x = 100;
+  assert.equal(aim(g.x, y + 1.5, g.z)?.type, 'trial'); const tree = w.addThing('tree', g.x, g.z + 1.5, { size: 1, hp: 1 }); assert.equal(aim(g.x, y + 1.5, g.z)?.type, 'trial', 'a tree in the ring does not hide it'); w.remove(tree);
+  const sheep = w.addThing('woollop', g.x, g.z, { hop: 0 }); assert.equal(aim(g.x, y + 0.5, g.z)?.e, sheep);
+  sheep.think = 1e9; sheep.go = true; run(w, 12); assert.ok(sheep.gone || Math.hypot(sheep.x - g.x, sheep.z - g.z) > 4, 'and nothing grazes in there for long');
+});
+
+test('a new island is always met by daylight', () => {
+  for (const t of [40, 200, 300]) { let w = startAt('ember', 'puddlefin'); w.s.t += t; delete w.s.atlas.snow; w = w.sail('snow'); assert.ok(w.arrived); assert.ok(!w.night); assert.ok(Math.abs(w.dayTime - 0.32) < 0.01, `${w.dayTime}`); }
+});
+
+test('a called creature gets up for a giant, and a nap says how to end it', () => {
+  const w = startAt('ember', 'puddlefin'), c = w.s.creature, said = []; w.on('toast', (m) => said.push(m?.text || m)); c.anim = 'sleep'; c.energy = 0.2; w.s.titan.awake = false; w.s.peril = { t: 99, n: 0, stopped: 0, passed: 0 };
+  callCreature(w, 0, 0); assert.ok(!c.order); w.s.peril.warned = true; callCreature(w, c.x + 5, c.z); assert.ok(c.order);
+});
+
+test('a storm says honestly whether it did any harm', () => {
+  const w = startAt('snow', 'puddlefin'); let over; w.on('peril', (e) => { if (e.st === 'over') over = e; }); w.s.peril = { t: 0.5, n: 0, stopped: 0, passed: 0, warned: true }; run(w, 45); assert.ok(over.harm > 0);
+  const q = startAt('sand', 'puddlefin'); over = null; q.on('peril', (e) => { if (e.st === 'over') over = e; }); q.s.peril = { t: 0.5, n: 0, stopped: 0, passed: 0, warned: true }; for (const f of q.s.fields) q.s.charms.push({ m: 'ward', x: f.x, z: f.z, r: 30, t: 999 }); run(q, 45); assert.equal(over?.harm, 0);
+});
+
+test('a prize is named when it is won, and only once', () => {
+  const w = startAt('ember', 'puddlefin'), got = []; w.on('trial', (e) => { if (e.st === 'end') got.push(e.prize); }); w.s.bag = []; for (let i = 0; i < 2; i++) { startTrial(w, w.isle.trials.find((t) => TRIALS[t].prize)); w.s.trial.t = 1; endTrial(w, true); }
+  assert.ok(got[0]); assert.equal(got[1], null);
 });

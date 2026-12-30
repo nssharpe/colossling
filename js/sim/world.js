@@ -71,7 +71,8 @@ export class World {
     if (!s.titan && this.isle.titan) s.titan = makeTitan(this);
   }
   // Off to another island. Returns the new World; this one is finished with.
-  sail(id) { const [s, isNew] = sail(this.save(), id), w = new World(s); if (isNew) w.settle(); w.arrived = isNew; return w; }
+  sail(id) { const [s, isNew] = sail(this.save(), id), w = new World(s); if (isNew) { w.settle(); s.sun = (DAY - (s.t % DAY)) % DAY; } // nobody should meet a new island in the dark
+    w.arrived = isNew; return w; }
 
   save() {
     const c = this.s.creature;
@@ -274,7 +275,7 @@ export class World {
     };
     for (const f of this.s.folk) if (f.mode === 'walk') test('folk', f, f.x, f.y + 0.7, f.z, 0.75, 2);
     for (const t of this.s.things) {
-      if (t.mode !== 'rest' && t.mode !== 'fly') continue;
+      if (t.gone || (t.mode !== 'rest' && t.mode !== 'fly')) continue;
       if (t.kind === 'glim') continue;
       if (t.kind === 'tree') test('thing', t, t.x, t.y + 1.9 * t.size, t.z, 1.35 * t.size);
       else if (t.item) test('thing', t, t.x, t.y + 0.7 * t.size, t.z, 0.9 * t.size, 3);
@@ -286,7 +287,6 @@ export class World {
     for (const b of this.s.buildings) test(b.kind, b, b.x, b.y + 1.6, b.z, b.kind === 'store' ? 2.4 : 2, b.kind === 'store' ? learning : 0);
     for (const g of this.s.glyphs) test('glyph', g, g.x, this.h(g.x, g.z) + 1.6, g.z, 1.7);
     for (const g of this.s.shells) if (!g.found) test('shell', g, g.x, this.h(g.x, g.z) + 0.6, g.z, 1, 3);
-    if (!this.s.trial) for (const g of this.s.spots.trials || []) test('trial', g, g.x, this.h(g.x, g.z) + 1.5, g.z, 2.6);
     const T = this.s.titan; if (T) for (const [up, r] of [[2.4, 4], [6, 3.6]]) test('titan', T, T.x, T.y + up * T.size, T.z, r * T.size, -1);
     const c = this.s.creature;
     if (c) {
@@ -295,6 +295,12 @@ export class World {
       test('creature', c, c.x, c.y + 2.0 * k, c.z, 0.75 * k, 1);
     }
     if (this.s.egg) test('egg', this.s.egg, this.s.egg.x, this.h(this.s.egg.x, this.s.egg.z) + 1.4, this.s.egg.z, 1.7, 1);
+    // Standing stones come last. They win over scenery that has grown up among them, but never over anybody or anything
+    // you might want to pick up.
+    if (!this.s.trial) for (const g of this.s.spots.trials || []) {
+      const was = best, at = bt, scenery = !was || (was.type === 'thing' && ['tree', 'rock'].includes(was.e.kind) && dist2(was.e.x, was.e.z, g.x, g.z) < 6);
+      if (scenery) { best = null; bt = 1e9; } test('trial', g, g.x, this.h(g.x, g.z) + 1.5, g.z, 2.6); if (best?.type !== 'trial' || (!scenery && dist2(was.e.x, was.e.z, g.x, g.z) < 6)) { best = was; bt = at; }
+    }
     return { ground, hit: best };
   }
 
@@ -536,6 +542,7 @@ export class World {
     if (t.think <= 0) { t.think = 2 + this.rand() * 6; t.ry = this.rand() * 6.28; t.go = this.rand() < 0.5; }
     const c = this.s.creature;
     if (c && c.plan && c.plan.id === 'eat_woollop' && dist2(c.x, c.z, t.x, t.z) < 9) { t.go = true; t.ry = Math.atan2(t.x - c.x, t.z - c.z); }
+    if (!t.trial) for (const g of this.s.spots.trials || []) if (dist2(t.x, t.z, g.x, g.z) < 6) t.ry = Math.atan2(t.x - g.x, t.z - g.z); // no grazing among the standing stones
     if (t.pen && dist2(t.x, t.z, t.pen.x, t.pen.z) > (t.pen.r || 7)) t.ry = Math.atan2(t.pen.x - t.x, t.pen.z - t.z); // brought home, and happy to stay
     if (t.go) {
       const nx = t.x + Math.sin(t.ry) * dt * 1.3, nz = t.z + Math.cos(t.ry) * dt * 1.3;
@@ -582,6 +589,7 @@ export class World {
     if (g < -0.2 || this.warded(e.x, e.z)) { this.fx('steam', e.x, e.z); this.remove(e); return; }
     e.mode = 'rest'; e.y = g; e.vx = e.vy = e.vz = 0; this.fx('dust', e.x, e.z); this.emit('sfx', { name: 'thud', x: e.x, z: e.z });
     const b = this.nearest(this.s.buildings, e.x, e.z, undefined, 3), t = this.nearest(this.s.things, e.x, e.z, (o) => o.kind === 'tree' && o.mode === 'rest', 2.5);
+    if ((b || t) && this.s.peril) this.s.peril.harm = (this.s.peril.harm || 0) + 1;
     if (b) this.damage(b, 0.22, true); if (t) t.burn = Math.max(t.burn, 0.01);
     for (const f of this.s.folk) if (f.mode === 'walk' && dist2(f.x, f.z, e.x, e.z) < 2) this.hurt(f, 0.2);
   }

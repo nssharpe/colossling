@@ -8,7 +8,7 @@ import { MIRACLES, CASTS, DEEDS, SOLO } from '../js/sim/miracles.js';
 import { ACTIONS, castMood } from '../js/sim/brain.js';
 import { SHAPES } from '../js/shapes.js';
 import { TITANS, wakeTitan, sootheTitan, hitTitan } from '../js/sim/titans.js';
-import { PERILS } from '../js/sim/perils.js';
+import { PERILS, WARN } from '../js/sim/perils.js';
 import { TRIALS, startTrial, endTrial } from '../js/sim/trials.js';
 import { TALES, startTale, taleAt, taleText } from '../js/sim/tales.js';
 import { WISHES } from '../js/sim/wishes.js';
@@ -81,7 +81,8 @@ test('every story can be opened, points somewhere sensible, and can be finished'
       run(w, 0.3);
     }
     assert.equal(got.length, 1, `${id} never ended`); assert.ok(got[0].good !== -1 && got[0].text && !/undefined|\{n\}/.test(got[0].text), id);
-    assert.ok(!w.s.things.some((t) => t.item && !t.gone && !TALES[id].ways?.some((o) => o.keep)), `${id} left something lying about`);
+    const ways = (TALES[id].steps || [TALES[id]]).flatMap((q) => q.ways), meant = (t) => t.fixture && ways.some((o) => o.keep || o.leaves === t.look);
+    assert.ok(!w.s.things.some((t) => t.item && !t.gone && !meant(t)), `${id} left something lying about`);
   }
 });
 test('a giant can be befriended or beaten, and either finishes the island', () => {
@@ -102,8 +103,9 @@ test('a Ward keeps a giant’s fist, fire and cinders off a village', () => {
 test('every danger comes, can be stopped, and never empties an island', () => {
   for (const id of ['ember', 'snow', 'tide', 'sand', 'gloam', 'crown']) {
     const w = startAt(id), P = PERILS[w.isle.hazard], seen = []; w.on('peril', (e) => seen.push(e.st)); w.s.titan.done = 'happy'; const pop = w.s.folk.length;
-    w.s.peril = { t: 0.1, n: 0, stopped: 0, passed: 0 }; run(w, 13 + P.secs + 8); assert.deepEqual(seen, ['warn', 'on', 'over'], id); assert.ok(w.s.folk.length >= pop - 3, `${id} went from ${pop} to ${w.s.folk.length}`);
-    w.s.peril.t = 0.1; run(w, 15); assert.equal(seen.at(-1), 'on'); const v = w.s.villages[0], at = w.isle.crater || (w.isle.hazard === 'tide' ? w.shore(v.x, v.z) : v); w.cast('god', P.stops[0], at.x, at.z); assert.equal(seen.at(-1), 'stopped', id);
+    w.s.peril = { t: 0.1, n: 0, stopped: 0, passed: 0 }; run(w, WARN + P.secs + 8); assert.deepEqual(seen.slice(0, 2), ['warn', 'on'], id); assert.equal(seen.length, 3, id); assert.ok(seen[2] === 'over' || (seen[2] === 'stopped' && w.isle.hazard === 'silence'), `${id} ${seen[2]}`); // a dancing creature breaks a silence all by itself
+    assert.ok(w.s.folk.length >= pop - 3, `${id} went from ${pop} to ${w.s.folk.length}`);
+    w.s.peril.t = 0.1; run(w, WARN + 2); assert.equal(seen.at(-1), 'on'); const v = w.s.villages[0], at = w.isle.crater || (w.isle.hazard === 'tide' ? w.shore(v.x, v.z) : v); w.cast('god', P.stops[0], at.x, at.z); assert.equal(seen.at(-1), 'stopped', id);
   }
 });
 test('every challenge starts, runs and cleans up after itself', () => {

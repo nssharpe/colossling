@@ -80,7 +80,7 @@ class Game {
     this.ui.panels.card('<h1>Played somewhere else</h1><p class="lead">These islands have been played in another window or tab since you opened them here. That newer game is safe.</p><p>Carry on in the other window, or open the newer game here from the title.</p><div class="row"><button class="big go" data-a="title">Back to the title</button></div>').onclick = (e) => { if (e.target.closest('[data-a="title"]')) { this.ui.panels.open = false; this.paused = false; this.ui.title(); } };
     this.playing = false;
   }
-  pickMiracle(m) { if (!this.playing || this.paused) return; this.controls.setCasting(false); if (this.world.charge(m)) this.world.hand.charge = m; else this.sound('no'); }
+  pickMiracle(m) { if (!this.playing || this.paused) return; if (this.world.s.trial?.ask) return this.ui.toast('This one has to be drawn. Hold the button and draw the shape.', 'plain'); this.controls.setCasting(false); if (this.world.charge(m)) this.world.hand.charge = m; else this.sound('no'); }
 
   listen(w) {
     const fireworks = (at, n) => { for (let i = 0; i < n; i++) setTimeout(() => { if (this.world === w && !this.paused) w.fx('party', at.x + Math.cos(i * 2.4) * 8, at.z + Math.sin(i * 2.4) * 8, { y: w.h(at.x, at.z) + 6 + (i % 3) * 2, dark: at.fear === undefined ? w.s.god.align < -0.1 : at.fear > at.love }); }, i * 350); };
@@ -111,7 +111,7 @@ class Game {
     w.on('job', ({ e, job }) => say(`${e.name} is now a ${{ farm: 'farmer', wood: 'woodcutter', build: 'builder' }[job]}.`));
     w.on('born', ({ v, c }) => { if (v.faithful) { this.sound('born'); say(`A baby in ${v.name}! Welcome, ${c.name}.`); } });
     w.on('lesson', (e) => { this.sound('store'); if (e.finished) say('That’s everything you need. The rest is up to you.', 'good'); });
-    w.on('wish', ({ id }) => { this.sound('call'); const o = wishInfo(w, id); say(`A wish from ${w.s.villages.find((v) => v.id === o.vid).name}: ${o.title}`); });
+    w.on('wish', ({ id, more }) => { this.sound('call'); const o = wishInfo(w, id); say(more ? `“${o.title}” isn’t over yet. There’s a new part to it.` : `A wish from ${w.s.villages.find((v) => v.id === o.vid).name}: ${o.title}`); });
     w.on('wishDone', ({ id, res, text, good }) => { this.sound(good === -1 ? 'no' : 'faithful'); say(text.replaceAll('{n}', me()), good === -1 ? 'bad' : 'good'); if (id === 'festival' && res === 'won') fireworks(w.s.villages.find((v) => v.id === 'reedmere'), 9); });
     w.on('changed', ({ text, tone }) => { const c = w.s.creature; this.sound('learned'); say(text, tone); w.fx(tone === 'bad' ? 'cross' : 'mend', c.x, c.z, { y: c.y + 1.4 * c.size }); });
     w.on('won', () => { this.sound('faithful'); const egg = Object.keys(SPECIES).find((k) => SPECIES[k].from === w.s.isle); if (this.playing && egg && addEgg(egg)) w.s.won.egg = egg; setTimeout(() => { if (this.world === w && this.playing) this.finale(w, 6500, fireworks); }, w.s.titan ? 3500 : 0); });
@@ -122,7 +122,7 @@ class Game {
       else if (st === 'calmer' && tired && w.s.t - (told.tired ?? -99) > 12) { told.tired = w.s.t; say(`${T.name} has had enough ${MIRACLES[kind]?.name || (kind === 'dance' ? 'cuddling' : 'food')} for now. Try something else it likes.`); }
       else if (st === 'happy' || st === 'beaten') { this.sound(st === 'happy' ? 'sigh' : 'boom'); say(T[st], st === 'happy' ? 'good' : 'bad'); setTimeout(() => audio.sing(w.s.verses.length), 1400); fireworks(w.s.titan, 7); void who; }
     });
-    w.on('peril', ({ kind, st }) => { const P = PERILS[kind]; if (st === 'warn') { this.sound('wind'); say(P.warn, 'bad'); } else if (st === 'on') { this.sound(kind === 'eruption' ? 'boom' : kind === 'murks' ? 'giggle' : 'wind'); } else if (st === 'stopped') { this.sound('learned'); say(P.won, 'good'); } else say('It’s over. Everyone’s counting their chickens.'); });
+    w.on('peril', ({ kind, st, harm }) => { const P = PERILS[kind]; if (st === 'warn') { this.sound('wind'); say(P.warn, 'bad'); } else if (st === 'on') { this.sound(kind === 'eruption' ? 'boom' : kind === 'murks' ? 'giggle' : 'wind'); } else if (st === 'stopped') { this.sound('learned'); say(P.won, 'good'); } else say(`It’s over. ${harm ? P.cost : 'Nothing was lost, this time.'}`, harm ? 'bad' : 'plain'); });
     w.on('trial', (e) => { if (e.st === 'start') { this.sound('call'); ui.panels.trialOn(e.id); } else { this.controls.setCasting(false); if (e.medal) this.sound('medal'); if (this.playing) ui.panels.trialOver(e); } });
     w.on('shell', ({ n, of, line, who }) => { this.sound('chime'); say(`${who === 'creature' ? `${me()} found a shell! ` : ''}The shell sings: “${line}” (${n} of ${of})`, 'good'); });
     w.on('finery', ({ id }) => { this.sound('learned'); setTimeout(() => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under Mind, then Wardrobe.`, 'good'), 900); });

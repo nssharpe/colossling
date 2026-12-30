@@ -135,7 +135,7 @@ export function appeal(mind, id, ctx) {
       break;
     }
     case 'poop': parts.tummy = ctx.tummy * ctx.tummy * 2.1 - 0.5 + (id === 'poop_wild' ? 0.08 : 0); break;
-    case 'sleep': parts.tired = (1 - ctx.energy) ** 2 * 1.7 + (ctx.night ? 0.25 : 0) - 0.1; break;
+    case 'sleep': parts.tired = (1 - ctx.energy) ** 2 * 1.7 + (ctx.night ? 0.25 : 0) - 0.1 - (ctx.trouble ? 0.35 : 0); break;
     case 'watch': parts.love = 0.14 + ctx.affection * 0.25 + (ctx.handNear ? 0.12 : -0.2); break;
     case 'explore': parts.curious = 0.24; break;
   }

@@ -33,7 +33,7 @@ export function progress(s, id) {
   const isle = ISLES[id], here = s.isle === id ? s : s.atlas[id];
   if (!here) return { visited: false, won: 0, of: isle.villages.length, giant: null, done: false };
   const won = here.villages.filter((v) => v.faithful).length, giant = isle.titan ? (here.titan?.done || 'open') : null;
-  return { visited: true, won, of: isle.villages.length, giant, done: !!here.won, shells: here.shells?.filter((g) => g.found).length || 0 };
+  return { visited: true, won, of: isle.villages.length, giant, done: !!here.won, shells: here.shells?.filter((g) => g.found).length || 0, stones: here.glyphs?.filter((g) => g.found).length || 0 };
 }
 export const finished = (s) => Object.keys(ISLES).filter((id) => progress(s, id).done).length;
 export const canSail = (s, id) => id !== s.isle && !!s.creature && finished(s) >= (ISLES[id].needs || 0);

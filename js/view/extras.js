@@ -58,7 +58,8 @@ export class Extras {
       else if (e.kind === 'snowball') this.put(this.bunch('snowball', () => itemGeometry('snowball'), 20), e.x, e.y, e.z, e.ry, 1.2, 1.2, 1.2, spin);
       else if (e.kind === 'item' && e.look === 'pearl') { this.put(this.bunch('pearl', () => itemGeometry('pearl'), 16, this.shiny), e.x, e.y + bob, e.z, e.ry, e.size); }
       else if (e.kind === 'item' || (e.kind === 'boulder' && e.look)) {
-        seen.add(e.id); let m = this.singles.get(e.id); if (!m) { m = new THREE.Mesh(itemGeometry(e.look).clone(), this.plain); m.castShadow = m.receiveShadow = true; this.group.add(m); this.singles.set(e.id, m); }
+        seen.add(e.id); let m = this.singles.get(e.id); if (m && m.look !== e.look) { this.group.remove(m); m.geometry.dispose(); m = null; } if (!m) { m = new THREE.Mesh(itemGeometry(e.look).clone(), this.plain); m.castShadow = m.receiveShadow = true; m.look = e.look; this.group.add(m); this.singles.set(e.id, m); }
+        if (e.look === 'springfull' && Math.random() < 0.012) fx.play({ kind: 'steam', x: e.x, y: e.y - 0.4, z: e.z });
         const k = e.kind === 'boulder' ? 2.2 : e.size, breath = e.look === 'mumblefish' ? 1 + Math.sin(t * 1.4) * 0.03 : 1;
         m.position.set(e.x, e.y + bob + (e.look === 'shadow' ? 0.1 + Math.sin(t * 2) * 0.1 : 0), e.z); m.rotation.set(spin, e.ry, e.rung ? Math.sin(t * 9) * 0.06 : 0); m.scale.set(k, k * breath, k);
         if (e.kind === 'item' && !e.fixture && e.mode === 'rest' && Math.random() < 0.05) fx.play({ kind: 'spark', x: e.x, y: e.y + 1.2, z: e.z });

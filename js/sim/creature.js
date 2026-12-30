@@ -98,10 +98,12 @@ function followOrder(w, c, dt) {
   if (o.t > (c.hunger > 0.8 ? 5 : 12)) c.order = null;
 }
 
+// A giant up and about, or a storm on the way: no time for a nap.
+const trouble = (w) => awake(w.s.titan) || !!(w.s.peril && (w.s.peril.on || w.s.peril.warned));
 export function callCreature(w, x, z) {
   const c = w.s.creature;
   if (!c) return;
-  if (c.anim === 'sleep' && c.energy < 0.35) { w.toast(`${c.name} is too sleepy to come.`); return; }
+  if (c.anim === 'sleep' && c.energy < (trouble(w) ? 0.12 : 0.35)) { w.toast(`${c.name} is too sleepy to come. ${w.s.god.skills.mend ? 'Mend would perk it right up.' : 'Give it a minute.'}`); return; }
   const T = w.s.titan, giant = awake(T) && dist2(x, z, T.x, T.z) < 11;
   if (!giant && w.h(x, z) < 0) { const p = w.ashore(x, z); x = p.x; z = p.z; w.toast(`${c.name} will wait at the water’s edge.`); }
   dropHeld(w, c); c.plan = null;
@@ -128,7 +130,7 @@ function context(w, c) {
     v: near, hunger: c.hunger, energy: c.energy, tummy: c.tummy, playful: c.playful, anger: c.anger, affection: c.affection,
     night: w.night, align: c.align, age: c.age / 1500, recent: c.recent,
     handNear: dist2(w.hand.x, w.hand.z, c.x, c.z) < 26,
-    wanted, party: !!w.s.wishes.open.festival && near.id === 'reedmere' && dist2(near.x, near.z, c.x, c.z) < 34,
+    trouble: trouble(w), wanted, party: !!w.s.wishes.open.festival && near.id === 'reedmere' && dist2(near.x, near.z, c.x, c.z) < 34,
     need: {
       food: clamp(1.25 - near.food / (near.pop * 3 + 1)), wood: near.want === 'wood' ? 1 : clamp(0.5 - near.wood / 80),
       field: clamp(0.9 - fields.reduce((a, f) => a + f.wet, 0) / Math.max(1, fields.length)),
@@ -287,7 +289,7 @@ function runPlan(w, c, dt) {
       if (p.t > st.t) next();
       return;
     }
-    case 'sleep': setAnim(c, 'sleep'); if (has(c, 'greenpaws') && w.rand() < dt * 0.12) { const a = w.rand() * 6.28, q = 2 + bulk(c) + w.rand() * 3, x = c.x + Math.cos(a) * q, z = c.z + Math.sin(a) * q; if (w.h(x, z) > 0.8 && !w.nearest(w.s.buildings, x, z, undefined, 4) && w.s.things.length < 640) w.addThing('tree', x, z, { size: 0.06, grow: 0.6 + w.rand() * 0.3, type: Math.floor(w.rand() * 3), hp: 1 }); } if (c.energy >= 0.99 || (c.energy > 0.7 && !w.night && p.t > 25) || c.hunger > 0.97) endPlan(w, c); else p.total = 0; return;
+    case 'sleep': setAnim(c, 'sleep'); if (has(c, 'greenpaws') && w.rand() < dt * 0.12) { const a = w.rand() * 6.28, q = 2 + bulk(c) + w.rand() * 3, x = c.x + Math.cos(a) * q, z = c.z + Math.sin(a) * q; if (w.h(x, z) > 0.8 && !w.nearest(w.s.buildings, x, z, undefined, 9) && !(w.s.spots.trials || []).some((g) => dist2(g.x, g.z, x, z) < 8) && w.s.things.length < 640) w.addThing('tree', x, z, { size: 0.06, grow: 0.6 + w.rand() * 0.3, type: Math.floor(w.rand() * 3), hp: 1 }); } if (c.energy >= 0.99 || (c.energy > 0.7 && !w.night && p.t > 25) || c.hunger > 0.97) endPlan(w, c); else p.total = 0; return;
   }
 }
 function endPlan(w, c) { if (c.hold) dropHeld(w, c); c.plan = null; c.think = 0.8 + w.rand() * 1.6; setAnim(c, 'idle'); }
