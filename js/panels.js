@@ -92,7 +92,7 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
   // ---- the creature ----------------------------------------------------------------------------------
   knacks() {
     const c = this.w.s.creature, trio = c?.choices?.[0]; if (!trio || this.g.paused) return;
-    const s = this.card(`<h1>A new knack</h1><p class="lead">${esc(c.name)} has grown into something. Pick one. It keeps it for good.</p><div class="builds three">${trio.map((k) => `<button data-k="${k}"><b>${KNACKS[k].name}</b><span>${KNACKS[k].text}</span></button>`).join('')}</div><button class="link" data-a="close">Decide later</button>`, { wide: true });
+    const s = this.card(`<h1>A new knack</h1><p class="lead">${esc(c.name)} has had a growth spurt. Pick one knack for it to keep for good.</p><div class="builds three">${trio.map((k) => `<button data-k="${k}"><b>${KNACKS[k].name}</b><span>${KNACKS[k].text}</span></button>`).join('')}</div><button class="link" data-a="close">Decide later</button>`, { wide: true });
     s.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a) this.close(); else if (b.dataset.k) { this.close(); chooseKnack(this.w, b.dataset.k); } };
   }
   wardrobe() {
@@ -102,7 +102,7 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
   journal() {
     const s = this.w.s, c = s.creature, I = this.w.isle, found = s.shells.filter((g) => g.found);
     return `<h3>${esc(c.name)}, ${ageName(c).toLowerCase()}</h3><p>${c.knacks?.length ? c.knacks.map((k) => `<b>${KNACKS[k].name}.</b> ${KNACKS[k].text}`).join('<br>') : 'No knacks yet. It gets to pick one each time it has a growth spurt.'}</p>
-<h3>Singing shells on ${I.name}, ${found.length} of ${s.shells.length}</h3><p>${found.length ? found.map((g) => `“${LORE[s.isle][g.n % 5]}”`).join('<br>') : 'They glitter pink. Birds, or a creature with a nose for it, can point them out.'}</p>${found.length < s.shells.length ? `<p class="soft">All five win you ${FINERY[shellPrize(s.isle)].name.toLowerCase()}.</p>` : ''}
+<h3>Singing shells on ${I.name}, ${found.length} of ${s.shells.length}</h3><p>${found.length ? found.map((g) => `“${LORE[s.isle][g.n % 5]}”`).join('<br>') : 'They glitter pink. Birds, or a creature with a nose for it, can point them out.'}</p>${found.length < s.shells.length ? `<p class="soft">Find all five to win the ${FINERY[shellPrize(s.isle)].name.toLowerCase()}.</p>` : ''}
 <h3>The giants’ song</h3><p>${s.verses?.length ? s.verses.map((id) => `“${TITANS[id].verse}”`).join('<br>') : 'Nobody remembers how it goes. Yet.'}</p><h3>Stories</h3><p>${talesTold(s)} settled so far, ${Object.keys(s.wishes.done).length} of ${talesIn(s.isle)} on this island.</p>`;
   }
 
