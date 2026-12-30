@@ -1,15 +1,14 @@
 // Draws the world. Reads World.s every frame and never changes it.
 import * as THREE from 'three';
 import { clamp, lerp, damp, smoothstep, noise2, fbm, makeRng, dist2 } from '../util.js';
-import { HALF, N, SITES, PEAK } from '../sim/terrain.js';
+import { HALF, N } from '../sim/terrain.js';
+import { VILLAGE } from '../sim/isles.js';
 import { MIRACLES } from '../sim/world.js';
-import { SPECIES } from '../sim/brain.js';
 import * as M from './models.js';
 import { Particles } from './particles.js';
 import { CreatureView, glowTexture, fuse } from './creatureView.js';
 
 const C = (c) => new THREE.Color(c);
-const HUES = { cocklebay: ['#e8694a', '#ffb98a', '#ffcf9e'], reedmere: ['#2f8f86', '#8fdcc4', '#bfe8d2'], highcairn: ['#8a4f86', '#d9a4cf', '#f0cfe0'] };
 const SKIN = ['#f0c9a4', '#d9a67c', '#b97f56', '#8d5a3b', '#6b4029', '#f6d9bd'].map(C), HAIR = ['#2a1c1a', '#5a3825', '#a5652e', '#d9b25c', '#8c8c94', '#7a2f25'].map(C);
 const EGG = { brambuck: ['#c98a4b', '#fff0d0'], puddlefin: ['#4fa8a8', '#f19aa8'], owlmoth: ['#8f80c4', '#f1c766'] };
 
@@ -93,7 +92,7 @@ void main(){ vec3 d=normalize(vD); float y=max(d.y,0.); vec3 c=mix(uLow,uTop,pow
       c.lerp(sand, smoothstep(1.7, 0.9, h + (nn - 0.5) * 1.2)); if (h < 0) c.lerp(deep, smoothstep(0, -4, h));
       c.lerp(rock, smoothstep(0.62, 1.05, sl + (fine - 0.5) * 0.25)); c.lerp(snow, smoothstep(19, 23, h + fine * 3));
       for (const v of this.world.s.villages) { const d = dist2(x, z, v.x, v.z); c.lerp(path, smoothstep(9 + fine * 4, 4, d) * 0.85); }
-      c.lerp(path, smoothstep(9, 5, dist2(x, z, SITES.spire.x, SITES.spire.z)) * 0.6);
+      c.lerp(path, smoothstep(9, 5, dist2(x, z, this.world.isle.spire.x, this.world.isle.spire.z)) * 0.6);
       const k = 0.92 + fine * 0.14; col.set([c.r * k, c.g * k, c.b * k], n * 3);
     }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * W + i; if ((i + j) & 1) idx.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); else idx.push(a, a + W, a + W + 1, a, a + W + 1, a + 1); }
@@ -148,7 +147,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
   }
 
   makeLandmarks() {
-    const w = this.world, S = SITES.spire, y = w.h(S.x, S.z);
+    const w = this.world, S = w.isle.spire, y = w.h(S.x, S.z);
     this.spireMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide }); const sp = new THREE.Mesh(M.spireModel(), this.spireMat); sp.position.set(S.x, y - 0.8, S.z); sp.castShadow = sp.receiveShadow = true; this.dyn.add(sp);
     this.spireLight = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false })); this.spireLight.renderOrder = 3; /* after the sea, which would cut it in half */ this.spireLight.position.set(S.x, y + 17, S.z); this.dyn.add(this.spireLight);
     // Dark coral that climbs the Spire as you turn cruel, and blossoms that ring it when you're kind.
@@ -164,7 +163,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       const beam = new THREE.Mesh(M.fadeUp(new THREE.CylinderGeometry(0.7, 0.9, 40, 14, 8, true)), new THREE.MeshBasicMaterial({ color: '#8ff0ff', vertexColors: true, fog: false, transparent: true, opacity: 0.05, depthWrite: false, blending: THREE.AdditiveBlending })); beam.position.y = 20; beam.renderOrder = 2; o.add(beam);
       o.position.set(g.x, w.h(g.x, g.z), g.z); o.rotation.y = 0.3; this.dyn.add(o); return { g, face, beam, o };
     });
-    this.stores = w.s.villages.map((v) => { const s = M.storeModel(HUES[v.id]), b = w.storeOf(v.id); s.group.position.set(b.x, b.y, b.z); this.dyn.add(s.group); return { v, b, ...s }; });
+    this.stores = w.s.villages.map((v) => { const s = M.storeModel(VILLAGE[v.id].hue), b = w.storeOf(v.id); s.group.position.set(b.x, b.y, b.z); this.dyn.add(s.group); return { v, b, ...s }; });
     // Highcairn's beacon.
     const hc = w.s.villages[2], bx = hc.x - 12, bz = hc.z - 13; this.beacon = new THREE.Mesh(M.merge([[new THREE.CylinderGeometry(1.1, 1.6, 3.2, 8).translate(0, 1.6, 0), '#8d8a94', '#c3bdc0'], [new THREE.CylinderGeometry(1.7, 1.1, 0.8, 10).translate(0, 3.5, 0), '#5a4a52', '#7c6a70']]), new THREE.MeshLambertMaterial({ vertexColors: true })); this.beacon.position.set(bx, w.h(bx, bz), bz); this.beacon.castShadow = true; this.dyn.add(this.beacon);
     this.egg = null;
@@ -249,7 +248,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     for (const b of s.buildings) {
       if (b.kind !== 'house' || h >= 70) continue; const k = 0.25 + 0.75 * b.progress, v = 0.92 + (b.id % 4) * 0.04;
       for (const m of [this.houses, this.windows]) this.put(m, h, b.x, b.y - 0.08, b.z, b.ry, v, v * k, v, b.hp < 0.6 ? (0.6 - b.hp) * 0.3 : 0);
-      T.set(HUES[b.vid][2]).offsetHSL(((b.id * 13) % 7) * 0.006 - 0.02, 0.12, -0.04); if (b.burn > 0 || b.hp < 0.6) T.lerp(tmpDark, clamp(1 - b.hp) * 0.7); this.houses.setColorAt(h, T); h++;
+      T.set(VILLAGE[b.vid].hue[2]).offsetHSL(((b.id * 13) % 7) * 0.006 - 0.02, 0.12, -0.04); if (b.burn > 0 || b.hp < 0.6) T.lerp(tmpDark, clamp(1 - b.hp) * 0.7); this.houses.setColorAt(h, T); h++;
       if (b.burn > 0) for (let i = 0; i < 2; i++) if (Math.random() < 0.6) this.fx.flame(b.x + (Math.random() - 0.5) * 2.4, b.y + 1 + Math.random() * 2.2, b.z + (Math.random() - 0.5) * 2.4, 1.2);
     }
     this.houses.count = this.windows.count = h; this.houses.instanceMatrix.needsUpdate = this.windows.instanceMatrix.needsUpdate = this.houses.instanceColor.needsUpdate = true;
@@ -270,7 +269,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       for (const m of [F.robe, F.head, F.hair]) this.put(m, n, f.x, y, f.z, f.ry, k, k, k, rx, rz);
       const up = air || f.st === 'flee' || cheer || f.carry ? -2.8 : f.st === 'lost' ? -2.2 : walking ? Math.sin(ph) * 0.7 : rx * 2 - 0.1, shake = air || f.st === 'flee' || cheer ? Math.sin(t * 17 + f.id) * 0.35 : 0;
       for (const [m, q] of [[F.armL, 1], [F.armR, -1]]) { const a = f.ry, ox = 0.21 * q * k; this.put(m, n, f.x + Math.cos(a) * ox, y + 0.86 * k, f.z - Math.sin(a) * ox, a, k, k, k, (up < -2 ? up : up * q) + shake * q, 0.28 * q); }
-      const L = f.look, hue = HUES[f.vid]; T.set(hue[L % 2]).offsetHSL(((L % 9) - 4) * 0.008, 0, ((L % 5) - 2) * 0.03); F.robe.setColorAt(n, T); F.armL.setColorAt(n, T); F.armR.setColorAt(n, T); F.head.setColorAt(n, SKIN[L % SKIN.length]); F.hair.setColorAt(n, HAIR[(L >> 3) % HAIR.length]);
+      const L = f.look, hue = VILLAGE[f.vid].hue; T.set(hue[L % 2]).offsetHSL(((L % 9) - 4) * 0.008, 0, ((L % 5) - 2) * 0.03); F.robe.setColorAt(n, T); F.armL.setColorAt(n, T); F.armR.setColorAt(n, T); F.head.setColorAt(n, SKIN[L % SKIN.length]); F.hair.setColorAt(n, HAIR[(L >> 3) % HAIR.length]);
       if (f.carry && !air) { const m = f.carry.k === 'food' ? this.food : this.wood, i = m.count; if (i < 40) { this.put(m, i, f.x, y + 1.45 * k, f.z, f.ry, 0.55); m.count++; m.instanceMatrix.needsUpdate = true; } }
       n++;
     }
@@ -310,4 +309,3 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
   }
 }
 const tmpDark = C('#2a2226'), tmpWet = C('#6a4a34'), tmpGold = C('#f2c14e');
-void PEAK; void SPECIES;

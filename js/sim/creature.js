@@ -2,7 +2,6 @@
 // learning themselves are in brain.js.
 import { clamp, dist2, angleTo, dampAngle } from '../util.js';
 import { ACTIONS, SPECIES, newMind, decide, teach, observe, watchMiracle, shiftAlign, opinion } from './brain.js';
-import { SITES } from './terrain.js';
 import { villageOf } from './village.js';
 
 export const MAX_SIZE = 4.6;
@@ -43,7 +42,7 @@ export function stepCreature(w, dt) {
   if (c.order) return followOrder(w, c, dt);
   if (c.plan) return runPlan(w, c, dt);
   // Nothing to do out at sea, so wade back.
-  if (w.h(c.x, c.z) < -0.2) { c.beach ||= w.ashore(c.x, c.z); if (goTo(w, c, c.beach.x, c.beach.z, 0.3, dt)) { c.x += (SITES.spire.x - c.x) * dt * 0.05; c.z += (SITES.spire.z - c.z) * dt * 0.05; } return; }
+  if (w.h(c.x, c.z) < -0.2) { c.beach ||= w.ashore(c.x, c.z); if (goTo(w, c, c.beach.x, c.beach.z, 0.3, dt)) { c.x += (w.isle.spire.x - c.x) * dt * 0.05; c.z += (w.isle.spire.z - c.z) * dt * 0.05; } return; }
   c.beach = null;
   c.think -= dt;
   if (c.anim !== 'idle' && c.anim !== 'happy') setAnim(c, 'idle');
@@ -171,7 +170,7 @@ function makePlan(w, c, id, v) {
     case 'poop_village': { if (c.tummy < 0.45 || !close) return null; const p = spot(v.x, v.z, 5); return plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('squat', 1.9), { do: 'poop', deed: 'poop_village' }]); }
     case 'poop_wild': { if (c.tummy < 0.45) return null; const p = spot(c.x, c.z, 14); return w.h(p.x, p.z) > 0.5 && plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('squat', 1.9), { do: 'poop' }]); }
     case 'watch': return plan(id, [{ do: 'follow', t: 6 + r() * 4 }]);
-    case 'explore': { const p = spot(c.x, c.z, 12 + r() * 16); return w.h(p.x, p.z) > 0.6 && dist2(p.x, p.z, SITES.spire.x, SITES.spire.z) < 88 && plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('look', 2)]); }
+    case 'explore': { const p = spot(c.x, c.z, 12 + r() * 16); return w.h(p.x, p.z) > 0.6 && dist2(p.x, p.z, w.isle.roam.x, w.isle.roam.z) < w.isle.roam.r && plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('look', 2)]); }
     case 'sleep': return c.energy < 0.8 && plan(id, [{ do: 'sleep' }]);
   }
   return null;

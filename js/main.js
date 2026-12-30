@@ -90,7 +90,7 @@ class Game {
     w.on('born', ({ v, c }) => { if (v.faithful) { this.sound('born'); say(`A baby in ${v.name}! Welcome, ${c.name}.`); } });
     w.on('lesson', (e) => { this.sound('store'); if (e.finished) say('That’s everything you need. The rest is up to you.', 'good'); });
     w.on('wish', ({ id }) => { this.sound('call'); say(`A wish from ${w.s.villages.find((v) => v.id === WISHES[id].vid).name}: ${WISHES[id].title}`); });
-    w.on('wishDone', ({ id, res }) => { this.sound(res === 'won' ? 'faithful' : 'no'); say(WISHES[id][res], res === 'won' ? 'good' : 'bad'); if (id === 'festival' && res === 'won') fireworks(w.s.villages[1], 9); });
+    w.on('wishDone', ({ id, res }) => { this.sound(res === 'won' ? 'faithful' : 'no'); say(WISHES[id][res], res === 'won' ? 'good' : 'bad'); if (id === 'festival' && res === 'won') fireworks(w.s.villages.find((v) => v.id === 'reedmere'), 9); });
     w.on('changed', ({ text, tone }) => { const c = w.s.creature; this.sound('learned'); say(text, tone); w.fx(tone === 'bad' ? 'cross' : 'mend', c.x, c.z, { y: c.y + 1.4 * c.size }); });
     w.on('won', () => { this.sound('faithful'); this.finale(w, 7000, fireworks); });
   }

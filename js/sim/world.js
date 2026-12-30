@@ -1,14 +1,15 @@
 // The rules of the island. No DOM and no three.js, so `npm test` can play whole games in node.
 // World.s is plain data (that's what gets saved). Everything else is rebuilt on load.
 import { clamp, makeRng, dist2, smoothstep, fbm } from '../util.js';
-import { makeTerrain, SITES, PEAK } from './terrain.js';
+import { makeTerrain } from './terrain.js';
+import { ISLES, VILLAGE } from './isles.js';
 import { newCreature, stepCreature, creatureSees, feedCreature, dropHeld } from './creature.js';
 import { makeVillage, stepVillages, newFolk, villageOf, assignJob } from './village.js';
 import { shiftAlign, opinion, SPECIES } from './brain.js';
 import { newWishes, stepWishes } from './wishes.js';
 import { noticeChanges } from './changes.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const DAY = 360; // seconds
 export const FAITH = 60; // belief needed for a village to be yours
 
@@ -21,8 +22,6 @@ export const MIRACLES = {
   lightning: { name: 'Lightning', cost: 35, shape: 'zigzag', text: 'A bolt from above' },
 };
 
-// How easily each village is impressed. The far ones have seen a few things.
-const WONDERING = { cocklebay: 1, reedmere: 0.24, highcairn: 0.17 };
 // moral: how good or bad. awe: how impressive.
 export const DEEDS = {
   give_food:    { moral: 0.35, awe: 5, sees: 'give_food' },
@@ -52,19 +51,13 @@ export const DEEDS = {
 // What counts as an answer when a village is asking for something.
 const ANSWERS = { food: ['give_food', 'bounty'], wood: ['give_wood', 'grove'], rain: ['rain'] };
 
-const GLYPHS = [
-  { m: 'mend', x: 34, z: 18 },
-  { m: 'grove', x: -44, z: 30 },
-  { m: 'fireball', x: 46, z: 6 },
-  { m: 'lightning', x: PEAK.x, z: PEAK.z + 15 },
-];
-
 export class World {
   constructor(state) {
     this.s = state;
     this.rand = makeRng(1);
     this.rand.setState(state.rng);
-    this.terrain = makeTerrain(state.seed);
+    this.isle = ISLES[state.isle];
+    this.terrain = makeTerrain(this.isle, state.seed);
     this.listeners = {};
     this.hand = { x: 0, y: 6, z: 20, vx: 0, vy: 0, vz: 0, hold: null, charge: null };
     this.byId = new Map();
@@ -73,29 +66,27 @@ export class World {
   }
 
   static create({ seed = 7, species = 'brambuck', name = '' } = {}) {
-    const rand = makeRng(seed);
+    const rand = makeRng(seed), isle = ISLES.home;
     const s = {
       v: SAVE_VERSION, seed, rng: rand.getState(), t: 0, nextId: 1,
       god: { align: 0, wonder: 60, skills: { bounty: true, rain: true } },
       villages: [], folk: [], things: [], buildings: [], fields: [], clouds: [],
-      glyphs: GLYPHS.map((g) => ({ ...g, found: false })),
-      egg: { species, name: name || SPECIES[species].name, warmth: 0, x: SITES.spire.x + 9, z: SITES.spire.z + 8 },
+      isle: 'home', atlas: {}, glyphs: isle.glyphs.map((g) => ({ ...g, found: false })),
+      egg: { species, name: name || SPECIES[species].name, warmth: 0, x: isle.spire.x + 9, z: isle.spire.z + 8 },
       creature: null, wishes: newWishes(), won: null,
       stats: { given: 0, saved: 0, thrown: 0, eaten: 0, burned: 0, casts: 0, born: 0, lost: 0, praise: 0, scold: 0 },
     };
     const w = new World(s);
-    makeVillage(w, 'cocklebay', 12, { love: 42, faithful: true });
-    makeVillage(w, 'reedmere', 9, { love: 6 });
-    makeVillage(w, 'highcairn', 10, { fear: 6 });
-    w.scatter();
+    w.settle();
     return w;
   }
 
   static load(json) {
     const s = typeof json === 'string' ? JSON.parse(json) : json;
-    if (!s || s.v !== SAVE_VERSION) return null;
-    return new World(s);
+    return s && upgrade(s) ? new World(s) : null;
   }
+  // People, houses, trees and rocks for an island nobody has visited yet.
+  settle() { for (const v of this.isle.villages) makeVillage(this, v.id, v.pop, v); this.scatter(); }
 
   save() {
     const c = this.s.creature;
@@ -173,8 +164,8 @@ export class World {
   ashore(x, z) {
     const p = this.shore(x, z);
     if (this.h(p.x, p.z) > 0.4) return p;
-    for (let i = 1; i < 60; i++) { const k = i / 60, q = { x: x + (SITES.spire.x - x) * k, z: z + (SITES.spire.z - z) * k }; if (this.h(q.x, q.z) > 0.8) return q; }
-    return { x: SITES.spire.x + 8, z: SITES.spire.z + 8 };
+    for (let i = 1; i < 60; i++) { const k = i / 60, q = { x: x + (this.isle.spire.x - x) * k, z: z + (this.isle.spire.z - z) * k }; if (this.h(q.x, q.z) > 0.8) return q; }
+    return { x: this.isle.spire.x + 8, z: this.isle.spire.z + 8 };
   }
   nearest(list, x, z, ok = () => true, max = 1e9) {
     let best = null, bd = max;
@@ -187,26 +178,26 @@ export class World {
   }
 
   scatter() {
-    const r = this.rand;
+    const r = this.rand, { scatter } = this.isle;
     const free = (x, z, pad) => {
       for (const v of this.s.villages) if (dist2(x, z, v.x, v.z) < 19 + pad) return false;
-      if (dist2(x, z, SITES.spire.x, SITES.spire.z) < 13) return false;
+      if (dist2(x, z, this.isle.spire.x, this.isle.spire.z) < 13) return false;
       return this.s.glyphs.every((g) => dist2(x, z, g.x, g.z) > 4);
     };
     let trees = 0;
-    for (let i = 0; i < 6000 && trees < 330; i++) {
+    for (let i = 0; i < 6000 && trees < scatter.trees; i++) {
       const x = r.range(-105, 105), z = r.range(-105, 105), h = this.h(x, z);
       if (h < 1.1 || h > 17 || this.terrain.slopeAt(x, z) > 0.75 || !free(x, z, 0)) continue;
       if (fbm(x * 0.035, z * 0.035, this.s.seed + 200, 3) < 0.5) continue;
       this.addThing('tree', x, z, { size: r.range(0.55, 1.1), type: Math.floor(r() * 3), hp: 1 });
       trees++;
     }
-    for (let i = 0, n = 0; i < 2000 && n < 46; i++) {
+    for (let i = 0, n = 0; i < 2000 && n < scatter.rocks; i++) {
       const x = r.range(-105, 105), z = r.range(-105, 105), h = this.h(x, z);
       if (h < 0.4 || !free(x, z, -4)) continue;
       this.addThing('rock', x, z, { size: r.range(0.5, 1.15) }); n++;
     }
-    for (let i = 0, n = 0; i < 2000 && n < 16; i++) {
+    for (let i = 0, n = 0; i < 2000 && n < scatter.woollops; i++) {
       const x = r.range(-80, 80), z = r.range(-70, 80), h = this.h(x, z);
       if (h < 1.5 || h > 12 || this.terrain.slopeAt(x, z) > 0.4) continue;
       this.addThing('woollop', x, z, { hop: r() * 6, size: r.range(0.85, 1.1) }); n++;
@@ -219,7 +210,7 @@ export class World {
   reach() {
     const out = [];
     const home = this.s.villages[0];
-    out.push({ x: SITES.spire.x, z: SITES.spire.z, r: 40 + belief(home) * 0.12 });
+    out.push({ x: this.isle.spire.x, z: this.isle.spire.z, r: 40 + belief(home) * 0.12 });
     for (const v of this.s.villages) if (v.faithful) out.push({ x: v.x, z: v.z, r: 27 + belief(v) * 0.14 });
     const c = this.s.creature;
     if (c) out.push({ x: c.x, z: c.z, r: 15 + c.size * 2.5, moving: true });
@@ -244,7 +235,7 @@ export class World {
       if (near <= 0) continue;
       const seen = v.seen[type] || 0;
       const asked = near > 0.5 && ANSWERS[v.want]?.includes(type);
-      const gain = (d.awe * near * Math.min(1.5, scale) * sight * WONDERING[v.id] * (asked ? 1.4 : 1)) / (1 + 0.5 * seen);
+      const gain = (d.awe * near * Math.min(1.5, scale) * sight * VILLAGE[v.id].wonder * (asked ? 1.4 : 1)) / (1 + 0.5 * seen);
       if (asked && this.s.t >= (v.thanked || 0)) { v.thanked = this.s.t + 60; this.emit('answered', { v, want: v.want }); }
       if (d.awe >= 7) v.wowed = this.s.t;
       if (byCreature) v.gossip = { type, t: this.s.t };
@@ -613,6 +604,12 @@ export class World {
       this.remove(e);
     }
   }
+}
+
+// Brings a save from an older version up to date, in place.
+function upgrade(s) {
+  if (s.v === 1) Object.assign(s, { v: 2, isle: 'home', atlas: {} });
+  return s.v === SAVE_VERSION;
 }
 
 export const belief = (v) => Math.min(100, v.love + v.fear);

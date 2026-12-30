@@ -1,13 +1,8 @@
 // Villages and the people in them: jobs, food, homes, sleep, fright and wonder.
 import { clamp, dist2, angleTo, dampAngle } from '../util.js';
-import { SITES } from './terrain.js';
+import { VILLAGE } from './isles.js';
 import { belief, FAITH } from './world.js';
 
-export const VILLAGES = {
-  cocklebay: { name: 'Cocklebay', hue: 0 },
-  reedmere: { name: 'Reedmere', hue: 1 },
-  highcairn: { name: 'Highcairn', hue: 2 },
-};
 const NAMES = ('Anouk Bram Calla Dov Esme Fenn Greta Hollis Ines Juno Kit Lark Mirek Nola Otis Pia Quill Rosa Soren Tamsin Umar Vesna Wren Ximena Yusuf Zola ' +
   'Ada Bao Cleo Dimitri Elio Farah Gideon Hana Ivo Jae Kofi Leni Mateo Nadia Oona Paz Ravi Sunniva Tariq Uma Vikram Willa Yara Zeke Amara Bodhi Celeste Dario').split(' ');
 const HOME_SIZE = 4;
@@ -15,8 +10,8 @@ const HOME_SIZE = 4;
 export const villageOf = (w, vid) => w.s.villages.find((v) => v.id === vid);
 
 export function makeVillage(w, id, pop, { love = 0, fear = 0, faithful = false } = {}) {
-  const site = SITES[id], r = w.rand;
-  const v = { id, name: VILLAGES[id].name, x: site.x, z: site.z, love, fear, faithful, seen: {}, food: pop * 3.2, wood: 14, pop, births: 40, want: null, stir: null };
+  const site = VILLAGE[id], r = w.rand;
+  const v = { id, name: site.name, x: site.x, z: site.z, love, fear, faithful, seen: {}, food: pop * 3.2, wood: 14, pop, births: 40, want: null, stir: null };
   w.s.villages.push(v);
   const put = (kind, x, z, extra = {}) => w.add(w.s.buildings, { kind, vid: id, x, z, y: w.h(x, z), ry: angleTo(x, z, v.x, v.z), hp: 1, progress: 1, burn: 0, ...extra });
   put('store', v.x, v.z - 1);
@@ -70,7 +65,7 @@ function stepVillage(w, v, dt) {
   const floor = v.faithful ? 45 : 8;
   if (belief(v) > floor) { const k = v.faithful ? 0.006 : 0.012; const b = belief(v); v.love -= k * (v.love / b); v.fear -= k * (v.fear / b); }
   if (!v.faithful && v.pop > 0 && belief(v) >= FAITH) { v.faithful = true; v.stir = { t: 12, x: v.x, z: v.z, scared: v.fear > v.love }; w.emit('faithful', v); }
-  if (v.faithful && belief(v) < 25 && v !== s.villages[0]) { v.faithful = false; w.emit('lostFaith', v); }
+  if (v.faithful && belief(v) < 25 && v.id !== 'cocklebay') { v.faithful = false; w.emit('lostFaith', v); }
 
   // What the village would ask for.
   const hungry = v.food < v.pop * 1.6;
