@@ -166,13 +166,13 @@ body:has(#screen:not([hidden])) #hud, .finale #hud { visibility: hidden; }
 /* Inside the Spire. */
 .athome #hud > *:not(#mind):not(#home):not(#bottom), .athome #bottom > *:not(#toasts) { display: none !important; }
 #homebtn { position: absolute; right: 90px; top: 14px; padding: 8px 14px; } #hud:has(#chartbtn:not([hidden])) #homebtn { right: 222px; }
-#home { position: absolute; inset: 0; } #home.in { animation: indoors .5s ease-out; } @keyframes indoors { from { opacity: 0; } }
+#home { position: absolute; inset: 0; pointer-events: auto; cursor: none; touch-action: none; } #home .panel { cursor: default; } /* the hand is the pointer in here, too */ #home.in { animation: indoors .5s ease-out; } @keyframes indoors { from { opacity: 0; } }
 #home header { position: absolute; left: 14px; right: auto; top: 14px; display: flex; gap: 26px; align-items: center; padding: 12px 14px 12px 20px; } #home h1 { font-size: 30px; } #home header p { color: var(--soft); font-size: 15px; }
-#home .tag { position: absolute; left: 0; top: 0; background: var(--ink); border-bottom: 4px solid var(--line); font-weight: 700; padding: 8px 14px; white-space: nowrap; } #home .tag:hover, #home .tag:focus-visible { background: var(--ink2); border-color: var(--sun); }
+#home .tag { position: absolute; left: 0; top: 0; background: var(--ink); border-bottom: 4px solid var(--line); font-weight: 700; padding: 8px 14px; white-space: nowrap; } #home .tag b, #home .tag small { display: block; } #home .tag small { display: none; font-size: 14px; font-weight: 400; color: var(--soft); } #home .tag.on, #home .tag:hover, #home .tag:focus-visible { background: var(--ink2); border-color: var(--sun); z-index: 1; } #home .tag.on small { display: block; }
 #homeinfo { position: absolute; right: 14px; top: 14px; width: 400px; max-width: calc(100vw - 28px); max-height: calc(100vh - 28px); overflow: auto; display: grid; gap: 10px; padding: 18px 20px; justify-items: start; } #homeinfo h2 { font-size: 24px; } #homeinfo .facts { margin: 0; }
 #homeinfo .shells { display: grid; gap: 8px; width: 100%; } #homeinfo .shells button { display: grid; grid-template-columns: 50px 1fr; gap: 0 12px; text-align: left; align-items: center; } #homeinfo .shells svg { grid-row: 1 / 3; } #homeinfo .shells span { font-size: 14px; color: var(--soft); }
 .athome #mind { right: 14px; top: 14px; max-height: calc(100vh - 28px); }
 .athome #bottom { top: 100px; bottom: auto; }
-@media (max-width: 1100px) { #home header p { display: none; } #home h1 { font-size: 22px; } #homeinfo, .athome #mind { width: 340px; } }
+@media (max-width: 1100px) { #home header .mood { display: none; } #home h1 { font-size: 22px; } #homeinfo, .athome #mind { width: 340px; } }
 @media (prefers-reduced-motion: reduce) { #home.in { animation: none; } }
 .athome #hud:has(#homeinfo:not([hidden])) #toasts { transform: translateX(-190px); } .athome #hud:has(#homeinfo:not([hidden])) .toast { max-width: 360px; }

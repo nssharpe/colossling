@@ -51,7 +51,7 @@ export class HandView {
     this.curl = 0.2; this.point = 0; this.spread = 0; this.a = 0; this.t = 0;
   }
   // Where the middle of the palm is, measured from the hand's own position. Call after update().
-  palm(v) { v.set(0.03, -0.04, 0.17).applyEuler(this.mesh.rotation).multiplyScalar(this.group.scale.x); const a = this.group.rotation.y, x = v.x, z = v.z; v.x = x * Math.cos(a) + z * Math.sin(a); v.z = -x * Math.sin(a) + z * Math.cos(a); return v; }
+  palm(v) { return v.set(0.03, -0.04, 0.17).applyEuler(this.mesh.rotation).multiplyScalar(this.group.scale.x).applyEuler(this.group.rotation); }
   // mode: 'open' | 'ready' | 'grip' | 'stroke' | 'point' | 'cast'
   update(dt, { align, mode, charge, tilt = 0, swing = 0 }) {
     this.t += dt; this.a = damp(this.a, align, 1.5, dt);

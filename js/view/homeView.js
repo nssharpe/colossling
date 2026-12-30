@@ -5,6 +5,7 @@ import { merge } from './models.js';
 import { at, ball, lathe, lump, tube, spike } from './scenery.js';
 import { CreatureView, glowTexture } from './creatureView.js';
 import { whelkGeometry, CORK } from './rivalView.js';
+import { HandView } from './handView.js';
 import { clamp, damp, lerp, makeRng } from '../util.js';
 import { TRIALS } from '../sim/trials.js';
 
@@ -36,6 +37,13 @@ export const KEEPSAKES = {
   nobody: () => [[at(ball(14, 10), 0, 0.42, 0, 0.22, 0.3, 0.13), '#6f8fb0', '#93b2cf'], [at(ball(10, 8), 0.24, 0.38, 0, 0.09, 0.17, 0.09, 0, 0, -0.5), '#6f8fb0', '#93b2cf'], [at(cyl(0.2, 0.22, 0.16, 16), 0, 0.09, 0, 1, 1, 0.7), '#f3ecda']],
 };
 const GIANTS = ['grumble', 'drumlin', 'nan', 'skitter', 'lampeater', 'hush'], HANDS = ['groat', 'thistle', 'nobody'], MEDAL = ['#c0703a', '#cfd8df', '#ffc93c'];
+
+// What you can click, as plain boxes: middle, size, turn.
+const PICK = {
+  whelks: [[-4.35, 2.45, -3.95], [4, 4.9, 1.1], 0.78], prizes: [[4.35, 2.5, -3.95], [4.2, 5, 1.1], -0.78], clothes: [[-5.1, 1, -0.75], [2.1, 2, 1.5], 1.05], album: [[4.75, 1.05, 0.3], [1.9, 2.1, 1.5], -0.85],
+  chart: [[3.05, 0.6, 2.35], [2.1, 1.2, 2.1], 0], straw: [[-2.75, 1.1, 2.75], [0.95, 2.2, 0.6], 0.5], pet: [[0, 1.8, -0.75], [2.5, 3.3, 2.2], 0],
+};
+const REACH = 6; // how far in front of you your hand hovers
 
 export class HomeView {
   constructor() {
@@ -86,8 +94,21 @@ export class HomeView {
     const R = makeRng(31), kind = [], cruel = []; for (let k = 0; k < 5; k++) { const a0 = -2.95 + k * 0.52, a1 = a0 + 0.5, P = [0, 0.5, 1].map((u) => { const a = lerp(a0, a1, u); return [Math.cos(a) * 6.75, 5.15 - Math.sin(u * Math.PI) * 0.55, Math.sin(a) * 6.75]; }); kind.push([tube(P, 0.05, 14, 5), '#5f9a52']); for (let i = 0; i < 15; i++) { const u = i / 14, a = lerp(a0, a1, u), y = 5.15 - Math.sin(u * Math.PI) * 0.55, s = 0.13 + R() * 0.1, c = ['#ff9fb6', '#fff3d6', '#ffcf5c', '#ff8a6a', '#c9a0f0'][i % 5]; for (let q = 0; q < 5; q++) kind.push([at(ball(6, 5), Math.cos(a) * 6.62 + Math.cos(q * 1.257) * s * 0.75, y + Math.sin(q * 1.257) * s * 0.75, Math.sin(a) * 6.62 + 0.08, s * 0.55), c]); kind.push([at(ball(6, 5), Math.cos(a) * 6.55, y, Math.sin(a) * 6.55 + 0.14, s * 0.4), '#ffd35c']); } }
     for (let k = 0; k < 9; k++) { const a = -2.95 + k * 0.33, h = 2.6 + R() * 2.6, P = [...Array(6)].map((_, i) => { const b = a + Math.sin(i * 1.3 + k) * 0.09; return [Math.cos(b) * (7.0 - i * 0.12), (i / 5) * h, Math.sin(b) * (7.0 - i * 0.12)]; }); cruel.push([tube(P, [0.15, 0.03], 18, 6), '#2a1a22', '#4a2a34']); for (let i = 1; i < 9; i++) { const u = i / 9, b = a + Math.sin(u * 6.5 + k) * 0.09, g = spike(0.055, 0.42, 0.2); g.rotateX(0.9); g.rotateY(i * 2.1); g.translate(Math.cos(b) * (6.95 - u * 0.6), u * h, Math.sin(b) * (6.95 - u * 0.6)); cruel.push([g, '#1c1016', '#7a2a30']); } }
     this.kind = add(merge(kind), own()); this.cruel = add(merge(cruel), own({ emissive: '#5a1408', emissiveIntensity: 0.25 })); this.kind.castShadow = this.cruel.castShadow = false;
-    this.embers = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 0.09, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: glowTexture() })); this.dust = [...Array(46)].map(() => [(R() - 0.5) * 11, R() * 6.5, (R() - 0.7) * 8, R() * 9]); this.embers.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(46 * 3), 3)); this.embers.frustumCulled = false; S.add(this.embers);
+    this.embers = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 0.09, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: glowTexture() })); this.dust = [...Array(46)].map(() => [(R() - 0.5) * 11, R() * 6.5, (R() - 0.7) * 8, R() * 9]); this.embers.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(46 * 3), 3)); this.embers.frustumCulled = false; S.add(this.embers); this.furnish();
   }
+
+  // Your hand comes in with you. The things you can use lift a little when it's over them.
+  furnish() {
+    this.hand = new HandView(); this.hand.group.scale.setScalar(0.46); this.hand.group.traverse((o) => { o.castShadow = false; }); this.scene.add(this.hand.group);
+    // A soft patch behind it, dark for a pale hand and glowing for a dark one, so it stands out against anything in here.
+    this.shade = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), transparent: true, depthTest: false, depthWrite: false, opacity: 0.8 })); this.shade.renderOrder = 45; this.shade.scale.set(1.15, 1.35, 1); this.scene.add(this.shade); this.palm = new THREE.Vector3(); this.press = 0; this.over = null;
+    const near = (x, z) => this.scene.children.filter((o) => o.isMesh && Math.hypot(o.position.x - x, o.position.z - z) < 0.05 && (x || z)); this.things = { whelks: this.shelf, prizes: this.wall };
+    for (const k of ['clothes', 'album', 'chart', 'straw']) { const [x, , z] = PICK[k][0], g = (this.things[k] = new THREE.Group()), set = near(x, z); g.position.set(x, 0, z); this.scene.add(g); for (const o of set) g.attach(o); }
+    this.boxes = Object.entries(PICK).map(([k, [p, size, turn]]) => { const o = new THREE.Mesh(box(...size)); o.position.set(...p); o.rotation.y = turn; o.name = k; o.updateMatrixWorld(); return o; }); this.ray = new THREE.Raycaster(); this.ndc = new THREE.Vector2();
+  }
+  aim(x, y) { this.ray.setFromCamera(this.ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), this.camera); return this.ray; }
+  // What's under a spot on the page, if it's something you can use.
+  pick(x, y) { return this.aim(x, y).intersectObjects(this.boxes, false)[0]?.object.name || null; }
 
   // Set out what this game has won so far.
   enter(w) {
@@ -110,6 +131,10 @@ export class HomeView {
     // Leaning about a little with the pointer makes it feel like a place.
     this.lean.x = damp(this.lean.x, (mouse.x / innerWidth - 0.5) * 1.5, 3, dt); this.lean.y = damp(this.lean.y, (mouse.y / innerHeight - 0.5) * 0.7, 3, dt); this.camera.position.set(this.lean.x, 3.6 - this.lean.y, this.back); this.camera.lookAt(this.lean.x * 0.2, 2.55, -1.2); this.camera.updateMatrixWorld();
     this.look.set((mouse.x / innerWidth - 0.5) * 9, 4.6 - (mouse.y / innerHeight) * 5, 6); const tired = c.energy < 0.25, anim = this.glad > 0 ? 'dance' : tired ? 'sleep' : 'idle';
+    for (const [k, o] of Object.entries(this.things)) { const up = (o.userData.up = damp(o.userData.up || 0, this.over === k ? 1 : 0, 14, dt)); o.scale.setScalar(1 + up * 0.05); o.position.y = up * 0.09; }
+    // The middle of the palm sits on the pointer, as it does outdoors.
+    { const H = this.hand, r = this.aim(mouse.x, mouse.y).ray, dx = (mouse.x - (this.wasX ?? mouse.x)) / Math.max(dt, 1e-3); this.wasX = mouse.x; this.press = Math.max(0, this.press - dt); this.swing = damp(this.swing || 0, -dx * 0.0005, 10, dt);
+      H.group.visible = !this.busy; H.group.rotation.set(-0.8, Math.PI, 0); H.update(dt, { align: w.s.god.align, mode: this.press > 0 ? 'grip' : this.over === 'pet' ? 'stroke' : this.over ? 'ready' : 'open', swing: this.swing }); H.palm(this.palm); H.group.position.copy(r.origin).addScaledVector(r.direction, REACH).sub(this.palm); this.shade.visible = H.group.visible; this.shade.position.copy(r.origin).addScaledVector(r.direction, REACH); mix(this.shade.material.color, ['#ffa566', '#2a141c', '#2a141c'], a); }
     this.pet.update({ ...c, size: ({ owlmoth: 1.08, kettleback: 1.04 }[c.species] || 1) * 0.98, big: 1, anim, animT: t % 60, move: 0, hold: null, glad: this.glad, sad: 0, plan: null }, dt, this.look); this.pet.group.rotation.y = 0;
   }
   pat() { this.glad = 2.2; }

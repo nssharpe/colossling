@@ -9,30 +9,33 @@ import { shellArt } from './bouts.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// Name, and where its tag hangs in the room.
+// Name, where its tag hangs in the room, and what it's for ({n} is your creature).
 export const SPOT_LIST = {
-  whelks: ['Whelk shelf', [-4.3, 5.35, -3.7]], prizes: ['Trophies', [4.3, 5.35, -3.7]], clothes: ['Wardrobe', [-5.1, 0.1, 0.3]], album: ['Scrapbook', [4.75, 0.35, 1.1]], chart: ['Sea chart', [3.05, 0.1, 3.2]], straw: ['Practice', [-2.75, 0.1, 3.4]], pet: ['', [0, 0.05, 1.3]],
+  whelks: ['Whelk shelf', [-4.3, 5.35, -3.7], 'Use a miracle you’ve saved'], prizes: ['Trophies', [4.3, 5.35, -3.7], 'See what you’ve won'], clothes: ['Wardrobe', [-5.1, 0.1, 0.3], 'Dress {n} up'], album: ['Scrapbook', [4.95, 2.6, 0.2], 'See how {n} has changed'],
+  chart: ['Sea chart', [3.05, 0.1, 3.2], 'Sail to another island'], straw: ['Practice', [-2.75, 0.1, 3.4], 'Try out a tussle'], pet: ['', [0, 0.05, 1.3], 'Give {n} a pat'],
 };
-export const HOME_HTML = `<div id="home" hidden><header class="panel"><div><h1>Inside the Spire</h1><p></p></div><button class="big go" data-h="out">Back outside <kbd>H</kbd></button></header>${Object.keys(SPOT_LIST).map((k) => `<button class="tag" data-h="${k}"></button>`).join('')}<section id="homeinfo" class="panel" hidden></section></div>`;
+export const HOME_HTML = `<div id="home" hidden><header class="panel"><div><h1>Inside the Spire</h1><p class="mood"></p><p>Click anything in the room to use it.</p></div><button class="big go" data-h="out">Back outside <kbd>H</kbd></button></header>${Object.keys(SPOT_LIST).map((k) => `<button class="tag" data-h="${k}"><b></b><small></small></button>`).join('')}<section id="homeinfo" class="panel" hidden></section></div>`;
 
 export class Home {
-  constructor(ui, game) { this.ui = ui; this.g = game; this.view = null; this.on = false; this.mouse = { x: innerWidth / 2, y: innerHeight / 2 }; addEventListener('pointermove', (e) => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; }); }
+  constructor(ui, game) { this.ui = ui; this.g = game; this.view = null; this.on = false; this.mouse = { x: innerWidth / 2, y: innerHeight / 2 }; this.spot = null; addEventListener('pointermove', (e) => this.point(e)); }
+  // spot: what the pointer is on. 'room' is the open room, a name is that thing's tag, and nothing at all is a panel.
+  point(e) { this.mouse.x = e.clientX; this.mouse.y = e.clientY; if (this.on) this.spot = e.target.id === 'home' ? 'room' : e.target.closest?.('#home .tag')?.dataset.h || null; }
   // Built and made ready while the game settles in, so going home the first time doesn't stop everything.
   prepare() { const w = this.g.world, c = w?.s.creature; if (!w || (this.view && (this.dressed || !c))) return; if (!this.view) { this.view = new HomeView(); this.view.resize(innerWidth, innerHeight, 0); } if (c) { this.dressed = true; this.view.enter(w); this.view.update(0.016, this.mouse); } clearTimeout(this.soon); this.soon = setTimeout(() => this.g.renderer.compileAsync(this.view.scene, this.view.camera).catch(() => {}), 5000); } // once the island is up and running, so it holds nothing back
   hook() {
-    const el = $('#home'); $('#homebtn').onclick = () => this.enter();
-    el.onclick = (e) => { const b = e.target.closest('[data-h], [data-shell]'); if (b?.dataset.shell) return this.use(+b.dataset.shell); if (!b) { if (e.target === el) this.close(); return; } this.act(b.dataset.h); };
+    const el = $('#home'); $('#homebtn').onclick = () => this.enter(); el.oncontextmenu = (e) => e.preventDefault(); el.onpointerdown = (e) => { this.point(e); if (this.view) this.view.press = 0.16; };
+    el.onclick = (e) => { const b = e.target.closest('[data-h], [data-shell]'); if (b?.dataset.shell) return this.use(+b.dataset.shell); if (b) return this.act(b.dataset.h); if (e.target !== el) return; const k = this.view.pick(e.clientX, e.clientY); if (k) { this.g.sound('tick'); this.act(k); } else { this.close(); this.ui.closeMind(); } };
   }
   get ready() { const s = this.g.world?.s; return !!s?.creature && (s.wishes.lesson >= 7 || !!s.won || s.wishes.quick); }
   enter() {
     const g = this.g, w = g.world, s = w.s; if (this.on || !g.playing || g.paused || g.sailing || (s.won && !s.won.seen)) return; if (!this.ready) return this.ui.toast('Finish your first lessons, and the Spire will open.'); if (s.tussle) return; if (s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain');
     g.controls.cancel(); g.controls.setCasting(false); w.hand.charge = w.hand.whelk = null; this.ui.closeMind(); g.sound('door'); g.paused = this.on = true; document.body.classList.add('athome'); this.close();
-    this.prepare(); this.view.enter(w); this.size(); const el = $('#home'); el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); for (const b of el.querySelectorAll('.tag')) b.textContent = b.dataset.h === 'pet' ? s.creature.name : SPOT_LIST[b.dataset.h][0];
-    this.ui.put('#home header p', s.god.align < -0.25 ? 'It’s warm in here, in a way that isn’t altogether friendly.' : s.god.align > 0.25 ? 'Somebody has been leaving flowers.' : 'The more you do outside, the more it changes in here.'); $('#home [data-h="out"]').focus({ preventScroll: true }); this.ui.helpers.say('home');
+    this.prepare(); this.view.enter(w); this.size(); const el = $('#home'); el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); this.spot = 'room'; for (const b of el.querySelectorAll('.tag')) { const [name, , use] = SPOT_LIST[b.dataset.h]; b.firstChild.textContent = name || s.creature.name; b.lastChild.textContent = use.replace('{n}', s.creature.name); }
+    this.ui.put('#home header .mood', s.god.align < -0.25 ? 'It’s warm in here, in a way that isn’t altogether friendly.' : s.god.align > 0.25 ? 'Somebody has been leaving flowers.' : 'The more you do outside, the more it changes in here.'); $('#home [data-h="out"]').focus({ preventScroll: true }); this.ui.helpers.say('home');
   }
   // After a practice bout, or a look at the chart, you're back in the room you came from.
   again() { const w = this.back; this.back = null; if (w && w === this.g.world && this.g.playing) this.enter(); }
-  leave() { if (!this.on) return; this.on = false; this.close(); this.ui.closeMind(); document.body.classList.remove('athome'); $('#home').hidden = true; this.g.paused = false; this.g.sound('door'); }
+  leave() { if (!this.on) return; this.on = false; this.close(); this.ui.closeMind(); document.body.classList.remove('athome'); $('#home').hidden = true; this.g.paused = false; this.g.sound('door'); Object.assign(this.g.controls.mouse, { x: this.mouse.x, y: this.mouse.y, px: this.mouse.x, py: this.mouse.y, inside: true }); } // so the hand is there outdoors before the mouse next moves
   // Another game has been opened, or the title screen.
   reset() { this.on = false; this.back = null; document.body.classList.remove('athome'); $('#home').hidden = true; this.close(); }
   close() { const i = $('#homeinfo'); i.hidden = true; i.innerHTML = ''; }
@@ -60,7 +63,7 @@ export class Home {
 
   size() { const m = $('#mind').hidden ? $('#homeinfo') : $('#mind'), side = !m.hidden && innerWidth > 900 ? m.offsetWidth / 2 : 0; if (this.W === innerWidth && this.H === innerHeight && this.side === side) return; Object.assign(this, { W: innerWidth, H: innerHeight, side }); this.view.resize(innerWidth, innerHeight, side); }
   tick(dt) {
-    this.size(); this.view.plain = !this.g.renderer.shadowMap.autoUpdate; this.view.update(dt, this.mouse); this.g.renderer.render(this.view.scene, this.view.camera);
-    for (const b of $('#home').querySelectorAll('.tag')) { const p = this.view.onScreen(SPOT_LIST[b.dataset.h][1]), W = b.offsetWidth; b.style.visibility = this.side && p.x + W / 2 > innerWidth - 2 * this.side - 24 ? 'hidden' : ''; b.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - W - 8, p.x - W / 2)))}px, ${Math.round(Math.min(innerHeight - 46, p.y))}px)`; }
+    this.size(); const V = this.view, key = document.activeElement?.matches('#home .tag:focus-visible') && document.activeElement.dataset.h; V.over = this.spot === 'room' ? V.pick(this.mouse.x, this.mouse.y) || key || null : this.spot || key || null; V.busy = !this.spot; V.plain = !this.g.renderer.shadowMap.autoUpdate; V.update(dt, this.mouse); this.g.renderer.render(this.view.scene, this.view.camera);
+    for (const b of $('#home').querySelectorAll('.tag')) { b.classList.toggle('on', b.dataset.h === V.over); const p = this.view.onScreen(SPOT_LIST[b.dataset.h][1]), W = b.offsetWidth; b.style.visibility = this.side && p.x + W / 2 > innerWidth - 2 * this.side - 24 ? 'hidden' : ''; b.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - W - 8, p.x - W / 2)))}px, ${Math.round(Math.min(innerHeight - b.offsetHeight - 8, p.y))}px)`; }
   }
 }
