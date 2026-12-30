@@ -37,6 +37,7 @@ const DRIFT = {
   dust: { c: ['#f6dcae', '#e0b87a'], vx: 3, vy: 0.1, size: [0.12, 0.3], life: 3, a: 0.45, low: 0.3 },
   spores: { c: ['#8ff0d8', '#c9a8ff', '#ffe27a'], vx: 0.4, vy: 0.35, size: [0.16, 0.38], life: 5, a: 0.75, glow: true, low: 0.4 },
   motes: { c: ['#ffffff', '#d4d8e4'], vx: 0.1, vy: 0.08, size: [0.12, 0.26], life: 6, a: 0.5 },
+  fireflies: { c: ['#e6ff7a', '#fff08a', '#b8ff8a'], vx: 0.25, vz: 0.12, vy: 0.14, size: [0.16, 0.3], life: 5, a: 0.95, glow: true, low: 0.3 },
   leaves: { c: ['#ffd873', '#8fc069'], vx: 1.5, vy: -0.8, size: [0.14, 0.24], life: 5, a: 0.8 },
 };
 

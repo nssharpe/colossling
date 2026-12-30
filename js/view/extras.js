@@ -37,7 +37,7 @@ export class Extras {
 
   update(dt) {
     const w = this.w, s = w.s, t = this.v.t, fx = this.v.fx; for (const b of Object.values(this.many)) b.n = 0;
-    this.things(dt, t, fx); this.charms(dt, t, fx); this.buildings(dt, t); this.weather(dt, t, fx); this.trial(dt, t, fx);
+    this.things(dt, t, fx); this.charms(dt, t, fx); this.buildings(dt, t); this.weather(dt, t, fx); this.life(dt, t, fx); this.trial(dt, t, fx);
     const T = s.titan, V = this.titan;
     if (V && T) { V.group.position.set(T.x, T.y, T.z); V.group.rotation.y = T.ry; const c = s.creature, h = w.hand; V.update(T, dt, c && dist2(c.x, c.z, T.x, T.z) < 40 ? tmpV.set(c.x, c.y + 1.5 * c.size, c.z) : dist2(h.x, h.z, T.x, T.z) < 40 ? tmpV.set(h.x, h.y, h.z) : null); }
     // A red patch shows where the fist is about to land.
@@ -104,6 +104,15 @@ export class Extras {
       if (b.burn > 0 && Math.random() < 0.7) this.v.fx.flame(b.x + Math.random() * 2 - 1, b.y + 1.5 + Math.random() * 2, b.z + Math.random() * 2 - 1, 1.2);
     }
     for (const [id, o] of this.town) if (!seen.has(id)) { o.g.removeFromParent(); this.town.delete(id); }
+  }
+
+  // Small living things that come and go: gulls over the sea and butterflies among the flowers by day, fireflies after dark.
+  life(dt, t, fx) {
+    const w = this.w, day = this.v.day, cam = this.cam, L = w.isle.look; if (!cam || this.v.lean) return; const calm = 1 - this.storm, green = !L.snowy && !L.grey && w.s.isle !== 'sand', kind = w.s.god.align;
+    this.feathers ||= new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide });
+    if (day > 0.25 && calm > 0.4 && !w.isle.dusk) { const b = this.bunch('gull', birdGeometry, 16, this.feathers, false), crow = kind < -0.4, n = 11; for (let i = 0; i < n; i++) { const flock = i % 2 ? 1 : -1, a = t * 0.05 * flock + (flock > 0 ? 0 : 2.6) + (i >> 1) * 0.075, r = 92 + Math.sin(t * 0.11 + flock) * 16 + (i % 3) * 4, y = 21 + Math.sin(t * 0.3 + i) * 2.5 + (i % 4) * 1.3, glide = Math.sin(t * 0.5 + i) > 0.2 ? 0.55 : 1; this.put(b, Math.cos(a) * r, y, Math.sin(a) * r, flock > 0 ? -a : Math.PI - a, 1.15, 1.15 * Math.sin(t * 7 + i * 2.1) * glide + 0.25, 1.15, 0, -0.18 * flock, crow ? '#2b2530' : '#ffffff'); } }
+    if (green && day > 0.3 && calm > 0.6 && kind > -0.35 && cam.dist < 80) { const b = this.bunch('butterfly', birdGeometry, 14, this.feathers, false), n = Math.round(6 + 7 * clamp(kind)); for (let i = 0; i < n; i++) { const cx = Math.round(cam.focus.x / 24) * 24 + Math.sin(i * 5.1) * 15, cz = Math.round(cam.focus.z / 24) * 24 + Math.cos(i * 3.7) * 15, x = cx + Math.sin(t * 0.55 + i * 2) * 3.4 + Math.sin(t * 1.7 + i) * 0.7, z = cz + Math.cos(t * 0.47 + i * 1.3) * 3.4, h = w.h(x, z); if (h > 0.8) this.put(b, x, h + 0.9 + Math.sin(t * 1.9 + i * 2.2) * 0.45, z, t * 0.6 + i, 0.24, 0.24 * Math.sin(t * 17 + i * 3) * 2.4, 0.3, 0, 0, NOTE[i % 5]); } }
+    if (green && day < 0.35 && calm > 0.6 && dt > 0.001 && cam.dist < 90) fx.drift('fireflies', cam.focus, Math.min(cam.dist, 45), 0.42 * (1 - day), 1);
   }
 
   // Storms: how thick they are (0 to 1), and what they do to sea and air.

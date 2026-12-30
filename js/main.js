@@ -39,7 +39,7 @@ class Game {
   }
   // A laptop left open and picked up again: has the game been played on another computer since?
   async back() { if (!this.playing || Date.now() - this.away < 60000) return; const w = this.world; if (await cloud.behind(this.slot) && this.playing && this.world === w) this.elsewhere(); }
-  resize() { this.renderer.setPixelRatio(Math.min(devicePixelRatio, [1.5, 1, 0.75, 0.75][this.quality])); this.renderer.setSize(innerWidth, innerHeight, false); this.view.camera.aspect = innerWidth / innerHeight; this.view.camera.updateProjectionMatrix(); }
+  resize() { const most = Math.min(devicePixelRatio, 1.5, Math.sqrt(2.5e6 / (innerWidth * innerHeight))); this.renderer.setPixelRatio(most * [1, 0.86, 0.74, 0.62, 0.56][this.quality]); this.renderer.setSize(innerWidth, innerHeight, false); this.view.camera.aspect = innerWidth / innerHeight; this.view.camera.updateProjectionMatrix(); }
   sound(n) { audio.play(n); }
   wake() { audio.wake(); }
   setSound(on) { sync().settings.sound = on; saveAll(); audio.wake(); audio.setSound(on); }
@@ -151,11 +151,18 @@ class Game {
     if (this.playing) { const g = this.ui.goalNow().at; this.view.setMarker(g ? { x: g.x, z: g.z, lift: g === m ? 3.4 * m.size + 1 : g === S.titan ? 13 : g.kind === 'store' ? 7.5 : 5 } : null); this.ui.hud(); const c = this.controls; this.ui.label(c.mode === 'pan' || c.mode === 'orbit' || this.paused || c.mouse.onLand === false ? null : c.hit, c.mouse.x, c.mouse.y); if (!this.paused && (this.saveIn -= dt) < 0) { this.saveIn = 20; this.save(); } } else this.view.setMarker(null);
     this.view.update(this.paused ? 0.0001 : dt, this.controls.cam); this.renderer.render(this.view.scene, this.view.camera); this.ui.helpers.update(dt); this.ui.helpers.draw(dt);
   }
-  // Drop sharpness, then shadows, if this computer is struggling.
+  // Sharpness follows what this computer can manage: down a step when frames run long, back up after a calm spell. If a step up
+  // turns out to be too much, wait longer before trying it again. Shadows go last.
   tune(dt) {
     // One long frame is a hitch; several in a row mean this computer is struggling.
     this.hitch = dt > 0.09 ? (this.hitch || 0) + 1 : 0; if (document.hidden || this.hitch === 1) return;
-    this.slow = dt > 0.03 ? this.slow + dt : Math.max(0, this.slow - dt * 2); if (this.slow > 4 && this.quality < 3) { this.quality++; this.view.lean = this.quality > 1; this.slow = 0; if (this.quality < 3) this.resize(); else { this.renderer.shadowMap.enabled = false; this.view.scene.traverse((o) => { if (o.material) for (const m of [o.material].flat()) m.needsUpdate = true; }); } } }
+    this.pace = this.pace ? this.pace + (dt - this.pace) * 0.04 : 0.016; this.since = (this.since || 0) + dt; this.slow = this.pace > 0.0215 ? this.slow + dt : Math.max(0, this.slow - dt * 2); this.calm = this.pace < 0.0178 ? (this.calm || 0) + dt : 0;
+    if (this.slow > 3.5 && this.quality < 4) { if (this.rose && this.since < 25) this.patience = Math.min(900, (this.patience || 30) * 3); this.sharp(this.quality + 1); this.rose = false; } else if (this.calm > (this.patience || 30) && this.quality > 0) { this.sharp(this.quality - 1); this.rose = true; }
+  }
+  sharp(q) {
+    const was = this.quality; this.quality = q; this.slow = this.calm = this.since = 0; this.pace = 0.0185; this.view.lean = q > 2; this.resize();
+    if ((q > 3) !== (was > 3)) { this.renderer.shadowMap.enabled = q < 4; this.view.scene.traverse((o) => { if (o.material) for (const m of [o.material].flat()) m.needsUpdate = true; }); }
+  }
 }
 
 const game = new Game();
