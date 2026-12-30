@@ -784,7 +784,7 @@ export class CreatureView {
 let glowTex = null;
 export function glowTexture() {
   if (glowTex) return glowTex;
-  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d', { willReadFrequently: true });
   const r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = r; x.fillRect(0, 0, 64, 64); glowTex = new THREE.CanvasTexture(c); return glowTex;
 }

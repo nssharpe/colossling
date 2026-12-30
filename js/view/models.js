@@ -110,7 +110,7 @@ export function spireModel() {
 }
 
 export function glyphTexture(shape) {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d', { willReadFrequently: true });
   x.lineWidth = 11; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#fff'; x.beginPath(); SHAPES[shape].forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](14 + a * 100, 14 + b * 100)); x.stroke();
   return new THREE.CanvasTexture(c);
 }

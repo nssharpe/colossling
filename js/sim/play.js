@@ -73,7 +73,9 @@ export function placeDoor(w) {
   for (let i = 0; i < 220; i++) { const a = i * 2.39996, r = 14 + (i / 220) * 24, x = S.x + Math.cos(a) * r, z = S.z + Math.sin(a) * r, hs = [0, 1, 2, 3, 4, 5].map((k) => w.h(x + Math.cos(k * 1.05) * 6, z + Math.sin(k * 1.05) * 6)), h = w.h(x, z), low = Math.min(h, ...hs), high = Math.max(h, ...hs); if (low < 0.7) continue; const crowd = Math.min(0, ...avoid.map(([ax, az, ar]) => dist2(x, z, ax, az) - ar)), score = crowd * 3 - (high - low) * 4 - r * 0.1; if (score > top) { top = score; best = { x, z }; } }
   best ||= { x: S.x + 18, z: S.z }; const D = DOORS[s.isle], ry = Math.atan2(-best.x, -best.z), n = D.wants.length;
   s.spots.door = { x: best.x, z: best.z, ry, open: false, spots: D.wants.map((want, i) => { const a = ry + (i - (n - 1) / 2) * 0.72; return { want, x: best.x + Math.sin(a) * 6.4, z: best.z + Math.cos(a) * 6.4, lit: false }; }) };
-  for (const e of [...s.things]) if ((e.kind === 'tree' || e.kind === 'rock') && e.mode === 'rest' && !e.item && dist2(best.x, best.z, e.x, e.z) < 9.5) w.remove(e);
+  // Nothing may stand on the stones, or tall between them and somebody looking at the door.
+  const fx = best.x + Math.sin(ry) * 11, fz = best.z + Math.cos(ry) * 11;
+  for (const e of [...s.things]) if ((e.kind === 'tree' || e.kind === 'rock') && e.mode === 'rest' && !e.item && (dist2(best.x, best.z, e.x, e.z) < 9.5 || (e.kind === 'tree' && dist2(fx, fz, e.x, e.z) < 6.5))) w.remove(e);
 }
 function light(w, D, p) { if (p.lit) return; p.lit = true; w.fx('ring', p.x, p.z, { y: w.h(p.x, p.z) + 1 }); w.emit('sfx', { name: 'chime', x: p.x, z: p.z, n: D.spots.filter((o) => o.lit).length }); w.emit('door', { st: 'lit', n: D.spots.filter((o) => o.lit).length, of: D.spots.length }); }
 export function doorFeels(w, who, m, x, z) { const D = w.s.spots.door; if (!D || D.open) return; for (const p of D.spots) if (!p.lit && WANTS[p.want].by?.includes(m) && dist2(p.x, p.z, x, z) < 6) return light(w, D, p); }

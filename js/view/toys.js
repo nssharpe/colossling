@@ -21,7 +21,8 @@ function frameGeometry() {
 }
 const slabGeometry = () => merge([[flat(lump(box(3.3, 4.7, 0.7), 0.05, 9)), '#84908b', '#b4bfb5']]);
 const stoneGeometry = () => merge([[lump(lathe([[1.75, -0.8], [1.62, 0.16], [1.42, 0.34], [0.001, 0.36]], 13), 0.05, 21), '#8f9a94', '#dfe5d6']]);
-function face(fn, px = 128) { const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d'); fn(x, px); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+// `willReadFrequently` keeps the drawing off the graphics card. Some cards tear small curves into blocks.
+function face(fn, px = 128) { const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d', { willReadFrequently: true }); fn(x, px); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 const spiral = () => face((x, n) => { x.strokeStyle = '#fff'; x.lineWidth = n * 0.055; x.lineCap = 'round'; x.beginPath(); for (let i = 0; i <= 120; i++) { const a = i * 0.13, r = n * (0.04 + 0.0031 * i); x[i ? 'lineTo' : 'moveTo'](n / 2 + Math.cos(a) * r, n / 2 + Math.sin(a) * r); } x.stroke(); });
 
 export class DoorView {
@@ -29,7 +30,7 @@ export class DoorView {
     const D = (this.D = w.s.spots.door), g = (this.group = new THREE.Group()); this.w = w; const y = w.h(D.x, D.z) - 0.25; g.position.set(D.x, y, D.z); g.rotation.y = D.ry; this.up = D.open ? 1 : 0; this.lit = D.spots.map((p) => (p.lit ? 1 : 0));
     const add = (geo, m, p, r = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(...p); if (r) o.rotation.x = r; o.castShadow = o.receiveShadow = true; g.add(o); return o; };
     add(frameGeometry(), mat, [0, 0, 0]); this.slab = add(slabGeometry(), mat, [0, 2.5, 0]); const glow = (map, color) => new THREE.MeshBasicMaterial({ map, color, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-    this.mark = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5), glow(spiral(), '#3e4a49')); this.mark.position.set(0, 0.3, 0.44); this.slab.add(this.mark);
+    this.mark = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5), glow(spiral(), '#3e4a49')); this.mark.position.set(0, 0.3, 0.49); this.slab.add(this.mark);
     this.light = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.6), new THREE.MeshBasicMaterial({ color: '#ffe3a0', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); this.light.position.set(0, 2.5, -0.1); g.add(this.light);
     const base = stoneGeometry(); this.stones = D.spots.map((p) => { const s = new THREE.Group(), b = new THREE.Mesh(base, mat), f = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), glow(face((x, n) => { x.translate(n * 0.08, n * 0.08); paintPicture(x, WANT_PIC[p.want], n * 0.84, '#fff'); }), '#33403f')); b.castShadow = b.receiveShadow = true; f.rotation.set(-Math.PI / 2, 0, 0); f.position.y = 0.42; s.add(b, f); const sx = w.h(p.x + 0.8, p.z) - w.h(p.x - 0.8, p.z), sz = w.h(p.x, p.z + 0.8) - w.h(p.x, p.z - 0.8); s.position.set(p.x, w.h(p.x, p.z) + 0.12, p.z); s.rotation.set(Math.atan(sz / 1.6), 0, -Math.atan(sx / 1.6)); f.rotation.z = D.ry; return { s, f }; });
     this.holder = new THREE.Group(); this.holder.add(g, ...this.stones.map((o) => o.s));
