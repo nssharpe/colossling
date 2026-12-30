@@ -24,13 +24,13 @@ const SIZES = [1.6, 2.3, 3.1, 4, 5, 6, 7];
 // Offers a choice of three knacks at each growth spurt and after each giant.
 export function offerKnack(w) {
   const c = w.s.creature, left = Object.keys(KNACKS).filter((k) => !has(c, k) && !(c.choices || []).some((o) => o.includes(k)));
-  if (!left.length) return;
+  if (!left.length) { if (c.choices?.length) c.owed = (c.owed || 0) + 1; return; } // everything's on the table already: offer again after the next pick
   const pick = []; while (pick.length < 3 && left.length) pick.push(left.splice(Math.floor(w.rand() * left.length), 1)[0]);
   (c.choices ||= []).push(pick); w.emit('knack', { pick });
 }
 export function chooseKnack(w, k) {
   const c = w.s.creature, list = c.choices?.[0]; if (!list?.includes(k)) return false;
-  c.choices.shift(); (c.knacks ||= []).push(k); c.glad = 3; w.fx('hearts', c.x, c.z, { y: c.y + 2.6 * c.size }); w.emit('knackChosen', { k }); return true;
+  c.choices.shift(); (c.knacks ||= []).push(k); c.glad = 3; w.fx('hearts', c.x, c.z, { y: c.y + 2.6 * c.size }); w.emit('knackChosen', { k }); if (c.owed > 0) { c.owed--; offerKnack(w); } return true;
 }
 export function stepGrowth(w) {
   const c = w.s.creature, n = SIZES.filter((s) => c.size >= s).length;

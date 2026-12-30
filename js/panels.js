@@ -54,7 +54,7 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
   }
   arrive(w) {
     const I = w.isle, T = I.titan && TITANS[I.titan]; if (!w.arrived) return this.ui.toast(`Back on ${I.name}.`, 'good');
-    this.card(`<h1>${I.name}</h1><p class="lead">${I.blurb}</p><ul class="facts"><li><b>${I.villages.length} villages</b> that have never heard of you: ${I.villages.map((v) => v.name).join(', ')}.</li>${T ? '<li><b>Something very large is asleep here.</b> It will wake once a village believes in you. You can make friends with it, or fight it. Both work.</li>' : ''}<li><b>Trouble to watch for:</b> ${TROUBLE[I.hazard]}. The right miracle stops it.</li><li><b>${I.glyphs.length} carved stones</b> with new miracles, five singing shells, and ${I.trials.length > 1 ? 'two rings' : 'a ring'} of standing stones to try your luck at.</li></ul><button class="big go" data-a="close">Let’s go</button>`, { wide: true });
+    this.card(`<h1>${I.name}</h1><p class="lead">${I.blurb}</p><ul class="facts"><li><b>${I.villages.length} villages</b> that have never heard of you: ${I.villages.map((v) => v.name).join(', ')}.</li>${T ? '<li><b>Something very large is asleep here.</b> It will wake before long, and sooner if a village believes in you. You can make friends with it, or fight it. Both work.</li>' : ''}<li><b>Trouble to watch for:</b> ${TROUBLE[I.hazard]}. The right miracle stops it.</li><li><b>${I.glyphs.length} carved stones</b> with new miracles, five singing shells, and ${I.trials.length > 1 ? 'two rings' : 'a ring'} of standing stones to try your luck at.</li></ul><button class="big go" data-a="close">Let’s go</button>`, { wide: true });
   }
 
   // ---- challenges --------------------------------------------------------------------------------
@@ -75,7 +75,7 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
   }
   trialOver(e) {
     const T = TRIALS[e.id], got = MEDALS.findIndex((m) => m.toLowerCase() === e.medal), next = T.medals[got + 1];
-    const s = this.card(`<h1>${!e.finished ? 'Out of time' : got >= 0 ? `${MEDALS[got]}!` : 'So close'}</h1><p class="lead">${T.name}: ${e.finished ? score(T, T.timed ? e.score : Math.round(e.score)) : 'not finished this time'}.${e.better ? ' That’s your best yet.' : e.best !== undefined ? ` Your best is ${score(T, e.best)}.` : ''}</p>${next !== undefined ? `<p class="soft">${MEDALS[got + 1]} needs ${T.timed ? `under ${next} seconds` : `${next} points`}.</p>` : ''}<div class="row"><button class="big" data-a="again">Try again</button><button class="big go" data-a="close">Done</button></div>`);
+    const s = this.card(`<h1>${!e.finished ? (this.gaveUp ? 'Another time, then' : 'Out of time') : got >= 0 ? `${MEDALS[got]}!` : 'So close'}</h1><p class="lead">${T.name}: ${e.finished ? score(T, T.timed ? e.score : Math.round(e.score)) : 'not finished this time'}.${e.better ? ' That’s your best yet.' : e.best !== undefined ? ` Your best is ${score(T, e.best)}.` : ''}</p>${next !== undefined ? `<p class="soft">${MEDALS[got + 1]} needs ${T.timed ? `under ${next} seconds` : `${next} points`}.</p>` : ''}<div class="row"><button class="big" data-a="again">Try again</button><button class="big go" data-a="close">Done</button></div>`);
     s.onclick = (ev) => { const a = ev.target.closest('button')?.dataset.a; if (a) this.close(); if (a === 'again') startTrial(this.w, e.id); };
   }
 
@@ -113,7 +113,7 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
     const up = awake(T) && !s.trial; gi.hidden = !up;
     if (up) { const N = TITANS[T.id]; this.ui.put('#giant b', N.name); $('#giant .calm').style.width = `${T.calm}%`; $('#giant .hurt').style.width = `${T.hurt}%`; this.ui.put('#giant p', N.hint); this.ui.put('#gc', `Calm ${Math.round(T.calm)}`); this.ui.put('#gh', `Beaten ${Math.round(T.hurt)}`); }
     const p = s.peril, P = PERILS[w.isle.hazard], stormy = p && (p.on || p.warned) && !s.trial; st.hidden = !stormy;
-    if (stormy) { this.ui.put('#storm b', p.on ? P.name.replace(/([^!])$/, '$1.') : `${P.name.replace(/!$/, '')}, any moment now.`); this.ui.put('#storm span', `${P.stops.map((m) => (s.god.skills[m] ? MIRACLES[m].name : null)).filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1') || 'You don’t know the miracle that stops it yet. It'} ${P.stops.some((m) => s.god.skills[m]) ? 'would stop it' : 'will pass'}. ${Math.max(0, Math.ceil(p.t))} s`); }
+    if (stormy) { this.ui.put('#storm b', p.on ? P.name.replace(/([^!])$/, '$1.') : `${P.name.replace(/!$/, '')}, any moment now.`); this.ui.put('#storm span', w.isle.hazard === 'murks' ? `${s.god.skills.lantern ? 'Lantern light turns them into glims' : 'Fling them, or bring your creature close to scare them off'}. ${Math.max(0, Math.ceil(p.t))} s` : `${P.stops.map((m) => (s.god.skills[m] ? MIRACLES[m].name : null)).filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1') || 'You don’t know the miracle that stops it yet. It'} ${P.stops.some((m) => s.god.skills[m]) ? 'would stop it' : 'will pass'}. ${Math.max(0, Math.ceil(p.t))} s`); }
     const t = s.trial; tr.hidden = !t; if (!t) { $('#ask').hidden = true; this.asked = null; } document.body.classList.toggle('trialing', !!t);
     if (t) {
       const D = TRIALS[t.id]; this.ui.put('#trial h2', D.name); this.ui.put('#trial .time', t.count > 0 ? Math.ceil(t.count) : clock(D.timed ? t.t : trialClock(w)));
@@ -121,5 +121,5 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
       const ask = t.count <= 0 && t.ask; $('#ask').hidden = !ask; if (ask && this.asked !== t.ask) { this.asked = t.ask; $('#ask').innerHTML = `${this.ui.glyph(MIRACLES[t.ask].shape, 88)}<span>Draw this: ${MIRACLES[t.ask].name}</span>`; } if (!ask) this.asked = null;
     }
   }
-  quitTrial() { endTrial(this.w, false); }
+  quitTrial() { this.gaveUp = true; endTrial(this.w, false); this.gaveUp = false; }
 }

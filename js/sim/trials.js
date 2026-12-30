@@ -3,6 +3,7 @@ import { clamp, dist2, angleTo } from '../util.js';
 import { newFolk } from './village.js';
 import { giveFinery } from './growth.js';
 import { dry } from './tales.js';
+import { dropHeld } from './creature.js';
 
 // A looping path of gates around a point, kept to places a creature can run.
 function gates(w, cx, cz, n, r0, r1, turns = 1) {
@@ -33,7 +34,7 @@ export const TRIALS = {
     draw(w, T, m) { if (m === T.ask) { T.n++; let k; do k = w.rand.pick(T.deck); while (k === T.ask && T.deck.length > 1); T.ask = k; w.emit('sfx', { name: 'ding' }); return true; } T.slip = w.s.t; w.emit('sfx', { name: 'nope' }); return true; },
   },
   brigade: {
-    name: 'Bucket brigade', timed: true, secs: 100, medals: [80, 50, 30], prize: 'bell', text: 'Eight bonfires need putting out. Rain and Frost cost nothing until you’re done.',
+    name: 'Bucket brigade', timed: true, secs: 100, medals: [80, 50, 30], prize: 'bell', text: 'Eight bonfires need putting out. Rain costs nothing until you’re done. If you know Frost, so does that.',
     start(w, T) { T.gift = ['rain', 'frost']; T.of = 8; T.fires = [...Array(8)].map((_, i) => ({ ...dry(w, T.x + Math.cos(i * 0.785) * (9 + (i % 3) * 7), T.z + Math.sin(i * 0.785) * (9 + (i % 3) * 7)), hp: 1 })); },
     step(w, T, dt) { for (const f of T.fires) if (f.hp > 0) { if (w.s.clouds.some((c) => dist2(c.x, c.z, f.x, f.z) < 9)) f.hp -= dt * 0.7; if (w.s.charms.some((c) => c.m === 'frost' && dist2(c.x, c.z, f.x, f.z) < 8)) f.hp -= dt * 2; if (f.hp <= 0) { ding(w, f); w.fx('steam', f.x, f.z); } } T.n = T.fires.filter((f) => f.hp <= 0).length; return T.n >= 8; },
   },
@@ -47,7 +48,7 @@ export const TRIALS = {
   haybed: {
     name: 'Hay diving', secs: 90, medals: [12, 25, 38], text: 'Six volunteers have asked to be thrown at the hay. The nearer the middle, the more points. They’ve signed a form.',
     start(w, T) { T.bed = dry(w, T.x + 26, T.z - 6); T.left = 6; for (let i = 0; i < 6; i++) { const v = w.nearest(w.s.villages, T.x, T.z), f = newFolk(w, v); Object.assign(f, { x: T.x + Math.cos(i) * 3, z: T.z + Math.sin(i) * 3, trial: true, diver: true, lost: true, name: 'A volunteer' }); f.y = w.h(f.x, f.z); (T.ids ||= []).push(f.id); } },
-    step(w, T) { for (const id of T.ids) { const f = w.get(id); if (!f || f.scored || f.mode !== 'walk' || dist2(f.x, f.z, T.x, T.z) < 9) continue; f.scored = true; f.hp = 1; T.left--; const d = dist2(f.x, f.z, T.bed.x, T.bed.z), p = d < 1.6 ? 10 : d < 3 ? 7 : d < 5 ? 4 : d < 8 ? 2 : 0; T.n += p; T.said = p ? `${p} points!` : 'Missed. They’d like another go.'; if (p) { ding(w, f); w.fx('hearts', f.x, f.z, { y: f.y + 1.5 }); } } return T.left <= 0; },
+    step(w, T) { for (const id of T.ids) { const f = w.get(id); if (!f || f.scored || f.mode !== 'walk' || dist2(f.x, f.z, T.x, T.z) < 9) continue; if (!f.thrown) { const a = w.rand() * 6.28; f.x = T.x + Math.cos(a) * 3; f.z = T.z + Math.sin(a) * 3; f.y = w.h(f.x, f.z); T.said = 'Thrown, please. It’s in the form.'; continue; } f.scored = true; f.hp = 1; T.left--; const d = dist2(f.x, f.z, T.bed.x, T.bed.z), p = d < 1.6 ? 10 : d < 3 ? 7 : d < 5 ? 4 : d < 8 ? 2 : 0; T.n += p; T.said = p ? `${p} points!` : 'Missed. They’d like another go.'; if (p) { ding(w, f); w.fx('hearts', f.x, f.z, { y: f.y + 1.5 }); } } return T.left <= 0; },
   },
   pearls: {
     name: 'Pearl scramble', secs: 45, medals: [8, 14, 20], text: 'Pearls, everywhere, for forty-five seconds. Click them.',
@@ -105,7 +106,7 @@ export function startTrial(w, id) {
   const T = (w.s.trial = { id, x: at.x, z: at.z, t: 0, n: 0, of: 0, count: 3 }); TRIALS[id].start(w, T);
   // Somebody has to be near enough for your hand to work there.
   if (!w.canTouch(at.x, at.z) || TRIALS[id].timed) { c.x += (at.x + 5 - c.x) * (dist2(c.x, c.z, at.x, at.z) > 40 ? 1 : 0); c.z += (at.z + 5 - c.z) * (dist2(c.x, c.z, at.x, at.z) > 40 ? 1 : 0); }
-  c.plan = null; if (c.anim === 'sleep') { c.anim = 'idle'; c.energy = Math.max(c.energy, 0.5); } const seat = T.gates ? { x: at.x + 5, z: at.z + 5 } : dry(w, at.x + 11, at.z - 4); c.order = { ...seat, t: 0, there: false }; // off to one side, out of the way
+  if (c.hold) dropHeld(w, c); c.plan = null; if (c.anim === 'sleep') { c.anim = 'idle'; c.energy = Math.max(c.energy, 0.5); } const seat = T.gates ? { x: at.x + 5, z: at.z + 5 } : dry(w, at.x + 11, at.z - 4); c.order = { ...seat, t: 0, there: false }; // off to one side, out of the way
   w.emit('trial', { id, st: 'start' }); return true;
 }
 export function stepTrial(w, dt) {

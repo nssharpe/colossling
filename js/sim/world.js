@@ -37,6 +37,8 @@ export class World {
     this.byId = new Map();
     this.dangers = [];
     unsqueeze(state, (x, z) => this.h(x, z));
+    // Nobody is holding anything yet, whatever an old save says.
+    for (const e of [...state.things, ...state.folk]) if (e.mode === 'held') { e.mode = e.kind === 'folk' ? 'walk' : 'rest'; e.y = Math.max(0, this.h(e.x, e.z)); }
     this.reindex();
     if (state.villages.length) this.furnish();
   }
@@ -78,7 +80,7 @@ export class World {
     const copy = JSON.parse(JSON.stringify({ ...this.s, rng: this.rand.getState() }));
     if (copy.creature) Object.assign(copy.creature, { plan: null, hold: null, order: null, anim: 'idle' });
     for (const e of [...copy.things, ...copy.folk]) {
-      if (held.has(e.id)) { e.mode = e.kind === 'folk' ? 'walk' : 'rest'; e.y = Math.max(0, this.h(e.x, e.z)); }
+      if (held.has(e.id) || e.mode === 'held') { e.mode = e.kind === 'folk' ? 'walk' : 'rest'; e.y = Math.max(0, this.h(e.x, e.z)); if (e.kind === 'folk' && this.h(e.x, e.z) < 0) e.swim = true; }
     }
     // Challenges start over, and half a snowball isn't worth keeping.
     const loose = (t) => t.kind === 'fireball' || t.kind === 'cinder' || t.trial;
@@ -482,7 +484,7 @@ export class World {
       c.t -= dt;
       let helped = false;
       for (const f of this.s.fields) if (dist2(f.x, f.z, c.x, c.z) < 11) { f.wet = Math.min(1, f.wet + dt * 0.2); f.growth = Math.min(1, f.growth + dt * 0.045); helped = true; }
-      for (const t of this.s.things) if (t.kind === 'tree' && dist2(t.x, t.z, c.x, c.z) < 10) { if (t.burn > 0) { t.burn = 0; helped = true; } if (t.size < 1.15) t.size += dt * 0.01; }
+      for (const t of this.s.things) if (t.kind === 'tree' && dist2(t.x, t.z, c.x, c.z) < 10) { if (t.burn > 0) { t.burn = 0; helped = true; } if (t.size < 1.15) t.size += dt * 0.01; } else if (t.kind === 'cinder' && t.mode === 'rest' && dist2(t.x, t.z, c.x, c.z) < 10) { this.fx('steam', t.x, t.z); this.remove(t); helped = true; }
       for (const b of this.s.buildings) if (b.burn > 0 && dist2(b.x, b.z, c.x, c.z) < 11) { b.burn = 0; helped = true; }
       c.any ||= helped;
       if (c.any && !c.helped && c.t < 10) { c.helped = true; this.deed(c.who, 'rain', c.x, c.z); }

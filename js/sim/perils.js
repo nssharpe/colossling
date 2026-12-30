@@ -3,7 +3,9 @@ import { clamp, dist2 } from '../util.js';
 import { villageOf } from './village.js';
 
 const nearVillage = (w, x, z, r = 34) => w.s.villages.some((v) => dist2(v.x, v.z, x, z) < r);
-const fieldsHit = (w, growth, dry) => { for (const f of w.s.fields) if (!w.warded(f.x, f.z)) { f.growth = Math.max(0.02, f.growth - growth); if (dry) f.wet = Math.max(0, f.wet - 0.05); } };
+// A storm bell halves the harm: people had time to get things indoors.
+const rung = (w, o) => { const v = villageOf(w, o.vid); return v && w.town(v, 'bell') ? 0.5 : 1; };
+const fieldsHit = (w, growth, dry) => { for (const f of w.s.fields) if (!w.warded(f.x, f.z)) { const k = rung(w, f); f.growth = Math.max(Math.min(f.growth, 0.02), f.growth - growth * k); if (dry) f.wet = Math.max(0, f.wet - 0.05 * k); } };
 export const PERILS = {
   eruption: {
     name: 'The mountain is coughing', warn: 'The mountain is clearing its throat. Rain or Frost over the crater would settle it.', secs: 24, gap: 150, stops: ['rain', 'frost'],
@@ -16,19 +18,19 @@ export const PERILS = {
   },
   blizzard: {
     name: 'Blizzard', warn: 'The sky has gone the color of milk. A Gust could turn the storm, and a Lantern would keep people warm.', secs: 38, gap: 160, stops: ['gust', 'dawn'], where: nearVillage, won: 'The storm blows itself out over the sea.', slow: 0.5,
-    tick(w) { fieldsHit(w, 0.012); for (const f of w.s.folk) if (f.mode === 'walk' && f.hp > 0.35 && !w.warm(f.x, f.z)) { f.hp -= 0.014; f.hunger = Math.min(1.1, f.hunger + 0.006); } },
+    tick(w) { fieldsHit(w, 0.012); for (const f of w.s.folk) if (f.mode === 'walk' && f.hp > 0.35 && !w.warm(f.x, f.z)) { const k = rung(w, f); f.hp -= 0.014 * k; f.hunger = Math.min(1.1, f.hunger + 0.006 * k); } },
   },
   tide: {
     name: 'High water', warn: 'The sea is drawing back, a long way back. Frost would freeze the wave. A Ward keeps a village dry.', secs: 34, gap: 150, stops: ['frost'], where: (w, x, z) => w.h(x, z) < 2 || nearVillage(w, x, z), won: 'The wave freezes solid, looks embarrassed, and melts away.', slow: 0.6,
     tick(w) {
-      for (const f of w.s.fields) if (f.y < 3.4 && !w.warded(f.x, f.z)) f.growth = Math.max(0.02, f.growth - 0.022);
-      for (const v of w.s.villages) if (!w.warded(v.x, v.z) && !w.town(v, 'bell')) v.food = Math.max(4, v.food * 0.985);
+      for (const f of w.s.fields) if (f.y < 3.4 && !w.warded(f.x, f.z)) f.growth = Math.max(Math.min(f.growth, 0.02), f.growth - 0.022 * rung(w, f));
+      for (const v of w.s.villages) if (!w.warded(v.x, v.z)) v.food = Math.min(v.food, Math.max(4, v.food * (w.town(v, 'bell') ? 0.9925 : 0.985)));
       for (const t of w.s.things) if (t.kind === 'food' && t.mode === 'rest' && t.y < 2 && !t.item && !w.warded(t.x, t.z)) { w.fx('splash', t.x, t.z, { y: 1.6 }); w.remove(t); }
     },
   },
   sandstorm: {
     name: 'Sandstorm', warn: 'The dunes are humming. A Gust or a good Rain would lay the sand to rest.', secs: 34, gap: 160, stops: ['gust', 'rain'], where: nearVillage, won: 'The sand settles. Everyone empties their shoes.', slow: 0.55,
-    tick(w) { fieldsHit(w, 0.014, true); for (const b of w.s.buildings) if (b.hp > 0.5 && !w.warded(b.x, b.z)) b.hp -= 0.004; },
+    tick(w) { fieldsHit(w, 0.014, true); for (const b of w.s.buildings) if (b.hp > 0.5 && !w.warded(b.x, b.z)) b.hp -= 0.004 * rung(w, b); },
   },
   murks: {
     name: 'Murks!', warn: 'Something is giggling between the trees. Murks steal food in the dark. Lantern light turns them into glims.', secs: 46, gap: 130, stops: ['dawn'], where: () => true, won: 'Sunrise! The murks blink, sneeze, and turn into glims.',
@@ -83,10 +85,10 @@ export function stepMurk(w, t, dt) {
   const v = villageOf(w, t.vid), store = w.storeOf(t.vid), c = w.s.creature;
   let tx = store.x, tz = store.z, speed = 2.6;
   if (t.loot) { const a = Math.atan2(t.z - v.z, t.x - v.x); tx = v.x + Math.cos(a) * 45; tz = v.z + Math.sin(a) * 45; speed = 3.6; }
-  const scared = c && c.anim !== 'sleep' && dist2(c.x, c.z, t.x, t.z) < 5 + c.size * 1.5 ? c : w.s.charms.find((o) => o.m === 'ward' && dist2(o.x, o.z, t.x, t.z) < o.r + 1);
+  const scared = c && c.anim !== 'sleep' && dist2(c.x, c.z, t.x, t.z) < 5 + c.size * 1.5 ? c : w.s.charms.find((o) => o.m === 'ward' && dist2(o.x, o.z, t.x, t.z) < o.r + 1) || (!t.loot && w.s.buildings.find((b) => b.kind === 'lamp' && b.progress >= 1 && dist2(b.x, b.z, t.x, t.z) < 17));
   if (scared) { tx = t.x + (t.x - scared.x) * 5; tz = t.z + (t.z - scared.z) * 5; speed = 4.2; }
   const d = dist2(t.x, t.z, tx, tz), a = Math.atan2(tx - t.x, tz - t.z);
-  if (d < 2.4 && !scared) { if (t.loot) { gotAway(w, t); return; } const n = Math.min(6, v.food); v.food -= n; t.loot = n; w.fx('nibble', t.x, t.z); w.emit('sfx', { name: 'giggle', x: t.x, z: t.z }); return; }
+  if (d < 2.4 && !scared) { if (t.loot) { gotAway(w, t); return; } const n = Math.min(6, v.food); if (n < 0.5) { w.fx('poof', t.x, t.z); w.remove(t); return; } v.food -= n; t.loot = n; w.fx('nibble', t.x, t.z); w.emit('sfx', { name: 'giggle', x: t.x, z: t.z }); return; }
   t.ry = a; const nx = t.x + Math.sin(a) * speed * dt, nz = t.z + Math.cos(a) * speed * dt;
   if (w.h(nx, nz) > 0.3) { t.x = clamp(nx, -110, 110); t.z = clamp(nz, -110, 110); } else if (t.loot) return gotAway(w, t);
   t.y = w.h(t.x, t.z);

@@ -3,6 +3,7 @@
 // from 0 to 100, and whichever fills first decides.
 import { clamp, dist2, angleTo, dampAngle } from '../util.js';
 import { has, offerKnack } from './growth.js';
+import { dropHeld } from './creature.js';
 
 export const TITANS = {
   grumble: {
@@ -30,7 +31,7 @@ export const TITANS = {
     likes: { mend: 16, bubble: 16, food: 10, bounty: 10, lantern: 9, slumber: 10 }, weak: { lightning: 1.6, rain: 0 },
     happy: 'Nan’s roof is watertight for the first time in sixty years. She clacks her big claw politely. It’s a wave.', beaten: 'Nan pulls her boat down over her eyes and refuses to discuss it.',
     verse: 'Round is the song that the seashell learns',
-    slam(w, T, v) { if (!w.warded(v.x, v.z)) v.food = Math.max(4, v.food - 6); },
+    slam(w, T, v) { if (!w.warded(v.x, v.z)) v.food = Math.min(v.food, Math.max(4, v.food - 6)); },
   },
   skitter: {
     name: 'Skitterglass', at: [-8, -38], aspect: 'glass', title: 'Forty feet, all of them loud',
@@ -44,7 +45,7 @@ export const TITANS = {
   lampeater: {
     name: 'The Lampeater', at: [2, -30], aspect: 'gloam', title: 'Has eaten every light but one',
     wake: 'The mossy mound yawns, and its throat is full of lanterns. The Lampeater is hungry, and it can see your candles.',
-    hint: 'It isn’t wicked, it’s starving. Feed it Lanterns, or a whole Dawn. It rather likes Lightning.',
+    hint: 'It isn’t wicked, it’s starving. Feed it Lanterns, or a whole Dawn. Lightning hardly tickles it.',
     likes: { lantern: 19, dawn: 18, slumber: 10, bounty: 8, food: 8, flock: 8 }, weak: { lightning: 0.4, frost: 1.2, rock: 1.3, quake: 1.3 },
     happy: 'The Lampeater burps, and a thousand stolen lights float home. It looks lighter. It IS lighter.', beaten: 'The Lampeater shuts its mouth on the last light and curls up around it.',
     verse: 'Soft is the dark that a lantern knows',
@@ -119,7 +120,7 @@ function slam(w, T) {
   if (w.warded(T.hx, T.hz)) { T.long = 8; T.calm = Math.min(99, T.calm + 3); w.fx('ward', T.hx, T.hz); w.toast(`The Ward holds! ${TITANS[T.id].name} is seeing stars.`, 'good'); return; }
   for (const b of w.s.buildings) if (dist2(b.x, b.z, T.hx, T.hz) < 7.5) w.damage(b, 0.3);
   for (const f of w.s.folk) if (f.mode === 'walk' && dist2(f.x, f.z, T.hx, T.hz) < 8) { f.mode = 'fly'; f.by = null; f.vx = (f.x - T.hx) * 1.6; f.vz = (f.z - T.hz) * 1.6; f.vy = 8; w.hurt(f, 0.15); }
-  if (c && dist2(c.x, c.z, T.hx, T.hz) < 8 && !(c.mighty > 0) && !has(c, 'thickhide')) { c.energy = Math.max(0.05, c.energy - 0.15); c.sad = 1; c.plan = null; c.anger = Math.min(1, c.anger + 0.3); }
+  if (c && dist2(c.x, c.z, T.hx, T.hz) < 8 && !(c.mighty > 0) && !has(c, 'thickhide')) { c.energy = Math.max(0.05, c.energy - 0.15); c.sad = 1; if (c.hold) dropHeld(w, c); c.plan = null; c.anger = Math.min(1, c.anger + 0.3); }
   TITANS[T.id].slam(w, T, v);
 }
 

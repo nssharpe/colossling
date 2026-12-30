@@ -16,7 +16,7 @@ import { HandView } from './view/handView.js';
 import { Controls } from './controls.js';
 import { UI, esc } from './ui.js';
 import * as audio from './audio.js';
-import { loadAll, sync, saveAll, writeSlot, addEgg, keepSafe } from './store.js';
+import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe } from './store.js';
 import { readShape, SHAPES } from './shapes.js';
 import { portrait } from './view/portrait.js';
 
@@ -46,34 +46,40 @@ class Game {
   picture(creature, opts) { return portrait(this.renderer, creature, opts); }
 
   attach(world) { this.world = world; this.view.setWorld(world); this.listen(world); }
-  start(slot, species, name) { this.wake(); keepSafe(); this.ui.loading(); setTimeout(() => { this.slot = slot; this.attach(World.create({ seed: 7, species, name })); this.begin(); }, 60); }
+  start(slot, species, name) { this.wake(); keepSafe(); this.ui.loading(); setTimeout(() => { this.slot = slot; openSlot(slot); this.attach(World.create({ seed: 7, species, name })); this.begin(); }, 60); }
   load(slot) {
     this.wake(); keepSafe(); this.ui.loading('Finding your island…');
     setTimeout(() => {
-      try { const w = World.load(sync().slots[slot]?.state); if (!w) throw new Error('unknown save'); this.slot = slot; this.attach(w); this.begin(); }
+      try { const w = World.load(openSlot(slot)); if (!w) throw new Error('unknown save'); this.slot = slot; this.attach(w); this.begin(); }
       catch (e) { console.warn(e); this.playing = false; this.attach(World.create({ seed: 7 })); this.ui.title('That island could not be opened. Your other islands are fine.'); }
     }, 60);
   }
   // Off along the shell road to another island. The game is saved first, so a hiccup loses nothing.
   sail(id) {
-    const w = this.world; if (!this.playing || !canSail(w.s, id)) return; this.controls.cancel(); this.controls.setCasting(false); w.s.trial = null; this.save(); this.sound('chime'); this.ui.loading(`${esc(w.s.creature.name)} wades out along the shell road to ${ISLES[id].name}…`); this.paused = true;
+    const w = this.world; if (!this.playing || !canSail(w.s, id)) return; this.controls.cancel(); this.controls.setCasting(false); w.s.trial = null; this.save(); if (!this.playing) return; this.sound('chime'); this.ui.loading(`${esc(w.s.creature.name)} wades out along the shell road to ${ISLES[id].name}…`); this.paused = true;
     setTimeout(() => {
       try { const next = w.sail(id); if (ISLES[id].titan) warmTitan(ISLES[id].titan); this.attach(next); this.begin(); this.ui.panels.arrive(next); }
       catch (e) { console.warn(e); this.load(this.slot); }
     }, 900);
   }
-  begin() { const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
+  begin() { this.warned = undefined; const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
     this.playing = true; this.paused = false; this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); this.ui.enter(); this.save();
     if (this.world.s.won && !this.world.s.won.seen) this.finale(this.world, 1500); // closed the game before the ending came up
   }
   // One last look at the creature before the story ends.
   finale(w, ms, fireworks) {
-    const c = w.s.creature, C = this.controls; if (this.paused) this.ui.hide(), this.paused = false; C.cancel(); C.setCasting(false); C.closeUp(c, 9 + 5 * c.size); C.follow = true;
+    const c = w.s.creature, C = this.controls; if (!this.ui.panels.close() && this.paused) this.ui.hide(), this.paused = false; C.cancel(); C.setCasting(false); C.closeUp(c, 9 + 5 * c.size); C.follow = true;
     document.body.classList.add('finale'); fireworks?.(c, Math.floor(ms / 400));
     setTimeout(() => { if (this.world === w && this.playing && !w.s.won.seen) this.ui.ending(w); }, ms);
   }
   quit() { this.save(); this.playing = false; this.paused = false; this.ui.title(); }
-  save() { if (this.playing && this.world && !writeSlot(this.slot, this.world.save()) && !this.warned) { this.warned = true; this.ui.toast("This browser isn't letting the game save.", 'bad'); } }
+  save() {
+    if (!this.playing || !this.world) return; const ok = writeSlot(this.slot, this.world.save()); if (ok === true || this.warned === ok) return; this.warned = ok;
+    if (ok !== 'elsewhere') return this.ui.toast('This browser isn’t letting the game save.', 'bad');
+    // Anything done here from now on would be lost, so stop.
+    this.ui.panels.card('<h1>Played somewhere else</h1><p class="lead">These islands have been played in another window or tab since you opened them here. That newer game is safe.</p><p>Carry on in the other window, or open the newer game here from the title.</p><div class="row"><button class="big go" data-a="title">Back to the title</button></div>').onclick = (e) => { if (e.target.closest('[data-a="title"]')) { this.ui.panels.open = false; this.paused = false; this.ui.title(); } };
+    this.playing = false;
+  }
   pickMiracle(m) { if (!this.playing || this.paused) return; this.controls.setCasting(false); if (this.world.charge(m)) this.world.hand.charge = m; else this.sound('no'); }
 
   listen(w) {

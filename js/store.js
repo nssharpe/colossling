@@ -3,6 +3,7 @@ const KEY = 'colossling:v1';
 // `v` must stay 1: older copies of the game throw away anything else.
 const blank = () => ({ v: 1, slots: [null, null, null], settings: { sound: true, music: true }, eggs: [] });
 let mem = null;
+const seen = {}; // how new each slot was when this window last read or wrote it
 export function loadAll() {
   if (mem) return mem;
   try { const d = JSON.parse(localStorage.getItem(KEY)); mem = d && d.v === 1 && Array.isArray(d.slots) ? { ...blank(), ...d, settings: { ...blank().settings, ...d.settings } } : blank(); } catch { mem = blank(); }
@@ -11,9 +12,13 @@ export function loadAll() {
 // Another window may have saved since we last looked, so take its slots before writing ours.
 export function sync() { const m = loadAll(); try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1 && Array.isArray(d.slots)) { m.slots = d.slots; m.eggs = [...new Set([...m.eggs, ...(d.eggs || [])])]; } } catch { /* keep what we have */ } return m; }
 export function saveAll() { try { localStorage.setItem(KEY, JSON.stringify(mem)); return true; } catch { return false; } }
+// What this window is about to play. After this, a newer save in the slot can only have come from another window.
+export function openSlot(i) { const s = sync().slots[i]; seen[i] = s?.at || 0; return s?.state; }
+// True when saved, false when the browser won't allow it, 'elsewhere' when another window has played on since.
 export function writeSlot(i, state) {
-  const c = state.creature, e = state.egg;
-  sync().slots[i] = { at: Date.now(), name: c ? c.name : e.name, species: c ? c.species : e.species, align: c ? c.align : 0, size: c ? c.size : 0, mins: Math.round(state.t / 60), state };
+  const c = state.creature, e = state.egg, was = sync().slots[i]?.at || 0;
+  if (was > (seen[i] ?? was)) return 'elsewhere';
+  mem.slots[i] = { at: (seen[i] = Math.max(Date.now(), was + 1)), name: c ? c.name : e.name, species: c ? c.species : e.species, align: c ? c.align : 0, size: c ? c.size : 0, mins: Math.round(state.t / 60), state };
   return saveAll();
 }
 // Eggs found on the far islands can be hatched in any slot.

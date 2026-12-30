@@ -44,11 +44,14 @@ export const flock = (s) => Object.keys(ISLES).reduce((n, id) => n + progress(s,
 // made from it. `true` in the second place means nobody has been there before.
 export function sail(s, id) {
   const pack = {}; for (const k of HERE) { pack[k] = s[k]; delete s[k]; }
-  const { open, done, gap } = s.wishes; pack.tales = { open, done, gap }; pack.left = s.t; if (s.rows) { pack.rows = s.rows; delete s.rows; }
+  const { open, done, gap } = s.wishes; pack.tales = { open, done, gap }; pack.left = s.t; pack.did = { ...s.creature?.did }; pack.count = { ...s.stats }; if (s.rows) { pack.rows = s.rows; delete s.rows; }
   s.atlas[s.isle] = pack.rows ? pack : squeeze(pack);
   const back = s.atlas[id]; delete s.atlas[id];
-  Object.assign(s, fresh(id), back || {}); delete s.tales; delete s.left;
+  Object.assign(s, fresh(id), back || {}); delete s.tales; delete s.left; delete s.did; delete s.count;
   Object.assign(s.wishes, back?.tales || { open: {}, done: {}, gap: 12 });
+  // What happened over there is no business of anybody here.
+  for (const k of ['cast', 'deeds', 'show', 'lastFire', 'ate', 'sunk']) delete s.wishes[k];
+  if (back) for (const d of Object.values(s.wishes.open)) for (const st of d.st || []) { if (st?.did) for (const k of st.did) st.from += (s.creature?.did?.[k] || 0) - (back.did?.[k] || 0); if (st?.stat) st.from += (s.stats[st.stat] || 0) - (back.count?.[st.stat] || 0); }
   s.isle = id; s.trial = null;
   const c = s.creature, p = ISLES[id].spire;
   if (c) Object.assign(c, { x: p.x + 7, z: p.z + (p.z > 0 ? -7 : 7), plan: null, order: null, hold: null, anim: 'idle', beach: null });
