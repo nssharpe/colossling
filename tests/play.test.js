@@ -91,3 +91,7 @@ test('the lost child knows where home is', () => {
   const w = grown(); w.s.wishes.open.child = { since: 0, ...WISHES.child.start(w) }; const d = w.s.wishes.open.child, f = w.get(d.fid); assert.equal(wishInfo(w, 'child').at, f); assert.equal(homeOf(w, f).id, 'cocklebay');
   w.hand.hold = f.id; assert.equal(wishInfo(w, 'child').at.id, 'cocklebay'); assert.match(wishInfo(w, 'child').text, /You have Pim/);
 });
+test('people cut back woods that have closed in on their village, but leave a few trees', () => {
+  const w = grown(), v = w.s.villages[1], near = () => w.s.things.filter((t) => t.kind === 'tree' && !t.gone && Math.hypot(t.x - v.x, t.z - v.z) < 17).length;
+  for (let i = 0; i < 30; i++) w.addThing('tree', v.x + Math.cos(i) * (5 + (i % 11)), v.z + Math.sin(i) * (5 + (i % 11)), { size: 1, type: 0, hp: 1 }); const before = near(); run(w, 130); assert.ok(before > 25); assert.ok(near() <= 9 && near() >= 5, `${near()} left of ${before}`);
+});

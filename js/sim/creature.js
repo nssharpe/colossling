@@ -123,7 +123,7 @@ export function dropHeld(w, c) {
 
 const plan = (id, steps, extra = {}) => ({ id, steps, i: 0, t: 0, total: 0, started: false, credit: 0, ...extra });
 
-const ballPlan = (c, e, extra) => plan('play_ball', [{ do: 'goto', tid: e.id, near: 0.9 + bulk(c) * 0.6 }, { do: 'catch', tid: e.id }, { do: 'anim', name: 'happy', t: 0.7 }, { do: 'face' }, { do: 'anim', name: 'throw', t: 0.5 }, { do: 'toss' }, { do: 'again', t: 13 }], extra);
+const ballPlan = (c, e, extra) => plan('play_ball', [{ do: 'goto', tid: e.id, near: 0.9 + bulk(c) * 0.6 }, { do: 'catch', tid: e.id }, { do: 'anim', name: 'happy', t: 0.7 }, { do: 'face' }, { do: 'anim', name: 'throw', t: 0.5 }, { do: 'toss' }, ...(extra ? [{ do: 'again', t: 13 }] : [])], extra); // it only waits for another go if somebody is playing with it
 // You threw the ball, or put it down by its feet. It drops anything that isn't important and goes after it.
 export function playBall(w, e, why) {
   const c = w.s.creature, no = (st) => { if (why === 'you threw it') w.emit('noball', { st }); return false; }; if (!c || c.hold || c.sad > 0) return false;

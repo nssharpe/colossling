@@ -64,6 +64,11 @@ function stepVillage(w, v, dt) {
   const homes = s.buildings.filter((b) => b.vid === v.id && b.kind === 'house');
   const built = homes.filter((b) => b.progress >= 1).length * HOME_SIZE;
   v.pop = folk.length; v.room = built;
+  // When woods close in on the houses, people cut them back, one tree at a time, so a village never disappears under them.
+  if (v.pop && s.t > (v.axe || 0)) {
+    v.axe = s.t + 3; const thick = s.things.filter((t) => t.kind === 'tree' && t.mode === 'rest' && !t.gone && !t.trial && !(t.burn > 0) && dist2(t.x, t.z, v.x, v.z) < 17).sort((a, b) => dist2(a.x, a.z, v.x, v.z) - dist2(b.x, b.z, v.x, v.z));
+    if (thick.length > 8) { const t = thick[0]; w.fx('dust', t.x, t.z); w.emit('sfx', { name: 'store', x: t.x, z: t.z }); v.wood += t.size > 0.5 ? 1 : 0; w.remove(t); }
+  }
   for (const k in v.seen) v.seen[k] = Math.max(0, v.seen[k] - 1 / 130);
 
   // Belief fades a little when nothing happens.
