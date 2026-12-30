@@ -110,7 +110,8 @@ class Game {
     w.on('grab', (e) => { this.sound('grab'); if (e.kind === 'folk') this.sound('yelp'); });
     w.on('outOfReach', () => { this.sound('no'); say(w.s.creature ? 'Your power doesn’t reach that far. Call your creature there (C) and it will.' : 'Your power doesn’t reach that far yet.'); });
     w.on('cast', (e) => this.sound({ rain: 'rain', lightning: 'thunder', fireball: 'whoosh', gust: 'wind', slumber: 'sigh', quake: 'crack', skyfall: 'chime', flock: 'giggle', mighty: 'faithful', dawn: 'faithful', echo: 'chime' }[e.m] || 'miracle'));
-    w.on('hatched', (c) => { const C = this.controls; C.shy = 3.5; c.ry = C.cam.yaw; C.closeUp(c, 10, 4); this.sound('learned'); setTimeout(() => this.sound('hello'), 700); say(`${c.name} has hatched!`, 'good'); });
+    w.on('hatched', (c) => { setTimeout(() => { if (this.world === w && this.playing) this.ui.home.prepare(); }, 9000); // so the first visit home doesn't stall
+      const C = this.controls; C.shy = 3.5; c.ry = C.cam.yaw; C.closeUp(c, 10, 4); this.sound('learned'); setTimeout(() => this.sound('hello'), 700); say(`${c.name} has hatched!`, 'good'); });
     w.on('did', ({ id }) => { if (id === 'scare') this.sound('roar'); 
       // Bad behavior is always news. A good habit is only worth mentioning now and then.
       const m = ACTIONS[id].moral; if (m < 0 || (m > 0 && w.s.t - (told[id] ?? -999) > 150)) { told[id] = w.s.t; say(`${me()} was ${ACTIONS[id].say}.`, m > 0 ? 'good' : 'bad'); }

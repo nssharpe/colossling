@@ -92,7 +92,7 @@ export class Particles {
       case 'flock': this.burst('solid', 22, x, y + 9, z, ['#ffffff', '#ffe3c4', '#bfe0ff'], { speed: 5, up: 2, g: -1.6, drag: 1, size: [0.2, 0.4], life: [1.6, 3] }); break;
       case 'echo': for (const r of [2, 5, 8]) this.circle(x, y + 0.6, z, r, 18 + r * 3, ['#c9b6ff', '#8ff0ff'], { out: 2, vy: 1, size: 0.6, life: 1 + r * 0.14 }); break;
       case 'dawn': this.circle(x, y + 0.5, z, 6, 80, ['#ffd27a', '#ff9d7a', '#fff6d0'], { out: 12, vy: 7, drag: 0.8, size: 1.3, life: 2.4 }); break;
-      case 'skyfall': this.circle(x, y + 20, z, 9, 40, ['#ffffff', '#bfe0ff', '#ffe9a0'], { vy: -3, size: 0.8, life: 1.6 }); break;
+      case 'skyfall': this.circle(x, y + 20, z, 9, 40, ['#ffffff', '#bfe0ff', '#ffe9a0'], { vy: -3, size: 0.8, life: 1.6 }); this.circle(x, y + 0.5, z, 10, 54, ['#ffffff', '#bfe0ff', '#ffe9a0'], { out: -2, vy: 1.6, size: 0.7, life: 2.2 }); break; // the ring shows where they'll land, seconds before they do
       case 'steam': this.burst('solid', 16, x, y + 0.6, z, ['#ffffff', '#e4eef0'], { speed: 1.6, up: 5, drag: 1, grow: 1.6, size: [0.5, 1], life: [0.9, 1.8], a: 0.5 }); break;
       case 'poof': this.burst('solid', 14, x, y + 0.7, z, ['#ffffff', '#d9d0ea'], { speed: 3, up: 2.4, drag: 2.6, grow: 1.2, size: [0.4, 0.8], life: [0.4, 0.9], a: 0.7 }); break;
       case 'ring': this.circle(x, y, z, 1.4, 22, ['#ffe27a', '#ffffff'], { out: 4, vy: 1.4, drag: 1.8, size: 0.6, life: 0.9 }); break;

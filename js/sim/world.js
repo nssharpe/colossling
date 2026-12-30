@@ -613,7 +613,7 @@ export class World {
   }
   hitsHouse(e) { return this.nearest(this.s.buildings, e.x, e.z, (b) => e.y < b.y + 3.6, 2.1); }
   explode(e) {
-    this.fx('explode', e.x, e.z, { y: e.y });
+    this.fx('explode', e.x, e.z, { y: e.y }); if (this.h(e.x, e.z) < -0.2) this.fx('splash', e.x, e.z);
     this.emit('sfx', { name: 'boom', x: e.x, z: e.z });
     const hits = this.blast(e.x, e.z, 4, e.star ? 0.5 : 0.6, e.by); arrived(this, e.by || 'god', e.star ? 'skyfall' : 'fireball', e.x, e.z);
     if (hits) this.deed(e.by || 'god', e.star ? 'skyfall' : 'burn', e.x, e.z, e.star ? 0.35 : 1); else this.deed(e.by || 'god', 'light_show', e.x, e.z, e.star ? 0.35 : 0.6);

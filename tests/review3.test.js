@@ -66,3 +66,9 @@ test('a damaged file cannot put a rival over the horizon', () => {
 test('Strawbert has the body of your own creature, which is already built', () => {
   const { w, c } = met(); assert.equal(strawFoe(w).species, c.species); assert.ok(startTussle(w, strawFoe(w), 'straw')); assert.equal(claimed(w).id, w.s.rival.vid); assert.ok(RIVALS[w.s.rival.id]);
 });
+
+test('a Comets whelk thrown far out to sea still puts on a show', () => {
+  const { w } = met(), seen = []; w.on('fx', (e) => seen.push(e.kind)); let x = 0; while (w.h(x, 0) > -1 && x < 140) x += 2;
+  const e = addWhelk(w, 'skyfall', x + 4, 0, { y: 1, vy: -4, mode: 'fly', pop: true, thrown: true }); run(w, 7);
+  assert.ok(e.gone || !w.s.things.includes(e)); assert.ok(seen.includes('skyfall')); assert.ok(seen.filter((k) => k === 'explode').length >= 5); assert.ok(seen.includes('splash'));
+});

@@ -26,7 +26,7 @@ export class Helpers {
   get heard() { return (this.w.s.heard ||= {}); }
 
   // Gets the pair ready to draw in the background, while a card is up.
-  prepare() { if (this.level === 'off' || this.view) return; this.view = new HelpersView(); return this.g.renderer.compileAsync(this.view.scene, this.view.cam); }
+  prepare() { if (this.level === 'off' || this.view) return; this.view = new HelpersView(); return Promise.race([this.g.renderer.compileAsync(this.view.scene, this.view.cam), new Promise((r) => setTimeout(r, 30000))]); }
   // A game has just been opened.
   enter() {
     this.quiet(); this.rest = 1.2; this.stuck = 0; this.snap = this.count(); const s = this.w.s; for (const k of ['p', 'u']) Object.assign(this.at[k], { gone: 0, x: k === 'p' ? -90 : -190, vx: 0, vy: 0, spin: 0, held: false });
