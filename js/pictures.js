@@ -3,8 +3,8 @@
 const P = {
   tree: [['M12 2.5c4 0 6.6 2.8 6.4 6 2 1 2.6 5.6-2.2 6H7.8c-4.8-.4-4.2-5-2.2-6-.2-3.2 2.4-6 6.4-6z', 'f'], ['M12 13v8.5', 's']],
   rock: [['M3 19l2.4-8.4L11 5.5l6.4 2.2L21 14l-1.2 5z', 'f']],
-  woollop: [['M6.5 8a3 3 0 0 1 4.6-2.4A3.4 3.4 0 0 1 17 7a3.2 3.2 0 0 1 2.6 5.2A3 3 0 0 1 17 16.6H7.4A3.4 3.4 0 0 1 4.6 12 3 3 0 0 1 6.5 8z', 'f'], ['M8.5 17v4M15.5 17v4', 's']],
-  food: [['M4 12h16c0 4.6-3.2 7.6-8 7.6S4 16.6 4 12z', 'f'], ['M9 8.6c-1.4-1.4 1.2-2.4 0-4.4M14.6 8.6c-1.4-1.4 1.2-2.4 0-4.4', 's']],
+  woollop: [['M9.6 7a3 3 0 0 1 4.6-1.200 3 3 0 0 1 4.400 1.800 2.900 2.900 0 0 1 2 4.800 2.900 2.900 0 0 1-2.600 4.400H10.600', 's'], ['M1.8 8.600c1.200.500 1.800.200 2.600-.200 2.200-1 4.800.200 5.200 2.800.4 2.800-1 5.300-3.200 5.300-2 0-3-1.700-3.300-4.200C3 11 2 10.200 1.800 8.600z', 'f'], ['M11 17v4M17.5 17v4', 's']],
+  food: [['M2.8 13.400h18.400L19 21.200H5zM4 9.400a2.900 2.900 0 1 1 5.800 0 2.900 2.900 0 0 1-5.800 0zM14.200 9.400a2.900 2.900 0 1 1 5.800 0 2.900 2.900 0 0 1-5.800 0zM9 5.800a3 3 0 1 1 6 0 3 3 0 0 1-6 0z', 'f']],
   person: [['M12 3a3.4 3.4 0 1 1 0 6.8A3.4 3.4 0 0 1 12 3zM6.4 20.5c0-6 1.6-9.3 5.6-9.3s5.6 3.3 5.6 9.3z', 'f']],
   house: [['M3 11.5L12 4l9 7.5h-2.4V20h-4.8v-5h-3.6v5H5.4v-8.5z', 'f']],
   ball: [['M12 3.4a8.6 8.6 0 1 1 0 17.2 8.6 8.6 0 0 1 0-17.2z', 's'], ['M4.6 8.4c4.6 2.6 10.2 2.6 14.8 0M4.6 15.8c4.6-2.6 10.2-2.6 14.8 0', 's']],
@@ -28,13 +28,13 @@ const P = {
   heart: [['M12 20.500C5 15.5 2.8 12 2.8 8.700A4.7 4.7 0 0 1 12 7.200a4.7 4.7 0 0 1 9.2 1.500c0 3.3-2.2 6.8-9.2 11.800z', 'f']],
   note: [['M9 18V5l10-2v12.5', 's'], ['M6.5 15.500a2.8 2.5 0 1 1 0 5 2.8 2.5 0 0 1 0-5zM16.5 13a2.8 2.5 0 1 1 0 5 2.8 2.5 0 0 1 0-5z', 'f']],
   roar: [['M3 7l5 3v4l-5 3z', 'f'], ['M11.5 8.500a5 5 0 0 1 0 7M15 5.500a9 9 0 0 1 0 13M18.5 3a13 13 0 0 1 0 18', 's']],
-  giant: [['M4 21V11l3-2V5l5-2.500L17 5v4l3 2v10h-5.500v-5h-5v5z', 'f']],
+  giant: [['M9 2.500h6v5H9zM6.600 8.700h10.800v8h-1.200v5h-3.400v-4h-1.600v4H7.800v-5H6.600z', 'f'], ['M5.400 10.500L2.600 15M18.600 10.500l2.800 4.500', 's'], ['M.6 15.200h4.200v3.600H.6zM19.200 15.200h4.200v3.600h-4.200z', 'f']],
   murk: [['M4 19c-1-7 2-13 8-13s9 6 8 13c-2-1.5-3-1.5-4 0-1.3-1.5-2.7-1.5-4 0-1.3-1.5-2.7-1.5-4 0-1-1.5-2-1.5-4 0z', 'f']],
   eye: [['M2.5 12C5.5 7.5 8.5 5.5 12 5.500s6.5 2 9.5 6.500c-3 4.5-6 6.5-9.5 6.500S5.5 16.5 2.5 12z', 's'], ['M12 8.800a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.400z', 'f']],
   flag: [['M6 21.500V3', 's'], ['M7 3.500l11.5 4L7 12z', 'f']],
   swirl: [['M12 12.500c1.5-1.5 3.5.5 2.5 2.5-1.5 3-7 2-7-2.5 0-5 6-7.5 10-4.5 4.5 3.5 3 11-2.5 13', 's']],
   // Little signs in the corner of a thought.
-  bite: [['M3 7.500h18v3l-3 4-3-4-3 4-3-4-3 4-3-4z', 'f']], give: [['M12 21V7M6 12.500L12 6.500l6 6M5 3h14', 's']], toss: [['M3 19C6 8 13 5 19 10M19 4v6.500h-6.5', 's']], smash: [['M12 1.500l2.2 6 6-2.5-2.7 6 5 2.5-5.5 1.5 1.5 6-5-3.5-4.5 4 .5-6.5-7-1 5.5-3.5-3-5.5 5.5 2.500z', 'f']],
+  bite: [['M1.500 3.500h21v4l-3.500 8-3.500-6-3.500 6-3.500-6-3.500 6-3.500-8z', 'f']], give: [['M12 21V7M6 12.500L12 6.500l6 6M5 3h14', 's']], toss: [['M3 19C6 8 13 5 19 10M19 4v6.500h-6.5', 's']], smash: [['M12 1.500l2.2 6 6-2.5-2.7 6 5 2.5-5.5 1.5 1.5 6-5-3.5-4.5 4 .5-6.5-7-1 5.5-3.5-3-5.5 5.5 2.500z', 'f']],
 };
 const SHOW = {
   eat_food: ['food'], eat_tree: ['tree', 'bite'], eat_woollop: ['woollop', 'bite'], eat_folk: ['person', 'bite'], raid_store: ['house', 'bite'], give_food: ['food', 'give'], give_wood: ['tree', 'give'], pat_folk: ['person', 'heart'], dance: ['note'], scare: ['roar'],
@@ -45,7 +45,7 @@ const SHOW = {
 const draw = (list) => list.map(([d, k]) => (k === 'f' ? `<path d="${d}" fill="currentColor"/>` : `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`)).join('');
 export const picture = (name, size = 26) => (P[name] ? `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${draw(P[name])}</svg>` : '');
 // What a deed looks like as a thought: the thing, and what will be done with it.
-export function thought(id) { const [a, b] = SHOW[id] || []; return a ? `<span class="pic">${picture(a, 30)}</span>${b ? `<span class="how">${picture(b, 17)}</span>` : ''}` : ''; }
+export function thought(id) { const [a, b] = SHOW[id] || []; return a ? `<span class="pic">${picture(a, 30)}</span>${b ? `<span class="how">${picture(b, 23)}</span>` : ''}` : ''; }
 export const drawn = (id) => !!SHOW[id];
 // The same drawing on a canvas, for things in the world.
 export function paintPicture(x, name, size, color) {

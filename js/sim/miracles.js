@@ -3,7 +3,7 @@ import { clamp, dist2 } from '../util.js';
 import { villageOf } from './village.js';
 import { titanFeels } from './titans.js';
 import { perilFeels } from './perils.js';
-import { doorFeels } from './play.js';
+import { doorFeels, nearDoor } from './play.js';
 
 // The order is the order of the number keys, so new ones only ever go at the end. `spread` is how wide the ring on
 // the ground is while you aim.
@@ -101,7 +101,7 @@ export const CASTS = {
   grove(w, who, x, z) {
     for (let i = 0; i < 8; i++) {
       const a = w.rand() * 6.28, r = 1.5 + w.rand() * 6, tx = x + Math.cos(a) * r, tz = z + Math.sin(a) * r;
-      if (w.h(tx, tz) < 0.6 || w.nearest(w.s.buildings, tx, tz, undefined, 3)) continue;
+      if (w.h(tx, tz) < 0.6 || w.nearest(w.s.buildings, tx, tz, undefined, 3) || nearDoor(w, tx, tz, 5)) continue;
       w.addThing('tree', tx, tz, { size: 0.06, grow: 0.7 + w.rand() * 0.35, type: Math.floor(w.rand() * 3), hp: 1 });
     }
     w.fx('grove', x, z); w.deed(who, 'grove', x, z);

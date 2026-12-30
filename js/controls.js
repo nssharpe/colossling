@@ -1,5 +1,6 @@
 // Turns the mouse, trackpad, keyboard or fingers into the hand and the camera.
 import * as THREE from 'three';
+const up3 = new THREE.Vector3();
 import { clamp, damp, dampAngle, dist2 } from './util.js';
 import { readShape } from './shapes.js';
 import { MIRACLES } from './sim/world.js';
@@ -43,6 +44,7 @@ export class Controls {
     const w = this.world, hit = this.hit;
     this.press = { t: 0, x: e.clientX, y: e.clientY, far: 0 };
     if (this.casting) { this.mode = 'draw'; this.trail = [[e.clientX, e.clientY]]; return; }
+    if (w.hand.charge && hit?.type === 'egg') w.hand.charge = null; // the egg wants rubbing, not a miracle
     if (w.hand.charge) { this.mode = 'cast'; return; }
     // During a challenge its own pieces come first.
     if (w.s.trial && this.ground) { const g = this.ground; if (trialTap(w, g.x, g.z)) { this.mode = 'none'; return; } if (w.grabHeap(g.x, g.z)) { this.mode = 'hold'; w.hand.vx = w.hand.vy = w.hand.vz = 0; return; } }
@@ -176,14 +178,14 @@ export class Controls {
   watch(e, home = false) { if (this.follow) return; const q = this.want; this.chase = { e, home: home && { x: q.x, z: q.z }, x: this.handPos.x, z: this.handPos.z, dist: this.chase?.dist ?? q.dist, t: 0, still: 0 }; }
   keepUp(dt, busy) {
     const ch = this.chase, q = this.want; if (!ch) return; if (busy || this.follow || this.world.get(ch.e.id) !== ch.e && !ch.home) { this.chase = null; return; } ch.t += dt; const e = ch.e, gone = e.gone || this.world.get(e.id) !== e;
-    if (gone || e.mode === 'rest') ch.still += dt; else ch.still = 0; const k = Math.min(1, dt * 2.6);
+    const cr = this.world.s.creature, playing = !ch.home && cr?.plan?.id === 'play_ball'; if (gone || (e.mode === 'rest' && !playing)) ch.still += dt; else ch.still = 0; const k = Math.min(1, dt * 2.6);
     if (ch.still > (ch.home ? 1.4 : 3) || ch.t > 40) { if (ch.home) { q.x = ch.home.x; q.z = ch.home.z; } q.dist = ch.dist; this.chase = null; return; }
-    // A stone is followed closely. For the ball, keep both ends of the game in view.
+    // A stone is followed closely. For the ball, keep the whole game in view.
     if (ch.home) { q.x += (e.x - q.x) * k * 1.6; q.z += (e.z - q.z) * k * 1.6; q.dist += (Math.min(ch.dist, 30) - q.dist) * k; }
-    else { const span = Math.hypot(e.x - ch.x, e.z - ch.z); q.x += ((e.x + ch.x) / 2 - q.x) * k; q.z += ((e.z + ch.z) / 2 - q.z) * k; q.dist += (clamp(span * 1.25, ch.dist, 64) - q.dist) * k; }
+    else { const P = [e, ch, ...(playing ? [cr] : [])], X = P.map((p) => p.x), Z = P.map((p) => p.z), x0 = Math.min(...X), x1 = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z), span = Math.hypot(x1 - x0, z1 - z0); q.x += ((x0 + x1) / 2 - q.x) * k; q.z += ((z0 + z1) / 2 - q.z) * k; q.dist += (clamp(span * 1.25, ch.dist, 64) - q.dist) * k; }
   }
   update(dt) {
-    const w = this.world, q = this.want, c = this.cam, m = this.mouse, K = this.keys;
+    const w = this.world, q = this.want, c = this.cam, m = this.mouse, K = this.keys, cr0 = w.s.creature;
     if (this.active) {
       let f = (K.has('KeyW') || K.has('ArrowUp') ? 1 : 0) - (K.has('KeyS') || K.has('ArrowDown') ? 1 : 0), s = (K.has('KeyD') || K.has('ArrowRight') ? 1 : 0) - (K.has('KeyA') || K.has('ArrowLeft') ? 1 : 0), v = q.dist * 0.85 * dt;
       // Carrying something, you can also lean on the edge of the screen.
@@ -193,6 +195,8 @@ export class Controls {
       if (K.has('Equal') || K.has('KeyR')) this.zoom(1 - dt * 1.2); if (K.has('Minus') || K.has('KeyF')) this.zoom(1 + dt * 1.2);
       if (this.mode === 'pan') this.follow = false;
       this.keepUp(dt, f || s || turn || this.mode === 'pan');
+      // Dressing up: keep the creature in the clear half of the screen, beside the wardrobe.
+      if (f || s || this.mode === 'pan') this.fitting = false; if (this.fitting && cr0 && !this.follow) { const k = Math.min(1, dt * 5), r = innerWidth > 980 ? q.dist * 0.24 : 0; q.x += (cr0.x + Math.cos(q.yaw) * r - q.x) * k; q.z += (cr0.z - Math.sin(q.yaw) * r - q.z) * k; }
       const cr = w.s.creature; if (this.follow && cr) { q.x = cr.x; q.z = cr.z; }
       q.x = clamp(q.x, -115, 115); q.z = clamp(q.z, -115, 115);
     }
@@ -231,6 +235,9 @@ export class Controls {
     V.group.visible = m.inside; V.group.rotation.y = c.yaw + Math.PI; V.group.scale.setScalar(S);
     V.update(dt, { align: w.s.god.align, mode, charge: this.casting ? 'any' : w.hand.charge, tilt, swing: this.swing });
     V.palm(this.palm ||= new THREE.Vector3()); V.group.position.copy(o).addScaledVector(d, this.reach).lerp(h, this.full).sub(this.palm);
+    // Carrying something, the fingertips hold it, so the hand sits just below it on the screen. It keeps out of the way while a creature hatches, too.
+    if (this.shy) this.shy = m.speed > 160 && this.shy < 0.8 ? damp(this.shy, 0, 5, dt) : Math.max(0, this.shy - dt / 14); if (this.shy < 0.02) this.shy = 0;
+    const off = Math.max(this.full * 0.8, clamp((this.shy || 0) * 1.6)); if (off > 0.001) { const g = V.group.position, y = c.yaw; g.x += Math.sin(y) * S * off * 0.85; g.z += Math.cos(y) * S * off * 0.85; g.addScaledVector(up3.setFromMatrixColumn(this.g.view.camera.matrixWorld, 1), -0.3 * S * off); }
     this.g.view.aim(held || (grabbable && this.active) || w.hand.charge ? this.aimAt(held, hit, w, h, tx, tz) : null, k);
     if (w.hand.charge && Math.random() < 0.5) { const g = V.group.position; w.fx('spark', g.x + this.palm.x, g.z + this.palm.z, { y: g.y + this.palm.y - 0.3 * k }); }
   }

@@ -35,6 +35,7 @@ export class UI {
     this.g = game; this.glyph = glyph; this.panels = new Panels(this, game); this.account = new Account(this, game); this.helpers = new Helpers(this, game); this.root = $('#ui'); this.lastHud = 0; this.toasts = [];
     this.root.innerHTML = `
 <div id="hud" hidden>
+  <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div>
   <section id="goal" class="panel" aria-live="polite"><h2></h2><p></p><p id="main" hidden></p><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
   <div id="top"><div id="villages"></div>
     <section id="storm" class="panel" hidden aria-live="polite"><b></b> <span></span> <button class="link" id="seestorm" hidden>Show me</button></section>
@@ -57,7 +58,6 @@ export class UI {
   <button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button>
   <div id="label" class="panel" hidden></div>
   <section id="helpers" hidden><button id="hp" aria-label="Ask Posset for a gentle idea" title="Posset: click for an idea, or fling"></button><button id="hu" aria-label="Ask Urk for a quick idea" title="Urk: click for an idea, or fling"></button><div id="says" class="panel" role="status" hidden><b></b><p></p></div></section>
-  <div id="bubble" hidden aria-hidden="true"></div>
   <canvas id="trail"></canvas>
   <svg id="demo" viewBox="0 0 200 200" hidden aria-hidden="true"><circle cx="100" cy="100" r="78"/><circle class="go" cx="100" cy="100" r="78"/><g><circle class="tip" cx="100" cy="22" r="11"/></g></svg>
 </div>
@@ -118,7 +118,7 @@ ${this.account.line()}
     if (this.g.paused) { this.g.paused = false; this.hide(); return; }
     this.g.controls.cancel(); this.g.paused = true; const d = loadAll();
     const s = this.show(`<div class="card wide"><h1>Paused</h1><div class="help">
-<p><kbd>Drag</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move the view</p><p><kbd>Right-drag</kbd> or <kbd>Q</kbd> <kbd>E</kbd> turn</p><p><kbd>Scroll</kbd> or <kbd>+</kbd> <kbd>-</kbd> zoom</p><p><kbd>Click and hold</kbd> pick things up. Let go to drop, or fling to throw</p><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> while holding, or lean on the edge of the screen, to carry things far</p>
+<p><kbd>Drag</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move the view</p><p><kbd>Right-drag</kbd> or <kbd>Q</kbd> <kbd>E</kbd> turn</p><p><kbd>Scroll</kbd> or <kbd>R</kbd> <kbd>F</kbd> zoom</p><p><kbd>Click and hold</kbd> pick things up. Let go to drop, or fling to throw</p><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> while holding, or lean on the edge of the screen, to carry things far</p>
 <p><kbd>Space</kbd> then hold the button and draw a miracle</p><p><kbd>1</kbd> to <kbd>9</kbd> pick a miracle without drawing. <kbd>Shift</kbd> and a number for the second row</p><p><kbd>C</kbd> call your creature to the hand</p><p><kbd>V</kbd> follow your creature</p>
 <p><kbd>G</kbd> <kbd>B</kbd> say good or bad</p><p><kbd>M</kbd> its mind, wardrobe, paint and scrapbook</p><p><kbd>T</kbd> sea chart, once you’ve won an island</p><p>Click a village’s name at the top to build things there</p></div><div class="row"><button class="link" data-a="snd">${d.settings.sound ? 'Sound is on' : 'Sound is off'}</button><button class="link" data-a="mus">${d.settings.music ? 'Music is on' : 'Music is off'}</button><button class="link" data-a="full">Full screen</button><button class="link" data-a="help">${Helpers.label(this.helpers.level)}</button><button class="big" data-a="quit">Save and quit</button><button class="big go" data-a="back">Keep playing</button></div></div>`);
     s.onclick = (e) => { const b = e.target.closest('button'), a = b?.dataset.a; if (a === 'back') this.toggleMenu(); else if (a === 'quit') this.g.quit(); else if (a === 'snd') { this.g.setSound(!d.settings.sound); b.textContent = d.settings.sound ? 'Sound is on' : 'Sound is off'; } else if (a === 'mus') { this.g.setMusic(!d.settings.music); b.textContent = d.settings.music ? 'Music is on' : 'Music is off'; } else if (a === 'full') this.g.fullScreen(); else if (a === 'help') { b.textContent = Helpers.label(this.helpers.cycle()); if (this.helpers.level !== 'off' && !this.helpers.view) this.helpers.enter(); } };
@@ -213,11 +213,18 @@ ${this.account.line()}
       else if (hit.type === 'egg') t = '<b>Hold and rub</b> Back and forth, to warm it';
       else if (hit.type === 'thing') t = { boulder: '<b>Huge boulder</b> Too heavy for you', woollop: '<b>Woollop</b> Hum.', food: `<b>Food</b> ${Math.floor(e.amount)}`, poop: '<b>Well.</b> Good for crops, at least', murk: '<b>Murk</b> Fling it, or shine a Lantern on it', glim: '<b>Glim</b> Used to be a murk. Feels much better', cinder: '<b>Hot cinder</b> Rain or Frost will cool it', snowball: '<b>Snowball</b> You know what to do', ball: `<b>Woolly ball</b> Throw it for ${esc(Y)}` }[e.kind] || (e.kind === 'item' ? `<b>${ITEM_NAMES[e.look] || 'Something interesting'}</b>` : ''); if (e.look === 'mumblefish') t = '<b>Mumblefish</b> Far too heavy for you. Not for a bubble'; if (e.look === 'bigshroom') t = '<b>Very large mushroom</b> Too heavy for you';
     }
-    l.hidden = !t; if (t) { if (this.lt !== t) { this.lt = t; l.innerHTML = t; } l.style.transform = `translate(${Math.min(innerWidth - 250, x + 26)}px, ${Math.max(8, y - 54)}px)`; }
+    l.hidden = !t; if (t) { if (this.lt !== t) { this.lt = t; l.innerHTML = t; } const B = $('#beast'), r = !B.hidden && B.getBoundingClientRect(), W = l.offsetWidth, ly = Math.max(8, y - 54); let lx = Math.min(innerWidth - W - 8, x + 26); if (r && ly < r.bottom + 6 && lx + W > r.left - 6) lx = Math.min(lx, r.left - W - 8); l.style.transform = `translate(${lx}px, ${ly}px)`; }
   }
 
   // What the creature has in mind, floating over its head: a picture of the plan, or a question once it has done something
   // you might have feelings about.
+  // Village names, floating over the roofs: from high up, and whenever something is being carried to one.
+  names() {
+    const w = this.g.world, box = $('#names'), on = !!w?.s.creature && !this.g.paused && !w.s.trial && (w.hand.hold || this.g.controls.cam.dist > 44); if (!on) { box.hidden = true; return; } box.hidden = false;
+    if (box.children.length !== w.s.villages.length || box.dataset.isle !== w.s.isle) { box.dataset.isle = w.s.isle; box.innerHTML = w.s.villages.map((v) => `<b>${esc(v.name)}</b>`).join(''); }
+    w.s.villages.forEach((v, i) => { const p = this.g.onScreen(v.x, w.h(v.x, v.z) + 6.5, v.z), low = this.g.onScreen(v.x, w.h(v.x, v.z), v.z), b = box.children[i], ok = p && low && low.y > 150 && p.y < innerHeight - 130 && p.x > 60 && p.x < innerWidth - 60; b.hidden = !ok; if (ok) p.y = Math.max(p.y, 142); // below the cards along the top
+      if (ok) b.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`; });
+  }
   bubble() {
     const b = $('#bubble'), w = this.g.world, c = w?.s.creature, busy = !c || this.g.paused || w.s.trial || this.g.controls.casting || c.anim === 'sleep' && !c.plan; let html = '';
     if (!busy) { const asks = c.ask > w.s.t && feedbackTarget(w); if (c.order || c.sad > 0) html = ''; else if (asks) html = `<b class="q">?</b>${thought(asks.id)}`; else if (c.plan && c.plan.id !== 'watch' && c.plan.id !== 'explore') html = thought(c.plan.id); else if (!c.plan && c.hunger > 0.8) html = `<span class="pic">${picture('food', 30)}</span>`; }
@@ -227,12 +234,14 @@ ${this.account.line()}
       if (at && at.y < 158) { const head = this.g.onScreen(c.x, c.y + 2 * k, c.z), foot = this.g.onScreen(c.x, c.y, c.z); if (!head || !foot || head.y < 40) at = null; else { const wide = (foot.y - head.y) * 0.36 + 46; at.x = head.x + (head.x + wide < innerWidth - 330 ? wide : -wide); at.y = clamp(head.y, 158, innerHeight - 130); } } if (at && at.x > innerWidth - 310 && at.y - 60 < $('#beast').getBoundingClientRect().bottom) at.x = innerWidth - 310; } b.hidden = !at || at.x < 60 || at.x > innerWidth - 60 || at.y < 70 || at.y > innerHeight - 120; if (!b.hidden) b.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
   }
 
-  closeMind() { const m = $('#mind'), was = !m.hidden; m.hidden = true; return was; }
-  toggleMind() { const m = $('#mind'); if (!this.g.world?.s.creature) return; m.hidden = !m.hidden; if (!m.hidden) this.mind(); }
+  // While the wardrobe is open the creature stands beside it, facing you.
+  fit() { const m = $('#mind'), C = this.g.controls, c = this.g.world.s.creature, on = !m.hidden && this.panels.tab === 'wardrobe'; if (on && !C.fitting) { C.follow = false; C.want.dist = 8 + c.size * (c.big || 1) * 4.2; C.want.pitch = 0.32; C.want.yaw = c.ry; } if (!on && C.fitting) C.easeBack(); C.fitting = on; }
+  closeMind() { const m = $('#mind'), was = !m.hidden; m.hidden = true; if (was) this.fit(); return was; }
+  toggleMind() { const m = $('#mind'); if (!this.g.world?.s.creature) return; m.hidden = !m.hidden; if (!m.hidden) { this.mind(); m.scrollTop = 0; } this.fit(); }
   mind() {
-    const P = this.panels, c = this.g.world.s.creature, tabs = `<header><h2>${esc(c.name)}</h2><button class="link" id="mindx">Close</button></header><div class="tabs" role="tablist">${[['learned', 'Learned'], ['wardrobe', 'Wardrobe'], ['album', 'Scrapbook'], ['journal', 'Journal']].map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${P.tab === k}">${n}</button>`).join('')}</div>`, html = tabs + (P.tab === 'wardrobe' ? P.wardrobe() : P.tab === 'journal' ? P.journal() : P.tab === 'album' ? P.album() : this.learned(c));
+    const P = this.panels, c = this.g.world.s.creature, tabs = `<div class="mindtop"><header><h2>${esc(c.name)}</h2><button class="link" id="mindx">Close</button></header><div class="tabs" role="tablist">${[['learned', 'Learned'], ['wardrobe', 'Wardrobe'], ['album', 'Scrapbook'], ['journal', 'Journal']].map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${P.tab === k}">${n}${k === 'wardrobe' && this.freshPaint ? ' <i class="new">New</i>' : ''}</button>`).join('')}</div></div>`, html = tabs + (P.tab === 'wardrobe' ? P.wardrobe() : P.tab === 'journal' ? P.journal() : P.tab === 'album' ? P.album() : this.learned(c));
     if (html === this.mh) return; this.mh = html; const m = $('#mind'); m.innerHTML = html; if (P.tab === 'wardrobe' || P.tab === 'album') P.fill(m);
-    m.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'mindx') m.hidden = true; else if (b.dataset.tab) { P.tab = b.dataset.tab; m.scrollTop = 0; this.mind(); } else if (b.dataset.w && !b.getAttribute('aria-disabled')) { wear(this.g.world, b.dataset.w); this.mind(); } else if (b.dataset.p !== undefined) { paint(this.g.world, b.dataset.p); this.mind(); } else if (b.dataset.c) { const p = c.paint?.p || 'spots'; paint(this.g.world, p, Number(b.dataset.c)); this.mind(); } };
+    m.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'mindx') { m.hidden = true; this.fit(); } else if (b.dataset.tab) { P.tab = b.dataset.tab; m.scrollTop = 0; this.mind(); this.fit(); } else if (b.dataset.w && !b.getAttribute('aria-disabled')) { wear(this.g.world, b.dataset.w); this.mind(); } else if (b.dataset.p !== undefined) { if (b.dataset.p === this.freshPaint) this.freshPaint = null; paint(this.g.world, b.dataset.p); this.mind(); } else if (b.dataset.c) { const p = c.paint?.p || 'spots'; paint(this.g.world, p, Number(b.dataset.c)); this.mind(); } };
   }
   learned(c) {
     const rows = Object.keys(ACTIONS).filter((id) => !ACTIONS[id].quiet).map((id) => [id, opinion(c.mind, id)]).filter(([, o]) => Math.abs(o) > 0.06).sort((a, b) => b[1] - a[1]);

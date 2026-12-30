@@ -64,13 +64,13 @@ const KINDS = {
   // Cast one of these miracles at a place, `n` times.
   cast: {
     start(w, way, v) { const p = place(w, way.at, v); return { ...p, n: 0, t: w.s.t, id: way.prop ? w.addThing('item', p.x, p.z, { look: way.prop, item: true, fixture: true, size: way.size || 1 }).id : 0 }; },
-    check(w, way, st) { for (const m of way.m) { const c = w.s.wishes.cast?.[m]; if (c && c.t > st.t && (!way.by || c.who === way.by) && dist2(c.x, c.z, st.x, st.z) < (way.r || 14)) { st.t = c.t; st.n++; w.fx('hearts', st.x, st.z, { y: w.h(st.x, st.z) + 3 }); } } return st.n >= (way.n || 1); },
+    check(w, way, st) { for (const m of way.m) { const c = w.s.wishes.cast?.[m]; if (c && c.t > st.t && (!way.by || c.who === way.by) && dist2(c.x, c.z, st.x, st.z) < (way.r || 14)) { st.t = c.t; st.n++; st.who = c.who; w.fx('hearts', st.x, st.z, { y: w.h(st.x, st.z) + 3 }); } } return st.n >= (way.n || 1); },
     at: (w, way, st) => st, count: (w, way, st) => (way.n > 1 ? `${st.n} of ${way.n}` : ''), props: (st) => (st.id ? [st.id] : []),
   },
   // You or your creature does something people will talk about.
   deed: {
     start: (w, way, v) => ({ ...place(w, way.at, v), n: 0, t: w.s.t }),
-    check(w, way, st) { for (const e of w.s.wishes.deeds || []) if (e.t > st.t && way.act.includes(e.type) && (!way.by || e.who === way.by) && dist2(e.x, e.z, st.x, st.z) < (way.r || 34)) { st.t = e.t; st.n++; } return st.n >= (way.n || 1); },
+    check(w, way, st) { for (const e of w.s.wishes.deeds || []) if (e.t > st.t && way.act.includes(e.type) && (!way.by || e.who === way.by) && dist2(e.x, e.z, st.x, st.z) < (way.r || 34)) { st.t = e.t; st.n++; st.who = e.who; } return st.n >= (way.n || 1); },
     at: (w, way, st) => st, count: (w, way, st) => (way.n > 1 ? `${st.n} of ${way.n}` : ''),
   },
   // The creature goes there and stays a while.
@@ -185,7 +185,7 @@ export function checkTale(w, id, d, dt) {
     S.ways.forEach((o, k) => { for (const pid of KINDS[o.do].props?.(d.st[k]) || []) { const e = w.get(pid); if (!e) continue; if (e.kind === 'folk') { e.lost = false; e.st = null; } else if (e.kind === 'item' && !o.keep) w.remove(e); else if (e.kind === 'boulder' && o !== way) w.remove(e); } });
     if (way.after && w.get(d.st[i].id)) w.get(d.st[i].id).look = way.after;
     if (way.leaves) { const p = dry(w, v.x + 5, v.z + 6); w.addThing('item', p.x, p.z, { look: way.leaves, item: true, fixture: true, size: 1.3 }); }
-    if (way.end !== undefined) return { good: way.good, end: way.end.replaceAll('{n}', w.s.creature.name) };
+    if (way.end !== undefined) return { good: way.good, end: way.end.replaceAll('{n}', w.s.creature.name), alone: (way.do === 'deed' || way.do === 'cast') && d.st[i].who === 'creature' };
     d.step++; open(w, T, d); w.emit('wish', { id, more: true }); return null;
   }
   return null;

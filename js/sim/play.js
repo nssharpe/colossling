@@ -45,7 +45,7 @@ export function ballBack(w, e) {
 // ---- skipping stones ---------------------------------------------------------------------------
 // A rock that comes in fast and flat bounces off the sea. Returns true if it did.
 export function skip(w, e) {
-  const flat = Math.hypot(e.vx, e.vz); if (Math.max(Math.abs(e.x), Math.abs(e.z)) > 126 || e.kind !== 'rock' || !e.by || !e.thrown || flat < 11 || Math.abs(e.vy) > flat * 0.85) { skipped(w, e); return false; }
+  const flat = Math.hypot(e.vx, e.vz); if (e.kind !== 'rock' || !e.by || !e.thrown || flat < 11 || Math.abs(e.vy) > flat * 0.85) { skipped(w, e); return false; }
   e.skips = (e.skips || 0) + 1; e.y = 0.02; e.vy = Math.min(8.5, Math.abs(e.vy) * 0.52 + 1.6); e.vx *= 0.86; e.vz *= 0.86; w.fx('splash', e.x, e.z, { y: 0 }); w.fx('ring', e.x, e.z, { y: 0.15 }); w.emit('sfx', { name: 'plink', x: e.x, z: e.z, n: e.skips }); if (e.skips === 1) w.emit('skipping', e); return true;
 }
 export function skipped(w, e) { const n = e.skips || 0; e.skips = 0; if (n < 2) return; const P = record(w), best = n > P.skips; if (best) P.skips = n; w.emit('skips', { n, best }); if (best && n >= 4) remember(w, 'skips', `You skipped a stone ${n} times`); }
@@ -73,7 +73,7 @@ export function placeDoor(w) {
   const S = w.isle.spire, s = w.s, avoid = [...s.villages.map((v) => [v.x, v.z, 17]), ...(s.spots.trials || []).map((t) => [t.x, t.z, 15]), ...s.glyphs.map((g) => [g.x, g.z, 11]), ...s.fields.map((f) => [f.x, f.z, 12]), ...(s.titan ? [[s.titan.x, s.titan.z, 16]] : []), ...s.buildings.map((b) => [b.x, b.z, 11]), [S.x, S.z, 14]];
   let best = null, top = -1e9;
   for (let i = 0; i < 220; i++) { const a = i * 2.39996, r = 14 + (i / 220) * 24, x = S.x + Math.cos(a) * r, z = S.z + Math.sin(a) * r, hs = [0, 1, 2, 3, 4, 5].map((k) => w.h(x + Math.cos(k * 1.05) * 6, z + Math.sin(k * 1.05) * 6)), h = w.h(x, z), low = Math.min(h, ...hs), high = Math.max(h, ...hs); if (low < 0.7) continue; const crowd = Math.min(0, ...avoid.map(([ax, az, ar]) => dist2(x, z, ax, az) - ar)), score = crowd * 3 - (high - low) * 4 - r * 0.1; if (score > top) { top = score; best = { x, z }; } }
-  best ||= { x: S.x + 18, z: S.z }; const D = DOORS[s.isle], ry = Math.atan2(-best.x, -best.z), n = D.wants.length;
+  best ||= { x: S.x + 18, z: S.z }; const D = DOORS[s.isle], toMid = Math.atan2(-best.x, -best.z), ry = 0.5 + clamp(Math.atan2(Math.sin(toMid - 0.5), Math.cos(toMid - 0.5)), -0.7, 0.7), n = D.wants.length; // it faces the way the game is usually seen from
   s.spots.door = { x: best.x, z: best.z, ry, open: false, spots: D.wants.map((want, i) => { const a = ry + (i - (n - 1) / 2) * 0.72; return { want, x: best.x + Math.sin(a) * 6.4, z: best.z + Math.cos(a) * 6.4, lit: false }; }) };
   // Nothing may stand on the stones, or tall between them and somebody looking at the door.
   const fx = best.x + Math.sin(ry) * 11, fz = best.z + Math.cos(ry) * 11;

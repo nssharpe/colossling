@@ -8,7 +8,7 @@ import { TITANS, awake, sootheTitan, hitTitan, titanMood } from './titans.js';
 import { has, maxSize, findShell } from './growth.js';
 import { finished } from './voyage.js';
 import { TALES, stepOf } from './tales.js';
-import { ballCaught, ballBack } from './play.js';
+import { ballCaught, ballBack, nearDoor } from './play.js';
 
 // How big it is right now, counting the Mighty miracle.
 export const bulk = (c) => c.size * (c.big || 1);
@@ -164,7 +164,7 @@ function choose(w, c) {
 }
 
 // Turns an idea into steps, or null if it can't be done from here.
-function makePlan(w, c, id, v) {
+export function makePlan(w, c, id, v) {
   const s = w.s, r = w.rand, near = 0.7 + bulk(c) * 0.55, T = s.titan;
   const find = (list, ok, max = 60) => w.nearest(list, c.x, c.z, ok, max);
   const folk = () => find(s.folk, (f) => f.mode === 'walk' && !f.swim && !f.fan && !f.trial, 45);
@@ -194,7 +194,8 @@ function makePlan(w, c, id, v) {
     case 'cast_bounty': return close && plan(id, [{ do: 'goto', x: store.x + 3, z: store.z + 5, near: near + 3 }, anim('cast', 1.6), { do: 'cast', m: 'bounty', x: store.x + 2, z: store.z + 3 }]);
     case 'cast_rain': { const f = close && [...s.fields].filter((o) => o.vid === v.id).sort((a, b) => a.wet - b.wet)[0]; return f && plan(id, [{ do: 'goto', x: f.x, z: f.z, near: near + 5 }, anim('cast', 1.6), { do: 'cast', m: 'rain', x: f.x, z: f.z }]); }
     case 'cast_mend': { const f = find(s.folk, (o) => o.mode === 'walk' && o.hp < 0.75) || folk(); return f && plan(id, [{ do: 'goto', tid: f.id, near: near + 3 }, anim('cast', 1.6), { do: 'cast', m: 'mend', tid: f.id }]); }
-    case 'cast_grove': { const p = spot(c.x, c.z, 9); return w.h(p.x, p.z) > 1 && plan(id, [anim('cast', 1.6), { do: 'cast', m: 'grove', ...p }]); }
+    case 'cast_grove': { // never where trees are thick already, in a village, or over an old door
+      if (s.things.filter((t) => t.kind === 'tree').length > 420) return null; let p = null; for (let i = 0; i < 8 && !p; i++) { const q = spot(c.x, c.z, 7 + i * 1.5); if (w.h(q.x, q.z) > 1 && !nearDoor(w, q.x, q.z, 12) && s.villages.every((o) => dist2(o.x, o.z, q.x, q.z) > 15) && s.things.filter((t) => t.kind === 'tree' && dist2(t.x, t.z, q.x, q.z) < 9).length < 9) p = q; } return p && plan(id, [anim('cast', 1.6), { do: 'cast', m: 'grove', ...p }]); }
     case 'cast_fire': { const b = find(s.buildings, (o) => o.kind === 'house'); return b && plan(id, [{ do: 'goto', tid: b.id, near: 11 + c.size }, anim('cast', 1.6), { do: 'cast', m: 'fireball', tid: b.id }]); }
     case 'cast_bolt': { const f = folk(); return f && plan(id, [{ do: 'goto', tid: f.id, near: 10 + c.size }, anim('cast', 1.6), { do: 'cast', m: 'lightning', tid: f.id }]); }
     case 'cast_ward': return close && plan(id, [{ do: 'goto', x: v.x, z: v.z, near: near + 6 }, anim('cast', 1.6), { do: 'cast', m: 'ward', x: v.x, z: v.z }]);

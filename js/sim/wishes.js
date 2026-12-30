@@ -23,9 +23,9 @@ export const LESSONS = [
 const home = (w, d) => d.ids.map((id) => w.get(id)).filter((t) => t && t.pen);
 export const WISHES = {
   child: {
-    vid: 'cocklebay', title: 'The lost child', text: 'Little Pim wandered off and is crying on the north shore. Call your creature there so you can reach, then carry Pim home. Keep holding and use W A S D, or push against the edge of the screen.', won: 'Pim is home, and has a new favorite creature.',
-    start(w) { const f = newFolk(w, villageOf(w, 'cocklebay'), true); const p = w.shore(-28, -58); Object.assign(f, { name: 'Pim', x: p.x, z: p.z, y: w.h(p.x, p.z), lost: true, st: 'lost', age: 0 }); return { fid: f.id }; },
-    at: (w, d) => w.get(d.fid),
+    vid: 'cocklebay', title: 'The lost child', text: (w, d) => { const f = w.get(d.fid); return f && w.hand.hold === f.id ? 'You have Pim! Keep holding, and carry Pim home to Cocklebay with W A S D, or by pushing against the edge of the screen.' : f && d.x !== undefined && dist2(f.x, f.z, d.x, d.z) > 14 ? 'Pim is still lost, and waiting where you left them. Call your creature there if you can’t reach, then carry Pim home to Cocklebay.' : 'Little Pim wandered off and is crying on the north shore. Call your creature there so you can reach, then carry Pim home to Cocklebay. Keep holding and use W A S D, or push against the edge of the screen.'; }, won: 'Pim is home, and has a new favorite creature.',
+    start(w) { const f = newFolk(w, villageOf(w, 'cocklebay'), true); const p = w.shore(-28, -58); Object.assign(f, { name: 'Pim', x: p.x, z: p.z, y: w.h(p.x, p.z), lost: true, st: 'lost', age: 0 }); return { fid: f.id, x: p.x, z: p.z }; },
+    at: (w, d) => (w.hand.hold === d.fid ? villageOf(w, 'cocklebay') : w.get(d.fid)),
     check(w, d) { const f = w.get(d.fid), v = villageOf(w, 'cocklebay'); if (!f) return 'failed'; if (f.mode === 'walk' && dist2(f.x, f.z, v.x, v.z) < 20) { f.lost = false; f.st = null; f.fan = true; return 'won'; } },
     failed: 'Pim is gone. Cocklebay will not forget it.',
   },
@@ -38,7 +38,7 @@ export const WISHES = {
       spot ||= { x: v.x + 20, z: v.z };
       return { ids: [0, 1, 2, 3].map((i) => w.addThing('woollop', spot.x + Math.cos(i * 1.6) * 2.5, spot.z + Math.sin(i * 1.6) * 2.5, { hop: i, size: 1, stray: true }).id) };
     },
-    at: (w, d) => d.ids.map((id) => w.get(id)).find((t) => t && !t.pen) || villageOf(w, 'cocklebay'),
+    at: (w, d) => (d.ids.includes(w.hand.hold) ? null : d.ids.map((id) => w.get(id)).find((t) => t && !t.pen)) || villageOf(w, 'cocklebay'),
     check(w, d) {
       const v = villageOf(w, 'cocklebay'), left = d.ids.map((id) => w.get(id)).filter(Boolean);
       for (const t of left) if (!t.pen && t.mode === 'rest' && dist2(t.x, t.z, v.x, v.z) < 17) { t.pen = { x: v.x + (t.x - v.x) * 0.7, z: v.z + (t.z - v.z) * 0.7 }; w.fx('hearts', t.x, t.z, { y: t.y + 1.4 }); w.emit('sfx', { name: 'store', x: t.x, z: t.z }); }
@@ -96,18 +96,20 @@ export function stepWishes(w, dt) {
     q.done[id] = { ...d, res }; delete q.open[id]; q.gap = Math.min(q.gap, 25);
     if (res === 'won') { s.stats.saved++; w.deed('god', id === 'child' ? 'rescue' : 'wish', v.x, v.z); v.love = Math.min(100, v.love + 10); }
     else { v.fear = Math.min(100, v.fear + (res === 'spoiled' ? 10 : 6)); v.love = Math.max(0, v.love - 10); }
-    w.emit('wishDone', { id, res, title: WISHES[id].title, text: WISHES[id][res], good: res === 'won' ? 1 : -1 });
+    w.emit('wishDone', { id, res, title: WISHES[id].title, text: WISHES[id][res], good: res === 'won' ? 1 : -1, alone: id === 'festival' });
   }
   if (!s.won && s.creature && s.villages.every((v) => v.faithful) && (!s.titan || s.titan.done)) {
     s.won = { t: s.t, god: s.god.align, creature: s.creature.align };
     w.emit('won', { isle: s.isle, ...s.won });
   }
 }
-function settleTale(w, id, { good, end }) {
+// Where somebody who is lost belongs, if a wish says so.
+export function homeOf(w, e) { const o = w.s.wishes.open; if (o.child?.fid === e.id) return villageOf(w, 'cocklebay'); for (const d of Object.values(o)) for (const st of d.st || []) if (st?.to && st.ids?.includes(e.id)) return w.s.villages.find((v) => dist2(v.x, v.z, st.to.x, st.to.z) < 8) || null; return null; }
+function settleTale(w, id, { good, end, alone }) {
   const q = w.s.wishes, T = TALES[id], v = villageOf(w, T.vid); delete q.open[id]; q.done[id] = { good, t: Math.round(w.s.t) }; q.gap = Math.min(q.gap, 25); w.s.stats.saved++;
   if (good === -1) { w.deed('god', 'menace', v.x, v.z); v.fear = Math.min(100, v.fear + 10); v.love = Math.max(0, v.love - 6); }
   else { w.deed('god', 'wish', v.x, v.z, good ? 1 : 0.6); v.love = Math.min(100, v.love + (good ? 10 : 5)); }
-  w.emit('wishDone', { id, res: good === -1 ? 'wicked' : 'won', title: T.title, text: end, good });
+  w.emit('wishDone', { id, res: good === -1 ? 'wicked' : 'won', title: T.title, text: end, good, alone });
 }
 export const talesTold = (s) => Object.keys(ISLES).reduce((n, id) => n + Object.keys((id === s.isle ? s.wishes : s.atlas[id]?.tales)?.done || {}).length, 0);
 export const talesIn = (id) => ISLES[id].tales.length;

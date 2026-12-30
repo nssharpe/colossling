@@ -282,7 +282,7 @@ export class World {
       if (t.kind === 'tree') test('thing', t, t.x, t.y + 1.9 * t.size, t.z, 1.35 * t.size);
       else if (t.item) test('thing', t, t.x, t.y + 0.7 * t.size, t.z, 0.9 * t.size, 3);
       else if (t.kind === 'boulder') test('thing', t, t.x, t.y + 1.4, t.z, 2.4);
-      else test('thing', t, t.x, t.y + 0.5, t.z, 0.9, 1);
+      else test('thing', t, t.x, t.y + 0.5, t.z, t.kind === 'ball' ? 1.1 : 0.9, t.kind === 'ball' ? 5 : 1);
     }
     // While you're learning to feed the creature, the storehouse wins over anybody standing in front of it.
     const learning = this.s.wishes.lesson === 2 ? 6 : 0;
@@ -567,8 +567,8 @@ export class World {
     e.mode = 'fly'; e.vx = e.vz = 0; e.vy = -1; e.y = Math.min(e.y, Math.max(0, this.h(e.x, e.z)) + 1.6); e.by = null;
   }
   flyThing(e, dt) {
-    e.vy -= 22 * dt;
-    e.x = clamp(e.x + e.vx * dt, -128, 128); e.y += e.vy * dt; e.z = clamp(e.z + e.vz * dt, -128, 128);
+    e.vy -= 22 * dt; const far = e.kind === 'rock' && e.thrown ? 230 : 128; // a stone can skip right out to sea
+    e.x = clamp(e.x + e.vx * dt, -far, far); e.y += e.vy * dt; e.z = clamp(e.z + e.vz * dt, -far, far);
     const g = this.h(e.x, e.z), floor = Math.max(0, g);
     const speed = Math.hypot(e.vx, e.vy, e.vz);
     if (e.kind === 'fireball') { const T = this.s.titan; if (e.y <= floor + 0.4 || this.hitsHouse(e) || (T && !T.done && dist2(e.x, e.z, T.x, T.z) < 4.5 * T.size && e.y < T.y + 9 * T.size)) this.explode(e); return; }
@@ -616,6 +616,7 @@ export class World {
       e.mode = 'walk'; e.st = null; e.dizzy = speed > 9 ? 2.5 : 0;
       if (sea) e.swim = true;
       if (e.by === 'god' && !e.thrown && !sea && !e.lost) { const job = assignJob(this, e); if (job) this.emit('job', { e, job }); }
+      if (e.lost && !sea) this.emit('dropped', e);
       this.emit('folkLanded', e);
       return;
     }

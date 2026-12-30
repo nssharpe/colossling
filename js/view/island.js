@@ -243,7 +243,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
   makeEgg(e) {
     const g = new THREE.Group(), pts = [...Array(15)].map((_, i) => { const a = (i / 14) * Math.PI; return [Math.max(0.001, Math.sin(a) * 0.98 * (1 - 0.16 * -Math.cos(a))), 1.3 - Math.cos(a) * 1.3]; });
     const [base, spot] = eggColors(e.species), shell = new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 26), p = shell.attributes.position, col = [], a = C(base), b = C(spot), c = C('#000');
-    for (let i = 0; i < p.count; i++) { c.copy(a).lerp(b, smoothstep(0.52, 0.58, noise2(p.getX(i) * 2.6 + 9, p.getY(i) * 2.2 + p.getZ(i) * 2.6, 3))); col.push(c.r, c.g, c.b); } shell.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    for (let i = 0; i < p.count; i++) { c.copy(a).lerp(b, smoothstep(0.6, 0.66, noise2(p.getX(i) * 2.6 + 9, p.getY(i) * 2.2 + p.getZ(i) * 2.6, 3))); col.push(c.r, c.g, c.b); } shell.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     this.eggMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: '#ffb45e', emissiveIntensity: 0 }); const m = new THREE.Mesh(shell, this.eggMat); m.castShadow = true; g.add(m);
     for (let i = 0; i < 16; i++) { const t = i * 0.3927, s = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 1, 3, 6), new THREE.MeshLambertMaterial({ color: i % 2 ? '#a9835a' : '#c7a06d' })); s.position.set(Math.cos(t) * 1.05, 0.12 + (i % 3) * 0.12, Math.sin(t) * 1.05); s.rotation.set(1.4, t + 0.4, 0.2); g.add(s); }
     g.scale.setScalar(1.25); g.position.set(e.x, this.world.h(e.x, e.z), e.z); this.dyn.add(g); return g;

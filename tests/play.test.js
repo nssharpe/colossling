@@ -5,6 +5,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { World, MIRACLES } from '../js/sim/world.js';
 import { ISLES } from '../js/sim/isles.js';
 import { DOORS, WANTS, PAINTS, paint, theBall, record } from '../js/sim/play.js';
+import { feedback, makePlan } from '../js/sim/creature.js';
+import { WISHES, wishInfo, homeOf } from '../js/sim/wishes.js';
 
 const run = (w, sec, each) => { for (let i = 0; i < sec * 20; i++) { w.step(0.05); each?.(i); } };
 function grown(species = 'brambuck') { const w = World.create({ seed: 7, species }); while (w.s.egg) w.rubEgg(0.5); w.s.wishes.lesson = 7; Object.assign(w.s.creature, { energy: 1, hunger: 0.1, playful: 1 }); return w; }
@@ -62,4 +64,30 @@ test('a village that believes carves the creature as it was that day, and pulls 
   c.align = -0.8; for (let i = 0; i < 60; i++) w.step(1 / 20); assert.ok(reed.statue.look.align > 0.6, 'stone does not change'); const again = World.load(JSON.parse(JSON.stringify(w.save()))); assert.deepEqual(again.s.villages[1].statue, reed.statue);
   reed.faithful = false; reed.love = 10; for (let i = 0; i < 60; i++) w.step(1 / 20); assert.equal(reed.statue, null); reed.faithful = true; reed.love = 90; for (let i = 0; i < 60; i++) w.step(1 / 20); assert.ok(reed.statue.look.align < -0.5); assert.equal(said.filter((x) => x.endsWith('Reedmere')).length, 3);
   high.faithful = true; high.love = 90; w.s.wishes.done.statue = { good: 1, t: 1 }; for (let i = 0; i < 60; i++) w.step(1 / 20); assert.ok(high.statue);
+});
+
+// ---- what the first-time player ran into ---------------------------------------------------------
+test('a pat while the creature sleeps teaches it nothing', () => {
+  const w = grown(), c = w.s.creature; c.last = { id: 'scare', at: w.s.t }; c.anim = 'sleep'; c.plan = null; const before = JSON.stringify(c.mind), got = []; w.on('learn', (e) => got.push(e)); feedback(w, 0.55);
+  assert.equal(JSON.stringify(c.mind), before); assert.ok(got[0]?.asleep);
+});
+test('a thrown ball stays close enough for a game of catch, and the creature waits for another go', () => {
+  const w = grown(); run(w, 5); const c = w.s.creature, e = theBall(w); Object.assign(c, { energy: 1, hunger: 0.1 }); c.plan = null; w.grab({ type: 'thing', e }); Object.assign(w.hand, { x: c.x + 4, z: c.z, y: 5 }); Object.assign(e, { x: w.hand.x, y: 5, z: w.hand.z }); Object.assign(w.hand, { vx: 60, vz: 0 }); w.release();
+  assert.ok(Math.hypot(e.vx, e.vz) <= 17.01); assert.equal(c.plan?.steps.at(-1).do, 'again');
+});
+test('throwing the ball says why nobody is chasing it', () => {
+  const w = grown(); run(w, 5); const c = w.s.creature, e = theBall(w), why = []; c.plan = null; c.hold = null; w.on('noball', (d) => why.push(d.st)); c.anim = 'sleep'; w.grab({ type: 'thing', e }); Object.assign(w.hand, { vx: 30, vz: 0 }); w.release(); assert.deepEqual(why, ['asleep']);
+});
+test('a skipping stone flies on past the edge of the island', () => {
+  const w = grown(); let x = 60; while (w.h(x, 0) > -0.5) x++; let far = 0; const e = w.addThing('rock', x + 20, 0, { mode: 'fly', by: 'god', thrown: true, y: 1.5, vx: 34, vy: 3, vz: 0 }); for (let i = 0; i < 160; i++) { w.step(0.05); far = Math.max(far, e.x); } assert.ok(far > 128, `reached ${far}`);
+});
+test('old doors face the way the game is usually seen from', () => {
+  let w = grown(); for (const id of Object.keys(ISLES)) { if (id !== w.s.isle) w = w.sail(id); const d = w.s.spots.door.ry - 0.5; assert.ok(Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) <= 0.71, id); }
+});
+test('a creature that loves growing trees keeps them off villages, old doors and thick woods', () => {
+  const w = grown(), c = w.s.creature, D = w.s.spots.door, v = w.s.villages[0]; for (const [x, z] of [[v.x, v.z], [D.x, D.z]]) { c.x = x; c.z = z; for (let i = 0; i < 40; i++) { const p = makePlan(w, c, 'cast_grove', v)?.steps.at(-1); if (p) { assert.ok(w.s.villages.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > 15)); assert.ok(Math.hypot(D.x - p.x, D.z - p.z) > 12); } } }
+});
+test('the lost child knows where home is', () => {
+  const w = grown(); w.s.wishes.open.child = { since: 0, ...WISHES.child.start(w) }; const d = w.s.wishes.open.child, f = w.get(d.fid); assert.equal(wishInfo(w, 'child').at, f); assert.equal(homeOf(w, f).id, 'cocklebay');
+  w.hand.hold = f.id; assert.equal(wishInfo(w, 'child').at.id, 'cocklebay'); assert.match(wishInfo(w, 'child').text, /You have Pim/);
 });
