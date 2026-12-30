@@ -8,6 +8,7 @@ import { TITANS, awake, sootheTitan, hitTitan, titanMood } from './titans.js';
 import { has, maxSize, findShell } from './growth.js';
 import { finished } from './voyage.js';
 import { TALES, stepOf } from './tales.js';
+import { ballCaught, ballBack } from './play.js';
 
 // How big it is right now, counting the Mighty miracle.
 export const bulk = (c) => c.size * (c.big || 1);
@@ -50,6 +51,8 @@ export function stepCreature(w, dt) {
   if (treat && treat.kind === 'food' && dist2(w.hand.x, w.hand.z, c.x, c.z) < 15 + c.size) { c.plan = null; setAnim(c, 'look'); c.ry = dampAngle(c.ry, angleTo(c.x, c.z, w.hand.x, w.hand.z), 6, dt); return; }
   if (c.order) return followOrder(w, c, dt);
   if (c.plan) return runPlan(w, c, dt);
+  // It has just done something that matters. It turns round to see what you make of it.
+  if (c.ask - 1.2 > w.s.t && w.h(c.x, c.z) > -0.2) { setAnim(c, 'idle'); c.ry = dampAngle(c.ry, angleTo(c.x, c.z, w.hand.x, w.hand.z), 5, dt); return; }
   // Nothing to do out at sea, so wade back.
   if (w.h(c.x, c.z) < -0.2) { c.beach ||= w.ashore(c.x, c.z); if (goTo(w, c, c.beach.x, c.beach.z, 0.3, dt)) { c.x += (w.isle.spire.x - c.x) * dt * 0.05; c.z += (w.isle.spire.z - c.z) * dt * 0.05; } return; }
   c.beach = null;
@@ -119,6 +122,14 @@ export function dropHeld(w, c) {
 }
 
 const plan = (id, steps, extra = {}) => ({ id, steps, i: 0, t: 0, total: 0, started: false, credit: 0, ...extra });
+
+const ballPlan = (c, e, extra) => plan('play_ball', [{ do: 'goto', tid: e.id, near: 0.9 + bulk(c) * 0.6 }, { do: 'catch', tid: e.id }, { do: 'anim', name: 'happy', t: 0.7 }, { do: 'face' }, { do: 'anim', name: 'throw', t: 0.5 }, { do: 'toss' }], extra);
+// You threw the ball, or put it down by its feet. It drops anything that isn't important and goes after it.
+export function playBall(w, e, why) {
+  const c = w.s.creature; if (!c || c.anim === 'sleep' || c.hold || c.sad > 0 || c.energy < 0.08 || dist2(c.x, c.z, e.x, e.z) > 55) return false;
+  if (opinion(c.mind, 'play_ball') < -0.45) return false; // it has been told not to
+  c.order = null; c.plan = ballPlan(c, e, { why }); c.think = 0.4; return true;
+}
 
 function context(w, c) {
   const near = [...w.s.villages].sort((a, b) => dist2(a.x, a.z, c.x, c.z) - dist2(b.x, b.z, c.x, c.z))[0];
@@ -201,6 +212,7 @@ function makePlan(w, c, id, v) {
     case 'poop_field': { if (c.tummy < 0.45 || !close) return null; const f = find(s.fields); return f && plan(id, [{ do: 'goto', x: f.x, z: f.z, near: 1.5 }, anim('squat', 1.9), { do: 'poop', field: f.id, deed: 'poop_field' }]); }
     case 'poop_village': { if (c.tummy < 0.45 || !close) return null; const p = spot(v.x, v.z, 5); return plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('squat', 1.9), { do: 'poop', deed: 'poop_village' }]); }
     case 'poop_wild': { if (c.tummy < 0.45) return null; const p = spot(c.x, c.z, 14); return w.h(p.x, p.z) > 0.5 && plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('squat', 1.9), { do: 'poop' }]); }
+    case 'play_ball': { const t = c.energy > 0.2 && find(s.things, (o) => o.kind === 'ball' && o.mode === 'rest', 45); return t && ballPlan(c, t); }
     case 'watch': return plan(id, [{ do: 'follow', t: 6 + r() * 4 }]);
     case 'explore': { const p = spot(c.x, c.z, 12 + r() * 16); return w.h(p.x, p.z) > 0.6 && dist2(p.x, p.z, w.isle.roam.x, w.isle.roam.z) < w.isle.roam.r && plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('look', 2)]); }
     case 'sleep': return c.energy < 0.8 && plan(id, [{ do: 'sleep' }]);
@@ -219,7 +231,7 @@ function runPlan(w, c, dt) {
   switch (st.do) {
     case 'goto': {
       const o = target || st;
-      if (target && target.mode && target.mode !== 'rest' && target.mode !== 'walk') return fail();
+      if (target && target.mode && target.mode !== 'rest' && target.mode !== 'walk' && !(target.kind === 'ball' && target.mode === 'fly')) return fail(); // it will chase a ball that's still going
       const g = has(c, 'beachcomber') && w.s.shells.find((q) => !q.found && dist2(q.x, q.z, c.x, c.z) < 7 + bulk(c)); if (g) findShell(w, g, 'creature');
       if (goTo(w, c, o.x, o.z, st.near, dt)) next(); else if (p.t > 32) fail();
       return;
@@ -236,6 +248,12 @@ function runPlan(w, c, dt) {
       setAnim(c, st.name); p.started = true;
       if (p.t >= st.t) next();
       return;
+    case 'catch': { // wait under it, and jump if it's just out of reach
+      const e = w.get(st.tid); if (!e || e.kind !== 'ball' || e.mode === 'held') return fail(); if (dist2(c.x, c.z, e.x, e.z) > 1.4 + bulk(c) * 1.1) { if (p.t > 6) return fail(); goTo(w, c, e.x, e.z, 0.6 + bulk(c) * 0.4, dt); return; }
+      if (e.y > c.y + 2.6 * bulk(c)) { setAnim(c, 'look'); return p.t > 6 ? fail() : undefined; } ballCaught(w, e); e.mode = 'held'; e.vx = e.vy = e.vz = 0; c.hold = e.id; p.started = true; w.emit('sfx', { name: 'boing', x: c.x, z: c.z }); return next();
+    }
+    case 'face': c.ry = dampAngle(c.ry, angleTo(c.x, c.z, w.hand.x, w.hand.z), 8, dt); setAnim(c, 'idle'); if (p.t > 0.45) next(); return;
+    case 'toss': { const e = w.get(c.hold); if (!e) return fail(); c.hold = null; ballBack(w, e); c.playful = clamp(c.playful - 0.12); c.affection = clamp(c.affection + 0.05); c.energy = clamp(c.energy - 0.02); c.glad = 1.4; c.str = clamp(c.str + 0.01); done(w, c); return next(); }
     case 'eat': {
       const e = w.get(c.hold);
       if (!e) return fail();
@@ -295,7 +313,7 @@ function runPlan(w, c, dt) {
 function endPlan(w, c) { if (c.hold) dropHeld(w, c); c.plan = null; c.think = 0.8 + w.rand() * 1.6; setAnim(c, 'idle'); }
 
 // Remember this as the thing you'd be praising or scolding, and let the world react.
-function note(w, c) { const id = c.plan.id; c.last = { id, at: w.s.t, credit: c.plan.credit }; c.did ||= {}; c.did[id] = (c.did[id] || 0) + 1; if (!ACTIONS[id].quiet) w.emit('did', { id }); }
+function note(w, c) { const id = c.plan.id; c.last = { id, at: w.s.t, credit: c.plan.credit }; c.did ||= {}; c.did[id] = (c.did[id] || 0) + 1; if (ACTIONS[id].moral && !c.sad) c.ask = w.s.t + 3.2; if (!ACTIONS[id].quiet) w.emit('did', { id }); }
 function done(w, c, deed) { note(w, c); if (deed) w.deed('creature', deed, c.x, c.z); }
 
 // Which deed would praise (sign 1) or a scolding (sign -1) apply to right now?

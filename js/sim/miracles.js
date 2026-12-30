@@ -3,6 +3,7 @@ import { clamp, dist2 } from '../util.js';
 import { villageOf } from './village.js';
 import { titanFeels } from './titans.js';
 import { perilFeels } from './perils.js';
+import { doorFeels } from './play.js';
 
 // The order is the order of the number keys, so new ones only ever go at the end. `spread` is how wide the ring on
 // the ground is while you aim.
@@ -178,7 +179,7 @@ export function castMiracle(w, who, m, x, z, vel = null) {
 // A miracle has reached the ground: tell the giants, the weather and whoever asked for it.
 export function arrived(w, who, m, x, z) {
   (w.s.wishes.cast ||= {})[m] = { x, z, t: w.s.t, who };
-  titanFeels(w, who, m, x, z); perilFeels(w, who, m, x, z);
+  titanFeels(w, who, m, x, z); perilFeels(w, who, m, x, z); doorFeels(w, who, m, x, z);
 }
 
 // Miracles that hang around: wards, lanterns, falling stars and so on.

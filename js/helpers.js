@@ -8,6 +8,8 @@ import { TITANS } from './sim/titans.js';
 import { loadAll, sync, saveAll } from './store.js';
 import { HelpersView } from './view/helpersView.js';
 import { clamp } from './util.js';
+import { DOORS } from './sim/play.js';
+import { HINTS } from './talk.js';
 import * as audio from './audio.js';
 
 const $ = (s) => document.querySelector(s), NAMES = { p: 'Posset', u: 'Urk' };
@@ -65,9 +67,16 @@ export class Helpers {
     if (c?.hunger > 0.85) this.say('hungry', {}, undefined, { again });
     const thin = s.villages.find((v) => v.pop && v.food < 3 && v.faithful); if (thin) this.say('famine', { v: thin.name }, undefined, { again });
     const lit = s.buildings.find((b) => b.burn > 0); if (lit) { const v = s.villages.find((o) => o.id === lit.vid); if (v) this.say('fire', { v: v.name }, undefined, { again }); }
-    if (!c) return; const g = s.god.align, a = c.align;
+    if (!c) return; const g = s.god.align, a = c.align, D = s.spots.door, F = this.g.controls.cam.focus; if (D && !D.open && Math.hypot(F.x - D.x, F.z - D.z) < 16 && this.g.controls.cam.dist < 60) this.say('door');
     if (c.anim === 'sleep' || c.plan?.id === 'sleep') this.say('sleep'); if (w.night > 0.5 && s.isle !== 'gloam') this.say('night');
     if (a > 0.45) this.say('kindly'); if (a < -0.45) this.say('wicked'); if (g > 0.5) this.say('yougold'); if (g < -0.5) this.say('youdark'); if (g > 0.35 && a < -0.25) this.say('oddpair'); if (g < -0.35 && a > 0.25) this.say('oddpair2');
+  }
+
+  // The old door, or one of its stones, has been clicked.
+  door(p) {
+    const D = this.w.s.spots.door, N = this.w.s.creature?.name || 'your creature'; if (D.open) return this.level !== 'off' && this.answer('u', 'It’s open. Go on, there’s paint in the wardrobe.');
+    if (!p || p.lit) { if (!this.say('door', {}, undefined, { soon: true }) && this.level !== 'off') this.answer('p', `“${DOORS[this.w.s.isle].rhyme}”`); return; }
+    if (this.level !== 'off') { const [who, text] = HINTS[p.want]; this.answer(who, text.replaceAll('{n}', N)); }
   }
 
   // ---- asking them -----------------------------------------------------------------------------
@@ -89,6 +98,7 @@ export class Helpers {
       say(p ? `Only ${left} more belief and ${v.name} is yours.` : `${left} to go in ${v.name}. Love or fear, the bar doesn’t care which.`);
     }
     const stone = s.glyphs?.find((g) => !g.found); if (stone) say(p ? `There’s still a carved stone on this island that would teach you ${MIRACLES[stone.m].name}.` : 'There’s a carved stone you haven’t clicked. Free power, just sitting there in the grass.');
+    const D = s.spots.door; if (D && !D.open && D.spots.some((o) => o.lit)) { const o = D.spots.find((q) => !q.lit); if (HINTS[o.want][0] === who) say(HINTS[o.want][1]); } else if (D && !D.open && p) say(`There’s an old stone door on this island. ${DOORS[s.isle].rhyme}`);
     if (s.god.wonder < 25) say(p ? 'Rest a little. Your Wonder is low, and it fills by itself.' : 'You’re out of Wonder. Throwing things is free.');
     if (!v && s.won && this.ui.panels.unsailed) say(p ? 'There are more islands! Press T for the sea chart.' : 'You’ve won this one. Press T. Go and bother somebody new.');
     if (c && c.size < 3) say(p ? '{n} grows when it eats well and sleeps well. Like anybody.' : 'Bigger is better. Keep {n} fed and busy.'); return out;

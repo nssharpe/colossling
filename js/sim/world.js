@@ -3,7 +3,8 @@
 import { clamp, makeRng, dist2, smoothstep, fbm } from '../util.js';
 import { makeTerrain } from './terrain.js';
 import { ISLES, VILLAGE } from './isles.js';
-import { newCreature, stepCreature, creatureSees, feedCreature, dropHeld } from './creature.js';
+import { newCreature, stepCreature, creatureSees, feedCreature, dropHeld, playBall } from './creature.js';
+import { stepPlay, placeDoor, doorHit, skip, ballThrown, MOMENTS, tidyPlay } from './play.js';
 import { makeVillage, stepVillages, newFolk, villageOf, assignJob } from './village.js';
 import { shiftAlign, opinion, SPECIES } from './brain.js';
 import { newWishes, stepWishes } from './wishes.js';
@@ -69,6 +70,7 @@ export class World {
     const s = this.s; if (!s.shells.length) hideShells(this);
     if (!s.spots.trials) placeTrials(this);
     if (!s.titan && this.isle.titan) s.titan = makeTitan(this);
+    if (!s.spots.door) placeDoor(this);
   }
   // Off to another island. Returns the new World; this one is finished with.
   sail(id) { const [s, isNew] = sail(this.save(), id), w = new World(s); if (isNew) { w.settle(); s.sun = (DAY - (s.t % DAY)) % DAY; } // nobody should meet a new island in the dark
@@ -91,7 +93,7 @@ export class World {
 
   // ---- small helpers -------------------------------------------------------------------------
   on(type, fn) { (this.listeners[type] ||= []).push(fn); }
-  emit(type, data) { for (const fn of this.listeners[type] || []) fn(data); }
+  emit(type, data) { MOMENTS[type]?.(this, data); for (const fn of this.listeners[type] || []) fn(data); }
   fx(kind, x, z, extra = {}) { this.emit('fx', { kind, x, z, y: extra.y ?? Math.max(0, this.h(x, z)), ...extra }); }
   toast(text, tone = 'plain') { this.emit('toast', { text, tone }); }
   h(x, z) { return this.terrain.heightAt(x, z); }
@@ -295,6 +297,7 @@ export class World {
       test('creature', c, c.x, c.y + 2.0 * k, c.z, 0.75 * k, 1);
     }
     if (this.s.egg) test('egg', this.s.egg, this.s.egg.x, this.h(this.s.egg.x, this.s.egg.z) + 1.4, this.s.egg.z, 1.7, 1);
+    const D = this.s.spots.door; if (D) { test('door', D, D.x, this.h(D.x, D.z) + 2.6, D.z, 2.6, -1); for (const p of D.spots) test('want', p, p.x, this.h(p.x, p.z) + 0.3, p.z, 1.4, -2); }
     // Standing stones come last. They win over scenery that has grown up among them, but never over anybody or anything
     // you might want to pick up.
     if (!this.s.trial) for (const g of this.s.spots.trials || []) {
@@ -308,7 +311,7 @@ export class World {
     if (!hit || this.hand.hold) return false;
     const { type, e } = hit;
     if (type === 'shell') return findShell(this, e);
-    if (type === 'titan' || type === 'trial') return false;
+    if (type === 'titan' || type === 'trial' || type === 'door' || type === 'want') return false;
     if (!this.canTouch(e.x, e.z)) { this.emit('outOfReach', e); return false; }
     let take = null;
     if (type === 'folk') { take = e; e.job = null; }
@@ -354,13 +357,15 @@ export class World {
     e.vx = h.vx * k; e.vz = h.vz * k; e.vy = k ? Math.min(14, 4 + speed * 0.22) : 0;
     e.thrown = thrown;
     if (thrown) {
-      if (e.diver) this.emit('sfx', { name: 'cheer', x: e.x, z: e.z });
+      if (e.kind === 'ball') { ballThrown(this, e); playBall(this, e, 'you threw it'); }
+      else if (e.diver) this.emit('sfx', { name: 'cheer', x: e.x, z: e.z });
       else if (e.kind === 'folk') { this.s.stats.thrown++; this.deed('god', 'throw_folk', e.x, e.z); this.emit('sfx', { name: 'yelp', x: e.x, z: e.z }); }
       else if (e.kind === 'rock' && !e.trial) this.deed('god', 'throw_rock', e.x, e.z);
       this.emit('sfx', { name: 'whoosh' });
     } else {
       // Clicking on somebody isn't offering them up: they have to be carried over.
-      if (offer && !e.trial && (e.kind !== 'folk' || (!e.lost && h.far > 4))) feedCreature(this, e);
+      if (offer && e.kind === 'ball') playBall(this, e, 'you brought it');
+      else if (offer && !e.trial && (e.kind !== 'folk' || (!e.lost && h.far > 4))) feedCreature(this, e);
     }
   }
 
@@ -465,7 +470,7 @@ export class World {
     this.stepWonder(dt);
     this.findDangers();
     this.stepThings(dt);
-    this.stepClouds(dt); stepCharms(this, dt);
+    this.stepClouds(dt); stepCharms(this, dt); stepPlay(this, dt);
     stepVillages(this, dt);
     stepTitan(this, dt); stepPeril(this, dt); stepTrial(this, dt);
     if (s.creature) { stepCreature(this, dt); if (s.t % 0.5 < dt) { noticeChanges(this); stepGrowth(this); } }
@@ -500,7 +505,7 @@ export class World {
 
   stepThings(dt) {
     for (const t of this.s.things) {
-      if (t.gone) continue;
+      if (t.gone || t.kind === 'ball') continue; // play.js moves the ball
       if (t.mode === 'fly') this.flyThing(t, dt);
       else if (t.mode === 'float') this.floatThing(t, dt);
       else if (t.kind === 'murk' && t.mode === 'rest') stepMurk(this, t, dt);
@@ -575,6 +580,7 @@ export class World {
     }
     if (e.y > floor) return;
     e.y = floor;
+    if (g < -0.4 && skip(this, e)) return; if (e.kind === 'rock') doorHit(this, e);
     if (g < -0.4) { this.fx('splash', e.x, e.z, { y: 0 }); this.emit('sfx', { name: 'splash', x: e.x, z: e.z }); return this.land(e, true, speed); }
     if (speed > 7) {
       this.fx('dust', e.x, e.z);
@@ -640,6 +646,7 @@ function upgrade(s) {
   if (s.v === 1) Object.assign(s, { v: 2, isle: 'home', atlas: {}, charms: [], shells: [], spots: {}, titan: null, peril: null, bag: [], medals: {}, verses: [] });
   if (s.v !== SAVE_VERSION || !Object.hasOwn(ISLES, s.isle) || !Object.keys(s.atlas).every((id) => Object.hasOwn(ISLES, id))) return false;
   const who = s.creature || s.egg; if (!who || !Object.hasOwn(SPECIES, who.species)) return false;
+  tidyPlay(s);
   // Names of places come from the game, never from the file.
   for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas)]) for (const v of part.villages) { const own = ISLES[id].villages.find((o) => o.id === v.id); if (!own) return false; v.name = own.name; }
   return true;

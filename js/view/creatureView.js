@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clamp, lerp, damp, dampAngle, makeRng } from '../util.js';
 import { FINERY_MODELS } from './finery.js';
 import { sculpt, graft, scatter, makeSkeleton, coatMaterial } from './sculpt.js';
+import { PAINTS, TINTS } from '../sim/play.js';
 
 const PALETTES = {
   brambuck: {
@@ -634,7 +635,7 @@ export class CreatureView {
     const a = this.a, g = clamp(a), e = clamp(-a), pal = PALETTES[this.species], sp = SPEC[this.species];
     const u = this.coat.userData.u;
     tint(u.uMain.value, pal, 'main', a); tint(u.uBelly.value, pal, 'belly', a); tint(u.uAccent.value, pal, 'accent', a); u.uGlow.value.set(a < 0 ? pal.evil.glow : pal.good.glow);
-    u.uGood.value = g; u.uEvil.value = e; u.uTime.value = t;
+    u.uGood.value = g; u.uEvil.value = e; u.uTime.value = t; const pt = c.paint && Object.hasOwn(PAINTS, c.paint.p) ? c.paint : null; u.uPaint.value.x = pt ? Object.keys(PAINTS).indexOf(pt.p) + 1 : 0; if (pt) u.uTint.value.set(TINTS[pt.c] || TINTS[0]);
     tint(this.horn.color, pal, 'horn', a); tint(this.accent.color, pal, 'accent', a); this.lidMat.color.copy(u.uMain.value).multiplyScalar(0.92);
     tint(this.eyeWhite.color, pal, 'eye', a); this.eyeWhite.emissive.set(pal.evil.eye); this.eyeWhite.emissiveIntensity = Math.pow(e, 1.5) * 0.9;
     if (this.grafted) { tint(u.uHorn.value, pal, 'horn', a); tint(u.uLit.value, pal, 'lit', a); const m = this.mesh.morphTargetInfluences; m[0] = g ** 0.8; m[1] = e ** 0.9 * (c.wear?.back && this.species === 'kettleback' ? 0.6 : 1); }

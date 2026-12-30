@@ -41,6 +41,7 @@ export const ACTIONS = {
   poop_field:  { verb: 'poop', target: 'field', moral: 0.15, say: 'pooping in the fields (great fertilizer)', doing: 'looking for a quiet field' },
   poop_village:{ verb: 'poop', target: 'village', moral: -0.15, say: 'pooping in the village', doing: 'looking for a spot to go' },
   poop_wild:   { verb: 'poop', target: 'wild', moral: 0, say: 'pooping out in the wild', doing: 'looking for a private bush' },
+  play_ball:   { verb: 'play', target: 'toy', moral: 0, say: 'playing ball', doing: 'after the ball' },
   watch:       { verb: 'watch', target: 'hand', moral: 0, quiet: true, say: 'watching you', doing: 'watching you closely' },
   explore:     { verb: 'explore', target: 'wild', moral: 0, quiet: true, say: 'exploring', doing: 'exploring' },
   sleep:       { verb: 'sleep', target: 'wild', moral: 0, quiet: true, say: 'sleeping', doing: 'having a nap' },
@@ -134,6 +135,7 @@ export function appeal(mind, id, ctx) {
       if (NEEDS[id]) parts.helpful = (0.12 + 0.6 * (ctx.need[NEEDS[id]] || 0)) * (id === 'cast_flock' ? 0.9 : 1); else if (TEMPER.has(id)) parts.anger = ctx.anger * 0.7 - 0.25; else parts.fun = ctx.playful * 0.34 - 0.06;
       break;
     }
+    case 'play': parts.fun = ctx.playful * 0.4 - 0.06; break;
     case 'poop': parts.tummy = ctx.tummy * ctx.tummy * 2.1 - 0.5 + (id === 'poop_wild' ? 0.08 : 0); break;
     case 'sleep': parts.tired = (1 - ctx.energy) ** 2 * 1.7 + (ctx.night ? 0.25 : 0) - 0.1 - (ctx.trouble ? 0.35 : 0); break;
     case 'watch': parts.love = 0.14 + ctx.affection * 0.25 + (ctx.handNear ? 0.12 : -0.2); break;

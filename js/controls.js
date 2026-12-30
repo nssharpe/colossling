@@ -48,6 +48,7 @@ export class Controls {
     if (w.s.trial && this.ground) { const g = this.ground; if (trialTap(w, g.x, g.z)) { this.mode = 'none'; return; } if (w.grabHeap(g.x, g.z)) { this.mode = 'hold'; w.hand.vx = w.hand.vy = w.hand.vz = 0; return; } }
     if (hit?.type === 'shell') { w.grab(hit); this.mode = 'none'; return; }
     if (hit?.type === 'trial') { this.g.ui.panels.askTrial(hit.e.id); this.mode = 'none'; return; }
+    if (hit?.type === 'door' || hit?.type === 'want') { this.g.ui.helpers.door(hit.type === 'want' ? hit.e : null); if (hit.type === 'door') { this.mode = 'none'; return; } }
     if (hit?.type === 'creature') { this.mode = 'stroke'; this.strokeT = 0; return; }
     if (hit?.type === 'egg') { this.mode = 'egg'; return; }
     if (hit?.type === 'glyph') { w.findGlyph(hit.e); this.mode = 'none'; return; }

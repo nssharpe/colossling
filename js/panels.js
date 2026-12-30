@@ -10,7 +10,9 @@ import { KNACKS, FINERY, LORE, chooseKnack, wear, shellPrize, ageName } from './
 import { progress, finished, canSail } from './sim/voyage.js';
 import { talesTold, talesIn } from './sim/wishes.js';
 import { belief, FAITH } from './sim/world.js';
+import { PAINTS, TINTS, paints } from './sim/play.js';
 
+const TINT_NAMES = ['Red', 'Yellow', 'Cream', 'Teal', 'Blue', 'Violet', 'Ink', 'Pink'];
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const MEDALS = ['Bronze', 'Silver', 'Gold'];
@@ -98,7 +100,16 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
   }
   wardrobe() {
     const s = this.w.s, c = s.creature, bag = s.bag || [];
-    return `<p>${bag.length ? 'Click something to put it on or take it off.' : 'Nothing yet. Singing shells and challenge medals both win things to wear.'}</p><div class="wardrobe">${Object.entries(FINERY).sort((a, b) => bag.includes(b[0]) - bag.includes(a[0])).map(([id, F]) => { const have = bag.includes(id), on = c.wear?.[F.slot] === id; return `<button data-w="${id}" aria-pressed="${on}" ${have ? '' : 'aria-disabled="true"'}><b>${F.name}</b><span>${have ? (on ? `Wearing it on its ${F.slot}` : `Click to put it on its ${F.slot}`) : `Not found yet. ${this.whence(F.from)}`}</span></button>`; }).join('')}</div>`;
+    return `<p>${bag.length ? 'Click something to put it on or take it off.' : 'Nothing yet. Singing shells and challenge medals both win things to wear.'}</p><div class="wardrobe">${Object.entries(FINERY).sort((a, b) => bag.includes(b[0]) - bag.includes(a[0])).map(([id, F]) => { const have = bag.includes(id), on = c.wear?.[F.slot] === id; return `<button data-w="${id}" aria-pressed="${on}" ${have ? '' : 'aria-disabled="true"'}><b>${F.name}</b><span>${have ? (on ? `Wearing it on its ${F.slot}` : `Click to put it on its ${F.slot}`) : `Not found yet. ${this.whence(F.from)}`}</span></button>`; }).join('')}</div>${this.paintbox()}`;
+  }
+  paintbox() {
+    const s = this.w.s, c = s.creature, have = paints(s), on = c.paint;
+    return `<h3>Paint</h3><p>${have.length < Object.keys(PAINTS).length ? 'Every island’s old door is hiding a new pattern.' : 'You’ve found every pattern there is.'}</p><div class="tints" role="group" aria-label="Color">${TINTS.map((t, i) => `<button data-c="${i}" aria-label="${TINT_NAMES[i]}" title="${TINT_NAMES[i]}" aria-pressed="${on?.c === i}" style="background:${t}"></button>`).join('')}</div><div class="paints"><button data-p="" aria-pressed="${!on}">No paint</button>${have.map((p) => `<button data-p="${p}" aria-pressed="${on?.p === p}">${PAINTS[p]}</button>`).join('')}</div>`;
+  }
+  // The creature as it was at every moment worth keeping.
+  album() {
+    const s = this.w.s, list = [...(s.album || [])].reverse(); if (!list.length) return '<p>Nothing yet. Big moments get their picture kept here, so you can look back at how it has changed.</p>';
+    return `<p>How ${esc(s.creature.name)} has changed, newest first.</p><div class="album">${list.map((m) => `<figure><img src="${this.g.picture({ str: 0.1, ...m.look }, { px: 150, room: Math.max(1.6, s.creature.size, m.look.size) })}" alt="" width="150" height="150"><figcaption><b>Day ${Number(m.day)}</b>${esc(m.text)}</figcaption></figure>`).join('')}</div>`;
   }
   // No spoiling islands that are still a question mark on the chart.
   whence(from) { const s = this.w.s; for (const [id, I] of Object.entries(ISLES)) if (id !== s.isle && !progress(s, id).visited && !canSail(s, id)) from = from.replace(new RegExp(`(on|in) ${I.name}`), 'on an island past the fog'); return from; }

@@ -206,6 +206,22 @@ float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
 
 // Island markings, one weight each so they can fade into one another. All of it sits behind `if`s, so a plain
 // creature pays nothing for them.
+const PAINT = `
+if (uPaint.x > .5) { // painted patterns, laid out in the body's own space so they stay put when it moves
+  float an = atan(vBind.x, vBind.z), hh = vBind.y / uTall, m = 0.; vec3 q = vBind * uScale; vec2 g2 = vec2(an * 2.546, vBind.y * 3.2), c2 = floor(g2), f2 = fract(g2) - .5;
+  float wob = (n3(q * 5.) - .5) * .12;
+  if (uPaint.x < 1.5) { vec3 k = q * 3.1, c = floor(k); m = 1. - smoothstep(.24, .3, length(fract(k) - .5) + wob); }
+  else if (uPaint.x < 2.5) m = smoothstep(.02, .1, sin(vBind.y * 13. + wob * 8.) - .15);
+  else if (uPaint.x < 3.5) m = smoothstep(.0, .12, sin(an * 2. + vBind.y * 9. + wob * 6.) - .25);
+  else if (uPaint.x < 4.5) m = 1. - smoothstep(.0, .05, hh - .26 - .13 * abs(sin(an * 4.)) - .08 * sin(an * 9.) * .5 - wob * .4);
+  else if (uPaint.x < 5.5) { float a = atan(f2.y, f2.x), r = length(f2) / (.62 + .38 * cos(a * 5. + 1.57)); m = 1. - smoothstep(.27, .32, r); }
+  else if (uPaint.x < 6.5) { vec2 s = vec2(an * 3.82, vBind.y * 5.4); s.x += mod(floor(s.y), 2.) * .5; vec2 f = fract(s) - vec2(.5, 1.); float r = length(f); m = smoothstep(.34, .4, r) * (1. - smoothstep(.5, .56, r)); }
+  else if (uPaint.x < 7.5) m = smoothstep(.46, .54, fract((floor(an * 2.546 + wob) + floor(vBind.y * 4.4 + wob)) * .5) + .25);
+  else if (uPaint.x < 8.5) m = (1. - smoothstep(.3, .34, length(f2))) * smoothstep(.24, .28, length(f2 - vec2(.14, .08)));
+  else m = smoothstep(.1, .2, sin(atan(vBind.x, vBind.y - uTall * .5) * 12. + wob * 5.)) * smoothstep(.12, .18, length(vec2(vBind.x, vBind.y - uTall * .5)));
+  m *= .9 * step(.35, vTone.x + vTone.y); coat = mix(coat, uTint * (.82 + .2 * fur + .12 * mottle), m);
+}
+`;
 const MARKS = `
 vec3 shine = vec3(0.); float hy = vBind.y / uTall;
 if (uMark1.x > .003) { // ember: a fine net of lit seams, each with a scorched edge
@@ -253,7 +269,7 @@ export function coatMaterial(opts = {}) {
     uGlow: { value: new THREE.Color('#fff') }, uGood: { value: 0 }, uEvil: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 },
     uScale: { value: opts.scale ?? 1 },
   };
-  if (opts.marks) Object.assign(u, { uMark1: { value: new THREE.Vector3() }, uMark2: { value: new THREE.Vector3() }, uTall: { value: opts.tall ?? 2.5 } });
+  if (opts.marks) Object.assign(u, { uPaint: { value: new THREE.Vector2() }, uTint: { value: new THREE.Color('#fff') }, uMark1: { value: new THREE.Vector3() }, uMark2: { value: new THREE.Vector3() }, uTall: { value: opts.tall ?? 2.5 } });
   if (opts.grafted) Object.assign(u, { uHorn: { value: new THREE.Color('#777') }, uLit: { value: new THREE.Color('#fff') }, uSeam: { value: opts.seam ?? 0 }, uSpots: { value: opts.spots ?? 0 } });
   const m = new THREE.MeshStandardMaterial({ roughness: opts.roughness ?? 0.82, metalness: 0 });
   m.onBeforeCompile = (s) => {
@@ -292,7 +308,8 @@ totalEmissiveRadiance += coat * rim`);
     }
     if (opts.marks) {
       s.vertexShader = s.vertexShader.replace('varying vec3 vBind;', 'varying vec3 vBind; varying vec3 vBindN;').replace('vBind = position;', 'vBind = position; vBindN = normal;');
-      s.fragmentShader = s.fragmentShader.replace('varying vec3 vBind;', 'varying vec3 vBind; varying vec3 vBindN; uniform vec3 uMark1, uMark2; uniform float uTall;')
+      s.fragmentShader = s.fragmentShader.replace('varying vec3 vBind;', 'varying vec3 vBind; varying vec3 vBindN; uniform vec3 uMark1, uMark2, uTint; uniform vec2 uPaint; uniform float uTall;')
+        .replace(/float crack = smoothstep/, `${PAINT}\nfloat crack = smoothstep`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${MARKS}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .24, uMark1.z);')
         .replace('float rim = pow', 'totalEmissiveRadiance += shine;\nfloat rim = pow');
     }

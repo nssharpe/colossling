@@ -46,7 +46,10 @@ export const TALK = {
   trial: ['u:A challenge. At last, something with a clock on it.', 'p:It’s only for fun. Nobody in the village minds if you lose. I asked.'],
   medal: ['p:A medal! I’m going to polish it.', 'u:There are shinier ones.'],
   marked: ['p:You painted {n}! It keeps looking at itself in puddles.', 'u:It looks ridiculous. Do more.'],
-  ball: ['p:It loves that ball. Throw it, and wait, and see if it comes back.', 'u:The ball, or the animal?'],
+  door: ['p:An old door! Those stones in front of it all want something. Look at the pictures.', 'u:Or throw a rock at it. Honestly, that’s one of the answers.'],
+  dooropen: ['p:It opened! Nobody alive has seen that. Except us. And you.', 'u:All that, for paint. Good paint, though.'],
+  skips: ['p:You can skip stones! Low and fast, right out over the sea.', 'u:Finally. A rock with ambition.'],
+  ball: ['p:Somebody left a ball out! Throw it, and see if {n} brings it back.', 'u:The ball, or the animal?'],
 
   // Tips. These can come up again, but not often.
   wonder: ['p:You’re nearly out of Wonder. It fills up by itself, and faster when more people believe in you.'],
@@ -140,4 +143,12 @@ export const POKE = {
   fling: ['p:Oh! Oh no! Whee!', 'u:I’ll remember thi', 'p:I’ll be right back! Probably!', 'u:WORTH IT', 'p:My lamp! Mind my laaaaamp', 'u:Again! No, not again! Ag'],
   back: ['p:I’m back. I landed on somebody’s bread.', 'u:I’m back. I bounced twice.', 'p:Back! What did I miss?', 'u:That was a long walk for something with no feet.'],
   idle: ['p:I think it’s all going rather well.', 'u:I’ve got nothing. Go and look at something.', 'p:I like the view from here.', 'u:Still here. Still spiky.'],
+};
+
+// Clicking a picture stone in front of an old door. [who says it, what]
+export const HINTS = {
+  tree: ['p', 'A tree! Pull one up and set it down right on the stone.'], rock: ['u', 'It wants a rock. Finally, somebody with taste.'], woollop: ['p', 'Something woolly. Carry a woollop over, gently.'], food: ['p', 'It’s hungry. Take some food from a storehouse and put it here.'], ball: ['p', 'The woolly ball! Roll it right onto the stone.'],
+  creature: ['p', 'Those are big footprints. Point here and press C to call {n}.'], hand: ['p', 'That’s your hand. Hold it still over the stone, and count to three.'], thump: ['u', 'It wants to be hit with a rock. THROWN. I love this door.'],
+  fire: ['u', 'Fire. Put some fire on it.'], rain: ['p', 'It’s thirsty. A little rain would do it.'], ward: ['p', 'It wants to feel safe. Cast a Ward here.'], gust: ['u', 'Wind. Blow on it. Not you, a Gust.'], lantern: ['p', 'It’s afraid of the dark. Leave a Lantern here.'], frost: ['u', 'It wants to be cold. Takes all sorts. Frost.'],
+  bubble: ['p', 'A Bubble, right on top. Pop!'], bounty: ['p', 'A feast from nowhere. That sounds like Bounty.'], flock: ['p', 'Birds! Call a Flock.'], dawn: ['p', 'It’s waiting for morning.'],
 };

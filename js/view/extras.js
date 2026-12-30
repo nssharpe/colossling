@@ -11,6 +11,7 @@ import * as M from './models.js';
 import { TitanView } from './titanView.js';
 import { glowTexture } from './creatureView.js';
 import { itemGeometry } from './items.js';
+import { ballGeometry, DoorView } from './toys.js';
 
 const C = (c) => new THREE.Color(c), tmpC = C('#fff');
 const MEDAL = ['#c98a5a', '#d5dde4', '#ffc83d'], NOTE = ['#ff7a8a', '#ffc04d', '#9be06a', '#5ec8ff', '#c08aff'];
@@ -25,6 +26,7 @@ export class Extras {
     this.many = {}; this.singles = new Map(); this.town = new Map(); this.domes = []; this.suns = []; this.game = null; this.gameId = null; this.level = 0; this.storm = 0; this.kind = w.isle.hazard; this.grey = w.isle.look.grey && s.titan?.done !== 'happy' ? 1 : 0; this.crater = 0;
     if (s.titan) { this.titan = new TitanView(s.titan.id); this.group.add(this.titan.group); }
     this.shells = s.shells.map((g) => { const m = this.mesh(S.prop('shell'), this.shiny); m.position.set(g.x, w.h(g.x, g.z), g.z); m.rotation.y = g.ry; return { g, m }; });
+    this.door?.dispose(); this.door = s.spots.door ? new DoorView(w, this.plain) : null; if (this.door) this.group.add(this.door.holder);
     this.stones = (s.spots.trials || []).map((t) => { const m = this.mesh(S.prop('trial'), this.plain); m.position.set(t.x, w.h(t.x, t.z), t.z); return { t, m }; });
   }
   mesh(geo, mat, tint = null) { const m = new THREE.InstancedMesh(geo.clone(), mat, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.setColorAt(0, C(tint || '#fff')); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.group.add(m); return m; }
@@ -37,7 +39,7 @@ export class Extras {
 
   update(dt) {
     const w = this.w, s = w.s, t = this.v.t, fx = this.v.fx; for (const b of Object.values(this.many)) b.n = 0;
-    this.things(dt, t, fx); this.charms(dt, t, fx); this.buildings(dt, t); this.weather(dt, t, fx); this.life(dt, t, fx); this.trial(dt, t, fx);
+    this.things(dt, t, fx); this.charms(dt, t, fx); this.buildings(dt, t); this.weather(dt, t, fx); this.life(dt, t, fx); this.trial(dt, t, fx); this.door?.update(dt, t, fx);
     const T = s.titan, V = this.titan;
     if (V && T) { V.group.position.set(T.x, T.y, T.z); V.group.rotation.y = T.ry; const c = s.creature, h = w.hand; V.update(T, dt, c && dist2(c.x, c.z, T.x, T.z) < 40 ? tmpV.set(c.x, c.y + 1.5 * c.size, c.z) : dist2(h.x, h.z, T.x, T.z) < 40 ? tmpV.set(h.x, h.y, h.z) : null); }
     // A red patch shows where the fist is about to land.
@@ -52,7 +54,8 @@ export class Extras {
     const w = this.w, seen = new Set();
     for (const e of w.s.things) {
       const spin = e.mode === 'fly' ? t * 6 : 0, bob = e.mode === 'float' ? Math.sin(t * 2 + e.id) * 0.2 : 0;
-      if (e.kind === 'murk') { const hop = e.mode === 'rest' && !(e.dazed > 0) ? Math.abs(Math.sin(e.hop * 7)) * 0.35 : 0; this.put(this.bunch('murk', () => S.prop('murk'), 60), e.x, e.y + hop, e.z, e.ry, e.size, e.size * (1 - hop * 0.3), e.size, spin, e.dazed > 0 ? Math.sin(t * 4 + e.id) * 0.2 : 0); if (e.loot) this.put(this.bunch('loot', M.foodGeometry, 60), e.x, e.y + hop + 1.1 * e.size, e.z, e.ry, 0.5); }
+      if (e.kind === 'ball') this.put(this.bunch('ball', ballGeometry, 2), e.x, e.y + 0.75, e.z, Math.atan2(e.vx, e.vz) || e.ry, 1, 1, 1, e.roll || 0);
+      else if (e.kind === 'murk') { const hop = e.mode === 'rest' && !(e.dazed > 0) ? Math.abs(Math.sin(e.hop * 7)) * 0.35 : 0; this.put(this.bunch('murk', () => S.prop('murk'), 60), e.x, e.y + hop, e.z, e.ry, e.size, e.size * (1 - hop * 0.3), e.size, spin, e.dazed > 0 ? Math.sin(t * 4 + e.id) * 0.2 : 0); if (e.loot) this.put(this.bunch('loot', M.foodGeometry, 60), e.x, e.y + hop + 1.1 * e.size, e.z, e.ry, 0.5); }
       else if (e.kind === 'glim') { this.put(this.bunch('glim', () => S.prop('glim'), 80, this.shiny, false), e.x, e.y + Math.sin(t * 3 + e.id) * 0.2, e.z, t + e.id, 1); if (Math.random() < 0.12) fx.play({ kind: 'spark', x: e.x, y: e.y, z: e.z }); }
       else if (e.kind === 'cinder') { this.put(this.bunch('cinder', () => S.prop('cinder'), 50, this.shiny), e.x, e.y, e.z, e.ry, e.size, e.size, e.size, spin); if (e.mode === 'fly' || Math.random() < 0.06) fx.flame(e.x, e.y + 0.4, e.z, e.mode === 'fly' ? 1 : 0.5); }
       else if (e.kind === 'snowball') this.put(this.bunch('snowball', () => itemGeometry('snowball'), 20), e.x, e.y, e.z, e.ry, 1.2, 1.2, 1.2, spin);

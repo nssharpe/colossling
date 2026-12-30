@@ -115,6 +115,9 @@ const SOUNDS = {
   chime: (t) => [0, 7, 14, 16, 21, 26].forEach((s, i) => tone(hz(s + 12), t + i * 0.11, { d: 1.3, v: 0.08 })),
   medal: (t) => [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => { tone(hz(s + 12), t + i * 0.08, { d: 0.8, v: 0.12, type: 'triangle' }); }),
   ...Object.fromEntries([0, 4, 7, 12, 16].map((s, i) => [`note${i}`, (t) => { tone(hz(s + 12), t, { d: 0.7, v: 0.2, type: 'triangle' }); tone(hz(s + 24), t, { d: 0.4, v: 0.05 }); }])),
+  boing: (t) => { tone(170, t, { d: 0.2, v: 0.2, to: 330, type: 'triangle' }); tone(330, t + 0.09, { d: 0.12, v: 0.07, to: 240 }); },
+  plink: (t) => { tone(880 + Math.random() * 240, t, { d: 0.14, v: 0.12, to: 1500 }); hiss(t, { f: 2600, to: 1400, d: 0.16, v: 0.1 }); },
+  door: (t) => { hiss(t, { f: 160, to: 70, d: 3.2, v: 0.4, a: 0.3, q: 0.6, type: 'lowpass' }); for (let i = 0; i < 7; i++) tone(58 + (i % 3) * 7, t + i * 0.4, { d: 0.3, v: 0.16, to: 44 }); [0, 7, 12, 16, 19].forEach((s, i) => tone(hz(s + 12), t + 2.6 + i * 0.12, { d: 1.2, v: 0.09 })); },
   tick: (t) => tone(660, t, { d: 0.05, v: 0.07 }),
 };
 // The song the giants know, a line at a time: one phrase for each that has been settled.

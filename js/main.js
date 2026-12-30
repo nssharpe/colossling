@@ -20,8 +20,9 @@ import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe } from '.
 import * as cloud from './cloud.js';
 import { readShape, SHAPES } from './shapes.js';
 import { portrait } from './view/portrait.js';
+import { PAINTS } from './sim/play.js';
 
-const STEP = 1 / 60;
+const STEP = 1 / 60, spotV = new THREE.Vector3();
 const canvas = document.getElementById('scene');
 
 class Game {
@@ -46,6 +47,8 @@ class Game {
 
   setMusic(on) { sync().settings.music = on; saveAll(); audio.wake(); audio.setMusic(on); }
   fullScreen() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
+  // Where a point in the world falls on the page, or null if it's behind you.
+  onScreen(x, y, z) { const v = spotV.set(x, y, z).project(this.view.camera); return v.z > 1 ? null : { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
   picture(creature, opts) { return portrait(this.renderer, creature, opts); }
 
   attach(world) { this.world = world; this.view.setWorld(world); this.listen(world); }
@@ -134,6 +137,11 @@ class Game {
     w.on('trial', (e) => { if (e.st === 'start') { this.sound('call'); ui.panels.trialOn(e.id); } else { this.controls.setCasting(false); if (e.medal) this.sound('medal'); if (this.playing) ui.panels.trialOver(e); } });
     w.on('shell', ({ n, of, line, who }) => { this.sound('chime'); say(`${who === 'creature' ? `${me()} found a shell! ` : ''}The shell sings: “${line}” (${n} of ${of})`, 'good'); });
     w.on('finery', ({ id }) => { this.sound('learned'); setTimeout(() => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under Mind, then Wardrobe.`, 'good'), 900); });
+    // ---- playing ----
+    w.on('ball', (e) => { if (e.st === 'new') ui.helpers.say('ball'); else if (e.st === 'caught') { this.sound('cheer'); say(`${me()} caught it!`, 'good'); } else if (e.st === 'back') { if (e.n > 1) say(e.best ? `${e.n} times back and forth. That’s a record!` : `${e.n} times back and forth.`, e.best ? 'good' : 'plain'); } });
+    w.on('skips', ({ n, best }) => { ui.helpers.say('skips'); if (n > 1) say(`${n} skips${best ? '. Your best yet!' : '.'}`, best ? 'good' : 'plain'); });
+    w.on('door', (e) => { if (e.st === 'lit') say(e.n < e.of ? `A picture stone is glowing. ${e.n} of ${e.of}.` : 'Every stone is glowing.', 'good'); else { ui.helpers.say('dooropen'); fireworks(w.s.spots.door, 5); setTimeout(() => say(`The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under Mind, then Wardrobe.`, 'good'), 2600); } });
+    w.on('marked', () => ui.helpers.say('marked'));
     w.on('knack', () => { this.sound('learned'); say(`${me()} is ready for a new knack. Pick one in its panel.`, 'good'); });
     w.on('knackChosen', ({ k }) => { this.sound('faithful'); say(`${me()} now has ${KNACKS[k].name}. ${KNACKS[k].text}`, 'good'); });
     w.on('project', ({ v, kind }) => { this.sound('store'); say(`${v.name} has started on a ${TOWN[kind].name.toLowerCase()}.`, 'good'); });
@@ -149,7 +157,7 @@ class Game {
     this.controls.update(dt); this.hand.group.visible &&= this.playing && !this.paused;
     const m = this.world.s.creature; const S = this.world.s, T = S.titan; Object.assign(audio.mood, { align: S.god.align, night: this.world.night, size: m?.size, creature: m?.align, isle: S.isle, storm: S.peril?.on ? 1 : 0, quiet: S.peril?.on && this.world.isle.hazard === 'silence' ? 1 : 0, giant: T && !T.done && T.st !== 'sleep' ? 1 : 0 });
     if (this.playing) { const g = this.ui.goalNow().at; this.view.setMarker(g ? { x: g.x, z: g.z, lift: g === m ? 3.4 * m.size + 1 : g === S.titan ? 13 : g.kind === 'store' ? 7.5 : 5 } : null); this.ui.hud(); const c = this.controls; this.ui.label(c.mode === 'pan' || c.mode === 'orbit' || this.paused || c.mouse.onLand === false ? null : c.hit, c.mouse.x, c.mouse.y); if (!this.paused && (this.saveIn -= dt) < 0) { this.saveIn = 20; this.save(); } } else this.view.setMarker(null);
-    this.view.update(this.paused ? 0.0001 : dt, this.controls.cam); this.renderer.render(this.view.scene, this.view.camera); this.ui.helpers.update(dt); this.ui.helpers.draw(dt);
+    this.view.update(this.paused ? 0.0001 : dt, this.controls.cam); this.renderer.render(this.view.scene, this.view.camera); this.ui.bubble(); this.ui.helpers.update(dt); this.ui.helpers.draw(dt);
   }
   // Sharpness follows what this computer can manage: down a step when frames run long, back up after a calm spell. If a step up
   // turns out to be too much, wait longer before trying it again. Shadows go last.
