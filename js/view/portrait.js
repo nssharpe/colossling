@@ -1,10 +1,11 @@
 // Takes a picture of a creature: for the save slots, and for the ending's "then and now".
 // It borrows a corner of the game's own canvas for a moment; the next frame paints over it.
 import * as THREE from 'three';
-import { CreatureView } from './creatureView.js';
+import { CreatureView, SPEC } from './creatureView.js';
 import { clamp } from '../util.js';
 
-const kept = new Map(), port = new THREE.Vector4();
+const kept = new Map(), port = new THREE.Vector4(), face = new THREE.Vector3();
+const OWN = { kettleback: [5.6, 9.4, 1.45], drowsel: [5.7, 9.4, 1.55, 1.9], gloamhare: [5.7, 11.2, 1.85] }; // [close distance, whole distance, height, room for a hat] for shapes unlike the first three
 let set = null;
 function studio() {
   if (set) return set;
@@ -13,17 +14,21 @@ function studio() {
   return (set = { scene, cam });
 }
 
-// c: { species, align, size, fat, str }. close: head and shoulders. room: the size the picture must fit,
+// c: { species, align, size, fat, str, wear, aspect }. close: head and shoulders. room: the size the picture must fit,
 // so that two pictures can share one scale.
 export function portrait(renderer, c, { px = 160, close = false, room = c.size } = {}) {
-  const key = [c.species, c.align.toFixed(1), (c.size / room).toFixed(1), (c.fat || 0).toFixed(1), px, close].join();
+  const key = [c.species, c.align.toFixed(1), (c.size / room).toFixed(1), (c.fat || 0).toFixed(1), px, close, c.aspect || '', ...['head', 'face', 'neck', 'back', 'arms', 'legs'].map((s) => c.wear?.[s] || '')].join();
   if (kept.has(key)) return kept.get(key);
   const { scene, cam } = studio(), v = new CreatureView(c.species), side = Math.min(px, innerWidth, innerHeight);
   v.a = c.align; v.group.rotation.y = 0.35; scene.add(v.group);
-  const pose = { size: c.size / room, fat: c.fat ?? 0.25, str: c.str ?? 0.1, align: c.align, anim: 'idle', animT: 0, move: 0, sad: 0, glad: 0, energy: 1, hunger: 0.2 };
+  const pose = { size: c.size / room, fat: c.fat ?? 0.25, str: c.str ?? 0.1, align: c.align, anim: 'idle', animT: 0, move: 0, sad: 0, glad: 0, energy: 1, hunger: 0.2, wear: c.wear, aspect: c.aspect };
   for (let i = 0; i < 24; i++) v.update(pose, 1 / 20); v.blink = 2; for (let i = 0; i < 8; i++) v.update(pose, 1 / 20);
   scene.background.set('#a9d5cf').lerp(new THREE.Color(c.align > 0 ? '#ffe2ae' : '#4a3150'), clamp(Math.abs(c.align)));
   if (close) { cam.position.set(0, 2.25, 5.1); cam.lookAt(0, 2.12, 0); } else { cam.position.set(0, 2.1, 9.4); cam.lookAt(0, 1.62, 0); }
+  const own = OWN[c.species], tall = (c.wear?.head ? (close && own?.[3]) || 1 : 0) + (c.wear?.back === 'kite' && !close ? 1 : 0); // room for hats and kites
+  if (close && own) { const e = SPEC[c.species].eye, w = v.where.head; v.group.updateMatrixWorld(true); v.b.head.localToWorld(face.set(0, e[1] - w[1] - 0.1, e[2] - w[2])); cam.position.set(face.x * 0.7, face.y + 0.14, own[0]); cam.lookAt(face.x * 0.7, face.y, 0); }
+  else if (own) { cam.position.set(0, own[2] + 0.48, own[1]); cam.lookAt(0, own[2], 0); }
+  if (tall) { cam.position.y += 0.16 * tall; cam.position.z *= 1 + 0.12 * tall; }
   cam.updateMatrixWorld();
   const pr = renderer.getPixelRatio(), el = renderer.domElement, out = document.createElement('canvas'); out.width = out.height = Math.round(side * pr);
   renderer.getViewport(port); renderer.setViewport(0, 0, side, side); renderer.setScissor(0, 0, side, side); renderer.setScissorTest(true);

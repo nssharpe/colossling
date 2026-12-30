@@ -1,7 +1,7 @@
 // lab.html?s=brambuck&anim=idle : the same creature at five alignments, side by side.
 // a=-1,0,1 picks the columns. s, anim, turn, wear and aspect take several choices split by | and make a row for
 // each mix: lab.html?s=drowsel|gloamhare&turn=0|1.57&a=-1,0,1&anim=dance&wear=head:sunhat,neck:scarf&aspect=ember
-// cols=3 lays rows out side by side; secs=0.85 stops the clock there; ink=1 shows flat outlines; face=1 comes close;
+// cols=3 lays rows out side by side; secs=0.85 stops the clock there; ink=1 shows flat outlines; z, y and aim move the camera;
 // portrait=1 shows what portrait.js makes; hand=1 shows the hand.
 import * as THREE from 'three';
 import { CreatureView } from './view/creatureView.js';
@@ -27,7 +27,7 @@ function paint() {
   r.setSize(innerWidth, innerHeight, false); r.domElement.style.width = '100vw'; r.domElement.style.height = '100vh';
   const down = Math.ceil(rows.length / cols), w = innerWidth / cols, h = innerHeight / down; cam.aspect = w / h;
   const far = z || Math.max(8, aligns.length * 2.9 / (2 * Math.tan(Math.PI / 12) * cam.aspect) + 1); cam.position.set(0, num('y', 2.3), far); cam.lookAt(0, num('aim', q.get('y') || 1.45), 0); cam.updateProjectionMatrix();
-  scene.overrideMaterial = ink || null; r.setScissorTest(rows.length > 1);
+  scene.overrideMaterial = ink || null; if (ink) { floor.visible = false; scene.traverse((o) => { if (o.isMesh && o.material.transparent) o.visible = false; }); } r.setScissorTest(rows.length > 1);
   rows.forEach((row, i) => { only(row); if (rows.length > 1) { const x = (i % cols) * w, y = innerHeight - (Math.floor(i / cols) + 1) * h; r.setViewport(x, y, w - 2, h - 2); r.setScissor(x, y, w - 2, h - 2); } r.render(scene, cam); });
 }
 window.draw = (secs) => { for (const row of rows) for (let i = 0; i < secs * 30; i++) row.views.forEach((v, j) => v.update(pose(row, j, i), 1 / 30)); paint(); };

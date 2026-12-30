@@ -24,7 +24,7 @@ const PALETTES = {
   // These three have a horn color and a lit color in the coat itself (see graft).
   kettleback: {
     evil: { main: '#33191a', belly: '#5e2618', accent: '#2a1214', glow: '#ff9a14', horn: '#141016', eye: '#ffd53a', lit: '#ff5a0a' },
-    mid: { main: '#a8705c', belly: '#eec79c', accent: '#8d5b4c', glow: '#ffd9a0', horn: '#46434f', eye: '#fdf3e4', lit: '#ff9440' },
+    mid: { main: '#a9604c', belly: '#efc592', accent: '#8d5b4c', glow: '#ffd9a0', horn: '#46434f', eye: '#fdf3e4', lit: '#ff9440' },
     good: { main: '#eeb48e', belly: '#fff1da', accent: '#e08c5a', glow: '#ffdf9c', horn: '#d9854a', eye: '#ffffff', lit: '#ffb556' },
   },
   drowsel: {
@@ -33,9 +33,9 @@ const PALETTES = {
     good: { main: '#f7ece2', belly: '#ffffff', accent: '#a6d2f3', glow: '#eaf8ff', horn: '#cfe6f8', eye: '#ffffff', lit: '#cfefff' },
   },
   gloamhare: {
-    evil: { main: '#2e2b26', belly: '#565139', accent: '#5a2f22', glow: '#d8e63a', horn: '#171411', eye: '#e6f25a', lit: '#c3d61f' },
-    mid: { main: '#96687a', belly: '#efd8c8', accent: '#d5824f', glow: '#a8f5dc', horn: '#4b3550', eye: '#fff7ec', lit: '#5fe0c0' },
-    good: { main: '#eba6b4', belly: '#fff3e2', accent: '#ff9d47', glow: '#b9ffe6', horn: '#8f5688', eye: '#ffffff', lit: '#8ffbdc' },
+    evil: { main: '#2e2b26', belly: '#565139', accent: '#6b5a1c', glow: '#d8e63a', horn: '#171411', eye: '#e6f25a', lit: '#c3d61f' },
+    mid: { main: '#96687a', belly: '#efd8c8', accent: '#3b8796', glow: '#a8f5dc', horn: '#4b3550', eye: '#fff7ec', lit: '#5fe0c0' },
+    good: { main: '#eba6b4', belly: '#fff3e2', accent: '#45b8c9', glow: '#b9ffe6', horn: '#8f5688', eye: '#ffffff', lit: '#8ffbdc' },
   },
 };
 const cA = new THREE.Color(), cB = new THREE.Color();
@@ -74,9 +74,9 @@ const SPEC = {
   brambuck: { eye: [0.19, 2.28, 0.3], eyeR: 0.118, mouth: [0, 2.0, 0.71], mouthW: 0.13, crown: [0, 2.46, 0], iris: '#7a4b22' },
   puddlefin: { eye: [0.36, 2.32, 0.27], eyeR: 0.125, mouth: [0, 2.06, 0.56], mouthW: 0.24, crown: [0, 2.44, 0.02], iris: '#1c5a6b', yaw: 0.45 },
   owlmoth: { eye: [0.18, 2.25, 0.335], eyeR: 0.15, mouth: [0, 2.02, 0.43], mouthW: 0.08, crown: [0, 2.58, 0], iris: '#c07a16' },
-  kettleback: { eye: [0.225, 1.62, 0.655], eyeR: 0.088, mouth: [0, 1.355, 0.975], mouthW: 0.17, crown: [0, 1.79, 0.36], iris: '#b8701c', yaw: 0.34, look: 1.55, legs: 0.55, tall: 1.9 },
-  drowsel: { eye: [0.14, 1.99, 0.375], eyeR: 0.09, mouth: [0, 1.8, 0.475], mouthW: 0.075, crown: [0, 2.3, 0.04], iris: '#3d6d9c', yaw: 0.16, look: 1.95, legs: 0.74, droop: 0.6, tall: 2.3 },
-  gloamhare: { eye: [0.185, 2.31, 0.24], eyeR: 0.118, mouth: [0, 2.09, 0.55], mouthW: 0.085, crown: [0, 2.5, 0.03], iris: '#1f8574', yaw: 0.5, look: 2.25, legs: 1.15, tall: 2.6 },
+  kettleback: { eye: [0.225, 1.62, 0.655], eyeR: 0.088, mouth: [0, 1.355, 0.975], mouthW: 0.17, crown: [0, 1.79, 0.36], iris: '#b8701c', yaw: 0.34, look: 1.55, legs: 0.55, cell: 0.051, tall: 1.9 },
+  drowsel: { eye: [0.14, 1.99, 0.375], eyeR: 0.09, mouth: [0, 1.8, 0.475], mouthW: 0.075, crown: [0, 2.3, 0.04], iris: '#3d6d9c', yaw: 0.16, look: 1.95, legs: 0.74, droop: 0.6, cell: 0.05, tall: 2.3 },
+  gloamhare: { eye: [0.185, 2.31, 0.24], eyeR: 0.118, mouth: [0, 2.088, 0.572], mouthW: 0.085, crown: [0, 2.5, 0.03], iris: '#1f8574', yaw: 0.5, look: 2.25, legs: 1.15, droop: -0.22, tall: 2.6 },
 };
 
 // Bodies of the island creatures. Tone 3 is horn. Their plates, fur and ears are grafted on afterward.
@@ -86,7 +86,7 @@ const BLOBS = {
     add('belly', 0, [0, 0.86, 0], [0.68, 0.5, 0.58]); add('belly', 1, [0, 0.77, 0.22], [0.5, 0.46, 0.46], { paint: 1.7 });
     add('ribs', 0, [0, 1.18, -0.04], [0.61, 0.36, 0.5]); add('ribs', 1, [0, 1.06, 0.24], [0.4, 0.3, 0.33], { paint: 1.4 });
     add('neck', 0, [0, 1.24, 0.12], 0.34, { b: [0, 1.36, 0.32], r2: 0.3 });
-    add('head', 0, [0, 1.53, 0.42], [0.38, 0.27, 0.34]); add('head', 1, [0, 1.42, 0.72], [0.31, 0.19, 0.25], { paint: 1.3, melt: 0.1 }); add('head', 0, [0, 1.545, 0.72], [0.2, 0.09, 0.2], { paint: 1.5 });
+    add('head', 0, [0, 1.53, 0.42], [0.38, 0.27, 0.34]); add('head', 0, [0, 1.42, 0.72], [0.31, 0.19, 0.25], { melt: 0.1 }); add('head', 1, [0, 1.3, 0.66], [0.27, 0.1, 0.25], { paint: 1.6 });
     add('tail1', 0, [0, 0.52, -0.46], 0.22, { b: [0, 0.42, -0.74], r2: 0.12 });
     both((s, k) => {
       add('head', 0, [0.24 * k, 1.44, 0.44], 0.2);
@@ -210,8 +210,9 @@ const GRAFTS = {
     P('tail1', [0, 0.44, -0.68], [0, 0.4, -1], { w: 0.25, l: 0.17, h: 0.1 });
     P('hips', [0, 0.6, -0.52], [0, 0.25, -1], { w: 0.54, l: 0.27, h: 0.17, wrap: 0.66 }); P('spine', [0, 0.87, -0.52], [0, 0.4, -1], { w: 0.72, l: 0.33, h: 0.21, wrap: 0.56 });
     P('chest', [0, 1.18, -0.45], [0, 0.66, -1], { w: 0.8, l: 0.36, h: 0.23, wrap: 0.48 }); P('chest', [0, 1.52, -0.22], [0, 1.1, -0.8], { w: 0.78, l: 0.38, h: 0.25, wrap: 0.36 });
+    P('head', [0, 1.575, 0.87], [0, 1, 0.42], { w: 0.17, l: 0.12, h: 0.075, wrap: 1.4, wild: 0.5 });
     for (const [s, k] of [['L', 1], ['R', -1]]) P('arm' + s, [0.57 * k, 1.27, 0.12], [0.22 * k, 1, 0.12], { w: 0.25, l: 0.25, h: 0.15, wrap: 1.1, wild: 0.7 });
-    P('head', [0, 1.745, 0.34], [0, 1, -0.22], { w: 0.25, l: 0.24, h: 0.11, wrap: 0.9, wild: 0.35 });
+    P('head', [0, 1.755, 0.36], [0, 1, 0.1], { w: 0.25, l: 0.24, h: 0.11, wrap: 0.9, wild: 0.35 });
     // Little steam vents, no two alike.
     for (const [x, y, lean, z, r, h] of VENTS) {
       const n = unit([lean, 1, -0.25]), s = unit(cross([0, 0, 1], n)), t = cross(n, s), row = [[0.95, 0], [0.8, 0.55], [1.15, 0.8], [1.2, 1], [0.8, 1], [0.6, 0.6], [0, 0.55]];
@@ -231,10 +232,10 @@ const GRAFTS = {
       const [x, y, z] = h.p, n = h.n, mane = y > 1.55 && Math.abs(x) < 0.55 ? 1 : 0, side = [(rnd() - 0.5) * 0.5, 0, (rnd() - 0.5) * 0.5], big = 0.86 + rnd() * 0.34 + mane * 0.28, p = from(h.p, n, -0.05, n, 0, n, 0);
       // Lies along the body, falling away from the crown, and parts around the face so it can peer through.
       const c = unit([x + side[0] * 0.2, 0, z - 0.04 + (mane && z > 0 ? -0.34 : 0)]), fall = unit([c[0] * Math.max(0.12, n[1]) + side[0] * 0.3, -1.05 + Math.max(0, n[1]), c[2] * Math.max(0.12, n[1]) + side[2] * 0.3]), part = mane && z > 0.02 ? [Math.sign(x || 1) * 0.55, (y - 1.9) * 0.9, -0.5] : [0, 0, 0];
-      const way = (out, down) => [n[0] * out + fall[0] * down + part[0], n[1] * out + fall[1] * down + part[1], n[2] * out + fall[2] * down + part[2]], paint = z > 0.2 && y < 1.3 ? 0.55 : 1;
+      const way = (out, down) => [n[0] * out + fall[0] * down + part[0], n[1] * out + fall[1] * down + part[1], n[2] * out + fall[2] * down + part[2]], paint = z > 0.2 && y < 1.3 ? 0.55 : 1, top = 1 - 0.5 * clamp((y - 2.12) / 0.14); // flatter on the crown, so hats sit down
       out.push(tuft(p, [
-        { d: way(0.6, 0.95), l: 0.27 * big, r: 0.112 * big, bend: [0, 0.03, 0], flat: 0.62, full: 2.4, round: 0.8 },
-        { d: way(1.05, 0.55), l: 0.235 * big, r: 0.15 * big, bend: [0, 0.05, 0], flat: 0.85, full: 2.6, round: 0.55 },
+        { d: way(0.6 * top, 0.95), l: 0.27 * big * (0.4 + 0.6 * top), r: 0.112 * big, bend: [0, 0.03, 0], flat: 0.62, full: 2.4, round: 0.8 },
+        { d: way(1.05 * top, 0.55), l: 0.235 * big * (0.4 + 0.6 * top), r: 0.15 * big * (0.5 + 0.5 * top), bend: [0, 0.05, 0], flat: 0.85, full: 2.6, round: 0.55 },
         { d: way(0.36, 1.1), l: 0.38 * big, r: 0.085 * big, bend: [0, -0.09, 0], flat: 0.5, full: 1.3 },
       ], { like: h.i, tone: tone([paint, 1 - paint, 0]), fx: (u, v) => [0, 0, v > 0.6 ? (v - 0.6) * 1.9 : 0], soft: 1.5, out: n }));
     }
@@ -251,10 +252,13 @@ const GRAFTS = {
         return [(0.14 + 0.05 * v + out * v * v) * k + c * w, 2.42 + L * v - c * k * w * out * v, -0.02 - [0.16, 0.1, 0.3][m] * v * v - sn * 0.034 * (1 - v * 0.5) + c * c * w * 0.55];
       } });
       // Shelf mushrooms on one shoulder and the other hip, in tiers.
-      for (const [bone, c, q] of k > 0 ? [['chest', [0.25, 1.83, -0.03], 1.15], ['chest', [0.31, 1.7, -0.12], 0.8], ['hips', [0.27, 1.13, -0.04], 0.85]] : [['hips', [-0.27, 1.22, -0.02], 1.15], ['hips', [-0.29, 1.08, -0.09], 0.85], ['chest', [-0.27, 1.79, -0.06], 0.85]]) {
-        const n = unit([0.45 * k, 1, -0.15]), t = cross(n, [1, 0, 0]);
-        const bands = [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 0.9, 0.1], [0, 0, 1], [0, 0.45, 0.55], [0, 0, 0.85], [0, 0, 0.6]];
-        out.push({ bone: ix[bone], nu: 15, nv: 7, tone: (u, v) => bands[Math.round(v * 7)], fx: (u, v) => (v < 0.4 ? [0.75, 0.7, 0] : v < 0.5 ? [0.35, 0.4, 0] : [0, 0, 0.7]), at(u, v, m) { const a = u * 6.2832, [r, y] = [[0, -0.1], [0.6, -0.12], [0.94, -0.12], [1.02, 0.06], [0.93, 0.26], [0.72, 0.44], [0.42, 0.6], [0, 0.68]][Math.round(v * 7)], z = [0.2, 0.25, 0.17][m] * q, wob = m === 2 ? 1 + 0.34 * Math.sin(a * 5) : 1 + 0.06 * Math.sin(a * 5) * r; return from([c[0] + 0.07 * k, c[1], c[2]], [1, 0, 0], Math.cos(a) * r * z * wob, t, Math.sin(a) * r * z * 0.95 * wob, n, y * z); } });
+      const up = [-0.72 * k, 0.69, 0], out2 = [0.69 * k, 0.72, 0];
+      for (const [bone, c, q, n, x] of k > 0 ? [['armL', [0.375, 1.75, -0.02], 1, up, out2], ['armL', [0.45, 1.665, 0.02], 0.8, up, out2], ['armL', [0.515, 1.59, -0.03], 0.58, up, out2], ['hips', [0.17, 1.2, -0.17], 0.8, [0.1, 1, -0.2], [0.7, 0, -0.7]]]
+        : [['hips', [-0.18, 1.29, -0.15], 0.85, [-0.1, 1, -0.2], [-0.75, 0, -0.65]], ['hips', [-0.21, 1.17, -0.17], 1.1, [-0.1, 1, -0.2], [-0.7, 0, -0.7]], ['hips', [-0.17, 1.06, -0.18], 0.7, [-0.1, 1, -0.2], [-0.6, 0, -0.8]], ['armR', [-0.39, 1.735, -0.02], 0.8, up, out2]]) {
+        const t = cross(n, x), rows = [[0, -0.34], [0.5, -0.24], [0.9, -0.06], [1.05, 0.04], [1.02, 0.15], [0.82, 0.24], [0.76, 0.25], [0.5, 0.34], [0.44, 0.35], [0.2, 0.42], [0, 0.44]];
+        out.push({ bone: ix[bone], nu: 20, nv: 10, tone: (u, v) => [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 0.9, 0.1], [0, 0.35, 0.65], [0, 0, 1], [0, 0, 1], [0, 0, 0.45], [0, 0, 0.35], [0, 0, 0.3]][Math.round(v * 10)], fx: (u, v) => (v < 0.45 ? [v < 0.15 ? 0.25 : 0.7, 0.6, 0] : [0, 0, 0.7]), at(u, v, m) {
+          const a = u * 6.2832, [r, y] = rows[Math.round(v * 10)], z = [0.185, 0.235, 0.185][m] * q, w = m === 2 ? 1 + 0.3 * Math.sin(a * 5 + q * 9) * r : 1 + 0.07 * Math.sin(a * 6 + q * 9) * r; return from(c, x, Math.cos(a) * r * z * w * 1.1, t, Math.sin(a) * r * z * w, n, (y + 0.09 * Math.sin(a * 5 + q * 7) * r * r) * z);
+        } });
       }
     }
     // The ruff: three rows of soft leaves. Kind it fans out, wicked it turns to thorns.
@@ -273,7 +277,7 @@ const GRAFTS = {
 
 const bodyCache = {};
 function bodyGeometry(species, ix) {
-  return (bodyCache[species] ||= (() => { const g = sculpt(blobsFor(species, ix), { cell: 0.046, melt: 0.13 }); return GRAFTS[species] ? graft(g, ...GRAFTS[species](g, ix)) : g; })());
+  return (bodyCache[species] ||= (() => { const g = sculpt(blobsFor(species, ix), { cell: SPEC[species].cell ?? 0.046, melt: 0.13 }); return GRAFTS[species] ? graft(g, ...GRAFTS[species](g, ix)) : g; })());
 }
 
 // ---- parts that hang off the body --------------------------------------------------------------
@@ -293,7 +297,7 @@ function twig(points, r0, r1) {
 }
 // Bake a group's meshes into one mesh per material, so small details don't each cost a draw call.
 // With `paint`, colors move into the vertices and everything shares one material; userData.fx (see painted) goes along.
-let paintMat = null; const NONE = [0, 0, 0];
+let paintMat = null; const NONE = [0, 0, 0], NO_SLOTS = [], TOKENED = [[2, 'tide'], [3, 'glass']];
 export function fuse(group, paint = false) {
   group.updateMatrixWorld(true); const back = group.matrixWorld.clone().invert(), sets = new Map(), m4 = new THREE.Matrix4();
   group.traverse((o) => { if (!o.isMesh) return; const key = paint ? (paintMat ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })) : o.material; if (!sets.has(key)) sets.set(key, []); sets.get(key).push({ g: o.geometry.clone().applyMatrix4(m4.multiplyMatrices(back, o.matrixWorld)), c: o.material.color, f: o.userData.fx }); });
@@ -315,8 +319,8 @@ function flower(color, size) {
 
 // Paint for baked meshes. Every point carries fx = [glow, sway, shine]: how lit it is, how far it swings in the
 // breeze and in step (1 is a cape's hem), and how glossy it is (2 throws rainbows).
-function painted(extra = {}) {
-  const u = { uTime: { value: 0 }, uStride: { value: 0 } }, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide, ...extra });
+function painted(extra = {}, u = { uTime: { value: 0 }, uStride: { value: 0 } }) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide, ...extra });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 fx; varying vec3 vFx; uniform float uTime, uStride;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -334,15 +338,19 @@ export const dye = (c) => dyes.get(c) || dyes.set(c, mat(c)).get(c); // only a n
 // `like`. With `slots`, pieces can shrink away into where they are rooted: morph 0 is all of them, then one morph
 // for each slot, for the pieces whose `under` is that slot.
 function bake(pieces, { where, index, body }, slots = null) {
-  const pos = [], nor = [], col = [], fx = [], si = [], sw = [], idx = [], shrink = slots ? [[], ...slots.map(() => [])] : [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
-  for (const { bone, at, obj, to, share = 0, like, under } of pieces) {
+  const torso = new Set(['hips', 'spine', 'belly', 'chest', 'ribs'].map((n) => index[n])), B = body.attributes, skin = body.userData.skin ?? B.position.count;
+  const under1 = (x, y, z) => { let i = 0, d = 1e9; for (let j = 0; j < skin; j++) { if (!torso.has(B.skinIndex.getX(j))) continue; const e = (B.position.getX(j) - x) ** 2 + (B.position.getY(j) - y) ** 2 + (B.position.getZ(j) - z) ** 2; if (e < d) { d = e; i = j; } } return i; }; // the torso skin nearest a point
+  const pos = [], nor = [], col = [], fx = [], si = [], sw = [], idx = [], shrink = slots ? [[], ...slots.map(() => [])] : [], settle = pieces.some((p) => p.sink) ? [] : null, v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  for (const { bone, at, obj, to, share = 0, like, under, cling, sink } of pieces) {
     obj.position.set(...at); obj.updateMatrixWorld(true);
     obj.traverse((o) => {
       if (!o.isMesh) return; const a = o.geometry.attributes, c = o.material.color, f = o.userData.fx || NONE, base = pos.length / 3, turned = o.matrixWorld.determinant() < 0; nm.getNormalMatrix(o.matrixWorld);
       for (let i = 0; i < a.position.count; i++) {
         v.fromBufferAttribute(a.position, i).applyMatrix4(o.matrixWorld); pos.push(v.x, v.y, v.z); const s = to ? (typeof share === 'function' ? clamp(share(v.x, v.y, v.z)) : share) : 0;
         shrink.forEach((m, k) => { if (!k || under === slots[k - 1]) m.push(at[0] - v.x, at[1] - v.y, at[2] - v.z); else m.push(0, 0, 0); });
-        if (like !== undefined) for (let b = 0; b < 4; b++) { si.push(body.attributes.skinIndex.array[like * 4 + b]); sw.push(body.attributes.skinWeight.array[like * 4 + b]); } else { si.push(index[bone], to ? index[to] : 0, 0, 0); sw.push(1 - s, s, 0, 0); }
+if (settle) { const [d, k] = sink || [0, 1]; settle.push((v.x - at[0]) * (k - 1), (v.y - at[1]) * (k - 1) + d, (v.z - at[2]) * (k - 1)); }
+        const own = cling ? under1(v.x, v.y, v.z) : like;
+        if (own !== undefined) for (let b = 0; b < 4; b++) { si.push(B.skinIndex.array[own * 4 + b]); sw.push(B.skinWeight.array[own * 4 + b]); } else { si.push(index[bone], to ? index[to] : 0, 0, 0); sw.push(1 - s, s, 0, 0); }
         v.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z);
         if (a.color) col.push(a.color.getX(i), a.color.getY(i), a.color.getZ(i)); else col.push(c.r, c.g, c.b); if (a.fx) fx.push(a.fx.getX(i), a.fx.getY(i), a.fx.getZ(i)); else fx.push(...f);
       }
@@ -351,6 +359,7 @@ function bake(pieces, { where, index, body }, slots = null) {
   }
   const g = new THREE.BufferGeometry(), put = (k, d, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(d, n)); put('position', pos, 3); put('normal', nor, 3); put('color', col, 3); put('fx', fx, 3); put('skinWeight', sw, 4);
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setIndex(idx); if (slots) { g.morphTargetsRelative = true; g.morphAttributes.position = shrink.map((m) => new THREE.Float32BufferAttribute(m, 3)); }
+  if (settle) { g.morphTargetsRelative = true; g.morphAttributes.position = [new THREE.Float32BufferAttribute(settle, 3)]; }
   return g;
 }
 
@@ -365,6 +374,7 @@ class Motes {
     this.mesh.frustumCulled = false; this.color = this.mesh.material.uniforms.uColor.value;
   }
   put(i, x, y, z, size, see) { const k = i * 4; this.at[k] = x; this.at[k + 1] = y; this.at[k + 2] = z; this.at[k + 3] = size; this.see[i] = see; }
+  removeFromParent() { this.mesh.removeFromParent(); }
   show() { const a = this.mesh.geometry.attributes; a.aAt.needsUpdate = a.aSee.needsUpdate = true; }
 }
 
@@ -383,7 +393,8 @@ const SPROUTS = {
     const back = (x, y) => [x, y, { 1.62: -0.24, 1.35: -0.66, 1.03: -0.78, 0.74: -0.76 }[y] + x * x * (y > 1.5 ? 0.34 : 0.52)], cols = ['#ffd27a', '#ffffff', '#ff9fb0'], rnd = makeRng(8);
     for (const [y, xs, bone] of [[1.62, [-0.56, -0.3, 0.02, 0.33, 0.58], 'chest'], [1.35, [-0.62, -0.36, -0.08, 0.2, 0.5, 0.7], 'chest'], [1.03, [-0.66, -0.42, -0.14, 0.12, 0.44, 0.66], 'spine'], [0.74, [-0.46, -0.18, 0.1, 0.4], 'hips']]) xs.forEach((x, i) => {
       const at = back(x, y), moss = new THREE.Group(), n = [x * 0.9, y > 1.5 ? 1.2 : 0.75, y > 1.5 ? -0.1 : -0.7]; for (let j = 0; j < 4; j++) { const b = bit(new THREE.SphereGeometry(0.075 + rnd() * 0.03, 7, 5), ['#7fb352', '#96c763', '#67a04c'][j % 3]); b.scale.y = 0.6; b.position.set((rnd() - 0.5) * 0.17, rnd() * 0.02, (rnd() - 0.5) * 0.1); moss.add(b); }
-      if (i % 2 === (y === 1.03 ? 1 : 0)) { const f = flower(cols[(i + (y > 1.2 ? 1 : 0)) % 3], 0.17); f.position.y = 0.075; moss.add(f); } put('good', bone, at, facing(moss, ...n), 'back');
+      if (i % 2 === (y === 1.03 ? 1 : 0)) { const f = flower(cols[(i + (y > 1.2 ? 1 : 0)) % 3], 0.17); f.position.y = 0.075; moss.add(f); }
+      for (const o of moss.children) o.position.y += 0.09; put('good', bone, from(at, unit(n), -0.09, n, 0, n, 0), facing(moss, ...n), 'back'); // rooted under the plate, so small ones don't hover
     });
     for (const [s, k] of [['L', 1], ['R', -1]]) { put('evil', 'head', [0.21 * k, 1.36, 0.88], facing(bit(spike(0.045, 0.24, 0.3), '#f3e2c4', [0, 0, 0.4]), 0.25 * k, 1, 0.3)); put('evil', 'arm' + s, [0.62 * k, 1.27, 0.08], facing(bit(spike(0.1, 0.34, 0.2), '#17121a', [0, 0, 0.5]), 0.7 * k, 1, -0.2)); put('evil', 'foreF' + s, [0.95 * k, 0.86, 0.1], facing(bit(spike(0.075, 0.26, 0.2), '#17121a', [0, 0, 0.5]), 0.9 * k, 0.4, -0.7)); }
     for (const [x, y] of [[-0.3, 1.35], [0.34, 1.35], [0.02, 1.03], [-0.48, 1.03], [0.24, 0.74]]) { const at = back(x, y); put('evil', { 1.35: 'chest', 1.03: 'spine', 0.74: 'hips' }[y], [at[0], at[1], at[2] + 0.1], facing(bit(spike(0.075, 0.42, 0.2), '#2a1512', [0.05, 0, 0.5]), x * 0.9, 0.55, -1), 'back'); }
@@ -391,7 +402,7 @@ const SPROUTS = {
   },
   drowsel(put) {
     for (const [bone, x, y, z, s] of [['head', 0.3, 2.3, 0.16, 1.1], ['head', -0.36, 2.12, 0.2, 0.9], ['head', 0.42, 2.02, 0.05, 0.8], ['head', -0.18, 2.42, 0.0, 0.85], ['head', 0.02, 2.36, -0.26, 1], ['chest', -0.4, 1.62, 0.12, 0.95], ['chest', 0.32, 1.6, 0.26, 0.8], ['chest', 0.2, 1.42, -0.44, 1.1], ['spine', -0.3, 1.1, -0.46, 0.95], ['hips', 0.36, 0.86, -0.36, 0.9], ['armL', 0.62, 1.52, 0.06, 0.9], ['armR', -0.7, 1.44, 0.04, 0.8], ['hips', -0.42, 0.8, 0.22, 0.75]]) {
-      const c = bone === 'head' ? [0, 2.0, 0.02] : [0, y - 0.15, 0]; const d = unit([x - c[0], y - c[1], z - c[2] + (z > 0.1 ? 0.25 : 0)]); put('good', bone, from([x, y, z], d, bone === 'head' ? 0.13 : 0.15, d, 0, d, 0), facing(star('#a9d8ff', 0.2, 0.2), ...d, s), bone === 'head' && y > 2.25 ? 'head' : undefined);
+      const c = bone === 'head' ? [0, 2.0, 0.02] : [0, y - 0.15, 0]; const d = unit([x - c[0], y - c[1], z - c[2] + (z > 0.1 ? 0.25 : 0)]); put('good', bone, from([x, y, z], d, y > 2.25 ? -0.03 : bone === 'head' ? 0.05 : 0.1, d, 0, d, 0), facing(star('#a9d8ff', 0.2, 0.2), ...d, s), bone === 'head' && y > 2.25 ? 'head' : undefined);
     }
     const ice = (r, h, c = '#bfeeff') => bit(spike(r, h, 0.12), c, [0.28, 0, 1]);
     for (const [bone, x, y, z, h] of [['neck', 0, 1.78, -0.32, 0.3], ['chest', 0, 1.6, -0.4, 0.46], ['chest', 0.03, 1.36, -0.46, 0.52], ['spine', -0.02, 1.1, -0.47, 0.44], ['hips', 0, 0.86, -0.44, 0.3]]) put('evil', bone, [x, y, z], facing(ice(h * 0.2, h), x, 0.7, -1), 'back');
@@ -404,12 +415,34 @@ const SPROUTS = {
   },
   gloamhare(put, sp) {
     const ring = new THREE.Group(), cols = ['#ffd9a0', '#bdf7e2', '#ffb7c4'];
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283 + 0.2, f = i % 3 === 2 ? bit(new THREE.SphereGeometry(0.045, 7, 5), '#a6ffe0', [0.6, 0, 0]) : flower(cols[i % 3], 0.14); f.lookAt(Math.sin(a), 0.6, Math.cos(a)); f.rotateX(Math.PI / 2); f.position.set(Math.sin(a) * 0.33, -Math.cos(a) * 0.05, Math.cos(a) * 0.32); ring.add(f); }
-    put('good', 'neck', [0, 1.74, 0.02], ring, 'neck'); for (const [x, y, z, s] of [[0.2, 2.5, 0.06, 1], [0.27, 2.43, 0.12, 0.8], [-0.23, 2.47, 0.08, 0.85]]) put('good', 'head', [x, y, z], facing(flower(cols[s === 1 ? 2 : 0], 0.13), x * 2, 1, 0.6, s), 'head');
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283 + 0.2, f = i % 3 === 2 ? bit(new THREE.SphereGeometry(0.045, 7, 5), '#a6ffe0', [0.6, 0, 0]) : flower(cols[i % 3], 0.17); f.lookAt(Math.sin(a), 0.5, Math.cos(a)); f.rotateX(Math.PI / 2); f.position.set(Math.sin(a) * 0.4, 0.01 - Math.cos(a) * 0.03, Math.cos(a) * 0.4); ring.add(f); }
+    put('good', 'neck', [0, 1.88, 0.01], ring, 'neck'); for (const [x, y, z, s] of [[0.2, 2.5, 0.06, 1], [0.27, 2.43, 0.12, 0.8], [-0.23, 2.47, 0.08, 0.85]]) put('good', 'head', [x, y, z], facing(flower(cols[s === 1 ? 2 : 0], 0.13), x * 2, 1, 0.6, s), 'head');
     const thorn = (r, h) => bit(spike(r, h, 0.45), '#1c1712', [0, 0, 0.4]);
     for (const [bone, y, z, h] of [['chest', 1.72, -0.22, 0.3], ['chest', 1.56, -0.24, 0.36], ['spine', 1.38, -0.22, 0.32], ['hips', 1.22, -0.2, 0.26]]) put('evil', bone, [0, y, z], facing(thorn(h * 0.2, h), 0, 0.5, -1), 'back');
     for (const [s, k] of [['L', 1], ['R', -1]]) { put('evil', 'fore' + s, [0.6 * k, 1.42, -0.04], facing(thorn(0.05, 0.3), 0.5 * k, 0.3, -1)); put('evil', 'foreF' + s, [0.74 * k, 1.31, -0.01], facing(thorn(0.035, 0.18), 0.6 * k, 0.5, -1)); put('evil', 'leg' + s, [0.33 * k, 0.96, -0.04], facing(thorn(0.05, 0.24), k, 0.3, -0.5)); put('evil', 'head', [0.055 * k, 2.075, 0.52], facing(bit(spike(0.018, 0.13, 0.1), '#e9e2c0'), 0.1 * k, -1, 0.1)); for (const x of [0.21, 0.27, 0.33]) put('evil', 'foot' + s, [x * k, 0.09, 0.49], facing(bit(spike(0.028, 0.14, 0.2), '#e3dcb4'), (x - 0.27) * 3 * k, -0.15, 1)); }
     claws(put, [[1.02, 0.94, 0.16, 0.6, -0.9, 0.3], [1.01, 0.92, 0.07, 0.7, -0.9, -0.1], [0.9, 0.96, 0.25, 0.1, -0.8, 0.8]], 0.034, 0.2, '#e3dcb4', [0, 0, 0.4]);
+  },
+};
+const MARKS = ['ember', 'frost', 'tide', 'glass', 'gloam', 'dawn'];
+const facet = (g) => { const n = g.toNonIndexed(); n.computeVertexNormals(); n.setIndex([...Array(n.attributes.position.count).keys()]); return n; };
+// The few solid parts that island markings add. near(x, y, z) finds the closest point of the bare skin.
+const TOKENS = {
+  tide(near, where, thick) { // barnacles in small clusters
+    const out = [], rnd = makeRng(2), [ax, ay, az] = where.armL, [, hy, hz] = where.hips, [, cy] = where.chest;
+    for (const [x, y, z, s] of [[ax + 0.05, ay + 0.2, az - 0.05, 1], [ax + 0.16, ay + 0.1, az + 0.06, 0.75], [ax - 0.08, ay + 0.16, az - 0.16, 0.7], [-ax - 0.12, ay + 0.14, az - 0.04, 0.85], [-ax, ay + 0.2, az + 0.1, 0.6], [0.16, cy + 0.12, -0.6, 1], [0.05, cy + 0.02, -0.6, 0.7], [-0.36, hy + 0.12, hz - 0.3, 0.95], [-0.42, hy, hz - 0.12, 0.65], [0.42, hy - 0.06, hz + 0.1, 0.8]]) {
+      const q = near(x, y, z), r = (0.075 + rnd() * 0.02) * s, h = r * (1.0 + rnd() * 0.3), g = new THREE.Group();
+      g.add(bit(new THREE.LatheGeometry([[1.15, -0.25], [1, 0.15], [0.62, 1], [0.44, 0.96], [0.36, 0.5], [0, 0.42]].map(([a, b]) => new THREE.Vector2(a * r, b * h)), 7), '#e9e2d0', [0, 0, 0.5]), bit(new THREE.SphereGeometry(r * 0.34, 6, 4).translate(0, h * 0.55, 0), '#4fb8ae', [0.35, 0, 1])); g.rotation.y = rnd() * 6;
+      const wrap = new THREE.Group(); wrap.add(g); out.push({ like: q.i, at: from(q.p, q.n, thick, q.n, 0, q.n, 0), obj: facing(wrap, ...q.n) });
+    }
+    return out;
+  },
+  glass(near, where, thick) { // three overlapping amber plates on each shoulder
+    const out = [], [ax, ay, az] = where.armL;
+    for (const [s, k] of [['L', 1], ['R', -1]]) for (const [dx, dy, dz, r, col, lean] of [[-0.04, 0.2, 0.0, 1, '#ffb43a', 0.25], [0.11, 0.13, 0.05, 0.85, '#ff9422', 0.8], [0.03, 0.17, -0.13, 0.78, '#ffcb62', 0.4]]) {
+      const g = facet(new THREE.CylinderGeometry(0.075, 0.15, 0.075, 6, 1)); g.scale(1, 1, 1.25); const p = near((ax + dx) * k, ay + dy, az + dz), m = bit(g, col, [0.22, 0, 1.9]), w = new THREE.Group(); m.rotation.y = dz * 5; w.add(m);
+      out.push({ bone: 'arm' + s, at: from(p.p, p.n, thick * 1.2 + 0.03, p.n, 0, p.n, 0), obj: facing(w, lean * k, 1, dz * 2.5, r) });
+    }
+    return out;
   },
 };
 const WEAR = ['head', 'face', 'neck', 'back', 'arms', 'legs'];
@@ -432,7 +465,9 @@ export class CreatureView {
     this.horn = mat('#6d5138'); this.accent = mat('#888', { side: THREE.DoubleSide }); this.fang = mat('#f6ecd6', { roughness: 0.4 });
     this.grow = []; // { obj, side: 'good' | 'evil', s }
     this.pose = {}; this.t = Math.random() * 10; this.a = 0; this.blink = 2; this.gait = 0; this.look = new THREE.Vector3();
-    this.paint = painted(); this.worn = {}; this.outfit = []; this.seatAt = new THREE.Object3D(); this.seat = null;
+    this.paint = painted(); this.paints = {}; this.worn = {}; this.outfit = []; this.tokens = {};
+    this.near = (x, y, z) => { const a = this.mesh.geometry.attributes, n = this.mesh.geometry.userData.skin ?? a.position.count; let i = 0, d = 1e9; for (let j = 0; j < n; j++) { const e = (a.position.getX(j) - x) ** 2 + (a.position.getY(j) - y) ** 2 + (a.position.getZ(j) - z) ** 2; if (e < d) { d = e; i = j; } } return { i, p: [a.position.getX(i), a.position.getY(i), a.position.getZ(i)], n: [a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)] }; };
+    this.seatAt = new THREE.Object3D(); this.seat = null;
     for (const s of WEAR) this.worn[s] = null;
     this.buildFace(); this.buildParts(); if (this.grafted) this.buildSprouts(); else this.buildCommonParts();
   }
@@ -441,6 +476,8 @@ export class CreatureView {
   sprout(side, bone, obj, at, under) { this.hang(bone, obj, at); this.grow.push({ obj, side, s: obj.scale.x, under }); return obj; } // under: the clothes it makes way for
 
   // Baked pieces ride on the same bones as the body.
+  // One material per kind of piece: sharing one between meshes with different shape counts makes three.js re-pick its program every draw.
+  own(kind, extra) { return (this.paints[kind] ||= painted(extra, this.paint.userData.u)); }
   skin(geometry, material = this.paint) { const m = new THREE.SkinnedMesh(geometry, material); m.frustumCulled = false; m.bind(this.mesh.skeleton, this.mesh.bindMatrix); this.group.add(m); return m; }
   get rig() { return { where: this.where, index: this.index, body: this.mesh.geometry }; }
 
@@ -458,9 +495,22 @@ export class CreatureView {
     if (same) return;
     for (const m of this.outfit) { m.removeFromParent(); m.geometry.dispose(); } this.outfit.length = 0; this.lamp?.removeFromParent();
     const pieces = WEAR.flatMap((s) => (this.worn[s] ? garment(this.species, this.worn[s]) : []));
-    for (const clear of [false, true]) { const some = pieces.filter((p) => !!p.clear === clear && p.obj); if (!some.length) continue; const m = this.skin(bake(some, this.rig), clear ? (this.glass ||= painted({ transparent: true, opacity: 0.3, depthWrite: false })) : this.paint); m.castShadow = !clear; m.renderOrder = clear ? 2 : 0; this.outfit.push(m); }
-    const lit = pieces.find((p) => p.lamp); if (lit) { this.lamp ||= new Motes(1, lit.lamp, true); const w = this.where[lit.bone]; this.lamp.put(0, lit.at[0] - w[0], lit.at[1] - w[1], lit.at[2] - w[2], 0.85, 0.8); this.lamp.show(); this.b[lit.bone].add(this.lamp.mesh); this.lamp.removeFromParent = () => this.lamp.mesh.removeFromParent(); }
+    for (const clear of [false, true]) { const some = pieces.filter((p) => !!p.clear === clear && p.obj); if (!some.length) continue; const m = this.skin(bake(some, this.rig), clear ? this.own('glass', { transparent: true, opacity: 0.24, depthWrite: false, side: THREE.FrontSide }) : this.own('cloth')); m.castShadow = !clear; m.renderOrder = clear ? 2 : 0; this.outfit.push(m); }
+    const lit = pieces.find((p) => p.lamp); if (lit) { this.lamp ||= new Motes(1, lit.lamp, true); const w = this.where[lit.bone]; this.lamp.put(0, lit.at[0] - w[0], lit.at[1] - w[1], lit.at[2] - w[2], 0.62, 0.55); this.lamp.show(); this.lamp.drop = lit.drop; this.lamp.mesh.position.set(0, 0, 0); this.b[lit.bone].add(this.lamp.mesh); }
     const seat = pieces.find((p) => p.seat); this.seat = null; if (seat) { this.seat = this.seatAt; const w = this.where[seat.bone]; this.seat.position.set(seat.seat[0] - w[0], seat.seat[1] - w[1], seat.seat[2] - w[2]); this.b[seat.bone].add(this.seat); }
+  }
+
+  // Island markings fade in and out one by one; the shader in sculpt.js paints them.
+  setMarks(aspect, dt, t, sp) {
+    const first = !this.marks, w = (this.marks ||= new Float32Array(6)), u = this.coat.userData.u;
+    for (let i = 0; i < 6; i++) { const on = aspect === MARKS[i] ? 1 : 0; w[i] = first ? on : damp(w[i], on, 1.6, dt); if (!on && w[i] < 0.004) w[i] = 0; }
+    u.uMark1.value.fromArray(w, 0); u.uMark2.value.fromArray(w, 3);
+    for (const [i, k] of TOKENED) {
+      let m = this.tokens[k]; if (w[i] > 0 && !m) { m = this.tokens[k] = this.skin(bake(TOKENS[k](this.near, this.where, this.species === 'drowsel' ? 0.13 : this.species === 'kettleback' ? 0.05 : 0), this.rig, NO_SLOTS), this.own('token')); }
+      if (m && !w[i]) { m.removeFromParent(); m.geometry.dispose(); this.tokens[k] = null; } else if (m) m.morphTargetInfluences[0] = 1 - w[i];
+    }
+    if (w[5] > 0 && !this.halo) { this.halo = new Motes(12, '#ffcf8a', true); this.group.add(this.halo.mesh); }
+    if (this.halo) { const h = this.halo; h.mesh.visible = w[5] > 0; if (w[5] > 0) { for (let i = 0; i < h.n; i++) { const o = (i / h.n) * 6.283 + t * 0.35, r = 0.66 + 0.05 * Math.sin(t * 0.9 + i * 2.1); h.put(i, Math.cos(o) * r, (sp.tall ?? 2.5) + 0.1 + Math.sin(o * 2 + t * 0.5) * 0.1, sp.crown[2] - 0.1 + Math.sin(o) * r, 0.17 + 0.07 * Math.sin(i * 2.6), w[5] * (0.55 + 0.35 * Math.sin(t * 1.7 + i * 1.9))); } h.show(); } }
   }
 
   buildFace() {
@@ -496,8 +546,8 @@ export class CreatureView {
   buildParts() {
     const rnd = makeRng(4);
     if (this.grafted) {
-      const [r, at, s] = { kettleback: [0.034, [0, 1.555, 0.935], [1.35, 0.75, 0.6]], drowsel: [0.045, [0, 1.89, 0.468], [1.3, 0.85, 0.8]], gloamhare: [0.045, [0, 2.185, 0.575], [1.2, 0.8, 0.7]] }[this.species];
-      const nose = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), this.pupilMat); nose.scale.set(...s); if (this.species === 'kettleback') { const pair = new THREE.Group(); for (const k of [1, -1]) { const n = nose.clone(); n.position.set(0.085 * k, 0, 0); n.rotation.set(-0.5, 0, 0.4 * k); pair.add(n); } this.hang('head', fuse(pair), at); } else this.hang('head', nose, at);
+      const [r, at, s] = { kettleback: [0.03, [0, 1.475, 0.965], [1.3, 0.8, 0.5]], drowsel: [0.045, [0, 1.89, 0.468], [1.3, 0.85, 0.8]], gloamhare: [0.045, [0, 2.185, 0.575], [1.2, 0.8, 0.7]] }[this.species];
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), this.pupilMat); nose.scale.set(...s); if (this.species === 'kettleback') { const pair = new THREE.Group(); for (const k of [1, -1]) { const n = nose.clone(); n.position.set(0.1 * k, 0, 0); n.rotation.set(0, 0.25 * k, 0.4 * k); pair.add(n); } this.hang('head', fuse(pair), at); } else this.hang('head', nose, at);
     } else if (this.species === 'brambuck') {
       const nose = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 9), this.pupilMat); nose.scale.set(1.25, 0.85, 0.8); this.hang('head', nose, [0, 2.14, 0.72]);
       this.antlers = [];
@@ -569,7 +619,7 @@ export class CreatureView {
       [[0.15, -0.14, 0.1], [0.17, -0.16, -0.03], [0.03, -0.15, 0.19]].forEach(([dx, dy, dz]) => { const c = new THREE.Mesh(spike(0.045, 0.24, 0.2), this.fang); c.rotation.set(Math.PI - 0.35, 0, 0.6 * k); this.sprout('evil', 'hand' + s, c, [(1.07 + dx) * k, 0.99 + dy, 0.12 + dz]); });
       const sh = new THREE.Mesh(spike(0.09, 0.36, 0.3), this.horn); sh.rotation.set(-0.3, 0, -0.85 * k); this.sprout('evil', 'chest', sh, [0.36 * k, 1.72, -0.04]);
     }
-    const colors = { brambuck: ['#ff9db5', '#fff1c9', '#b9e08c'], puddlefin: ['#ffffff', '#bdf3ea', '#ffd0dc'], owlmoth: ['#ffe39a', '#ffffff', '#d9c8ff'], kettleback: ['#ffd27a', '#ffffff', '#ff9f7a'], drowsel: ['#d5efff', '#ffffff', '#c9d8ff'], gloamhare: ['#fff0b8', '#bdf7e2', '#ffc2a8'] }[this.species];
+    const colors = { brambuck: ['#ff9db5', '#fff1c9', '#b9e08c'], puddlefin: ['#ffffff', '#bdf3ea', '#ffd0dc'], owlmoth: ['#ffe39a', '#ffffff', '#d9c8ff'] }[this.species];
     const garland = new THREE.Group();
     for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.283, f = i % 2 ? flower(colors[i % 3], 0.15) : new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), mat(colors[i % 3])); f.lookAt(Math.sin(a), 0.4, Math.cos(a)); f.rotateX(Math.PI / 2); f.position.set(Math.sin(a) * 0.45, -Math.cos(a) * 0.1, Math.cos(a) * 0.38); garland.add(f); }
     this.sprout('good', 'neck', fuse(garland, true), [0, 1.68, 0], 'neck');
@@ -587,7 +637,7 @@ export class CreatureView {
     u.uGood.value = g; u.uEvil.value = e; u.uTime.value = t;
     tint(this.horn.color, pal, 'horn', a); tint(this.accent.color, pal, 'accent', a); this.lidMat.color.copy(u.uMain.value).multiplyScalar(0.92);
     tint(this.eyeWhite.color, pal, 'eye', a); this.eyeWhite.emissive.set(pal.evil.eye); this.eyeWhite.emissiveIntensity = Math.pow(e, 1.5) * 0.9;
-    if (this.grafted) { tint(u.uHorn.value, pal, 'horn', a); tint(u.uLit.value, pal, 'lit', a); const m = this.mesh.morphTargetInfluences; m[0] = g ** 0.8; m[1] = e ** 0.9; }
+    if (this.grafted) { tint(u.uHorn.value, pal, 'horn', a); tint(u.uLit.value, pal, 'lit', a); const m = this.mesh.morphTargetInfluences; m[0] = g ** 0.8; m[1] = e ** 0.9 * (c.wear?.back && this.species === 'kettleback' ? 0.6 : 1); }
     if (this.wingMat) { this.wingMat.color.copy(u.uAccent.value).lerp(u.uMain.value, 0.35 + 0.4 * e); this.wingMat.emissive.copy(u.uGlow.value); this.wingMat.emissiveIntensity = 0.12 * g + 0.05 * e; }
     for (const p of this.grow) { const k = (p.side === 'good' ? clamp((g - 0.1) / 0.65) ** 0.7 : clamp((e - 0.12) / 0.75)) * (p.under && c.wear?.[p.under] ? (p.under === 'back' ? 0.3 : 0) : 1); p.obj.visible = k > 0.01; if (k > 0.01) p.obj.scale.setScalar(p.s * k); }
 
@@ -610,7 +660,9 @@ export class CreatureView {
     if (this.gills) for (const o of this.gills) { o.userData.soft.scale.setScalar(Math.max(0.01, 1 + g * 0.45 - e * 1.1)); o.scale.setScalar(1 + g * 0.35); o.rotation.z = Math.sin(t * 1.8 + o.userData.i) * 0.09 * o.userData.k; }
     if (this.feelers) this.feelers.forEach((o, i) => { o.rotation.set(-0.1 + Math.sin(t * 1.7 + i) * 0.07 + e * 0.5, 0, (i ? 1 : -1) * e * 0.4); o.scale.setScalar(1 + g * 0.3 - e * 0.3); });
 
-    this.dressUp(c.wear); this.setPose(c, dt, g, e, look);
+    this.dressUp(c.wear); this.setMarks(c.aspect, dt, t, sp);
+    for (const m of this.outfit) if (m.morphTargetInfluences) m.morphTargetInfluences[0] = e ** 0.9;
+    if (this.lamp?.drop) this.lamp.mesh.position.set(...this.lamp.drop).multiplyScalar(e ** 0.9); this.setPose(c, dt, g, e, look);
 
     // Face.
     this.blink -= dt; if (this.blink < -0.13) this.blink = 1.5 + Math.random() * 4;
@@ -710,9 +762,20 @@ export class CreatureView {
       w.rotation.set(0.05 + e * 0.15, q * (0.95 - g * 0.55 - e * 0.25 + flap), q * (0.1 * g - 0.35)); w.scale.setScalar(0.72 + g * 0.42 + e * 0.32); w.userData.mesh.morphTargetInfluences[0] = clamp(e * 1.2);
     }
   }
+  // The creature standing still, as one plain shape in its own right: for the stone figure on a shrine.
+  statue(align = 0) {
+    this.group.position.set(0, 0, 0); this.group.rotation.set(0, 0, 0); const c = { size: 1, fat: 0.25, str: 0.2, align, anim: 'idle', animT: 0, move: 0, sad: 0, glad: 0, energy: 1, hunger: 0.2 }, pos = [], idx = [], v = new THREE.Vector3();
+    this.a = align; this.blink = 2; for (let i = 0; i < 12; i++) this.update(c, 1 / 20); this.group.updateMatrixWorld(true); this.mesh.skeleton.update();
+    this.group.traverseVisible((o) => {
+      if (!o.isMesh || o.material.transparent || !o.geometry.index) return; const base = pos.length / 3, n = o.geometry.attributes.position.count, t = o.geometry.index.array;
+      for (let i = 0; i < n; i++) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); pos.push(v.x, v.y, v.z); } for (let i = 0; i < t.length; i++) idx.push(base + t[i]);
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+
   dispose() {
     this.group.removeFromParent(); this.mesh.skeleton.dispose();
-    this.paint.dispose(); this.glass?.dispose(); this.lamp?.mesh.geometry.dispose(); this.lamp?.mesh.material.dispose();
+    this.paint.dispose(); for (const k in this.paints) this.paints[k].dispose(); this.lamp?.mesh.geometry.dispose(); this.lamp?.mesh.material.dispose();
     this.group.traverse((o) => { if (o.geometry && o.geometry !== bodyCache[this.species]) o.geometry.dispose(); if (o.material && o.material !== paintMat) o.material.dispose(); });
   }
 }

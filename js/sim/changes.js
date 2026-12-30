@@ -18,15 +18,15 @@ const TELL = {
   },
   kettleback: {
     good: ['{n}’s plates are turning copper, and flowers are coming up between them.', 'Little lights have started following {n} around.', '{n} is glowing like a hearth, with a garden down its back.'],
-    evil: ['{n}’s plates are lifting, and something sharp is coming up between them.', '{n} has grown claws and tusks, and its plates are cracking.', '{n} has turned truly monstrous. There is fire under every plate.'],
+    evil: ['{n}’s plates are lifting, and fire is showing between them.', '{n} has grown claws and tusks, and its plates are cracking.', '{n} has turned truly monstrous. There is fire under every plate.'],
   },
   drowsel: {
     good: ['{n}’s coat is fluffing up, and frost flowers are opening in it.', 'Little lights have started following {n} around.', '{n} is glowing with goodness, and is mostly fluff.'],
-    evil: ['{n}’s coat is matting, and ice spines are poking out of its back.', '{n} has grown claws of ice, and icicles hang from its chin.', '{n} has turned truly monstrous. Frost is glowing in its fur.'],
+    evil: ['{n}’s coat is matting, and icy cracks are glowing through it.', '{n} has grown claws of ice, and icicles hang from its chin.', '{n} has turned truly monstrous. Frost is glowing in its fur.'],
   },
   gloamhare: {
     good: ['{n}’s ears are standing taller, and flowers are opening in its ruff.', 'Little lights have started following {n} around.', '{n} is glowing with goodness, right to the tips of its ears.'],
-    evil: ['Something sharp is poking out of {n}’s back.', '{n}’s ears are ragged, and its ruff is turning to thorns.', '{n} has turned truly monstrous. Its cracks are glowing.'],
+    evil: ['Sickly light is showing through cracks in {n}’s coat.', '{n}’s ears are ragged, and its ruff is turning to thorns.', '{n} has turned truly monstrous, all thorns and sickly light.'],
   },
 };
 const LOST = { good: '{n}’s flowers have wilted.', evil: '{n}’s spines have fallen out.' };

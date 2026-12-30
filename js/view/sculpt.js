@@ -168,7 +168,7 @@ export function graft(g, pieces, { fx = null, warp = null } = {}) {
   for (const m of [1, 2]) for (let i = 0; i < n * 3; i++) { P[m][i] -= P[0][i]; N[m][i] -= N[0][i]; }
   N[0].set(src.normal.array);
   const out = new THREE.BufferGeometry(), put = (k, a, w) => out.setAttribute(k, new THREE.BufferAttribute(a, w));
-  put('position', P[0], 3); put('normal', N[0], 3); put('aTone', tone, 3); put('aFx', aFx, 3); put('skinIndex', si, 4); put('skinWeight', sw, 4); out.setIndex(idx);
+  put('position', P[0], 3); put('normal', N[0], 3); put('aTone', tone, 3); put('aFx', aFx, 3); put('skinIndex', si, 4); put('skinWeight', sw, 4); out.setIndex(idx); out.userData.skin = n0; // points before this are the sculpted body
   out.morphTargetsRelative = true; out.morphAttributes.position = [1, 2].map((m) => new THREE.BufferAttribute(P[m], 3)); out.morphAttributes.normal = [1, 2].map((m) => new THREE.BufferAttribute(N[m], 3));
   return out;
 }
@@ -210,35 +210,37 @@ const MARKS = `
 vec3 shine = vec3(0.); float hy = vBind.y / uTall;
 if (uMark1.x > .003) { // ember: a fine net of lit seams, each with a scorched edge
   float w = abs(n3(bp * vec3(3.3, 2.5, 3.3) + 40.) - .5), run = .5 + .5 * sin(uTime * 1.7 - vBind.y * 5. + n3(bp * 2.) * 7.);
-  coat = mix(coat, coat * vec3(.42, .26, .2), smoothstep(.075, .012, w) * .8 * uMark1.x);
-  shine += mix(vec3(1., .34, .05), vec3(1., .78, .3), run) * smoothstep(.024, .008, w) * (.55 + 1.5 * run * run) * uMark1.x;
+  coat = mix(coat, coat * vec3(.36, .2, .15), smoothstep(.08, .014, w) * .85 * uMark1.x);
+  shine += mix(vec3(1., .24, .02), vec3(1., .6, .14), run) * smoothstep(.021, .007, w) * (.5 + .9 * run * run) * uMark1.x;
 }
 if (uMark1.y > .003) { // frost: rime settled on whatever faces up, and a pale sparkle
-  float rime = smoothstep(.42, .72, vBindN.y * .62 + (n3(bp * 8. + 3.) - .5) * .7 + smoothstep(.5, .95, hy) * .42);
-  vec3 cell = floor(bp * 30.); float tw = step(.9, h31(cell)) * pow(max(0., sin(uTime * 1.8 + h31(cell + 7.) * 44.)), 5.);
-  coat = mix(coat, vec3(.84, .94, 1.) * (.86 + .2 * n3(bp * 22.)), rime * .9 * uMark1.y); coat = mix(coat, coat * vec3(.82, .95, 1.1), .5 * uMark1.y);
-  shine += vec3(.6, .85, 1.) * (tw * (.35 + rime) + rime * .07) * uMark1.y;
+  float rime = smoothstep(.36, .74, vBindN.y * .62 + (n3(bp * 9. + 3.) - .5) * 1.15 + smoothstep(.45, .92, hy) * .34);
+  vec3 k = bp * 24., c = floor(k); float tw = step(.86, h31(c)) * smoothstep(.42, .1, length(fract(k) - .5)) * pow(max(0., sin(uTime * 1.8 + h31(c + 7.) * 44.)), 4.);
+  coat = mix(coat, coat * vec3(.8, .95, 1.12), .55 * uMark1.y); coat = mix(coat, vec3(.84, .94, 1.) * (.84 + .22 * n3(bp * 22.)), rime * .86 * uMark1.y);
+  shine += vec3(.6, .85, 1.) * (tw * (.5 + rime) + rime * .07) * uMark1.y;
 }
-if (uMark1.z > .003) { // tide: darker and wet, with light rippling over it
-  vec3 k = bp * 2.7 + vec3(uTime * .16, -uTime * .3, 0.); float a1 = 1. - abs(n3(k) * 2. - 1.), a2 = 1. - abs(n3(k.zxy * 1.25 + vec3(0., uTime * .22, 9.)) * 2. - 1.);
-  coat = mix(coat, coat * vec3(.58, .82, .88), uMark1.z * .75);
-  shine += vec3(.38, .95, .92) * smoothstep(.55, .95, a1 * a2) * .55 * uMark1.z;
+if (uMark1.z > .003) { // tide: darker and wet, with a thin web of light rippling over it
+  vec3 k = bp * 3.4 + vec3(uTime * .15, -uTime * .28, 0.); k += (n3(bp * 2.2 + uTime * .2) - .5) * 1.1; float a1 = 1. - abs(n3(k) * 2. - 1.), a2 = 1. - abs(n3(k.zxy * 1.2 + vec3(0., uTime * .2, 9.)) * 2. - 1.);
+  coat = mix(coat, coat * vec3(.5, .78, .86), uMark1.z * .8);
+  shine += vec3(.32, .92, .88) * (smoothstep(.8, 1., a1) * .34 + smoothstep(.82, 1., a2) * .22) * (.35 + .65 * a1 * a2) * uMark1.z;
 }
-if (uMark2.x > .003) { // glass: warm facets that catch the light one at a time
-  vec3 k = bp * mat3(.8, .36, .48, -.6, .48, .64, 0., -.8, .6) * 5.5; k += (n3(bp * 2.) - .5) * 1.6; vec3 c = floor(k); float f = h31(c), on = smoothstep(.45, .95, hy + (h31(c + 3.) - .5) * .5);
-  float turn = pow(max(0., dot(normalize(normal + (vec3(f, h31(c + 1.), h31(c + 2.)) - .5) * 1.3), normalize(vec3(.3, .55, .8)))), 14.);
-  coat = mix(coat, mix(coat, vec3(.98, .6, .16), .62) * (.72 + .5 * f), on * .8 * uMark2.x);
-  shine += (.5 + .5 * cos(6.283 * (f + vViewPosition.x * .35 + vec3(0., .33, .67)))) * turn * (.25 + .75 * on) * .8 * uMark2.x;
+if (uMark2.x > .003) { // glass: amber facets over the crown and shoulders, each catching the light in its own turn
+  vec3 k = bp * 5.2, b = floor(k - .5), id = b; float d1 = 9., d2 = 9.;
+  for (int i = 0; i < 8; i++) { vec3 c = b + vec3(i & 1, (i >> 1) & 1, i >> 2), q = k - c - .5 - (vec3(h31(c), h31(c + 3.1), h31(c + 7.7)) - .5) * .8; float d = dot(q, q); if (d < d1) { d2 = d1; d1 = d; id = c; } else if (d < d2) d2 = d; }
+  float f = h31(id + 1.3), on = smoothstep(.56, .84, hy + (f - .5) * .3 + vBindN.y * .08), seam2 = smoothstep(.1, .02, sqrt(d2) - sqrt(d1));
+  float turn = pow(max(0., dot(normalize(normal + (vec3(f, h31(id + 4.), h31(id + 9.)) - .5) * 1.1), normalize(vec3(.25, .5, .83)))), 18.);
+  coat = mix(coat, mix(coat * vec3(1.05, .8, .5), vec3(1., .43, .05), .6) * (.62 + .6 * f) * (1. - .55 * seam2), on * .88 * uMark2.x);
+  shine += (vec3(1., .72, .3) + .45 * cos(6.283 * (f + normal.x * .6 + vec3(0., .33, .67)))) * turn * (.12 + .8 * on) * .75 * uMark2.x;
 }
-if (uMark2.y > .003) { // gloam: a night sky, bigger and smaller stars with a soft ring of light around each
-  vec3 k = bp * 4.4, c = floor(k), o = (vec3(h31(c), h31(c + 3.1), h31(c + 7.7)) - .5) * .5; float d = length(fract(k) - .5 - o), rad = .09 + .15 * pow(h31(c + 5.), 2.), on = step(.4, h31(c + 11.));
-  coat = mix(coat, coat * vec3(.5, .47, .74), .62 * uMark2.y);
-  shine += mix(vec3(.42, 1., .84), vec3(.8, .66, 1.), step(.55, h31(c + 13.))) * on * (smoothstep(rad, rad * .55, d) * (1.05 + .35 * sin(uTime * 1.3 + h31(c) * 30.)) + smoothstep(rad * 2.4, rad * .5, d) * .22) * uMark2.y;
+if (uMark2.y > .003) { // gloam: a dusk sky with bigger and smaller stars, each in a soft ring of light
+  vec3 k = bp * 5.6, c = floor(k), o = (vec3(h31(c), h31(c + 3.1), h31(c + 7.7)) - .5) * .4; float d = length(fract(k) - .5 - o), rad = .14 + .17 * h31(c + 5.), on = step(.3, h31(c + 11.));
+  coat = mix(coat, coat * vec3(.42, .42, .78) + vec3(.012, .008, .05), .72 * uMark2.y);
+  shine += mix(vec3(.3, 1., .78), vec3(.72, .56, 1.), step(.55, h31(c + 13.))) * on * (smoothstep(rad, rad * .5, d) * (.95 + .35 * sin(uTime * 1.3 + h31(c) * 30.)) + smoothstep(rad * 2.1, rad * .6, d) * .28) * uMark2.y;
 }
-if (uMark2.z > .003) { // dawn: sunrise down its back
-  float back = smoothstep(.45, -.55, vBindN.z - vBindN.y * .3 + (n3(bp * 3.) - .5) * .3);
-  vec3 sky = mix(vec3(.55, .36, .78), vec3(1., .42, .5), smoothstep(.12, .42, hy)); sky = mix(sky, vec3(1., .66, .34), smoothstep(.42, .68, hy)); sky = mix(sky, vec3(1., .88, .5), smoothstep(.68, .95, hy));
-  coat = mix(coat, sky * (.84 + .2 * n3(bp * 12.)), back * .86 * uMark2.z); shine += sky * back * .13 * uMark2.z;
+if (uMark2.z > .003) { // dawn: sunrise down its back and over whatever faces up
+  float back = smoothstep(.86, -.3, vBindN.z - vBindN.y * .55 + (n3(bp * 3.) - .5) * .35) * (1. - vTone.y * .6), lum = dot(coat, vec3(.3, .55, .15));
+  vec3 sky = mix(vec3(.5, .3, .82), vec3(1., .3, .46), smoothstep(.12, .42, hy)); sky = mix(sky, vec3(1., .5, .2), smoothstep(.42, .7, hy)); sky = mix(sky, vec3(1., .8, .32), smoothstep(.7, .98, hy));
+  coat = mix(coat, sky * (.16 + lum * 1.15), back * .9 * uMark2.z); shine += sky * back * .1 * uMark2.z;
 }
 diffuseColor.rgb = coat;`;
 
