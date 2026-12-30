@@ -4,6 +4,7 @@ import { clamp, damp, dampAngle, dist2 } from './util.js';
 import { readShape } from './shapes.js';
 import { MIRACLES } from './sim/world.js';
 import { feedback, callCreature } from './sim/creature.js';
+import { trialTap, trialDraw } from './sim/trials.js';
 
 export class Controls {
   constructor(canvas, game) {
@@ -43,6 +44,10 @@ export class Controls {
     this.press = { t: 0, x: e.clientX, y: e.clientY, far: 0 };
     if (this.casting) { this.mode = 'draw'; this.trail = [[e.clientX, e.clientY]]; return; }
     if (w.hand.charge) { this.mode = 'cast'; return; }
+    // During a challenge its own pieces come first.
+    if (w.s.trial && this.ground) { const g = this.ground; if (trialTap(w, g.x, g.z)) { this.mode = 'none'; return; } if (w.grabHeap(g.x, g.z)) { this.mode = 'hold'; w.hand.vx = w.hand.vy = w.hand.vz = 0; return; } }
+    if (hit?.type === 'shell') { w.grab(hit); this.mode = 'none'; return; }
+    if (hit?.type === 'trial') { this.g.ui.panels.askTrial(hit.e.id); this.mode = 'none'; return; }
     if (hit?.type === 'creature') { this.mode = 'stroke'; this.strokeT = 0; return; }
     if (hit?.type === 'egg') { this.mode = 'egg'; return; }
     if (hit?.type === 'glyph') { w.findGlyph(hit.e); this.mode = 'none'; return; }
@@ -73,15 +78,16 @@ export class Controls {
       w.hand.flick = 16 * clamp(this.cam.dist / 28, 1, 3.2); if (this.mouse.speed < 350 || panel) w.hand.vx = w.hand.vz = 0; w.release(!panel);
     }
     else if (mode === 'cast') {
-      let p = this.ground || this.onPlane(this.mouse.x, this.mouse.y, 0); const b = w.s.wishes.open.beacon;
+      let p = this.spot(); const b = w.s.wishes.open.beacon;
       // Clicking the beacon's bowl means the beacon, not the hillside behind it.
       if (b && w.hand.charge === 'fireball' && this.aim(this.mouse.x, this.mouse.y).distanceToPoint(new THREE.Vector3(b.x, w.h(b.x, b.z) + 3.4, b.z)) < 3.4) { p = b; w.hand.vx = w.hand.vz = 0; }
       if (p) w.castCharged(p.x, p.z);
     }
     else if (mode === 'draw') {
-      const s = readShape(this.trail); this.trail = []; this.g.ui.drawTrail([]);
+      const known = Object.keys(MIRACLES).filter((k) => w.s.god.skills[k]), s = readShape(this.trail, new Set(known.map((k) => MIRACLES[k].shape))); this.trail = []; this.g.ui.drawTrail([]);
       if (!s) { this.g.ui.toast("That shape didn’t come through. Hold the button and draw it again, a little bigger.", 'plain'); this.g.sound('no'); return; }
       const m = Object.keys(MIRACLES).find((k) => MIRACLES[k].shape === s.name);
+      if (trialDraw(w, m)) return;
       if (w.charge(m)) { this.setCasting(false); w.hand.charge = m; this.g.ui.toast(`${MIRACLES[m].name} is in your hand. ${m === 'fireball' ? 'Click to drop it, or drag and let go to throw it.' : 'Click where you want it.'}`, 'good'); }
     } else if (mode === 'stroke') {
       // One short, straight flick is a swat. Anything longer was petting, however lively.
@@ -105,16 +111,19 @@ export class Controls {
     if (e.code === 'Escape') { if (this.casting) this.setCasting(false); else if (this.world.hand.charge) this.world.hand.charge = null; else if (this.g.ui.closeMind()) return; else this.g.ui.toggleMenu(); return; }
     if (this.g.paused || e.ctrlKey || e.metaKey || e.altKey) return;
     this.keys.add(e.code); this.g.wake(); if (e.repeat) return;
-    const w = this.world, c = w.s.creature, order = Object.keys(MIRACLES), n = Number(e.key);
+    const w = this.world, c = w.s.creature, order = Object.keys(MIRACLES), digit = Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1] || 0), n = digit && digit + (e.shiftKey ? 9 : 0);
     if (e.code === 'Space') { e.preventDefault(); e.target.blur?.(); this.setCasting(!this.casting); }
     else if (n >= 1 && n <= order.length) this.g.pickMiracle(order[n - 1]);
     else if (e.code === 'KeyC') this.call();
     else if (e.code === 'KeyV' && c) this.follow = !this.follow;
     else if (e.code === 'KeyM') this.g.ui.toggleMind();
+    else if (e.code === 'KeyT') this.g.ui.panels.chart();
     else if (e.code === 'KeyG') this.judge(1);
     else if (e.code === 'KeyB') this.judge(-1);
   }
-  call() { const p = this.ground; if (this.world.s.creature && p) { callCreature(this.world, p.x, p.z); this.world.fx('spark', p.x, p.z); } }
+  // Where the pointer is. Pointing at a giant means the giant, not the ground behind it.
+  spot() { const h = this.hit; return h?.type === 'titan' ? { x: h.e.x, y: h.e.y, z: h.e.z } : this.ground || this.onPlane(this.mouse.x, this.mouse.y, 0); }
+  call(at) { const p = at || this.spot(); if (this.world.s.creature && p) { callCreature(this.world, p.x, p.z); this.world.fx('spark', p.x, p.z); } }
   judge(sign) {
     const w = this.world, c = w.s.creature; if (!c) return; feedback(w, sign);
     w.fx(sign > 0 ? 'hearts' : 'cross', c.x, c.z, { y: c.y + 2.6 * c.size });
@@ -156,9 +165,9 @@ export class Controls {
     if (this.press) this.press.t += dt;
     this.look();
     const h = this.handPos, hit = this.hit, k = this.scale = clamp(c.dist * 0.05, 0.75, 5), held = w.hand.hold; let tx, ty, tz, mode = 'open';
-    const grabbable = hit && ['thing', 'folk', 'store', 'glyph'].includes(hit.type);
+    const grabbable = hit && ['thing', 'folk', 'store', 'glyph', 'shell', 'trial'].includes(hit.type);
     if (!held && (hit?.type === 'creature' || hit?.type === 'egg') && !this.casting && !w.hand.charge) {
-      const d = this.ray.ray, e = hit.e, cy = hit.type === 'egg' ? w.h(e.x, e.z) + 1.5 : e.y + 1.6 * e.size, R = hit.type === 'egg' ? 1.3 : 0.9 * e.size;
+      const d = this.ray.ray, e = hit.e, cy = hit.type === 'egg' ? w.h(e.x, e.z) + 1.5 : e.y + 1.6 * e.size * (e.big || 1), R = hit.type === 'egg' ? 1.3 : 0.9 * e.size * (e.big || 1);
       const t = Math.max(1, (e.x - d.origin.x) * d.direction.x + (cy - d.origin.y) * d.direction.y + (e.z - d.origin.z) * d.direction.z - R); tx = d.origin.x + d.direction.x * t; ty = d.origin.y + d.direction.y * t; tz = d.origin.z + d.direction.z * t; mode = 'stroke';
     } else { const p = this.ground || this.onPlane(m.x, m.y, 0) || h; tx = p.x; tz = p.z; ty = Math.max(0, p.y) + (held ? 3.4 : 0.7 * k + (grabbable ? 1.3 : 0.5)); mode = held ? 'grip' : this.casting || w.hand.charge ? 'cast' : grabbable ? 'ready' : this.mode === 'pan' ? 'grip' : 'open'; }
     if (this.mode !== 'orbit') { h.x = damp(h.x, tx, 26, dt); h.y = damp(h.y, ty, 18, dt); h.z = damp(h.z, tz, 26, dt); }

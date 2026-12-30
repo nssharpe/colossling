@@ -287,8 +287,9 @@ export class World {
     const T = this.s.titan; if (T) for (const [up, r] of [[2.4, 4], [6, 3.6]]) test('titan', T, T.x, T.y + up * T.size, T.z, r * T.size, -1);
     const c = this.s.creature;
     if (c) {
-      test('creature', c, c.x, c.y + 0.9 * c.size, c.z, 0.8 * c.size, 1);
-      test('creature', c, c.x, c.y + 2.0 * c.size, c.z, 0.75 * c.size, 1);
+      const k = c.size * (c.big || 1);
+      test('creature', c, c.x, c.y + 0.9 * k, c.z, 0.8 * k, 1);
+      test('creature', c, c.x, c.y + 2.0 * k, c.z, 0.75 * k, 1);
     }
     if (this.s.egg) test('egg', this.s.egg, this.s.egg.x, this.h(this.s.egg.x, this.s.egg.z) + 1.4, this.s.egg.z, 1.7, 1);
     return { ground, hit: best };

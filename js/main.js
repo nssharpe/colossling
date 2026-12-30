@@ -1,14 +1,22 @@
 // Starts everything and runs the clock.
 import * as THREE from 'three';
 import { World, MIRACLES } from './sim/world.js';
-import { ACTIONS } from './sim/brain.js';
-import { WISHES } from './sim/wishes.js';
+import { ACTIONS, SPECIES } from './sim/brain.js';
+import { ISLES } from './sim/isles.js';
+import { TITANS } from './sim/titans.js';
+import { PERILS } from './sim/perils.js';
+import { TRIALS } from './sim/trials.js';
+import { TOWN } from './sim/town.js';
+import { FINERY, KNACKS } from './sim/growth.js';
+import { wishInfo } from './sim/wishes.js';
+import { canSail } from './sim/voyage.js';
+import { warmTitan } from './view/titanView.js';
 import { IslandView } from './view/island.js';
 import { HandView } from './view/handView.js';
 import { Controls } from './controls.js';
 import { UI, esc } from './ui.js';
 import * as audio from './audio.js';
-import { loadAll, sync, saveAll, writeSlot } from './store.js';
+import { loadAll, sync, saveAll, writeSlot, addEgg, keepSafe } from './store.js';
 import { readShape, SHAPES } from './shapes.js';
 import { portrait } from './view/portrait.js';
 
@@ -38,13 +46,21 @@ class Game {
   picture(creature, opts) { return portrait(this.renderer, creature, opts); }
 
   attach(world) { this.world = world; this.view.setWorld(world); this.listen(world); }
-  start(slot, species, name) { this.wake(); this.ui.loading(); setTimeout(() => { this.slot = slot; this.attach(World.create({ seed: 7, species, name })); this.begin(); }, 60); }
+  start(slot, species, name) { this.wake(); keepSafe(); this.ui.loading(); setTimeout(() => { this.slot = slot; this.attach(World.create({ seed: 7, species, name })); this.begin(); }, 60); }
   load(slot) {
-    this.wake(); this.ui.loading('Finding your island…');
+    this.wake(); keepSafe(); this.ui.loading('Finding your island…');
     setTimeout(() => {
       try { const w = World.load(sync().slots[slot]?.state); if (!w) throw new Error('unknown save'); this.slot = slot; this.attach(w); this.begin(); }
       catch (e) { console.warn(e); this.playing = false; this.attach(World.create({ seed: 7 })); this.ui.title('That island could not be opened. Your other islands are fine.'); }
     }, 60);
+  }
+  // Off along the shell road to another island. The game is saved first, so a hiccup loses nothing.
+  sail(id) {
+    const w = this.world; if (!this.playing || !canSail(w.s, id)) return; this.controls.cancel(); this.controls.setCasting(false); w.s.trial = null; this.save(); this.sound('chime'); this.ui.loading(`${w.s.creature.name} wades out along the shell road to ${ISLES[id].name}…`); this.paused = true;
+    setTimeout(() => {
+      try { const next = w.sail(id); if (ISLES[id].titan) warmTitan(ISLES[id].titan); this.attach(next); this.begin(); this.ui.panels.arrive(next); }
+      catch (e) { console.warn(e); this.load(this.slot); }
+    }, 900);
   }
   begin() { const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
     this.playing = true; this.paused = false; this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); this.ui.enter(); this.save();
@@ -52,7 +68,7 @@ class Game {
   }
   // One last look at the creature before the story ends.
   finale(w, ms, fireworks) {
-    const c = w.s.creature, C = this.controls; C.cancel(); C.setCasting(false); C.closeUp(c, 9 + 5 * c.size); C.follow = true;
+    const c = w.s.creature, C = this.controls; if (this.paused) this.ui.hide(), this.paused = false; C.cancel(); C.setCasting(false); C.closeUp(c, 9 + 5 * c.size); C.follow = true;
     document.body.classList.add('finale'); fireworks?.(c, Math.floor(ms / 400));
     setTimeout(() => { if (this.world === w && this.playing && !w.s.won.seen) this.ui.ending(w); }, ms);
   }
@@ -67,7 +83,7 @@ class Game {
     w.on('toast', (e) => say(e.text, e.tone));
     w.on('grab', (e) => { this.sound('grab'); if (e.kind === 'folk') this.sound('yelp'); });
     w.on('outOfReach', () => { this.sound('no'); say(w.s.creature ? 'Your power doesn’t reach that far. Call your creature there (C) and it will.' : 'Your power doesn’t reach that far yet.'); });
-    w.on('cast', (e) => this.sound({ rain: 'rain', lightning: 'thunder', fireball: 'whoosh' }[e.m] || 'miracle'));
+    w.on('cast', (e) => this.sound({ rain: 'rain', lightning: 'thunder', fireball: 'whoosh', gust: 'wind', slumber: 'sigh', quake: 'crack', skyfall: 'chime', flock: 'giggle', mighty: 'faithful', dawn: 'faithful', echo: 'chime' }[e.m] || 'miracle'));
     w.on('hatched', (c) => { const C = this.controls; c.ry = C.cam.yaw; C.closeUp(c, 10, 4); this.sound('learned'); setTimeout(() => this.sound('hello'), 700); say(`${c.name} has hatched!`, 'good'); });
     w.on('did', ({ id }) => { if (id === 'scare') this.sound('roar'); 
       // Bad behavior is always news. A good habit is only worth mentioning now and then.
@@ -89,10 +105,24 @@ class Game {
     w.on('job', ({ e, job }) => say(`${e.name} is now a ${{ farm: 'farmer', wood: 'woodcutter', build: 'builder' }[job]}.`));
     w.on('born', ({ v, c }) => { if (v.faithful) { this.sound('born'); say(`A baby in ${v.name}! Welcome, ${c.name}.`); } });
     w.on('lesson', (e) => { this.sound('store'); if (e.finished) say('That’s everything you need. The rest is up to you.', 'good'); });
-    w.on('wish', ({ id }) => { this.sound('call'); say(`A wish from ${w.s.villages.find((v) => v.id === WISHES[id].vid).name}: ${WISHES[id].title}`); });
-    w.on('wishDone', ({ id, res }) => { this.sound(res === 'won' ? 'faithful' : 'no'); say(WISHES[id][res], res === 'won' ? 'good' : 'bad'); if (id === 'festival' && res === 'won') fireworks(w.s.villages.find((v) => v.id === 'reedmere'), 9); });
+    w.on('wish', ({ id }) => { this.sound('call'); const o = wishInfo(w, id); say(`A wish from ${w.s.villages.find((v) => v.id === o.vid).name}: ${o.title}`); });
+    w.on('wishDone', ({ id, res, text, good }) => { this.sound(good === -1 ? 'no' : 'faithful'); say(text.replaceAll('{n}', me()), good === -1 ? 'bad' : 'good'); if (id === 'festival' && res === 'won') fireworks(w.s.villages.find((v) => v.id === 'reedmere'), 9); });
     w.on('changed', ({ text, tone }) => { const c = w.s.creature; this.sound('learned'); say(text, tone); w.fx(tone === 'bad' ? 'cross' : 'mend', c.x, c.z, { y: c.y + 1.4 * c.size }); });
-    w.on('won', () => { this.sound('faithful'); this.finale(w, 7000, fireworks); });
+    w.on('won', () => { this.sound('faithful'); const egg = Object.keys(SPECIES).find((k) => SPECIES[k].from === w.s.isle); if (this.playing && egg && addEgg(egg)) w.s.won.egg = egg; setTimeout(() => { if (this.world === w && this.playing) this.finale(w, 6500, fireworks); }, w.s.titan ? 3500 : 0); });
+    // ---- the wider sea ----
+    w.on('titan', ({ id, st, tired, kind, who }) => {
+      const T = TITANS[id];
+      if (st === 'wake') { this.sound('giant'); say(T.wake, 'bad'); ui.focusGiant(); this.controls.flyTo(w.s.titan.x, w.s.titan.z, 62); }
+      else if (st === 'calmer' && tired && w.s.t - (told.tired ?? -99) > 12) { told.tired = w.s.t; say(`${T.name} has had enough ${MIRACLES[kind]?.name || (kind === 'dance' ? 'cuddling' : 'food')} for now. Try something else it likes.`); }
+      else if (st === 'happy' || st === 'beaten') { this.sound(st === 'happy' ? 'sigh' : 'boom'); say(T[st], st === 'happy' ? 'good' : 'bad'); setTimeout(() => audio.sing(w.s.verses.length), 1400); fireworks(w.s.titan, 7); void who; }
+    });
+    w.on('peril', ({ kind, st }) => { const P = PERILS[kind]; if (st === 'warn') { this.sound('wind'); say(P.warn, 'bad'); } else if (st === 'on') { this.sound(kind === 'eruption' ? 'boom' : kind === 'murks' ? 'giggle' : 'wind'); } else if (st === 'stopped') { this.sound('learned'); say(P.won, 'good'); } else say('It’s over. Everyone’s counting their chickens.'); });
+    w.on('trial', (e) => { if (e.st === 'start') { this.sound('call'); ui.panels.trialOn(e.id); } else { this.controls.setCasting(false); if (e.medal) this.sound('medal'); if (this.playing) ui.panels.trialOver(e); } });
+    w.on('shell', ({ n, of, line, who }) => { this.sound('chime'); say(`${who === 'creature' ? `${me()} found a shell! ` : ''}The shell sings: “${line}” (${n} of ${of})`, 'good'); });
+    w.on('finery', ({ id }) => { this.sound('learned'); setTimeout(() => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under Mind, then Wardrobe.`, 'good'), 900); });
+    w.on('knack', () => { this.sound('learned'); say(`${me()} is ready for a new knack. Pick one in its panel.`, 'good'); });
+    w.on('knackChosen', ({ k }) => { this.sound('faithful'); say(`${me()} now has ${KNACKS[k].name}. ${KNACKS[k].text}`, 'good'); });
+    w.on('project', ({ v, kind }) => { this.sound('store'); say(`${v.name} has started on a ${TOWN[kind].name.toLowerCase()}.`, 'good'); });
   }
 
   simulate(dt) { this.acc = Math.min(this.acc + dt, 0.12); while (this.acc >= STEP) { this.world.step(STEP); this.acc -= STEP; } }
@@ -103,15 +133,15 @@ class Game {
     if (!this.playing) { this.controls.want.yaw += dt * 0.04; Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 }); }
     if (!this.paused) this.simulate(dt);
     this.controls.update(dt); this.hand.group.visible &&= this.playing && !this.paused;
-    const m = this.world.s.creature; Object.assign(audio.mood, { align: this.world.s.god.align, night: this.world.night, size: m?.size, creature: m?.align });
-    if (this.playing) { const g = this.ui.goalNow().at; this.view.setMarker(g ? { x: g.x, z: g.z, lift: g === m ? 3.4 * m.size + 1 : g.kind === 'store' ? 7.5 : 5 } : null); this.ui.hud(); const c = this.controls; this.ui.label(c.mode === 'pan' || c.mode === 'orbit' || this.paused || c.mouse.onLand === false ? null : c.hit, c.mouse.x, c.mouse.y); if (!this.paused && (this.saveIn -= dt) < 0) { this.saveIn = 20; this.save(); } } else this.view.setMarker(null);
+    const m = this.world.s.creature; const S = this.world.s, T = S.titan; Object.assign(audio.mood, { align: S.god.align, night: this.world.night, size: m?.size, creature: m?.align, isle: S.isle, storm: S.peril?.on ? 1 : 0, quiet: S.peril?.on && this.world.isle.hazard === 'silence' ? 1 : 0, giant: T && !T.done && T.st !== 'sleep' ? 1 : 0 });
+    if (this.playing) { const g = this.ui.goalNow().at; this.view.setMarker(g ? { x: g.x, z: g.z, lift: g === m ? 3.4 * m.size + 1 : g === S.titan ? 13 : g.kind === 'store' ? 7.5 : 5 } : null); this.ui.hud(); const c = this.controls; this.ui.label(c.mode === 'pan' || c.mode === 'orbit' || this.paused || c.mouse.onLand === false ? null : c.hit, c.mouse.x, c.mouse.y); if (!this.paused && (this.saveIn -= dt) < 0) { this.saveIn = 20; this.save(); } } else this.view.setMarker(null);
     this.view.update(this.paused ? 0.0001 : dt, this.controls.cam); this.renderer.render(this.view.scene, this.view.camera);
   }
   // Drop sharpness, then shadows, if this computer is struggling.
   tune(dt) {
     // One long frame is a hitch; several in a row mean this computer is struggling.
     this.hitch = dt > 0.09 ? (this.hitch || 0) + 1 : 0; if (document.hidden || this.hitch === 1) return;
-    this.slow = dt > 0.03 ? this.slow + dt : Math.max(0, this.slow - dt * 2); if (this.slow > 4 && this.quality < 3) { this.quality++; this.slow = 0; if (this.quality < 3) this.resize(); else { this.renderer.shadowMap.enabled = false; this.view.scene.traverse((o) => { if (o.material) for (const m of [o.material].flat()) m.needsUpdate = true; }); } } }
+    this.slow = dt > 0.03 ? this.slow + dt : Math.max(0, this.slow - dt * 2); if (this.slow > 4 && this.quality < 3) { this.quality++; this.view.lean = this.quality > 1; this.slow = 0; if (this.quality < 3) this.resize(); else { this.renderer.shadowMap.enabled = false; this.view.scene.traverse((o) => { if (o.material) for (const m of [o.material].flat()) m.needsUpdate = true; }); } } }
 }
 
 const game = new Game();

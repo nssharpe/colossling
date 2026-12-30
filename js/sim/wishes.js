@@ -4,6 +4,7 @@ import { dist2 } from '../util.js';
 import { newFolk, villageOf } from './village.js';
 import { ACTIONS } from './brain.js';
 import { ISLES } from './isles.js';
+import { TITANS } from './titans.js';
 import { TALES, startTale, checkTale, taleAt, taleText, doable } from './tales.js';
 
 const tried = (w, k) => (w.s.wishes.tried?.[k] || 0) >= 0.4;
@@ -110,6 +111,15 @@ function settleTale(w, id, { good, end }) {
 }
 export const talesTold = (s) => Object.keys(ISLES).reduce((n, id) => n + Object.keys((id === s.isle ? s.wishes : s.atlas[id]?.tales)?.done || {}).length, 0);
 export const talesIn = (id) => ISLES[id].tales.length;
+
+// What the ending card says about each island. The last one closes the whole story.
+export function isleEnding(w) {
+  const s = w.s, id = s.isle, T = s.titan && TITANS[s.titan.id], D = s.titan?.done, all = Object.values(s.atlas).map((a) => a.titan?.done).concat(D).filter(Boolean), kind = all.filter((d) => d === 'happy').length;
+  if (id === 'home') return { title: 'The island is yours', lines: epilogue(w), next: 'But far out at sea, something is humming. Two more islands have turned up on the sea chart.' };
+  if (id !== 'crown') return { title: `${w.isle.name} is yours`, lines: [T[D], `A line of an old song comes back to you: “${T.verse}.”`, ...epilogue(w).slice(0, 2)], next: null };
+  const song = kind === 6 ? 'Six giants sing, every one of them glad to. You can hear it on all seven islands, and probably from space.' : kind === 0 ? 'Six giants sing because you told them to. It’s a hard, bright, frightening song, and nobody will ever forget it.' : `Six giants sing: ${kind} because they want to, and ${6 - kind} because they daren’t not. It’s a strange song. It suits you.`;
+  return { title: 'The song is whole again', lines: [T[D], song, ...epilogue(w)], next: 'Every island is still out there, with whatever you left undone.', end: true };
+}
 
 // A few sentences for the ending, from what actually happened.
 export function epilogue(w) {

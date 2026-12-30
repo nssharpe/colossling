@@ -64,7 +64,7 @@ export class HandView {
     });
     this.b.ta.rotation.set(this.curl * 0.55, -this.curl * 0.35, -this.curl * 0.3); this.b.tb.rotation.set(this.curl * 0.4, -this.curl * 0.6, 0); this.b.tc.rotation.y = -this.curl * 0.3;
     this.mesh.rotation.set(damp(this.mesh.rotation.x, 0.22 + tilt, 12, dt), 0, damp(this.mesh.rotation.z, clamp(swing, -0.5, 0.5), 9, dt));
-    this.halo.material.color.set({ bounty: '#ffc24d', rain: '#6fc4ff', mend: '#8dffa8', grove: '#a6e05c', fireball: '#ff6a2a', lightning: '#c3b3ff' }[charge] || '#fff'); this.halo.material.opacity = damp(this.halo.material.opacity, charge ? 0.75 + 0.2 * Math.sin(this.t * 7) : 0, 9, dt);
+    this.halo.material.color.set({ bounty: '#ffc24d', rain: '#6fc4ff', mend: '#8dffa8', grove: '#a6e05c', fireball: '#ff6a2a', lightning: '#c3b3ff', ward: '#8fe3ff', gust: '#e4f2ea', lantern: '#ffd27a', frost: '#bfeaff', bubble: '#ffc6f0', slumber: '#a99aff', mighty: '#ffb03a', quake: '#d0a070', flock: '#fff2dc', echo: '#b79aff', dawn: '#ff9d6a', skyfall: '#dfe8ff' }[charge] || '#fff'); this.halo.material.opacity = damp(this.halo.material.opacity, charge ? 0.75 + 0.2 * Math.sin(this.t * 7) : 0, 9, dt);
   }
 }
 const tmp = new THREE.Color();

@@ -21,7 +21,7 @@ const mine = (w, T, kind, x, z, extra) => { const e = w.addThing(kind, x, z, { t
 // timed: finish as fast as you can. Otherwise: score as much as you can before the clock runs out.
 // medals: bronze, silver, gold (seconds or points).
 export const TRIALS = {
-  rings: { name: 'Hoop run', timed: true, secs: 150, medals: [120, 85, 60], prize: 'anklets', text: 'Your creature has to run through seven hoops, in order. Point at each one and press C (or tap the paw).', ...course(7, 14, 30) },
+  rings: { name: 'Hoop run', timed: true, secs: 150, medals: [120, 85, 60], prize: 'anklets', text: 'Your creature has to run through seven hoops, in order. Point at each one and press C (or use the Call button).', ...course(7, 14, 30) },
   roundup: {
     name: 'Woollop roundup', timed: true, secs: 120, medals: [100, 70, 45], prize: 'basket', text: 'Six woollops, one pen. Pick them up and set them down inside the ring.',
     start(w, T) { T.pen = { x: T.x, z: T.z, r: 5 }; T.of = 6; for (let i = 0; i < 6; i++) { const p = dry(w, T.x + Math.cos(i * 1.05) * (13 + (i % 3) * 3), T.z + Math.sin(i * 1.05) * (13 + (i % 3) * 3)); mine(w, T, 'woollop', p.x, p.z, { hop: i, size: 1 }); } },

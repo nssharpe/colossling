@@ -1,0 +1,142 @@
+// Everything the later islands brought with them: giants, storms, wards and lanterns, murks, story
+// items, singing shells, village buildings and the challenges. Reads World.s, never changes it.
+import * as THREE from 'three';
+import { clamp, damp, smoothstep, dist2 } from '../util.js';
+import { MIRACLES } from '../sim/world.js';
+import { VILLAGE } from '../sim/isles.js';
+import { TOWN } from '../sim/town.js';
+import { TITANS } from '../sim/titans.js';
+import * as S from './scenery.js';
+import * as M from './models.js';
+import { TitanView } from './titanView.js';
+import { glowTexture } from './creatureView.js';
+import { itemGeometry } from './items.js';
+
+const C = (c) => new THREE.Color(c), tmpC = C('#fff');
+const MEDAL = ['#c98a5a', '#d5dde4', '#ffc83d'], NOTE = ['#ff7a8a', '#ffc04d', '#9be06a', '#5ec8ff', '#c08aff'];
+const birdGeometry = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.5, 0, 0, -0.4, 1.1, 0.35, -0.15, 0, 0, 0.5, -1.1, 0.35, -0.15, 0, 0, -0.4], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Array(18).fill(1), 3)); g.setIndex([0, 1, 2, 3, 4, 5]); return g; };
+
+export class Extras {
+  constructor(view) { this.v = view; }
+
+  setWorld(w) {
+    this.w = w; const v = this.v, s = w.s; this.titan?.dispose(); this.titan = null; this.group = new THREE.Group(); v.dyn.add(this.group);
+    this.plain = new THREE.MeshLambertMaterial({ vertexColors: true }); this.shiny = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0.22 });
+    this.many = {}; this.singles = new Map(); this.town = new Map(); this.domes = []; this.suns = []; this.game = null; this.gameId = null; this.level = 0; this.storm = 0; this.kind = w.isle.hazard; this.grey = w.isle.look.grey && s.titan?.done !== 'happy' ? 1 : 0; this.crater = 0;
+    if (s.titan) { this.titan = new TitanView(s.titan.id); this.group.add(this.titan.group); }
+    this.shells = s.shells.map((g) => { const m = this.mesh(S.prop('shell'), this.shiny); m.position.set(g.x, w.h(g.x, g.z), g.z); m.rotation.y = g.ry; return { g, m }; });
+    this.stones = (s.spots.trials || []).map((t) => { const m = this.mesh(S.prop('trial'), this.plain); m.position.set(t.x, w.h(t.x, t.z), t.z); return { t, m }; });
+  }
+  mesh(geo, mat, tint = null) { const m = new THREE.InstancedMesh(geo.clone(), mat, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.setColorAt(0, C(tint || '#fff')); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.group.add(m); return m; }
+  // A bunch of the same thing, moved about every frame.
+  bunch(name, geo, max, mat = this.plain, shadow = true) {
+    if (!this.many[name]) { const m = new THREE.InstancedMesh(geo().clone(), mat, max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, C('#fff')); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; m.count = 0; this.group.add(m); this.many[name] = { m, n: 0, max }; }
+    return this.many[name];
+  }
+  put(b, x, y, z, ry, sx, sy = sx, sz = sx, rx = 0, rz = 0, tint = null) { if (b.n >= b.max) return; if (tint) b.m.setColorAt(b.n, tmpC.set(tint)); this.v.put(b.m, b.n++, x, y, z, ry, sx, sy, sz, rx, rz); }
+
+  update(dt) {
+    const w = this.w, s = w.s, t = this.v.t, fx = this.v.fx; for (const b of Object.values(this.many)) b.n = 0;
+    this.things(dt, t, fx); this.charms(dt, t, fx); this.buildings(dt, t); this.weather(dt, t, fx); this.trial(dt, t, fx);
+    const T = s.titan, V = this.titan;
+    if (V && T) { V.group.position.set(T.x, T.y, T.z); V.group.rotation.y = T.ry; const c = s.creature, h = w.hand; V.update(T, dt, c && dist2(c.x, c.z, T.x, T.z) < 40 ? tmpV.set(c.x, c.y + 1.5 * c.size, c.z) : dist2(h.x, h.z, T.x, T.z) < 40 ? tmpV.set(h.x, h.y, h.z) : null); }
+    // A red patch shows where the fist is about to land.
+    const mark = this.v.landU.uMark.value; if (T && T.st === 'wind') mark.set(T.hx, T.hz, 7.6, 0.35 + 0.45 * smoothstep(0, 1.6, T.animT) + 0.15 * Math.sin(t * 16)); else mark.w = damp(mark.w, 0, 6, dt);
+    this.grey = damp(this.grey, w.isle.look.grey && T?.done !== 'happy' ? 1 : 0, 0.5, dt); this.v.landU.uGrey.value = this.grey * 0.75;
+    for (const g of this.shells) { g.m.visible = !g.g.found; if (g.m.visible) { const near = g.g.shown > s.t; if (Math.random() < (near ? 0.4 : 0.05)) fx.play({ kind: 'spark', x: g.g.x, y: g.m.position.y + 0.8 + (near ? Math.random() * 5 : 0), z: g.g.z, color: '#ffb8d0' }); } }
+    for (const { t: st, m } of this.stones) { const b = s.medals?.[st.id]?.medal ?? -1; if (m.userData.b !== b) { m.userData.b = b; m.setColorAt(0, C(b < 0 ? '#ffffff' : MEDAL[b])); m.instanceColor.needsUpdate = true; } m.visible = !s.trial; if (b < 0 && !s.trial && Math.random() < 0.08) fx.play({ kind: 'spark', x: st.x + (Math.random() - 0.5) * 3, y: m.position.y + 2 + Math.random() * 2, z: st.z + (Math.random() - 0.5) * 3 }); }
+    for (const b of Object.values(this.many)) { b.m.count = b.n; b.m.visible = b.n > 0; if (b.n) { b.m.instanceMatrix.needsUpdate = true; b.m.instanceColor.needsUpdate = true; } }
+  }
+
+  things(dt, t, fx) {
+    const w = this.w, seen = new Set();
+    for (const e of w.s.things) {
+      const spin = e.mode === 'fly' ? t * 6 : 0, bob = e.mode === 'float' ? Math.sin(t * 2 + e.id) * 0.2 : 0;
+      if (e.kind === 'murk') { const hop = e.mode === 'rest' && !(e.dazed > 0) ? Math.abs(Math.sin(e.hop * 7)) * 0.35 : 0; this.put(this.bunch('murk', () => S.prop('murk'), 60), e.x, e.y + hop, e.z, e.ry, e.size, e.size * (1 - hop * 0.3), e.size, spin, e.dazed > 0 ? Math.sin(t * 4 + e.id) * 0.2 : 0); if (e.loot) this.put(this.bunch('loot', M.foodGeometry, 60), e.x, e.y + hop + 1.1 * e.size, e.z, e.ry, 0.5); }
+      else if (e.kind === 'glim') { this.put(this.bunch('glim', () => S.prop('glim'), 80, this.shiny, false), e.x, e.y + Math.sin(t * 3 + e.id) * 0.2, e.z, t + e.id, 1); if (Math.random() < 0.12) fx.play({ kind: 'spark', x: e.x, y: e.y, z: e.z }); }
+      else if (e.kind === 'cinder') { this.put(this.bunch('cinder', () => S.prop('cinder'), 50, this.shiny), e.x, e.y, e.z, e.ry, e.size, e.size, e.size, spin); if (e.mode === 'fly' || Math.random() < 0.06) fx.flame(e.x, e.y + 0.4, e.z, e.mode === 'fly' ? 1 : 0.5); }
+      else if (e.kind === 'snowball') this.put(this.bunch('snowball', () => itemGeometry('snowball'), 20), e.x, e.y, e.z, e.ry, 1.2, 1.2, 1.2, spin);
+      else if (e.kind === 'item' && e.look === 'pearl') { this.put(this.bunch('pearl', () => itemGeometry('pearl'), 16, this.shiny), e.x, e.y + bob, e.z, e.ry, e.size); }
+      else if (e.kind === 'item' || (e.kind === 'boulder' && e.look)) {
+        seen.add(e.id); let m = this.singles.get(e.id); if (!m) { m = new THREE.Mesh(itemGeometry(e.look).clone(), this.plain); m.castShadow = m.receiveShadow = true; this.group.add(m); this.singles.set(e.id, m); }
+        const k = e.kind === 'boulder' ? 2.2 : e.size, breath = e.look === 'mumblefish' ? 1 + Math.sin(t * 1.4) * 0.03 : 1;
+        m.position.set(e.x, e.y + bob + (e.look === 'shadow' ? 0.1 + Math.sin(t * 2) * 0.1 : 0), e.z); m.rotation.set(spin, e.ry, e.rung ? Math.sin(t * 9) * 0.06 : 0); m.scale.set(k, k * breath, k);
+        if (e.kind === 'item' && !e.fixture && e.mode === 'rest' && Math.random() < 0.05) fx.play({ kind: 'spark', x: e.x, y: e.y + 1.2, z: e.z });
+      }
+      if (e.mode === 'float') this.bubble(e, t);
+    }
+    for (const f of w.s.folk) if (f.mode === 'float') this.bubble(f, t); else if (f.st === 'frozen' && f.dizzy > 0) { const b = this.bunch('ice', () => new THREE.IcosahedronGeometry(1, 0), 40, (this.ice ||= new THREE.MeshPhongMaterial({ color: '#bfe8ff', specular: '#ffffff', shininess: 80, transparent: true, opacity: 0.5, flatShading: true, depthWrite: false })), false); this.put(b, f.x, f.y + 0.7, f.z, f.id, 0.62, 0.95, 0.62); }
+    for (const [id, m] of this.singles) if (!seen.has(id)) { m.removeFromParent(); m.geometry.dispose(); this.singles.delete(id); }
+  }
+  bubble(e, t) { this.film ||= new THREE.MeshPhongMaterial({ color: '#d8f6ff', specular: '#ffffff', shininess: 90, transparent: true, opacity: 0.28, depthWrite: false }); const k = e.kind === 'boulder' ? 2.6 : 1.15 * (e.size || 1); this.put(this.bunch('bubble', () => new THREE.SphereGeometry(1, 18, 12), 60, this.film, false), e.x, e.y + 0.6 * (e.kind === 'boulder' ? 2 : 1), e.z, 0, k * (1 + Math.sin(t * 3 + e.id) * 0.04), k * (1 - Math.sin(t * 3 + e.id) * 0.04), k); }
+
+  charms(dt, t, fx) {
+    const w = this.w, warm = this.v.landU.uWarm.value; let d = 0, l = 0;
+    for (const c of w.s.charms) {
+      const y = Math.max(0, w.h(c.x, c.z)), k = smoothstep(0, 0.6, c.t0 - c.t) * smoothstep(0, 1.2, c.t);
+      if (c.m === 'ward') {
+        let m = this.domes[d]; if (!m) { m = this.domes[d] = new THREE.Mesh(S.domeGeometry(), S.domeMaterial()); m.renderOrder = 3; this.group.add(m); }
+        m.visible = true; m.position.set(c.x, y - 0.6, c.z); m.scale.setScalar(Math.max(0.01, c.r * k)); m.material.uniforms.uTime.value = t; d++;
+      } else if (c.m === 'lantern') {
+        let o = this.suns[l]; if (!o) { o = this.suns[l] = new THREE.Group(); o.add(new THREE.Mesh(S.prop('lantern').clone(), this.shiny)); const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffcf7a', blending: THREE.AdditiveBlending, depthWrite: false })); g.scale.setScalar(13); g.renderOrder = 3; o.add(g); this.group.add(o); }
+        o.visible = true; o.position.set(c.x, y + 9 + Math.sin(t * 1.2 + c.id) * 0.4, c.z); o.rotation.y = t * 0.5; o.scale.setScalar(Math.max(0.01, k)); if (l < 3) warm[l].set(c.x, c.z, c.r, k * (1 - this.v.day * 0.6)); l++;
+      } else if (c.m === 'frost' && Math.random() < 0.6 * k) { const a = Math.random() * 6.28, r = Math.random() * c.r; fx.play({ kind: 'spark', x: c.x + Math.cos(a) * r, y: y + 0.4, z: c.z + Math.sin(a) * r, color: '#d6f4ff' }); }
+      else if (c.m === 'flock') { const b = this.bunch('bird', birdGeometry, 40, (this.feathers ||= new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide })), false); for (let i = 0; i < 13; i++) { const a = t * 1.5 + i * 0.483, r = 6 + (i % 4) * 2.2, up = 7 + (i % 5) * 1.1 + Math.max(0, c.t - 5.5) * 12 + Math.max(0, 1.4 - c.t) * 9; this.put(b, c.x + Math.cos(a) * r, y + up, c.z + Math.sin(a) * r, -a, 0.75, 0.75 * Math.sin(t * 13 + i * 2) * 1.6, 0.75, 0, 0.25, ['#ffffff', '#ffd9b0', '#bfe0ff'][i % 3]); } }
+      else if (c.m === 'echo' && Math.random() < 0.6) fx.play({ kind: 'spark', x: c.x + (Math.random() - 0.5) * 16, y: y + 1 + Math.random() * 4, z: c.z + (Math.random() - 0.5) * 16, color: '#c9b6ff' });
+    }
+    for (; d < this.domes.length; d++) this.domes[d].visible = false; for (; l < Math.max(3, this.suns.length); l++) { if (this.suns[l]) this.suns[l].visible = false; if (l < 3) warm[l].w = 0; }
+    const c = w.s.creature; if (c?.mighty > 0 && Math.random() < 0.5) fx.play({ kind: 'spark', x: c.x + (Math.random() - 0.5) * c.size * 3, y: c.y + Math.random() * c.size * 4, z: c.z + (Math.random() - 0.5) * c.size * 3, color: '#ffc857' });
+  }
+
+  buildings(dt, t) {
+    const seen = new Set(), night = this.w.night || this.w.isle.dusk;
+    for (const b of this.w.s.buildings) {
+      if (!TOWN[b.kind]) continue; seen.add(b.id); let o = this.town.get(b.id);
+      if (!o) {
+        o = { g: new THREE.Group() }; this.group.add(o.g); const hue = VILLAGE[b.vid].hue, tint = (geo, mat = this.plain) => { const m = this.mesh(geo, mat, hue[2]); m.removeFromParent(); o.g.add(m); return m; };
+        tint(S.townGeometry(b.kind)); if (b.kind === 'mill') o.sails = tint(S.millSails()); if (b.kind === 'lamp') { o.lamp = new THREE.Mesh(S.lampGlow().clone(), (o.lampMat = new THREE.MeshStandardMaterial({ color: '#ffe2a0', emissive: '#ffc864', emissiveIntensity: 0.3 }))); o.g.add(o.lamp); }
+        if (b.kind === 'shrine') { const st = this.v.statue(); if (st) { st.position.y = S.SHRINE_TOP; o.g.add(st); } }
+        this.town.set(b.id, o);
+      }
+      o.g.position.set(b.x, b.y - 0.06, b.z); o.g.rotation.y = b.ry; o.g.scale.set(1, 0.2 + 0.8 * b.progress, 1); o.g.rotation.z = b.hp < 0.6 ? (0.6 - b.hp) * 0.25 : 0;
+      if (o.sails) { const p = S.MILL_HUB || [0, 4.4, 1.6]; o.sails.position.set(...p); o.sails.rotation.z = t * (b.progress >= 1 ? 0.7 : 0); } if (o.lampMat) o.lampMat.emissiveIntensity = damp(o.lampMat.emissiveIntensity, night ? 2.2 : 0.25, 2, dt || 0.02);
+      if (b.burn > 0 && Math.random() < 0.7) this.v.fx.flame(b.x + Math.random() * 2 - 1, b.y + 1.5 + Math.random() * 2, b.z + Math.random() * 2 - 1, 1.2);
+    }
+    for (const [id, o] of this.town) if (!seen.has(id)) { o.g.removeFromParent(); this.town.delete(id); }
+  }
+
+  // Storms: how thick they are (0 to 1), and what they do to sea and air.
+  weather(dt, t, fx) {
+    const w = this.w, p = w.s.peril, look = w.isle.look, cam = this.cam, K = this.kind; if (!cam) return;
+    const on = p?.on ? 1 : p?.warned ? 0.25 : 0; this.storm = damp(this.storm, on, on > this.storm ? 0.9 : 0.6, dt); const k = this.storm, quality = this.v.lean ? 0.4 : 1, far = clamp(1.5 - cam.dist / 140, 0.25, 1);
+    this.level = K === 'tide' ? damp(this.level, p?.on ? 2.15 * smoothstep(0, 5, Math.min(p.t, 40 - p.t)) : p?.warned ? -1.1 : 0, 0.7, dt) : 0;
+    if (dt > 0.001) {
+      const calm = { ash: 0.5, snow: 1.3, spray: 0.4, dust: 0.45, spores: 0.7, motes: 0.35 }[look.drift] || 0; if (look.drift) fx.drift(look.drift, cam.focus, cam.dist, calm * quality * far, 1);
+      if (k > 0.05) { if (K === 'blizzard') fx.drift('snow', cam.focus, cam.dist, 11 * k * quality * far, 9); else if (K === 'sandstorm') fx.drift('dust', cam.focus, cam.dist, 12 * k * quality * far, 7); else if (K === 'eruption') fx.drift('ash', cam.focus, cam.dist, 4 * k * quality, 1.5); else if (K === 'tide') fx.drift('spray', cam.focus, cam.dist, 4 * k * quality, 3); }
+      const cr = w.isle.crater; if (cr) { const y = w.h(cr.x, cr.z) + 1; if (Math.random() < 0.35 + k) fx.flame(cr.x + (Math.random() - 0.5) * 5, y, cr.z + (Math.random() - 0.5) * 5, 1.6 + k * 2.2); if (Math.random() < 0.1 + k * 0.5) fx.solid.add({ x: cr.x, y: y + 6, z: cr.z, vy: 3.5 + k * 3, vx: 1.4, vz: Math.random() - 0.5, size: 2.4, grow: 1.7, life: 5, c: C('#5a4e52'), a: 0.35 + k * 0.2 }); }
+    }
+  }
+
+  // ---- challenges ----------------------------------------------------------------------------
+  trial(dt, t, fx) {
+    const w = this.w, T = w.s.trial; if (!T) { if (this.game) { this.game.traverse((o) => { o.geometry?.dispose(); if (o.material && o.userData.own) { o.material.map?.dispose(); o.material.dispose(); } }); this.game.removeFromParent(); this.game = null; this.signs = null; } return; }
+    if (!this.game) { this.game = new THREE.Group(); this.group.add(this.game); this.signs = new Map(); }
+    const gold = '#ffc83d';
+    if (T.gates) { const b = this.bunch('gate', () => S.prop('gate'), 14, this.shiny); T.gates.forEach((g, i) => { if (i < T.i) return; const now = i === T.i, k = now ? 1.12 + Math.sin(t * 5) * 0.05 : 0.9; this.put(b, g.x, w.h(g.x, g.z), g.z, g.ry || 0, k, k, k, 0, 0, now ? gold : i === T.i + 1 ? '#fff2cf' : '#9fb4bd'); if (g.shut && now) this.sign('gate' + i, MIRACLES[g.shut].shape, g.x, w.h(g.x, g.z) + 4.4, g.z, 3.2); }); }
+    if (T.pen || T.bed) { const p = T.pen || T.bed; this.v.landU.uMark.value.set(p.x, p.z, T.pen ? 5 : 8, -0.55); if (T.bed) this.put(this.bunch('hay', () => S.prop('hay'), 2), p.x, w.h(p.x, p.z), p.z, 0, 1.5); }
+    if (T.fires) for (const f of T.fires) if (f.hp > 0) { this.put(this.bunch('fire', M.woodGeometry, 12), f.x, w.h(f.x, f.z), f.z, 0.5, 1.2); for (let i = 0; i < 2; i++) if (Math.random() < 0.7) fx.flame(f.x, w.h(f.x, f.z) + 0.7, f.z, 0.7 + f.hp * 0.8); }
+    if (T.targets) for (const g of T.targets) { const hit = g.hit > w.s.t; this.put(this.bunch('target', () => S.prop('target'), 8), g.x, g.y, g.z, Math.atan2(T.x - g.x, T.z - g.z), 1.5, 1.5, 1.5, hit ? -1.3 : 0, 0, hit ? '#8a8f98' : '#ffffff'); }
+    if (T.pins) for (const p of T.pins) { const k = p.down ? clamp((w.s.t - p.down) * 5) : 0; this.put(this.bunch('pin', () => S.prop('pin'), 12), p.x, w.h(p.x, p.z), p.z, p.down ? p.a : 0, 1.25, 1.25, 1.25, k * 1.45); }
+    for (const h of [T.heap, ...(T.heaps || [])].filter(Boolean)) { const y = w.h(h.x, h.z), [name, geo] = { snowball: ['snowball', () => itemGeometry('snowball')], rock: ['heaprock', M.rockGeometry], food: ['heapfood', M.foodGeometry], wood: ['heapwood', M.woodGeometry], woollop: ['heapwool', M.woollopGeometry] }[h.kind], b = this.bunch(name, geo, 20); const spots = [[0, 0, 0], [0.8, 0, 0.3], [-0.7, 0, 0.5], [0.1, 0, -0.9], [0.1, 0.62, 0]]; spots.forEach(([x, u, z], i) => this.put(b, h.x + x, y + u, h.z + z, i * 1.3, name === 'snowball' ? 1.5 : 0.95)); if (Math.random() < 0.1) fx.play({ kind: 'spark', x: h.x, y: y + 2, z: h.z }); }
+    if (T.tables) T.tables.forEach((q, i) => { const y = w.h(q.x, q.z); this.put(this.bunch('table', () => itemGeometry('chest'), 6), q.x, y, q.z, i, 1.4, 1, 1.4); if (q.want) { const [name, geo] = { food: ['wantfood', M.foodGeometry], wood: ['wantwood', M.woodGeometry], woollop: ['wantwool', M.woollopGeometry] }[q.want]; this.put(this.bunch(name, geo, 6, this.shiny), q.x, y + 3 + Math.sin(t * 3 + i) * 0.25, q.z, t * 1.5, 1.35); } });
+    if (T.holes) for (const h of T.holes) { this.put(this.bunch('hole', () => new THREE.CylinderGeometry(1.5, 1.7, 0.16, 16), 10, (this.dark ||= new THREE.MeshLambertMaterial({ color: '#241c34' })), false), h.x, h.y + 0.06, h.z, 0, 1); const k = h.up > w.s.t ? Math.min(clamp((w.s.t - h.from) * 7), clamp((h.up - w.s.t) * 7)) : 0; if (k > 0) this.put(this.bunch('murk', () => S.prop('murk'), 60), h.x, h.y - 1.2 + 1.4 * k, h.z, Math.atan2(this.cam.x - h.x, this.cam.z - h.z), 1.9); }
+    if (T.shells) for (const h of T.shells) { const lit = h.lit > w.s.t, k = lit ? 2.7 : 2.2; this.put(this.bunch('song', () => S.prop('shell'), 6, this.shiny), h.x, h.y + (lit ? 0.4 : 0), h.z, Math.atan2(this.cam.x - h.x, this.cam.z - h.z), k, k, k, 0, 0, lit ? '#ffffff' : NOTE[h.i]); if (lit && Math.random() < 0.6) fx.play({ kind: 'spark', x: h.x + Math.random() - 0.5, y: h.y + 2 + Math.random() * 2, z: h.z, color: NOTE[h.i] }); }
+    for (const [k, m] of this.signs) { m.visible = m.userData.t === this.v.t; void k; }
+  }
+  // A miracle's shape hanging in the air.
+  sign(key, shape, x, y, z, size) { let m = this.signs.get(key); if (!m) { m = new THREE.Sprite(new THREE.SpriteMaterial({ map: M.glyphTexture(shape), color: '#fff0b0', depthWrite: false })); m.userData.own = true; m.renderOrder = 5; this.game.add(m); this.signs.set(key, m); } m.position.set(x, y, z); m.scale.setScalar(size); m.userData.t = this.v.t; m.visible = true; }
+
+  get titanName() { const T = this.w.s.titan; return T ? TITANS[T.id].name : ''; }
+  dispose() { this.titan?.dispose(); this.titan = null; }
+}
+const tmpV = new THREE.Vector3();
