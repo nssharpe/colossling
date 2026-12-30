@@ -52,7 +52,7 @@ export class UI {
 </div>
 <div id="screen" hidden></div>`;
     $('#showme').onclick = () => { const p = this.goalSpot(); if (p) game.controls.flyTo(p.x, p.z, 30); };
-    $('#chartbtn').onclick = () => this.panels.chart(); $('#knackbtn').onclick = () => this.panels.knacks(); $('#quittrial').onclick = () => this.panels.quitTrial(); $('#seegiant').onclick = () => { const T = game.world.s.titan; if (T) game.controls.flyTo(T.x, T.z, 55); };
+    $('#chartbtn').onclick = () => this.panels.chart(); $('#knackbtn').onclick = () => this.panels.knacks(); $('#quittrial').onclick = () => this.panels.quitTrial(); $('#seegiant').onclick = () => { const T = game.world.s.titan; if (T) game.controls.frame([-6, 6].flatMap((o) => [0, 12].map((up) => ({ x: T.x + o * T.size, z: T.z, y: T.y + up * T.size }))), T.ry, 0.62, 34, 275, 225); };
     $('#villages').onclick = (e) => { const v = e.target.closest('[data-v]'); if (v) this.panels.village(v.dataset.v); };
     $('#other').onclick = () => { this.pick = (this.pick || 0) + 1; this.hud(true); };
     $('#mindbtn').onclick = () => this.toggleMind(); $('#menubtn').onclick = () => this.toggleMenu(); $('#castbtn').onclick = () => game.controls.setCasting(!game.controls.casting);
