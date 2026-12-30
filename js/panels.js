@@ -52,7 +52,7 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
       $('#isleinfo').innerHTML = known ? `<div><h2>${I.name}</h2><p>${I.blurb}</p>${p.visited ? `<ul class="facts"><li>${p.won} of ${p.of} villages believe</li>${T ? `<li>${p.giant === 'open' ? 'A giant is still unsettled here' : `${T.name} is ${p.giant === 'happy' ? 'a friend' : 'beaten'}`}</li>` : ''}<li>${p.stones} of ${I.glyphs.length} carved stones</li><li>${p.shells} of 5 singing shells</li><li>${medals.join('. ')}</li></ul>` : ''}</div>${here ? '<p class="soft">You are here.</p>' : `<button class="big go" data-go="${id}">${p.visited ? 'Go back there' : 'Set off'}</button>`}`
         : `<div><h2>Somewhere past the fog</h2><p>${I.needs - n === 1 ? 'Finish one more island' : `Finish ${I.needs - n} more islands`} and your creature will be big enough to wade out there.</p></div>`;
     }; info();
-    el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'close') this.close(); else if (b.dataset.i) { pick = b.dataset.i; info(); } else if (b.dataset.go) { this.open = false; this.g.sail(b.dataset.go); } };
+    el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'close') this.close(); else if (b.dataset.i) { pick = b.dataset.i; info(); } else if (b.dataset.go) { this.open = this.charting = false; this.g.sail(b.dataset.go); } };
   }
   arrive(w) {
     const I = w.isle, T = I.titan && TITANS[I.titan]; if (!w.arrived) return this.ui.toast(`Back on ${I.name}.`, 'good');

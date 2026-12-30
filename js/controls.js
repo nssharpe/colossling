@@ -126,8 +126,8 @@ export class Controls {
 
   key(e) {
     if (e.target.matches?.('input, textarea') || !this.g.playing) return;
-    if (e.code === 'KeyT' && this.g.ui.panels.charting) return void this.g.ui.panels.close();
-    if (e.code === 'Escape') { if (this.g.paused) this.g.ui.toggleMenu(); else if (this.casting) this.setCasting(false); else if (this.world.hand.charge) this.world.hand.charge = null; else if (this.g.ui.closeMind()) return; else this.g.ui.toggleMenu(); return; }
+    if (e.code === 'KeyT' && this.g.ui.panels.open && this.g.ui.panels.charting) return void this.g.ui.panels.close();
+    if (e.code === 'Escape') { if (this.g.paused) this.g.ui.toggleMenu(); else if (this.casting && !this.world.s.trial?.ask) this.setCasting(false); else if (this.world.hand.charge) this.world.hand.charge = null; else if (this.g.ui.closeMind()) return; else this.g.ui.toggleMenu(); return; }
     if (this.g.paused || e.ctrlKey || e.metaKey || e.altKey) return;
     this.keys.add(e.code); this.g.wake(); if (e.repeat) return;
     const w = this.world, c = w.s.creature, order = Object.keys(MIRACLES), digit = Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1] || 0), n = digit && digit + (e.shiftKey ? 9 : 0);
