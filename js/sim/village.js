@@ -2,6 +2,8 @@
 import { clamp, dist2, angleTo, dampAngle } from '../util.js';
 import { VILLAGE } from './isles.js';
 import { belief, FAITH } from './world.js';
+import { PERILS } from './perils.js';
+import { has } from './growth.js';
 
 const NAMES = ('Anouk Bram Calla Dov Esme Fenn Greta Hollis Ines Juno Kit Lark Mirek Nola Otis Pia Quill Rosa Soren Tamsin Umar Vesna Wren Ximena Yusuf Zola ' +
   'Ada Bao Cleo Dimitri Elio Farah Gideon Hana Ivo Jae Kofi Leni Mateo Nadia Oona Paz Ravi Sunniva Tariq Uma Vikram Willa Yara Zeke Amara Bodhi Celeste Dario').split(' ');
@@ -41,12 +43,14 @@ export function newFolk(w, v, child = false) {
 
 export function stepVillages(w, dt) {
   const s = w.s;
+  w.slow = s.peril?.on ? PERILS[w.isle.hazard].slow ?? 1 : 1;
+  if (s.t > (w.wellT || 0)) { w.wellT = s.t + 3; w.wells = new Set(s.villages.filter((v) => w.town(v, 'well')).map((v) => v.id)); }
   for (const f of s.fields) {
-    f.wet = Math.max(0, f.wet - dt / 260);
+    f.wet = Math.max(w.wells.has(f.vid) ? 0.45 : 0, f.wet - dt / 260);
     if (!w.night) f.growth = Math.min(1, f.growth + dt * (0.0014 + f.wet * 0.0014));
   }
   for (const v of s.villages) stepVillage(w, v, dt);
-  for (const f of s.folk) if (!f.gone && f.mode !== 'fly' && f.mode !== 'held') stepFolk(w, f, dt);
+  for (const f of s.folk) if (!f.gone && f.mode !== 'fly' && f.mode !== 'held' && f.mode !== 'float') stepFolk(w, f, dt);
 }
 
 function stepVillage(w, v, dt) {
@@ -55,14 +59,14 @@ function stepVillage(w, v, dt) {
   if (v.stir) { v.stir.t -= dt; if (v.stir.t <= 0) v.stir = null; }
   if (v.tick > 0) return;
   v.tick = 1;
-  const folk = s.folk.filter((f) => f.vid === v.id && !f.gone);
+  const folk = s.folk.filter((f) => f.vid === v.id && !f.gone && !f.trial);
   const homes = s.buildings.filter((b) => b.vid === v.id && b.kind === 'house');
   const built = homes.filter((b) => b.progress >= 1).length * HOME_SIZE;
   v.pop = folk.length; v.room = built;
   for (const k in v.seen) v.seen[k] = Math.max(0, v.seen[k] - 1 / 130);
 
   // Belief fades a little when nothing happens.
-  const floor = v.faithful ? 45 : 8;
+  const floor = v.faithful ? (has(s.creature, 'sweetheart') ? 60 : 45) : 8;
   if (belief(v) > floor) { const k = v.faithful ? 0.006 : 0.012; const b = belief(v); v.love -= k * (v.love / b); v.fear -= k * (v.fear / b); }
   if (!v.faithful && v.pop > 0 && belief(v) >= FAITH) { v.faithful = true; v.stir = { t: 12, x: v.x, z: v.z, scared: v.fear > v.love }; w.emit('faithful', v); }
   if (v.faithful && belief(v) < 25 && v.id !== 'cocklebay') { v.faithful = false; w.emit('lostFaith', v); }
@@ -81,8 +85,9 @@ function stepVillage(w, v, dt) {
   }
   if (v.pop > 0 && v.food > v.pop * 2 && v.pop < built && s.folk.length < 300) {
     v.births -= 1;
-    if (v.births <= 0) { v.births = 75; const c = newFolk(w, v, true); s.stats.born++; w.emit('born', { v, c }); }
+    if (v.births <= 0) { v.births = w.town(v, 'play') ? 45 : 75; const c = newFolk(w, v, true); s.stats.born++; w.emit('born', { v, c }); }
   }
+  if (w.town(v, 'workshop')) for (const b of s.buildings) if (b.vid === v.id && b.progress >= 1 && b.hp < 1 && !(b.burn > 0)) b.hp = Math.min(1, b.hp + 0.012);
   if (v.pop === 0) {
     v.empty = (v.empty || 0) + 1;
     if (v.empty > 45) { v.empty = 0; for (let i = 0; i < 4; i++) newFolk(w, v); v.food = Math.max(v.food, 16); w.toast(`A boat of newcomers has landed at ${v.name}.`); }
@@ -106,7 +111,7 @@ function walk(w, f, tx, tz, dt, speed = WALK) {
   f.move = speed;
   if (d < 0.35) return true;
   let a = angleTo(f.x, f.z, tx, tz);
-  const step = Math.min(d, speed * (f.child ? 0.85 : 1) * (f.hp < 0.5 ? 0.6 : 1) * dt);
+  const step = Math.min(d, speed * (w.slow < 1 && !w.warm(f.x, f.z) ? w.slow : 1) * (f.child ? 0.85 : 1) * (f.hp < 0.5 ? 0.6 : 1) * dt);
   const ok = (ang) => { const h = w.h(f.x + Math.sin(ang) * 1.2, f.z + Math.cos(ang) * 1.2); return h > 0.25 && Math.abs(h - w.h(f.x, f.z)) < 2.2; };
   if (!f.swim && !ok(a)) { for (const o of [0.7, -0.7, 1.4, -1.4, 2.2, -2.2]) if (ok(a + o)) { a += o; break; } }
   // Step around houses instead of through them.
@@ -131,6 +136,7 @@ function stepFolk(w, f, dt) {
   if (f.mode === 'hidden') {
     if (!w.night || !w.get(f.home)) { f.mode = 'walk'; setState(f, null); } else return;
   }
+  if (w.slow < 0.2 && !f.lost) { f.st = null; return; } // held still by the silence
   f.y = f.swim ? Math.max(-0.45, w.h(f.x, f.z)) : w.h(f.x, f.z);
   if (f.swim && w.h(f.x, f.z) > 0.3) f.swim = false;
   if (f.dizzy > 0) { f.dizzy -= dt; return; }
@@ -164,7 +170,7 @@ function stepFolk(w, f, dt) {
       if (!walk(w, f, f.tx, f.tz, dt)) break;
       f.act = 'dig';
       fd.growth = Math.min(1, fd.growth + dt * 0.0052);
-      if (fd.growth >= 1) { fd.growth = 0.02; f.carry = { k: 'food', n: 15 }; setState(f, 'haul'); w.fx('nibble', f.x, f.z); }
+      if (fd.growth >= 1) { fd.growth = 0.02; f.carry = { k: 'food', n: w.town(v, 'mill') ? 21 : 15 }; setState(f, 'haul'); w.fx('nibble', f.x, f.z); }
       else if (f.tt > 16) setState(f, null);
       break;
     }
@@ -194,7 +200,7 @@ function stepFolk(w, f, dt) {
       const b = w.get(f.tid);
       if (!b || b.progress >= 1) { setState(f, null); break; }
       if (!walk(w, f, f.tx, f.tz, dt)) break;
-      f.act = 'chop'; b.progress = Math.min(1, b.progress + dt / 45); f.ry = angleTo(f.x, f.z, b.x, b.z);
+      f.act = 'chop'; b.progress = Math.min(1, b.progress + dt / (w.town(v, 'workshop') ? 22 : 45)); f.ry = angleTo(f.x, f.z, b.x, b.z);
       if (b.progress >= 1) { w.fx('built', b.x, b.z); setState(f, null); }
       break;
     }
@@ -264,17 +270,23 @@ export function assignJob(w, f) {
 const GOSSIP = {
   dance: ['I’ll be humming that dance all week.', '{n} danced with me!'], pat_folk: ['{n} patted me. With one finger!'],
   give_food: ['{n} brought us dinner!'], give_wood: ['{n} brought the firewood. I’ve retired.'], bounty: ['{n} does miracles now. Of course it does.'], rain: ['{n} made it rain. On purpose!'], mend: ['My knee hasn’t felt this good in years.'], grove: ['There’s a forest where my chair was.'],
+  ward: ['Nothing got through. Nothing!'], gust: ['There goes my hat. Worth it.'], lantern: ['{n} hung a sun over my house.'], frost: ['Free ice!'], bubble: ['I was in a BUBBLE.'], slumber: ['Best nap of my life.'], flock: ['A goose handed me a turnip.'], chase: ['{n} sat on a murk!'], soothe: ['{n} hugged that giant until it stopped crying.'], wrestle: ['Did you see {n} fight that thing?'], quake: ['My cellar is upstairs now.'], skyfall: ['The sky fell on my shed.'],
   poop_field: ['{n} pooped on my turnips. They’ve never looked better.'], poop_village: ['Who is going to clean that up?'],
   raid_store: ['{n} ate all the soup. And the spoons.'], eat_woollop: ['We’re a woollop short again.'], scare: ['I’m not scared of {n}. Much.'], throw_folk: ['I could see my house from up there.'],
   smash_house: ['I used to have a roof.'], burn: ['Is something burning?'], zap: ['My hair won’t lie down.'], eat_folk: ['Has anyone seen the baker?'],
 };
+const TITAN_TALK = { angry: ['It stepped on my shed.', 'Is it looking at us?', 'It wasn’t always like this, my gran says.'], happy: ['It waved at me!', 'It’s rather sweet, once you get used to the shadow.'], beaten: ['Shh. Don’t wake it.', 'I had a picnic on its foot.'] };
+const PERIL_TALK = { eruption: 'Mind your head!', blizzard: 'I can’t feel my hat.', tide: 'My socks have gone out to sea.', sandstorm: 'There’s sand in my sand.', murks: 'Something took my sandwich.', silence: '…' };
 export function folkThought(w, f) {
+  if (f.diver) return 'Aim for the middle!';
   if (f.lost) return 'I want to go home!';
-  if (f.dizzy > 0) return 'Everything is spinning…';
+  if (f.dizzy > 0) return f.st === 'nap' ? 'Zzz…' : f.st === 'frozen' ? 'B-b-brrr!' : 'Everything is spinning…';
   if (f.st === 'flee') return 'Run!';
   if (f.st === 'gawk') return f.scared ? 'Please, not me…' : 'Did you see that?!';
   if (f.hp < 0.5) return "I'm hurt.";
   if (f.hunger > 0.85) return "I'm starving.";
+  const T = w.s.titan, big = f.look % 4 === 0 && T && T.st !== 'sleep' && TITAN_TALK[T.done || 'angry']; if (big) return big[f.look % big.length];
+  if (w.s.peril?.on && f.look % 2) return PERIL_TALK[w.isle.hazard];
   if (f.st === 'fan') return w.s.creature.anim === 'dance' ? 'I can do it too!' : `Wait for me, ${w.s.creature.name}!`;
   const news = villageOf(w, f.vid).gossip, lines = news && w.s.t - news.t < 100 && f.look % 5 < 3 && GOSSIP[news.type];
   if (lines) return lines[f.look % lines.length].replace('{n}', w.s.creature.name);

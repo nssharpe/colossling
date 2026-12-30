@@ -103,12 +103,12 @@ export function sculpt(blobs, { cell = 0.05, melt = 0.12, boneSharp = 11, toneSh
     normal.set([gx, gy, gz], n * 3);
     bw.fill(0);
     const local = blockOf(x, y, z), ds = local.map((q) => blobDistance(q, x, y, z));
-    const near = Math.min(...ds), t = [0, 0, 0];
+    const near = Math.min(...ds), t = [0, 0, 0, 0]; // tone 3 is horn
     local.forEach((q, i) => {
       bw[q.bone || 0] = Math.max(bw[q.bone || 0], Math.exp(-(ds[i] - near) * boneSharp));
       t[q.tone || 0] += Math.exp(-(ds[i] - near) * toneSharp) * (q.paint ?? 1);
     });
-    const ts = t[0] + t[1] + t[2];
+    const ts = t[0] + t[1] + t[2] + t[3];
     tone.set([t[0] / ts, t[1] / ts, t[2] / ts], n * 3);
     const top = [...bw.keys()].sort((a, b) => bw[b] - bw[a]).slice(0, 4);
     const sum = top.reduce((a, b) => a + bw[b], 0);
@@ -122,6 +122,65 @@ export function sculpt(blobs, { cell = 0.05, melt = 0.12, boneSharp = 11, toneSh
   g.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
   g.setIndex(index);
   return g;
+}
+
+// Grafts loose pieces (plates, tufts, ears) onto a sculpted body, so they bend, cast shadows and wear the coat
+// like the rest of it and cost no extra drawing. A piece is a tube-like grid { nu, nv, at(u, v, m) } wrapped
+// around u, where m is 0 neutral, 1 kind, 2 wicked; the in-between shapes come from morphing. It rides on `bone`
+// or on `like`, a body point's own bones. `tone` is [main, belly, accent] and whatever is missing from 1 is horn.
+// `fx` is [always lit, lit when wicked, turns to horn when wicked]. Both can be functions of (u, v).
+export function graft(g, pieces, { fx = null, warp = null } = {}) {
+  const n0 = g.attributes.position.count, n = n0 + pieces.reduce((k, q) => k + q.nu * (q.nv + 1), 0), src = g.attributes;
+  const P = [0, 1, 2].map(() => new Float32Array(n * 3)), tone = new Float32Array(n * 3), aFx = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), idx = [...g.index.array], soft = new Float32Array(n * 4);
+  for (const p of P) p.set(src.position.array);
+  tone.set(src.aTone.array); si.set(src.skinIndex.array); sw.set(src.skinWeight.array);
+  for (let i = 0; i < n0; i++) {
+    const x = src.position.getX(i), y = src.position.getY(i), z = src.position.getZ(i), no = [src.normal.getX(i), src.normal.getY(i), src.normal.getZ(i)];
+    if (fx) aFx.set(fx(x, y, z, no), i * 3);
+    if (warp) for (const m of [1, 2]) P[m].set(warp(x, y, z, m, no), i * 3);
+  }
+  let base = n0;
+  for (const q of pieces) {
+    for (let j = 0; j <= q.nv; j++) for (let i = 0; i < q.nu; i++) {
+      const k = base + j * q.nu + i, u = i / q.nu, v = j / q.nv;
+      for (let m = 0; m < 3; m++) P[m].set(q.at(u, v, m), k * 3);
+      tone.set(typeof q.tone === 'function' ? q.tone(u, v) : q.tone, k * 3); if (q.fx) aFx.set(typeof q.fx === 'function' ? q.fx(u, v) : q.fx, k * 3);
+      if (q.like !== undefined) for (let b = 0; b < 4; b++) { si[k * 4 + b] = src.skinIndex.array[q.like * 4 + b]; sw[k * 4 + b] = src.skinWeight.array[q.like * 4 + b]; } else { si[k * 4] = q.bone; sw[k * 4] = 1; }
+      if (q.soft) soft.set([...q.out, q.soft], k * 4);
+      if (j < q.nv) { const r = base + j * q.nu + ((i + 1) % q.nu), up = q.nu; idx.push(k, r, k + up, r, r + up, k + up); }
+    }
+    base += q.nu * (q.nv + 1);
+  }
+  const N = P.map((p) => {
+    const o = new Float32Array(n * 3);
+    for (let f = 0; f < idx.length; f += 3) {
+      const a = idx[f] * 3, b = idx[f + 1] * 3, c = idx[f + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+      for (const i of [a, b, c]) { o[i] += x; o[i + 1] += y; o[i + 2] += z; }
+    }
+    for (let i = 0; i < n; i++) {
+      let l = Math.hypot(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]) || 1; const w = soft[i * 4 + 3];
+      for (let k = 0; k < 3; k++) o[i * 3 + k] = o[i * 3 + k] / l + soft[i * 4 + k] * w;
+      if (w) { l = Math.hypot(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]) || 1; for (let k = 0; k < 3; k++) o[i * 3 + k] /= l; }
+    }
+    return o;
+  });
+  for (const m of [1, 2]) for (let i = 0; i < n * 3; i++) { P[m][i] -= P[0][i]; N[m][i] -= N[0][i]; }
+  N[0].set(src.normal.array);
+  const out = new THREE.BufferGeometry(), put = (k, a, w) => out.setAttribute(k, new THREE.BufferAttribute(a, w));
+  put('position', P[0], 3); put('normal', N[0], 3); put('aTone', tone, 3); put('aFx', aFx, 3); put('skinIndex', si, 4); put('skinWeight', sw, 4); out.setIndex(idx);
+  out.morphTargetsRelative = true; out.morphAttributes.position = [1, 2].map((m) => new THREE.BufferAttribute(P[m], 3)); out.morphAttributes.normal = [1, 2].map((m) => new THREE.BufferAttribute(N[m], 3));
+  return out;
+}
+
+// Body points at least `gap` apart that pass `keep`, for scattering tufts over a body.
+export function scatter(g, gap, keep) {
+  const { position: p, normal: n } = g.attributes, out = [], g2 = gap * gap;
+  for (let s = 0, i = 0; s < p.count; s++, i = (i + 1597) % p.count) { // a big stride, so they don't start in rows
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), no = [n.getX(i), n.getY(i), n.getZ(i)];
+    if (keep(x, y, z, no) && !out.some((q) => (q.p[0] - x) ** 2 + (q.p[1] - y) ** 2 + (q.p[2] - z) ** 2 < g2)) out.push({ i, p: [x, y, z], n: no });
+  }
+  return out;
 }
 
 // joints: [name, parentName | null, [x, y, z] in body space]
@@ -145,14 +204,55 @@ float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 
+// Island markings, one weight each so they can fade into one another. All of it sits behind `if`s, so a plain
+// creature pays nothing for them.
+const MARKS = `
+vec3 shine = vec3(0.); float hy = vBind.y / uTall;
+if (uMark1.x > .003) { // ember: a fine net of lit seams, each with a scorched edge
+  float w = abs(n3(bp * vec3(3.3, 2.5, 3.3) + 40.) - .5), run = .5 + .5 * sin(uTime * 1.7 - vBind.y * 5. + n3(bp * 2.) * 7.);
+  coat = mix(coat, coat * vec3(.42, .26, .2), smoothstep(.075, .012, w) * .8 * uMark1.x);
+  shine += mix(vec3(1., .34, .05), vec3(1., .78, .3), run) * smoothstep(.024, .008, w) * (.55 + 1.5 * run * run) * uMark1.x;
+}
+if (uMark1.y > .003) { // frost: rime settled on whatever faces up, and a pale sparkle
+  float rime = smoothstep(.42, .72, vBindN.y * .62 + (n3(bp * 8. + 3.) - .5) * .7 + smoothstep(.5, .95, hy) * .42);
+  vec3 cell = floor(bp * 30.); float tw = step(.9, h31(cell)) * pow(max(0., sin(uTime * 1.8 + h31(cell + 7.) * 44.)), 5.);
+  coat = mix(coat, vec3(.84, .94, 1.) * (.86 + .2 * n3(bp * 22.)), rime * .9 * uMark1.y); coat = mix(coat, coat * vec3(.82, .95, 1.1), .5 * uMark1.y);
+  shine += vec3(.6, .85, 1.) * (tw * (.35 + rime) + rime * .07) * uMark1.y;
+}
+if (uMark1.z > .003) { // tide: darker and wet, with light rippling over it
+  vec3 k = bp * 2.7 + vec3(uTime * .16, -uTime * .3, 0.); float a1 = 1. - abs(n3(k) * 2. - 1.), a2 = 1. - abs(n3(k.zxy * 1.25 + vec3(0., uTime * .22, 9.)) * 2. - 1.);
+  coat = mix(coat, coat * vec3(.58, .82, .88), uMark1.z * .75);
+  shine += vec3(.38, .95, .92) * smoothstep(.55, .95, a1 * a2) * .55 * uMark1.z;
+}
+if (uMark2.x > .003) { // glass: warm facets that catch the light one at a time
+  vec3 k = bp * mat3(.8, .36, .48, -.6, .48, .64, 0., -.8, .6) * 5.5; k += (n3(bp * 2.) - .5) * 1.6; vec3 c = floor(k); float f = h31(c), on = smoothstep(.45, .95, hy + (h31(c + 3.) - .5) * .5);
+  float turn = pow(max(0., dot(normalize(normal + (vec3(f, h31(c + 1.), h31(c + 2.)) - .5) * 1.3), normalize(vec3(.3, .55, .8)))), 14.);
+  coat = mix(coat, mix(coat, vec3(.98, .6, .16), .62) * (.72 + .5 * f), on * .8 * uMark2.x);
+  shine += (.5 + .5 * cos(6.283 * (f + vViewPosition.x * .35 + vec3(0., .33, .67)))) * turn * (.25 + .75 * on) * .8 * uMark2.x;
+}
+if (uMark2.y > .003) { // gloam: a night sky, bigger and smaller stars with a soft ring of light around each
+  vec3 k = bp * 4.4, c = floor(k), o = (vec3(h31(c), h31(c + 3.1), h31(c + 7.7)) - .5) * .5; float d = length(fract(k) - .5 - o), rad = .09 + .15 * pow(h31(c + 5.), 2.), on = step(.4, h31(c + 11.));
+  coat = mix(coat, coat * vec3(.5, .47, .74), .62 * uMark2.y);
+  shine += mix(vec3(.42, 1., .84), vec3(.8, .66, 1.), step(.55, h31(c + 13.))) * on * (smoothstep(rad, rad * .55, d) * (1.05 + .35 * sin(uTime * 1.3 + h31(c) * 30.)) + smoothstep(rad * 2.4, rad * .5, d) * .22) * uMark2.y;
+}
+if (uMark2.z > .003) { // dawn: sunrise down its back
+  float back = smoothstep(.45, -.55, vBindN.z - vBindN.y * .3 + (n3(bp * 3.) - .5) * .3);
+  vec3 sky = mix(vec3(.55, .36, .78), vec3(1., .42, .5), smoothstep(.12, .42, hy)); sky = mix(sky, vec3(1., .66, .34), smoothstep(.42, .68, hy)); sky = mix(sky, vec3(1., .88, .5), smoothstep(.68, .95, hy));
+  coat = mix(coat, sky * (.84 + .2 * n3(bp * 12.)), back * .86 * uMark2.z); shine += sky * back * .13 * uMark2.z;
+}
+diffuseColor.rgb = coat;`;
+
 // The living skin used by the creature and the hand. uGood and uEvil run 0..1 and bring out soft
-// dapples and a warm rim, or dark hide split by glowing cracks.
+// dapples and a warm rim, or dark hide split by glowing cracks. `marks` adds the island markings; `grafted` is for
+// bodies that went through graft(): horn color, lit places, dapples that glow and a lit seam down the belly.
 export function coatMaterial(opts = {}) {
   const u = {
     uMain: { value: new THREE.Color('#999') }, uBelly: { value: new THREE.Color('#ddd') }, uAccent: { value: new THREE.Color('#777') },
     uGlow: { value: new THREE.Color('#fff') }, uGood: { value: 0 }, uEvil: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 },
     uScale: { value: opts.scale ?? 1 },
   };
+  if (opts.marks) Object.assign(u, { uMark1: { value: new THREE.Vector3() }, uMark2: { value: new THREE.Vector3() }, uTall: { value: opts.tall ?? 2.5 } });
+  if (opts.grafted) Object.assign(u, { uHorn: { value: new THREE.Color('#777') }, uLit: { value: new THREE.Color('#fff') }, uSeam: { value: opts.seam ?? 0 }, uSpots: { value: opts.spots ?? 0 } });
   const m = new THREE.MeshStandardMaterial({ roughness: opts.roughness ?? 0.82, metalness: 0 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
@@ -175,7 +275,27 @@ diffuseColor.rgb = coat;`)
 float rim = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 2.6);
 totalEmissiveRadiance += uGlow * crack * (1.5 + .5 * sin(uTime * 2.2 + vBind.y * 5.));
 totalEmissiveRadiance += coat * rim * (.22 + .5 * uGood) + uGlow * rim * uEvil * .22 + uGlow * uFlash * .5;`);
+    if (opts.grafted) {
+      s.vertexShader = s.vertexShader.replace('attribute vec3 aTone;', 'attribute vec3 aTone; attribute vec3 aFx; varying vec3 vFx;').replace('vTone = aTone;', 'vTone = aTone; vFx = aFx;');
+      s.fragmentShader = s.fragmentShader.replace('varying vec3 vTone;', 'varying vec3 vTone; varying vec3 vFx; uniform vec3 uHorn, uLit; uniform float uSeam, uSpots;')
+        .replace('+ uAccent * vTone.z;', '+ uAccent * vTone.z + uHorn * max(0., 1. - vTone.x - vTone.y - vTone.z); coat = mix(coat, uHorn, vFx.z * uEvil);')
+        .replace('coat = mix(coat, uBelly * 1.06, dapple * .7);', `if (uSpots > 0.) { // round lit spots instead of soft patches
+  vec3 k = bp * 5.4, c = floor(k), o = (vec3(h31(c), h31(c + 3.1), h31(c + 7.7)) - .5) * .42; float r = .13 + .2 * h31(c + 5.);
+  dapple = smoothstep(r, r * .62, length(fract(k) - .5 - o)) * step(.36, h31(c + 11.)) * smoothstep(.3, .8, vTone.x) * max(uGood, .34 * (1. - uEvil * 2.));
+}
+coat = mix(coat, uBelly * 1.06, dapple * .7);`)
+        .replace('totalEmissiveRadiance += coat * rim', `float seam = smoothstep(.05, .012, abs(vBind.x + (n3(bp * 9.) - .5) * .05)) * smoothstep(.45, .9, vTone.y) * smoothstep(uSeam, uSeam - .14, vBind.y);
+totalEmissiveRadiance += uLit * (vFx.x + seam * (1.1 + .3 * sin(uTime * 1.4))) + uGlow * (vFx.y * uEvil * (.12 + 1.5 * smoothstep(.42, .74, n3(bp * vec3(7., 5., 7.) + vec3(0., uTime * .12, 0.)))) + dapple * uSpots);
+totalEmissiveRadiance += coat * rim`);
+    }
+    if (opts.marks) {
+      s.vertexShader = s.vertexShader.replace('varying vec3 vBind;', 'varying vec3 vBind; varying vec3 vBindN;').replace('vBind = position;', 'vBind = position; vBindN = normal;');
+      s.fragmentShader = s.fragmentShader.replace('varying vec3 vBind;', 'varying vec3 vBind; varying vec3 vBindN; uniform vec3 uMark1, uMark2; uniform float uTall;')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${MARKS}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .24, uMark1.z);')
+        .replace('float rim = pow', 'totalEmissiveRadiance += shine;\nfloat rim = pow');
+    }
   };
+  m.customProgramCacheKey = () => `coat${opts.marks ? 'M' : ''}${opts.grafted ? 'G' : ''}`; // three would otherwise mix the kinds up
   m.userData.u = u;
   return m;
 }

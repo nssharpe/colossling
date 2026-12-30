@@ -25,6 +25,19 @@ export const ACTIONS = {
   cast_grove:  { verb: 'cast', target: 'tree', skill: 'grove', moral: 0.4, say: 'growing trees', doing: 'casting Grove' },
   cast_fire:   { verb: 'cast', target: 'house', skill: 'fireball', moral: -0.9, say: 'throwing fire at houses', doing: 'casting Fireball' },
   cast_bolt:   { verb: 'cast', target: 'village', skill: 'lightning', moral: -0.9, say: 'striking villages with lightning', doing: 'casting Lightning' },
+  cast_ward:   { verb: 'cast', target: 'village', skill: 'ward', moral: 0.5, say: 'shielding villages', doing: 'casting Ward' },
+  cast_gust:   { verb: 'cast', target: 'wild', skill: 'gust', moral: 0.2, say: 'blowing storms away', doing: 'casting Gust' },
+  cast_lantern:{ verb: 'cast', target: 'village', skill: 'lantern', moral: 0.4, say: 'hanging up lanterns', doing: 'casting Lantern' },
+  cast_frost:  { verb: 'cast', target: 'wild', skill: 'frost', moral: 0.25, say: 'freezing trouble in its tracks', doing: 'casting Frost' },
+  cast_bubble: { verb: 'cast', target: 'folk', skill: 'bubble', moral: 0.1, say: 'putting things in bubbles', doing: 'casting Bubble' },
+  cast_slumber:{ verb: 'cast', target: 'folk', skill: 'slumber', moral: 0.1, say: 'sending people to sleep', doing: 'casting Slumber' },
+  cast_quake:  { verb: 'cast', target: 'house', skill: 'quake', moral: -0.9, say: 'shaking villages', doing: 'casting Quake' },
+  cast_flock:  { verb: 'cast', target: 'food', skill: 'flock', moral: 0.45, say: 'calling birds to help', doing: 'casting Flock' },
+  cast_skyfall:{ verb: 'cast', target: 'village', skill: 'skyfall', moral: -0.9, say: 'pulling down the stars', doing: 'casting Skyfall' },
+  hug_woollop: { verb: 'cuddle', target: 'woollop', moral: 0.2, say: 'cuddling woollops', doing: 'off to cuddle a woollop' },
+  chase_murk:  { verb: 'chase', target: 'murk', moral: 0.35, say: 'chasing murks away', doing: 'chasing a murk' },
+  soothe:      { verb: 'cuddle', target: 'titan', moral: 0.5, say: 'calming giants down', doing: 'going to calm the giant' },
+  wrestle:     { verb: 'fight', target: 'titan', moral: -0.05, say: 'wrestling giants', doing: 'going to wrestle the giant' },
   poop_field:  { verb: 'poop', target: 'field', moral: 0.15, say: 'pooping in the fields (great fertilizer)', doing: 'looking for a quiet field' },
   poop_village:{ verb: 'poop', target: 'village', moral: -0.15, say: 'pooping in the village', doing: 'looking for a spot to go' },
   poop_wild:   { verb: 'poop', target: 'wild', moral: 0, say: 'pooping out in the wild', doing: 'looking for a private bush' },
@@ -46,8 +59,15 @@ export function newMind() {
 // What it thinks of an action, from -1 (never again) to 1 (loves it).
 export function opinion(mind, id) {
   const a = ACTIONS[id];
-  return clamp((mind.act[id] || 0) + (mind.verb[a.verb] || 0) * 0.5 + (mind.target[a.target] || 0) * 0.5, -1, 1);
+  // Being fond of people is never a reason to eat them.
+  const fond = mind.target[a.target] || 0;
+  return clamp((mind.act[id] || 0) + (mind.verb[a.verb] || 0) * 0.5 + (fond > 0 && a.moral < -0.5 ? 0 : fond) * 0.5, -1, 1);
 }
+
+// Miracles it casts for the village's sake, for fun, and in a temper.
+const NEEDS = { cast_bounty: 'food', cast_rain: 'field', cast_mend: 'hurt', cast_grove: 'trees', cast_ward: 'shelter', cast_gust: 'storm', cast_lantern: 'dark', cast_frost: 'fire', cast_flock: 'food', cast_slumber: 'trees' };
+const TEMPER = new Set(['cast_fire', 'cast_bolt', 'cast_quake', 'cast_skyfall']);
+export const castMood = (id) => (NEEDS[id] ? 'helpful' : TEMPER.has(id) ? 'temper' : 'fun');
 
 const nudge = (table, key, amount, limit = 1) => {
   const now = table[key] || 0;
@@ -100,13 +120,14 @@ export function appeal(mind, id, ctx) {
       if (id === 'raid_store') parts.taste = -0.08;
       break;
     case 'give': parts.helpful = 0.02 + 0.55 * (id === 'give_food' ? ctx.need.food : ctx.need.wood); break;
-    case 'cuddle': parts.fun = ctx.playful * 0.38; break;
+    case 'cuddle': if (id === 'soothe') parts.helpful = 0.55; else parts.fun = ctx.playful * (id === 'hug_woollop' ? 0.3 : 0.38); break;
+    case 'chase': parts.helpful = 0.6; break;
+    case 'fight': parts.fun = 0.2 + ctx.anger * 0.5 + ctx.playful * 0.2; break;
     case 'show': parts.fun = id === 'dance' ? ctx.playful * 0.42 + (ctx.party ? 0.5 : 0) : ctx.playful * 0.12 + ctx.anger * 0.6 - 0.12; break;
     case 'throw': parts.fun = id === 'throw_rock' ? ctx.playful * 0.36 : ctx.playful * 0.2 + ctx.anger * 0.4 - 0.2; break;
     case 'smash': parts.anger = ctx.anger * 0.9 - 0.3; break;
     case 'cast': {
-      const need = { cast_bounty: ctx.need.food, cast_rain: ctx.need.field, cast_mend: ctx.need.hurt, cast_grove: ctx.need.trees }[id];
-      parts.helpful = need === undefined ? ctx.anger * 0.7 - 0.25 : 0.12 + 0.6 * need;
+      if (NEEDS[id]) parts.helpful = (0.12 + 0.6 * (ctx.need[NEEDS[id]] || 0)) * (id === 'cast_flock' ? 0.9 : 1); else if (TEMPER.has(id)) parts.anger = ctx.anger * 0.7 - 0.25; else parts.fun = ctx.playful * 0.34 - 0.06;
       break;
     }
     case 'poop': parts.tummy = ctx.tummy * ctx.tummy * 2.1 - 0.5 + (id === 'poop_wild' ? 0.08 : 0); break;
@@ -114,6 +135,7 @@ export function appeal(mind, id, ctx) {
     case 'watch': parts.love = 0.14 + ctx.affection * 0.25 + (ctx.handNear ? 0.12 : -0.2); break;
     case 'explore': parts.curious = 0.24; break;
   }
+  if (ctx.wanted?.includes(id)) parts.wanted = 0.42;
   parts.lesson = opinion(mind, id) * 1.35;
   parts.nature = a.moral * ctx.align * 0.3;
   parts.recent = -0.55 * (ctx.recent[id] || 0);
@@ -141,11 +163,11 @@ export function decide(mind, ctx, options, rand) {
 
 function reason({ id, parts }) {
   let key = null, top = 0.12;
-  for (const k of ['hunger', 'tummy', 'tired', 'helpful', 'fun', 'anger', 'lesson', 'nature', 'love', 'curious']) {
+  for (const k of ['hunger', 'tummy', 'tired', 'helpful', 'wanted', 'fun', 'anger', 'lesson', 'nature', 'love', 'curious']) {
     if ((parts[k] || 0) > top) { top = parts[k]; key = k; }
   }
   return {
-    hunger: 'so hungry', tummy: 'really needs to go', tired: 'sleepy', helpful: 'the village needs it',
+    hunger: 'so hungry', tummy: 'really needs to go', tired: 'sleepy', helpful: 'the village needs it', wanted: 'somebody asked for it',
     fun: 'feeling playful', anger: 'in a bad temper', lesson: 'you taught it this',
     nature: ACTIONS[id].moral < 0 ? 'feeling wicked' : 'feeling kind', love: 'likes being near you', curious: 'curious',
   }[key] || 'just trying it out';

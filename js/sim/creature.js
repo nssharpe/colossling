@@ -1,10 +1,16 @@
 // The creature in the world: needs, errands, and taking praise or scolding. The choosing and
 // learning themselves are in brain.js.
 import { clamp, dist2, angleTo, dampAngle } from '../util.js';
+import { SOLO } from './miracles.js';
 import { ACTIONS, SPECIES, newMind, decide, teach, observe, watchMiracle, shiftAlign, opinion } from './brain.js';
 import { villageOf } from './village.js';
+import { TITANS, awake, sootheTitan, hitTitan, titanMood } from './titans.js';
+import { has, maxSize, findShell } from './growth.js';
+import { finished } from './voyage.js';
+import { TALES, stepOf } from './tales.js';
 
-export const MAX_SIZE = 4.6;
+// How big it is right now, counting the Mighty miracle.
+export const bulk = (c) => c.size * (c.big || 1);
 
 export function newCreature(species, name, x, z) {
   return {
@@ -21,8 +27,10 @@ export function stepCreature(w, dt) {
   const c = w.s.creature, sp = SPECIES[c.species];
   c.age += dt; c.animT += dt; c.move = 0;
   const asleep = c.anim === 'sleep';
-  c.hunger = clamp(c.hunger + (dt / 230) * sp.hunger * (asleep ? 0.4 : 1));
-  c.energy = clamp(c.energy + (asleep ? dt / 38 : -dt / 420));
+  c.hunger = clamp(c.hunger + (dt / 230) * sp.hunger * (asleep ? 0.4 : 1) * (has(c, 'ironbelly') ? 0.6 : 1));
+  c.energy = clamp(c.energy + (asleep ? dt / 38 : -dt / (has(c, 'nightowl') ? 800 : 420)));
+  c.mighty = Math.max(0, (c.mighty || 0) - dt); c.big = (c.big || 1) + ((c.mighty > 0 ? 1.6 : 1) - (c.big || 1)) * Math.min(1, dt * 2.5);
+  if (c.napNow) { c.napNow = false; c.plan = plan('sleep', [{ do: 'sleep' }], { why: 'you sang it to sleep' }); }
   c.playful = clamp(c.playful + (dt / 120) * sp.play);
   c.anger = clamp(c.anger - dt / 75);
   c.affection = clamp(c.affection - dt / 700);
@@ -30,11 +38,12 @@ export function stepCreature(w, dt) {
   c.fat = clamp(c.fat - (dt / 900) * (c.anim === 'walk' ? 2.5 : 1));
   for (const k in c.recent) { c.recent[k] -= dt / 70; if (c.recent[k] <= 0) delete c.recent[k]; }
   // A well-fed creature grows; a starving one doesn't.
-  if (c.size < MAX_SIZE * sp.grow) c.size += (dt / 720) * sp.grow * (c.hunger < 0.75 ? 1 : 0.15);
-  c.y = Math.max(-0.35 * c.size, w.h(c.x, c.z));
+  if (!(w.capT > w.s.t)) { w.capT = w.s.t + 5; w.cap = maxSize(finished(w.s), sp.grow); }
+  if (c.size < w.cap) c.size += (dt / (720 + 200 * Math.max(0, c.size - 3))) * sp.grow * (c.hunger < 0.75 ? 1 : 0.15);
+  const big = bulk(c); c.y = Math.max(-0.35 * big, w.h(c.x, c.z));
 
   const held = c.hold && w.get(c.hold);
-  if (held) { const a = c.ry; held.x = c.x + Math.sin(a) * 0.75 * c.size; held.z = c.z + Math.cos(a) * 0.75 * c.size; held.y = c.y + 1.25 * c.size; }
+  if (held) { const a = c.ry; held.x = c.x + Math.sin(a) * 0.75 * big; held.z = c.z + Math.cos(a) * 0.75 * big; held.y = c.y + 1.25 * big; }
   if (c.sad > 0 && !c.plan) { setAnim(c, 'cower'); return; }
   // Food on its way over? It stops what it was about to do and waits for it.
   const treat = !asleep && c.hunger > 0.2 && !c.hold && !c.plan?.started && w.hand.hold && w.get(w.hand.hold);
@@ -54,7 +63,7 @@ function setAnim(c, name) { if (c.anim !== name) { c.anim = name; c.animT = 0; }
 function goTo(w, c, x, z, near, dt) {
   const d = dist2(c.x, c.z, x, z);
   if (d <= near) return true;
-  const speed = (3.4 + c.size * 1.25) * SPECIES[c.species].speed * (c.hold ? 0.85 : 1);
+  const speed = (3.4 + bulk(c) * 1.25) * SPECIES[c.species].speed * (c.hold ? 0.85 : 1) * (has(c, 'longlegs') ? 1.25 : 1);
   let a = angleTo(c.x, c.z, x, z);
   const deep = (ang) => w.h(c.x + Math.sin(ang) * 3, c.z + Math.cos(ang) * 3) < -0.3 * c.size;
   if (deep(a)) for (const o of [0.6, -0.6, 1.2, -1.2, 1.9, -1.9]) if (!deep(a + o)) { a += o; break; }
@@ -67,6 +76,9 @@ function goTo(w, c, x, z, near, dt) {
 
 function followOrder(w, c, dt) {
   const o = c.order;
+  if (o.titan) { // it goes about giants its own way, but takes its lead from you
+    c.order = null; if (!awake(w.s.titan)) return; const id = titanMood(w) >= 0 ? 'soothe' : 'wrestle'; c.plan = makePlan(w, c, id, w.s.villages[0]); if (c.plan) { c.plan.why = 'you called it'; w.emit('intends', { id, why: c.plan.why }); } return;
+  }
   // Your reach goes where it goes, so it stays put while your hands are full.
   const busy = o.there && (w.hand.hold || w.hand.charge) && dist2(w.hand.x, w.hand.z, c.x, c.z) < 45 && (o.held = (o.held || 0) + dt) < 40;
   if (!busy) o.t += dt;
@@ -75,7 +87,7 @@ function followOrder(w, c, dt) {
       o.there = true; o.t = 0; setAnim(c, 'idle');
       const b = w.nearest(w.s.things, c.x, c.z, (t) => t.kind === 'boulder', 7 + c.size);
       if (b) {
-        if (c.size >= 1.7) { c.order = null; c.plan = plan('throw_rock', [{ do: 'goto', tid: b.id, near: 1.6 + c.size * 0.4 }, { do: 'grab', tid: b.id }, { do: 'anim', name: 'throw', t: 0.8 }, { do: 'heave' }]); w.toast(`${c.name} heaves the boulder!`, 'good'); return; }
+        if (bulk(c) >= 1.7) { c.order = null; c.plan = plan('throw_rock', [{ do: 'goto', tid: b.id, near: 1.6 + c.size * 0.4 }, { do: 'grab', tid: b.id }, { do: 'anim', name: 'throw', t: 0.8 }, { do: 'heave' }]); w.toast(`${c.name} heaves the boulder!`, 'good'); return; }
         w.toast(`${c.name} pushes and pushes, but isn't big enough yet.`);
       }
     }
@@ -90,9 +102,10 @@ export function callCreature(w, x, z) {
   const c = w.s.creature;
   if (!c) return;
   if (c.anim === 'sleep' && c.energy < 0.35) { w.toast(`${c.name} is too sleepy to come.`); return; }
-  if (w.h(x, z) < 0) { const p = w.ashore(x, z); x = p.x; z = p.z; w.toast(`${c.name} will wait at the water’s edge.`); }
+  const T = w.s.titan, giant = awake(T) && dist2(x, z, T.x, T.z) < 11;
+  if (!giant && w.h(x, z) < 0) { const p = w.ashore(x, z); x = p.x; z = p.z; w.toast(`${c.name} will wait at the water’s edge.`); }
   dropHeld(w, c); c.plan = null;
-  c.order = { x, z, t: 0, there: false };
+  c.order = { x, z, t: 0, there: false, titan: giant };
   w.s.wishes.called = true;
   w.emit('sfx', { name: 'call' });
 }
@@ -108,16 +121,20 @@ const plan = (id, steps, extra = {}) => ({ id, steps, i: 0, t: 0, total: 0, star
 function context(w, c) {
   const near = [...w.s.villages].sort((a, b) => dist2(a.x, a.z, c.x, c.z) - dist2(b.x, b.z, c.x, c.z))[0];
   const fields = w.s.fields.filter((f) => f.vid === near.id);
-  const folk = w.s.folk.filter((f) => f.vid === near.id);
+  const folk = w.s.folk.filter((f) => f.vid === near.id), p = w.s.peril, T = w.s.titan, wanted = [];
+  // Anything a story here is hoping it will do.
+  for (const id of Object.keys(w.s.wishes.open)) { const S = TALES[id] && stepOf(TALES[id], w.s.wishes.open[id]); if (S && TALES[id].vid === near.id) for (const way of S.ways) if (way.good !== -1) wanted.push(...(way.do === 'deed' ? way.act : way.do === 'did' ? way.id : [])); }
   return {
     v: near, hunger: c.hunger, energy: c.energy, tummy: c.tummy, playful: c.playful, anger: c.anger, affection: c.affection,
     night: w.night, align: c.align, age: c.age / 1500, recent: c.recent,
     handNear: dist2(w.hand.x, w.hand.z, c.x, c.z) < 26,
-    party: !!w.s.wishes.open.festival && near.id === 'reedmere' && dist2(near.x, near.z, c.x, c.z) < 34,
+    wanted, party: !!w.s.wishes.open.festival && near.id === 'reedmere' && dist2(near.x, near.z, c.x, c.z) < 34,
     need: {
       food: clamp(1.25 - near.food / (near.pop * 3 + 1)), wood: near.want === 'wood' ? 1 : clamp(0.5 - near.wood / 80),
       field: clamp(0.9 - fields.reduce((a, f) => a + f.wet, 0) / Math.max(1, fields.length)),
       hurt: clamp(folk.filter((f) => f.hp < 0.7).length / 2), trees: 0.15,
+      shelter: p?.on || (awake(T) && T.goal === near.id) ? 0.9 : 0, storm: p?.on ? 0.9 : 0, dark: (w.night || w.isle.dusk ? 0.35 : 0) + (p?.on ? 0.5 : 0),
+      fire: w.s.buildings.some((b) => b.burn > 0) || (p?.on && ['tide', 'eruption'].includes(w.isle.hazard)) ? 0.9 : 0,
     },
   };
 }
@@ -134,16 +151,16 @@ function choose(w, c) {
 
 // Turns an idea into steps, or null if it can't be done from here.
 function makePlan(w, c, id, v) {
-  const s = w.s, r = w.rand, near = 0.7 + c.size * 0.55;
+  const s = w.s, r = w.rand, near = 0.7 + bulk(c) * 0.55, T = s.titan;
   const find = (list, ok, max = 60) => w.nearest(list, c.x, c.z, ok, max);
-  const folk = () => find(s.folk, (f) => f.mode === 'walk' && !f.swim && !f.fan, 45);
+  const folk = () => find(s.folk, (f) => f.mode === 'walk' && !f.swim && !f.fan && !f.trial, 45);
   const store = w.storeOf(v.id), close = dist2(c.x, c.z, v.x, v.z) < 62;
   const spot = (x, z, spread) => { const a = r() * 6.28; return { x: x + Math.cos(a) * spread, z: z + Math.sin(a) * spread }; };
   const anim = (name, t) => ({ do: 'anim', name, t });
   switch (id) {
-    case 'eat_food': { const t = find(s.things, (o) => o.kind === 'food' && o.mode === 'rest'); return t && plan(id, [{ do: 'goto', tid: t.id, near }, { do: 'grab', tid: t.id }, anim('eat', 1.6), { do: 'eat', fill: 0.5 }]); }
+    case 'eat_food': { const t = find(s.things, (o) => (o.kind === 'food' || (o.edible && dist2(o.x, o.z, c.x, c.z) < 16)) && o.mode === 'rest' && !o.trial); return t && plan(id, [{ do: 'goto', tid: t.id, near }, { do: 'grab', tid: t.id }, anim('eat', 1.6), { do: 'eat', fill: 0.5 }]); }
     case 'eat_tree': { const t = find(s.things, (o) => o.kind === 'tree' && o.mode === 'rest' && o.size > 0.5, 45); return t && plan(id, [{ do: 'goto', tid: t.id, near }, { do: 'grab', tid: t.id }, anim('eat', 2.2), { do: 'eat', fill: 0.3 }]); }
-    case 'eat_woollop': { const t = find(s.things, (o) => o.kind === 'woollop' && o.mode === 'rest', 45); return t && plan(id, [{ do: 'goto', tid: t.id, near }, { do: 'grab', tid: t.id }, anim('inspect', 1.6), anim('eat', 1.4), { do: 'eat', fill: 0.45, deed: 'eat_woollop' }]); }
+    case 'eat_woollop': { const t = find(s.things, (o) => o.kind === 'woollop' && o.mode === 'rest' && !o.trial, 45); return t && plan(id, [{ do: 'goto', tid: t.id, near }, { do: 'grab', tid: t.id }, anim('inspect', 1.6), anim('eat', 1.4), { do: 'eat', fill: 0.45, deed: 'eat_woollop' }]); }
     case 'eat_folk': { const t = folk(); return t && plan(id, [{ do: 'goto', tid: t.id, near }, { do: 'grab', tid: t.id }, anim('inspect', 2.4), anim('eat', 1.2), { do: 'eat', fill: 0.5, deed: 'eat_folk' }]); }
     case 'raid_store': return close && v.food > 6 && plan(id, [{ do: 'goto', x: store.x, z: store.z, near: near + 2 }, anim('eat', 2), { do: 'raid', vid: v.id }]);
     case 'give_food': {
@@ -166,6 +183,19 @@ function makePlan(w, c, id, v) {
     case 'cast_grove': { const p = spot(c.x, c.z, 9); return w.h(p.x, p.z) > 1 && plan(id, [anim('cast', 1.6), { do: 'cast', m: 'grove', ...p }]); }
     case 'cast_fire': { const b = find(s.buildings, (o) => o.kind === 'house'); return b && plan(id, [{ do: 'goto', tid: b.id, near: 11 + c.size }, anim('cast', 1.6), { do: 'cast', m: 'fireball', tid: b.id }]); }
     case 'cast_bolt': { const f = folk(); return f && plan(id, [{ do: 'goto', tid: f.id, near: 10 + c.size }, anim('cast', 1.6), { do: 'cast', m: 'lightning', tid: f.id }]); }
+    case 'cast_ward': return close && plan(id, [{ do: 'goto', x: v.x, z: v.z, near: near + 6 }, anim('cast', 1.6), { do: 'cast', m: 'ward', x: v.x, z: v.z }]);
+    case 'cast_lantern': return close && !s.charms.some((o) => o.m === 'lantern' && dist2(o.x, o.z, v.x, v.z) < 14) && plan(id, [{ do: 'goto', x: v.x, z: v.z, near: near + 6 }, anim('cast', 1.6), { do: 'cast', m: 'lantern', x: v.x, z: v.z }]);
+    case 'cast_gust': return close && s.peril?.on && plan(id, [anim('cast', 1.6), { do: 'cast', m: 'gust', x: v.x + 12, z: v.z + 12 }]);
+    case 'cast_frost': { const b = find(s.buildings, (o) => o.burn > 0) || (s.peril?.on && w.isle.hazard === 'tide' && w.shore(v.x, v.z)) || (s.peril?.on && w.isle.crater); return b && plan(id, [{ do: 'goto', x: b.x, z: b.z, near: near + 9 }, anim('cast', 1.6), { do: 'cast', m: 'frost', x: b.x, z: b.z }]); }
+    case 'cast_bubble': { const f = folk(); return f && plan(id, [{ do: 'goto', tid: f.id, near: near + 4 }, anim('cast', 1.6), { do: 'cast', m: 'bubble', tid: f.id }]); }
+    case 'cast_slumber': return close && plan(id, [{ do: 'goto', x: v.x, z: v.z, near: near + 6 }, anim('cast', 1.6), { do: 'cast', m: 'slumber', x: v.x, z: v.z }]);
+    case 'cast_flock': return close && plan(id, [anim('cast', 1.6), { do: 'cast', m: 'flock', x: v.x, z: v.z }]);
+    case 'cast_quake': { const b = find(s.buildings, (o) => o.kind === 'house'); return b && plan(id, [{ do: 'goto', tid: b.id, near: 8 + c.size }, anim('smash', 1), { do: 'cast', m: 'quake', tid: b.id }]); }
+    case 'cast_skyfall': return close && plan(id, [{ do: 'goto', x: v.x, z: v.z, near: 16 + c.size }, anim('cast', 2), { do: 'cast', m: 'skyfall', x: v.x, z: v.z }]);
+    case 'hug_woollop': { const t = find(s.things, (o) => o.kind === 'woollop' && o.mode === 'rest' && !o.trial, 40); return t && plan(id, [{ do: 'goto', tid: t.id, near }, anim('pat', 2), { do: 'hug', tid: t.id }]); }
+    case 'chase_murk': { const t = find(s.things, (o) => o.kind === 'murk' && o.mode === 'rest', 50); return t && plan(id, [{ do: 'goto', tid: t.id, near: near + 1 }, anim('smash', 0.7), { do: 'squash', tid: t.id }]); }
+    case 'soothe': return awake(T) && dist2(c.x, c.z, T.x, T.z) < 75 && plan(id, [{ do: 'giant' }, anim(r() < 0.5 ? 'pat' : 'dance', 2.6), { do: 'soothe' }]);
+    case 'wrestle': return awake(T) && dist2(c.x, c.z, T.x, T.z) < 75 && c.energy > 0.15 && plan(id, [{ do: 'giant' }, anim('smash', 0.8), { do: 'punch' }, anim('smash', 0.8), { do: 'punch' }, anim('roar', 1), { do: 'punch', last: true }]);
     case 'poop_field': { if (c.tummy < 0.45 || !close) return null; const f = find(s.fields); return f && plan(id, [{ do: 'goto', x: f.x, z: f.z, near: 1.5 }, anim('squat', 1.9), { do: 'poop', field: f.id, deed: 'poop_field' }]); }
     case 'poop_village': { if (c.tummy < 0.45 || !close) return null; const p = spot(v.x, v.z, 5); return plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('squat', 1.9), { do: 'poop', deed: 'poop_village' }]); }
     case 'poop_wild': { if (c.tummy < 0.45) return null; const p = spot(c.x, c.z, 14); return w.h(p.x, p.z) > 0.5 && plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('squat', 1.9), { do: 'poop' }]); }
@@ -188,6 +218,7 @@ function runPlan(w, c, dt) {
     case 'goto': {
       const o = target || st;
       if (target && target.mode && target.mode !== 'rest' && target.mode !== 'walk') return fail();
+      const g = has(c, 'beachcomber') && w.s.shells.find((q) => !q.found && dist2(q.x, q.z, c.x, c.z) < 7 + bulk(c)); if (g) findShell(w, g, 'creature');
       if (goTo(w, c, o.x, o.z, st.near, dt)) next(); else if (p.t > 32) fail();
       return;
     }
@@ -207,18 +238,19 @@ function runPlan(w, c, dt) {
       const e = w.get(c.hold);
       if (!e) return fail();
       if (e.kind === 'food') w.s.wishes.fed = true;
+      if (e.item) w.s.wishes.ate = { look: e.look, t: w.s.t };
       if (e.kind === 'folk') { w.s.stats.eaten++; w.emit('sfx', { name: 'gulp' }); }
       w.fx('crumbs', c.x + Math.sin(c.ry) * c.size * 0.6, c.z + Math.cos(c.ry) * c.size * 0.6, { y: c.y + 1.9 * c.size });
       const fill = st.fill * (e.kind === 'food' ? clamp(e.amount / 8, 0.4, 1.3) : 1);
       if (c.hunger < fill * 0.6) c.fat = clamp(c.fat + 0.09);
-      c.hunger = clamp(c.hunger - fill); c.tummy = clamp(c.tummy + 0.24); c.size = Math.min(MAX_SIZE * SPECIES[c.species].grow, c.size + 0.012);
+      c.hunger = clamp(c.hunger - fill); c.tummy = clamp(c.tummy + 0.24); c.size = Math.min(Math.max(c.size, w.cap || 0), c.size + 0.012);
       w.remove(e); done(w, c, st.deed); return next();
     }
     case 'raid': { const v = villageOf(w, st.vid); const n = Math.min(7, v.food); v.food -= n; c.hunger = clamp(c.hunger - 0.5); c.tummy = clamp(c.tummy + 0.25); done(w, c, 'raid_store'); return next(); }
     case 'give': {
       const e = w.get(c.hold), v = villageOf(w, st.vid);
       if (!e) return fail();
-      const food = e.kind === 'food', n = food ? e.amount : Math.max(2, Math.round(11 * e.size));
+      const food = e.kind === 'food', n = Math.round((food ? e.amount : Math.max(2, Math.round(11 * e.size))) * (has(c, 'deeppockets') ? 1.5 : 1)); w.tally(v.id, food ? 'food' : 'wood', n);
       if (food) v.food += n; else v.wood += n;
       w.fx(food ? 'gotFood' : 'gotWood', c.x, c.z, { n });
       w.emit('sfx', { name: 'store', x: c.x, z: c.z });
@@ -235,11 +267,16 @@ function runPlan(w, c, dt) {
       w.emit('sfx', { name: 'whoosh' }); return next();
     }
     case 'smash': w.damage(target, 0.32 + c.size * 0.1); w.emit('sfx', { name: 'crash', x: target.x, z: target.z }); c.str = clamp(c.str + 0.02); c.anger *= 0.6; if (st.deed || !w.get(st.tid)) { done(w, c, 'smash_house'); return endPlan(w, c); } return next();
-    case 'cast': { const o = target || st; c.energy = clamp(c.energy - 0.12); note(w, c); w.cast('creature', st.m, o.x, o.z); return next(); }
+    case 'hug': w.fx('hearts', target.x, target.z, { y: target.y + 1.5 }); c.playful *= 0.5; w.emit('sfx', { name: 'purr' }); done(w, c, 'pat_folk'); return next();
+    case 'squash': w.fx('poof', target.x, target.z); w.emit('sfx', { name: 'giggle', x: target.x, z: target.z }); w.remove(target); done(w, c, 'chase'); return next();
+    case 'giant': { const T = w.s.titan; if (!awake(T) || p.t > 32) return fail(); p.started = false; if (goTo(w, c, T.x, T.z, 5.5 + bulk(c) * 0.7, dt)) next(); return; }
+    case 'soothe': { const T = w.s.titan; if (!awake(T)) return fail(); c.energy = clamp(c.energy - 0.05); sootheTitan(w, 'dance', ((TITANS[T.id].likes.dance || 7) + bulk(c) * 1.3) * (has(c, 'bearhug') ? 1.5 : 1), 'creature'); done(w, c, 'soothe'); return next(); }
+    case 'punch': { const T = w.s.titan; if (!awake(T)) return fail(); c.energy = clamp(c.energy - 0.045); c.str = clamp(c.str + 0.01); hitTitan(w, 'punch', (1.8 + bulk(c) * 1.1 + c.str * 2) * (has(c, 'wrestler') ? 1.5 : 1), 'creature'); w.emit('sfx', { name: 'thud', x: T.x, z: T.z }); if (st.last) done(w, c, 'wrestle'); return next(); }
+    case 'cast': { const o = target || st; c.energy = clamp(c.energy - (has(c, 'spark') ? 0.02 : 0.12)); if (has(c, 'spark')) c.recent[p.id] = (c.recent[p.id] || 0) * 0.5; note(w, c); w.cast('creature', st.m, o.x, o.z); return next(); }
     case 'poop': {
       c.tummy = 0; w.addThing('poop', c.x - Math.sin(c.ry) * 0.6 * c.size, c.z - Math.cos(c.ry) * 0.6 * c.size, { size: 0.5 + c.size * 0.3 });
       w.emit('sfx', { name: 'plop' });
-      const f = st.field && w.get(st.field); if (f) { f.growth = Math.min(1, f.growth + 0.45); f.wet = 1; }
+      const f = st.field && w.get(st.field); if (f) { f.growth = Math.min(1, f.growth + 0.45); f.wet = 1; if (has(c, 'greenpaws')) for (const o of w.s.fields) if (o.vid === f.vid) o.growth = Math.min(1, o.growth + 0.3); }
       done(w, c, st.deed); return next();
     }
     case 'deed': c.playful *= 0.45; if (st.type === 'scare') c.anger *= 0.5; done(w, c, st.type); return next();
@@ -250,7 +287,7 @@ function runPlan(w, c, dt) {
       if (p.t > st.t) next();
       return;
     }
-    case 'sleep': setAnim(c, 'sleep'); if (c.energy >= 0.99 || (c.energy > 0.7 && !w.night && p.t > 25) || c.hunger > 0.97) endPlan(w, c); else p.total = 0; return;
+    case 'sleep': setAnim(c, 'sleep'); if (has(c, 'greenpaws') && w.rand() < dt * 0.12) { const a = w.rand() * 6.28, q = 2 + bulk(c) + w.rand() * 3, x = c.x + Math.cos(a) * q, z = c.z + Math.sin(a) * q; if (w.h(x, z) > 0.8 && !w.nearest(w.s.buildings, x, z, undefined, 4) && w.s.things.length < 640) w.addThing('tree', x, z, { size: 0.06, grow: 0.6 + w.rand() * 0.3, type: Math.floor(w.rand() * 3), hp: 1 }); } if (c.energy >= 0.99 || (c.energy > 0.7 && !w.night && p.t > 25) || c.hunger > 0.97) endPlan(w, c); else p.total = 0; return;
   }
 }
 function endPlan(w, c) { if (c.hold) dropHeld(w, c); c.plan = null; c.think = 0.8 + w.rand() * 1.6; setAnim(c, 'idle'); }
@@ -284,7 +321,8 @@ export function feedback(w, amount) {
   // Repeating yourself about one deed soon stops helping. Changing your mind always works.
   const said = f.holder.credit || 0, used = said * amount > 0 ? said : 0, room = clamp(1.6 - Math.abs(used), 0, 1);
   f.holder.credit = used + amount * room;
-  const res = teach(c.mind, f.id, amount * room, SPECIES[c.species].learn);
+  const school = w.s.villages.some((v) => dist2(v.x, v.z, c.x, c.z) < 45 && w.town(v, 'school'));
+  const res = teach(c.mind, f.id, amount * room, SPECIES[c.species].learn * (has(c, 'cleverclogs') ? 1.35 : 1) * (school ? 1.3 : 1));
   // Caught in the act: it stops.
   if (!good && f.now) { c.last = { id: f.id, at: w.s.t, credit: f.holder.credit }; dropHeld(w, c); c.plan = null; c.think = 2; res.stopped = true; }
   // What you encourage says something about you too.
@@ -298,22 +336,22 @@ export function feedback(w, amount) {
 export function creatureSees(w, actionId, x, z, miracle) {
   const c = w.s.creature;
   if (!c || c.anim === 'sleep' || dist2(c.x, c.z, x, z) > 48) return;
-  const sp = SPECIES[c.species];
-  if (miracle) { if (watchMiracle(c.mind, miracle, sp.watch)) w.emit('creatureLearned', { m: miracle }); return; }
-  if (actionId && observe(c.mind, actionId, sp.watch)) w.emit('noticed', { id: actionId });
+  const keen = SPECIES[c.species].watch * (has(c, 'sharpeyes') ? 1.5 : 1);
+  if (miracle) { if (!SOLO.has(miracle) && watchMiracle(c.mind, miracle, keen)) w.emit('creatureLearned', { m: miracle }); return; }
+  if (actionId && observe(c.mind, actionId, keen)) w.emit('noticed', { id: actionId });
 }
 
 // Food (or worse) placed right in front of it.
 export function feedCreature(w, e) {
   const c = w.s.creature;
   if (!c || c.anim === 'sleep') return false;
-  const d = dist2(c.x, c.z, e.x, e.z), arm = 2.2 + c.size * 1.1;
+  const d = dist2(c.x, c.z, e.x, e.z), arm = 2.2 + bulk(c) * 1.1;
   if (d > arm) { // set down a little way off: it comes over for food
     if (e.kind !== 'food' || d > arm + 8 || c.hold || c.hunger < 0.2) return false;
     c.order = null; c.plan = plan('eat_food', [{ do: 'anim', name: 'look', t: 0.9 }, { do: 'goto', tid: e.id, near: 0.7 + c.size * 0.55 }, { do: 'grab', tid: e.id }, { do: 'anim', name: 'eat', t: 1.6 }, { do: 'eat', fill: 0.5 }], { why: 'you offered it' });
     return true;
   }
-  const id = { food: 'eat_food', tree: 'eat_tree', woollop: 'eat_woollop', folk: 'eat_folk' }[e.kind];
+  const id = e.edible ? 'eat_food' : { food: 'eat_food', tree: 'eat_tree', woollop: 'eat_woollop', folk: 'eat_folk' }[e.kind];
   if (!id || (id !== 'eat_food' && c.hunger < 0.3)) return false;
   if (id === 'eat_folk' && (c.mind.act.eat_folk || 0) < -0.4) { w.toast(`${c.name} looks at ${e.name} and shakes its head. You taught it better.`, 'good'); return false; }
   dropHeld(w, c); c.order = null; if (id === 'eat_food') w.s.wishes.fed = true; w.emit('fed', { id });

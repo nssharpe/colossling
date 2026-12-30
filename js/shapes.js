@@ -1,5 +1,6 @@
 // Glyph outlines, shared by the stones, the buttons and the recognizer. 0..1, y down.
 const ring = (n, f) => [...Array(n)].map((_, i) => f(i / (n - 1)));
+const arc = (cx, cy, rx, ry, a0, a1, n) => ring(n, (t) => { const a = a0 + (a1 - a0) * t; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
 export const SHAPES = {
   circle: ring(33, (t) => [0.5 + 0.42 * Math.sin(t * 6.283), 0.5 - 0.42 * Math.cos(t * 6.283)]),
   wave: ring(33, (t) => [0.06 + 0.88 * t, 0.5 - 0.26 * Math.sin(t * 12.566)]),
@@ -7,6 +8,18 @@ export const SHAPES = {
   triangle: [[0.5, 0.1], [0.92, 0.86], [0.08, 0.86], [0.5, 0.1]],
   spiral: ring(61, (t) => { const a = t * 6.283 * 2.4, r = 0.03 + 0.41 * t; return [0.5 + r * Math.cos(a), 0.5 + r * Math.sin(a)]; }),
   zigzag: [[0.14, 0.12], [0.86, 0.12], [0.14, 0.88], [0.86, 0.88]],
+  arch: [[0.12, 0.92], ...arc(0.5, 0.5, 0.38, 0.42, Math.PI, 6.2832, 21), [0.88, 0.92]],
+  eight: ring(41, (t) => { const a = t * 6.2832; return [0.5 + 0.47 * Math.sin(a), 0.5 + 0.25 * Math.sin(2 * a)]; }),
+  star: ring(6, (t) => { const a = -Math.PI / 2 + t * 12.5664; return [0.5 + 0.48 * Math.cos(a), 0.52 + 0.48 * Math.sin(a)]; }),
+  flake: [[0.5, 0.5], [0.5, 0.03], [0.5, 0.5], [0.92, 0.8], [0.5, 0.5], [0.08, 0.8]],
+  flower: ring(61, (t) => { const a = t * 6.2832, r = 0.48 * Math.abs(Math.sin(2 * a)) ** 0.8; return [0.5 + r * Math.cos(a + 0.7854), 0.5 + r * Math.sin(a + 0.7854)]; }),
+  crescent: [...arc(0.52, 0.5, 0.44, 0.44, -0.9, -5.3832, 30), ...arc(0.78, 0.5, 0.4, 0.36, 1.9, 4.3832, 18), [0.79, 0.155]],
+  arrow: [[0.5, 0.97], [0.5, 0.04], [0.14, 0.42], [0.5, 0.04], [0.86, 0.42]],
+  hat: [[0.02, 0.85], [0.3, 0.85], [0.3, 0.15], [0.7, 0.15], [0.7, 0.85], [0.98, 0.85]],
+  vee: [[0.06, 0.12], [0.5, 0.88], [0.94, 0.12]],
+  hourglass: [[0.12, 0.1], [0.88, 0.1], [0.12, 0.9], [0.88, 0.9], [0.12, 0.1]],
+  crown: [[0.06, 0.9], [0.06, 0.12], [0.3, 0.55], [0.5, 0.08], [0.7, 0.55], [0.94, 0.12], [0.94, 0.9], [0.06, 0.9]],
+  steps: [[0.04, 0.1], [0.35, 0.1], [0.35, 0.5], [0.65, 0.5], [0.65, 0.9], [0.96, 0.9]],
 };
 
 // ---- reading a drawn shape ---------------------------------------------------------------------
@@ -30,8 +43,9 @@ function normalize(pts, turn = 0) {
 }
 const mirror = (p) => p.map(([x, y]) => [1 - x, y]);
 const waveOf = (humps, tall) => ring(41, (t) => [t, 0.5 - tall * Math.sin(t * 6.283 * humps)]);
-const FORMS = [];
+const FORMS = [], CLOSED = new Set(['eight', 'star', 'flower', 'crescent', 'hourglass', 'crown']);
 for (const [name, list, closed] of [
+  ...['arch', 'eight', 'star', 'flake', 'flower', 'crescent', 'arrow', 'hat', 'vee', 'hourglass', 'crown', 'steps'].map((n) => [n, [SHAPES[n]], CLOSED.has(n)]),
   ['circle', [SHAPES.circle], true], ['heart', [SHAPES.heart], true], ['triangle', [SHAPES.triangle], true],
   ['wave', [SHAPES.wave, waveOf(2, 0.12), waveOf(1.5, 0.2), waveOf(1.5, 0.12), waveOf(2.5, 0.14), waveOf(3, 0.12), waveOf(1, 0.2), waveOf(1, 0.12)], false],
   ['spiral', [1.6, 2, 2.4, 2.8, 3.3].flatMap((turns) => [...Array(12)].map((_, i) => i * 0.5236).map((start) => ring(61, (t) => { const a = start + t * 6.283 * turns, r = 0.03 + 0.41 * t; return [0.5 + r * Math.cos(a), 0.5 + r * Math.sin(a)]; }))), false],
@@ -40,8 +54,9 @@ for (const [name, list, closed] of [
   const r = resample(w);
   if (closed) for (let k = 0; k < PTS - 1; k += 3) { const loop = r.slice(0, -1); FORMS.push({ name, p: normalize([...loop.slice(k), ...loop.slice(0, k + 1)]) }); } else FORMS.push({ name, p: normalize(r) });
 }
-// Returns { name, score } (score 0..1), or null when it isn't close to anything.
-export function readShape(points) {
+// Returns { name, score } (score 0..1), or null when it isn't close to anything. With `known`, a set of
+// names, only those are considered, so a beginner's wobbly circle is never mistaken for a miracle they haven't met.
+export function readShape(points, known = null) {
   if (points.length < 6) return null;
   const r = resample(points); if (!r) return null;
   // Too flat to be any shape, however it's tilted.
@@ -51,8 +66,8 @@ export function readShape(points) {
   const best = {};
   for (const turn of [-0.3, -0.15, 0, 0.15, 0.3]) {
     const p = normalize(r, turn);
-    for (const f of FORMS) { let d = 0; for (let i = 0; i < PTS; i++) d += Math.hypot(p[i][0] - f.p[i][0], p[i][1] - f.p[i][1]); d /= PTS; if (!(best[f.name] <= d)) best[f.name] = d; }
+    for (const f of FORMS) { if (known && !known.has(f.name)) continue; let d = 0; const stop = Math.min(best[f.name] ?? 9, 0.3) * PTS; for (let i = 0; i < PTS && d < stop; i++) d += Math.hypot(p[i][0] - f.p[i][0], p[i][1] - f.p[i][1]); d /= PTS; if (!(best[f.name] <= d)) best[f.name] = d; }
   }
-  const [name, d] = Object.entries(best).sort((a, b) => a[1] - b[1])[0];
+  const [name, d] = Object.entries(best).sort((a, b) => a[1] - b[1])[0] || [null, 1];
   return d < 0.17 ? { name, score: 1 - d / 0.17 } : null;
 }

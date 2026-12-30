@@ -3,6 +3,8 @@
 import { dist2 } from '../util.js';
 import { newFolk, villageOf } from './village.js';
 import { ACTIONS } from './brain.js';
+import { ISLES } from './isles.js';
+import { TALES, startTale, checkTale, taleAt, taleText, doable } from './tales.js';
 
 const tried = (w, k) => (w.s.wishes.tried?.[k] || 0) >= 0.4;
 export const LESSONS = [
@@ -64,7 +66,11 @@ export const WISHES = {
     check(w, d) { const f = w.s.wishes.lastFire; if (f && f.t > (d.since ?? 0) && dist2(f.x, f.z, d.x, d.z) < 6.5) { d.lit = true; return 'won'; } },
   },
 };
-const ORDER = ['child', 'strays', 'boulder', 'festival', 'beacon'];
+// Everything the screen needs to know about an open story, old kind or new.
+export function wishInfo(w, id) {
+  const d = w.s.wishes.open[id], T = TALES[id] || WISHES[id];
+  return { id, vid: T.vid, title: T.title, text: !d ? '' : TALES[id] ? taleText(w, id, d) : typeof T.text === 'function' ? T.text(w, d) : T.text, at: !d ? null : TALES[id] ? taleAt(w, id, d) : T.at?.(w, d) };
+}
 
 export const newWishes = () => ({ lesson: 0, tried: {}, fed: false, called: false, open: {}, done: {}, gap: 4 });
 
@@ -73,25 +79,37 @@ export function stepWishes(w, dt) {
   if (q.lesson < LESSONS.length) {
     q.wait = (q.wait || 0) + dt;
     if (LESSONS[q.lesson].done(w) && q.wait > 1.2) { q.lesson++; q.wait = 0; w.emit('lesson', { finished: q.lesson >= LESSONS.length }); }
-  } else {
-    q.gap -= dt;
-    const next = ORDER.find((id) => !q.open[id] && !q.done[id] && (!WISHES[id].ready || WISHES[id].ready(w)));
-    if (next && q.gap <= 0) { q.open[next] = { since: s.t, ...WISHES[next].start(w) }; q.gap = 80; w.emit('wish', { id: next }); }
+  } else if (!s.trial) {
+    q.gap -= dt; const busy = Object.keys(q.open).length;
+    if (q.gap <= 0 && busy < 3) {
+      const next = w.isle.tales.find((id) => !q.open[id] && !q.done[id] && (TALES[id] ? doable(w, TALES[id]) : !WISHES[id].ready || WISHES[id].ready(w)));
+      if (next) { q.open[next] = TALES[next] ? startTale(w, next) : { since: s.t, ...WISHES[next].start(w) }; q.gap = busy ? 75 : 40; w.emit('wish', { id: next }); } else q.gap = 5;
+    }
   }
   for (const id of Object.keys(q.open)) {
-    const d = q.open[id], res = WISHES[id].check(w, d);
+    const d = q.open[id];
+    if (TALES[id]) { const res = checkTale(w, id, d, dt); if (res) settleTale(w, id, res); continue; }
+    const res = WISHES[id].check(w, d);
     if (!res) continue;
     const v = villageOf(w, WISHES[id].vid);
-    q.done[id] = { ...d, res }; delete q.open[id];
+    q.done[id] = { ...d, res }; delete q.open[id]; q.gap = Math.min(q.gap, 25);
     if (res === 'won') { s.stats.saved++; w.deed('god', id === 'child' ? 'rescue' : 'wish', v.x, v.z); v.love = Math.min(100, v.love + 10); }
     else { v.fear = Math.min(100, v.fear + (res === 'spoiled' ? 10 : 6)); v.love = Math.max(0, v.love - 10); }
-    w.emit('wishDone', { id, res });
+    w.emit('wishDone', { id, res, title: WISHES[id].title, text: WISHES[id][res], good: res === 'won' ? 1 : -1 });
   }
-  if (!s.won && s.creature && s.villages.every((v) => v.faithful)) {
+  if (!s.won && s.creature && s.villages.every((v) => v.faithful) && (!s.titan || s.titan.done)) {
     s.won = { t: s.t, god: s.god.align, creature: s.creature.align };
-    w.emit('won', s.won);
+    w.emit('won', { isle: s.isle, ...s.won });
   }
 }
+function settleTale(w, id, { good, end }) {
+  const q = w.s.wishes, T = TALES[id], v = villageOf(w, T.vid); delete q.open[id]; q.done[id] = { good, t: Math.round(w.s.t) }; q.gap = Math.min(q.gap, 25); w.s.stats.saved++;
+  if (good === -1) { w.deed('god', 'menace', v.x, v.z); v.fear = Math.min(100, v.fear + 10); v.love = Math.max(0, v.love - 6); }
+  else { w.deed('god', 'wish', v.x, v.z, good ? 1 : 0.6); v.love = Math.min(100, v.love + (good ? 10 : 5)); }
+  w.emit('wishDone', { id, res: good === -1 ? 'wicked' : 'won', title: T.title, text: end, good });
+}
+export const talesTold = (s) => Object.keys(ISLES).reduce((n, id) => n + Object.keys((id === s.isle ? s.wishes : s.atlas[id]?.tales)?.done || {}).length, 0);
+export const talesIn = (id) => ISLES[id].tales.length;
 
 // A few sentences for the ending, from what actually happened.
 export function epilogue(w) {
