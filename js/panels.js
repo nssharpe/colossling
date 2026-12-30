@@ -42,7 +42,7 @@ export class Panels {
   // Somewhere to go that nobody has been yet.
   get unsailed() { const s = this.w.s; return !Object.keys(s.atlas).length && Object.keys(ISLES).some((id) => canSail(s, id)); }
   chart() {
-    if (!this.g.playing) return; if (this.w.s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain'); if (this.open) return void this.close(); if (this.g.paused) return;
+    if (!this.g.playing || this.g.sailing) return; if (this.w.s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain'); if (this.open) return void this.close(); if (this.g.paused) return;
     if (!this.chartReady) return this.ui.toast('Win over all three villages here, and the sea chart will have more on it.');
     const s = this.w.s, n = finished(s); let pick = s.isle;
     const el = this.card(`<header class="bar-head"><h1>Sea chart</h1><button data-a="close">Close</button></header>
@@ -55,6 +55,12 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
         : `<div><h2>Somewhere past the fog</h2><p>${I.needs - n === 1 ? 'Finish one more island' : `Finish ${I.needs - n} more islands`} and your creature will be big enough to wade out there.</p></div>`;
     }; info();
     el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'close') this.close(); else if (b.dataset.i) { pick = b.dataset.i; info(); } else if (b.dataset.go) { this.open = this.charting = false; this.g.sail(b.dataset.go); } };
+  }
+  // On the way: its picture wades along the shell road. Only a transform moves, so it keeps going while the next island is being made.
+  voyage(from, to) {
+    const s = this.w.s, c = s.creature, A = ISLES[from], B = ISLES[to], flip = SPOTS[to][0] < SPOTS[from][0], land = (id, I, side) => `<div class="port ${side}"><svg viewBox="0 0 80 70" width="190" height="166" aria-hidden="true"><path d="${BLOBS[id]}" fill="${I.look.land[1]}" fill-rule="evenodd" stroke="${I.look.land[0]}" stroke-width="5"/></svg><b>${I.name}</b></div>`;
+    const waves = Array.from({ length: 11 }, (_, i) => `<i style="left:${(i * 37 + 9) % 94}%;top:${(i * 23 + 11) % 84}%;animation-delay:${-i * 0.37}s"></i>`).join(''), steps = Array.from({ length: 9 }, (_, i) => `<circle cx="${8 + i * 10.5}" cy="${20 + Math.sin(i * 0.9) * 6}" r="2.1"/>`).join('');
+    this.ui.show(`<div class="card wide voyage"><p class="lead">${esc(c.name)} wades ${progress(s, to).visited ? 'back' : 'out'} along the shell road to ${B.name}…</p><div class="sea-scene ${flip ? 'flip' : ''}">${waves}<svg class="road" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">${steps}</svg>${land(from, A, 'a')}${land(to, B, 'b')}<div class="wader"><img src="${this.g.picture(c, { px: 150, close: true })}" alt="" width="104" height="104"></div></div></div>`);
   }
   arrive(w) {
     const I = w.isle, T = I.titan && TITANS[I.titan]; if (!w.arrived) return this.ui.toast(`Back on ${I.name}.`, 'good');

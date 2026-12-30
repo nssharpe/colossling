@@ -113,7 +113,7 @@ ${this.account.line()}
   }
   loading(text = 'Raising the island…') { this.show(`<div class="card"><p class="lead">${text}</p></div>`); }
   toggleMenu() {
-    if (!this.g.playing || this.panels.close()) return;
+    if (!this.g.playing || this.g.sailing || this.panels.close()) return;
     if (this.g.paused) { this.g.paused = false; this.hide(); return; }
     this.g.controls.cancel(); this.g.paused = true; const d = loadAll();
     const s = this.show(`<div class="card wide"><h1>Paused</h1><div class="help">
