@@ -52,24 +52,29 @@ class Game {
   picture(creature, opts) { return portrait(this.renderer, creature, opts); }
 
   attach(world) { this.world = world; this.view.setWorld(world); this.shadows(this.quality < 4); this.listen(world); }
+  // Gets an island ready to draw while a card is up. Until then the picture stands still.
+  async settle() {
+    const f = this.world.s.egg || this.world.s.creature; this.still = true;
+    try { await Promise.all([this.view.prepare(f.species), this.ui.helpers.prepare()]); } catch (e) { console.warn(e); } finally { this.still = false; }
+  }
   async start(slot, species, name) {
     if (this.starting) return; this.starting = true; this.wake(); keepSafe(); this.ui.loading(); await cloud.settled(5000); this.starting = false;
     // A game from another computer, or another window, may have landed here while the egg was being picked.
-    if (sync().slots[slot]) return this.ui.title(TAKEN); setTimeout(() => { this.slot = slot; openSlot(slot); this.attach(World.create({ seed: 7, species, name })); this.begin(); }, 60);
+    if (sync().slots[slot]) return this.ui.title(TAKEN); setTimeout(async () => { this.slot = slot; openSlot(slot); this.attach(World.create({ seed: 7, species, name })); await this.settle(); this.begin(); }, 60);
   }
   async load(slot) {
     this.wake(); keepSafe(); this.ui.loading('Finding your island…');
     if (cloud.player()) { if (Date.now() - cloud.cloud.saved > 30000) await cloud.pull(5000); if (cloud.cloud.clash[slot]) return this.ui.account.choose(slot); if (!sync().slots[slot]) return this.ui.title(); }
-    setTimeout(() => {
-      try { const w = World.load(openSlot(slot)); if (!w) throw new Error('unknown save'); this.slot = slot; this.attach(w); this.begin(); }
+    setTimeout(async () => {
+      try { const w = World.load(openSlot(slot)); if (!w) throw new Error('unknown save'); this.slot = slot; this.attach(w); await this.settle(); this.begin(); }
       catch (e) { console.warn(e); this.playing = false; this.attach(World.create({ seed: 7 })); this.ui.title('That island could not be opened. Your other islands are fine.'); }
     }, 60);
   }
   // Off along the shell road to another island. The game is saved first, so a hiccup loses nothing.
   sail(id) {
     const w = this.world; if (!this.playing || this.sailing || !canSail(w.s, id)) return; this.controls.cancel(); this.controls.setCasting(false); w.s.trial = null; this.save(true); if (!this.playing) return; this.sound('chime'); this.ui.panels.voyage(w.s.isle, id); this.paused = this.sailing = true; const off = performance.now();
-    setTimeout(() => {
-      try { const next = w.sail(id); if (ISLES[id].titan) warmTitan(ISLES[id].titan); this.attach(next); setTimeout(() => { this.begin(); this.ui.panels.arrive(next); }, Math.max(0, 2900 - (performance.now() - off))); }
+    setTimeout(async () => {
+      try { const next = w.sail(id); if (ISLES[id].titan) warmTitan(ISLES[id].titan); this.attach(next); await this.settle(); setTimeout(() => { this.begin(); this.ui.panels.arrive(next); }, Math.max(0, 2900 - (performance.now() - off))); }
       catch (e) { console.warn(e); this.sailing = false; this.load(this.slot); }
     }, 500);
   }
@@ -160,7 +165,7 @@ class Game {
   frame() { const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (dt <= 0) return; this.tune(dt); this.tick(dt); }
   // One frame of game and picture. Tests call this directly.
   tick(dt) {
-    if (!this.world) return;
+    if (!this.world || this.still) return;
     if (this.ui.home.on) return this.ui.home.tick(dt); // indoors: the island waits
     if (!this.playing) { this.controls.want.yaw += dt * 0.04; Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 }); }
     if (!this.paused) this.simulate(dt);

@@ -18,7 +18,7 @@ export const HOME_HTML = `<div id="home" hidden><header class="panel"><div><h1>I
 export class Home {
   constructor(ui, game) { this.ui = ui; this.g = game; this.view = null; this.on = false; this.mouse = { x: innerWidth / 2, y: innerHeight / 2 }; addEventListener('pointermove', (e) => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; }); }
   // Built and made ready while the game settles in, so going home the first time doesn't stop everything.
-  prepare() { const w = this.g.world, c = w?.s.creature; if (!w || (this.view && (this.dressed || !c))) return; if (!this.view) { this.view = new HomeView(); this.view.resize(innerWidth, innerHeight, 0); } if (c) { this.dressed = true; this.view.enter(w); this.view.update(0.016, this.mouse); } this.g.renderer.compileAsync(this.view.scene, this.view.camera).catch(() => {}); }
+  prepare() { const w = this.g.world, c = w?.s.creature; if (!w || (this.view && (this.dressed || !c))) return; if (!this.view) { this.view = new HomeView(); this.view.resize(innerWidth, innerHeight, 0); } if (c) { this.dressed = true; this.view.enter(w); this.view.update(0.016, this.mouse); } clearTimeout(this.soon); this.soon = setTimeout(() => this.g.renderer.compileAsync(this.view.scene, this.view.camera).catch(() => {}), 5000); } // once the island is up and running, so it holds nothing back
   hook() {
     const el = $('#home'); $('#homebtn').onclick = () => this.enter();
     el.onclick = (e) => { const b = e.target.closest('[data-h], [data-shell]'); if (b?.dataset.shell) return this.use(+b.dataset.shell); if (!b) { if (e.target === el) this.close(); return; } this.act(b.dataset.h); };

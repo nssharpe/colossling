@@ -9,6 +9,7 @@ import { Particles } from './particles.js';
 import { CreatureView, glowTexture, fuse } from './creatureView.js';
 import * as S from './scenery.js';
 import { Extras } from './extras.js';
+import { reveal } from './rivalView.js';
 import { noiseTexture, Patches } from './air.js';
 
 const C = (c) => new THREE.Color(c);
@@ -397,7 +398,12 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
 
   makeCreature(species) { this.creature = new CreatureView(species); this.creature.group.visible = false; this.dyn.add(this.creature.group); }
   // Build the body and ready every material while the loading card is up, so hatching doesn't stall.
-  warmUp(species) { if (!this.creature) this.makeCreature(species); const R = this.extras.rivals; R?.warm(true); this.r.compile(this.scene, this.camera); if (R?.hand) this.r.render(this.scene, this.camera); R?.warm(false); }
+  // The slow part, done side by side in the background: nothing may be drawn until it has finished.
+  async prepare(species) {
+    if (!this.creature) this.makeCreature(species); const R = this.extras.rivals, own = this.creature.group; R?.warm(true); reveal(own, true);
+    try { await Promise.race([this.r.compileAsync(this.scene, this.camera), new Promise((r) => setTimeout(r, 30000))]); } finally { reveal(own, false); R?.warm(false); }
+  }
+  warmUp(species) { if (!this.creature) this.makeCreature(species); const R = this.extras.rivals, own = this.creature.group; R?.warm(true); reveal(own, true); this.r.compile(this.scene, this.camera); this.r.render(this.scene, this.camera); reveal(own, false); R?.warm(false); }
 
   updateCreature(dt) {
     const real = this.world.s.creature; if (!real) return; const c = { ...real, size: real.size * (real.big || 1) };

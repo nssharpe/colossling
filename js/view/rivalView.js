@@ -140,6 +140,10 @@ class Banner {
 
 // ---- all of it on the island ------------------------------------------------------------------------
 const calm = { anim: 'idle', animT: 0, move: 0, sad: 0, glad: 0, energy: 1, hunger: 0.2, fat: 0.35, str: 0.3 }, V = new THREE.Vector3();
+// Every part of something, hidden ones too, shown for one frame so that its shaders (and its shadow's) are ready. Then back as it was.
+export function reveal(g, on) {
+  g.traverse((m) => { const u = m.userData; if (on) { u.was = [m.visible, m.frustumCulled]; m.visible = true; m.frustumCulled = false; } else if (u.was) { [m.visible, m.frustumCulled] = u.was; delete u.was; } });
+}
 export class RivalView {
   constructor(w, group, fx) {
     this.w = w; this.fx = fx; this.root = new THREE.Group(); group.add(this.root); const R = w.s.rival; this.pop = 0; this.act = this.near = 0; this.t = 0;
@@ -150,7 +154,7 @@ export class RivalView {
   // In what they wear, and wherever the camera happens to be looking.
   warm(on) {
     if (on && this.pet) this.show(this.pet, { ...calm, x: 0, y: 0, z: 0, ry: 0, size: 1, align: RIVALS[this.id].align }, 0.016);
-    for (const o of [this.hand?.group, this.pet?.group, this.banner?.group]) if (o) { o.visible = on; o.traverse((m) => { if (on) { m.userData.cull = m.frustumCulled; m.frustumCulled = false; } else if (m.userData.cull !== undefined) { m.frustumCulled = m.userData.cull; delete m.userData.cull; } }); }
+    for (const o of [this.hand?.group, this.pet?.group, this.banner?.group]) if (o) { reveal(o, on); o.visible = on; }
   }
   size() { const c = this.w.s.creature; return c ? c.size * (c.big || 1) : 1; }
   update(dt, t) {
