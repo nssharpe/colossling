@@ -19,7 +19,7 @@ from existing games.
   stories, `changes.js` announces changes in its looks, `world.js` everything else (reach, `deed()`, saving).
   `isles.js` is every island's data, `voyage.js` travel and the folded-up islands in `s.atlas`, `miracles.js`,
   `titans.js` giants, `perils.js` weather, `tales.js` stories, `trials.js` challenges, `growth.js` knacks, things
-  to wear and shells, `town.js` village buildings, `play.js` the ball, skipping stones, old doors, paint and the scrapbook.
+  to wear and shells, `town.js` village buildings, `play.js` the ball, skipping stones, old doors, village statues, paint and the scrapbook.
 - `js/view/` draws it. `sculpt.js` grows bodies from blobs, `creatureView.js` holds looks and poses,
   `portrait.js` takes its picture for the save slots and the ending. `extras.js` draws everything the far islands
   added, `scenery.js` their plants, houses and props, `items.js` story items, `titanView.js` giants, `finery.js` clothes,
@@ -31,7 +31,7 @@ from existing games.
   Cloudflare Worker, `colossling-saves`, with its own D1 database, on the free plan. New players need an invitation:
   `node server/invite.mjs "for whom"`, and `--forgot "Player name"` lets somebody choose a new secret word. Links are noted in
   `dist/family-saves/invitations.txt`, which stays out of git along with `server/secret.json`. To deploy: `cd server`, then
-  `npx wrangler deploy --secrets-file secret.json`. `server/test.mjs` tries everything against a running server.
+  `npx wrangler deploy --secrets-file secret.json`. `server/test.mjs` tries everything against a running server; `tests/cloud.test.js` runs the real server and browser code together in memory (`tests/lib/cloudlab.js`), with no network.
 
 ## Rules worth keeping
 - Only the creature's own deeds move its alignment. Yours is separate. Deeds it has been taught count about
