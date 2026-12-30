@@ -28,10 +28,10 @@ export class Account {
   say() {
     const s = cloud.cloud.status; if (s === 'out') return 'You’ve been signed out. <button class="link" data-a="signin">Sign in again</button>';
     if (s === 'old') return 'There’s a newer version of the game. <button class="link" data-a="reload">Reload</button>';
-    if (s === 'busy') return 'Checking for your latest game…'; if (cloud.unsent()) return s === 'offline' ? 'No internet. Saved on this computer for now.' : 'Saving…';
+    if (s === 'busy') return 'Checking for your latest game…'; if (!cloud.ready()) return 'No internet, so your games can’t be fetched yet. <button class="link" data-a="retry">Try again</button>'; if (cloud.unsent()) return s === 'offline' ? 'No internet. Saved on this computer for now.' : 'Saving…';
     return s === 'offline' ? 'No internet. Showing what’s on this computer.' : 'Saved. Sign in anywhere to carry on.';
   }
-  sign() { const m = sync(); return JSON.stringify([cloud.player()?.id, m.slots.map((s) => s?.at), Object.keys(cloud.cloud.clash)]); }
+  sign() { const m = sync(); return JSON.stringify([cloud.player()?.id, cloud.ready(), m.slots.map((s) => s?.at), Object.keys(cloud.cloud.clash)]); }
   changed() {
     const el = $('#cloudsay'); if (el) { if (this.shown !== this.sign()) return this.ui.title(); el.innerHTML = this.say(); }
     if (!this.g.playing) return; const tell = (k, text) => { if (this.told[k]) return; this.told[k] = 1; this.ui.toast(text, 'bad'); };
@@ -40,7 +40,7 @@ export class Account {
     if (cloud.cloud.status === 'old') tell('old', 'There’s a newer version of the game. Save, quit and reload the page when you get a moment.');
   }
   opened() { this.shown = this.sign(); if (cloud.player() && Date.now() - (this.asked || 0) > 15000) { this.asked = Date.now(); cloud.pull(); } }
-  act(a) { if (a === 'signin') this.signIn(); else if (a === 'account') this.menu(); else if (a === 'reload') location.reload(); }
+  act(a) { if (a === 'signin') this.signIn(); else if (a === 'account') this.menu(); else if (a === 'reload') location.reload(); else if (a === 'retry') cloud.pull(); }
 
   // ---- forms ----
   form(html, go, back = () => this.ui.title()) {
@@ -57,7 +57,7 @@ export class Account {
   async join(code) {
     const me = cloud.player(); if (me) {
       const s = this.ui.show(`<div class="card"><h1>Already signed in</h1><p class="lead">This computer is signed in as ${esc(me.name)}. An invitation is for somebody new.</p><div class="row"><button class="link" data-a="out">Sign ${esc(me.name)} out and use it</button><button class="big go" data-a="stay">Carry on as ${esc(me.name)}</button></div></div>`);
-      s.onclick = async (e) => { const a = e.target.closest('button')?.dataset.a; if (a === 'stay') { this.dropHash(); this.ui.title(); } else if (a === 'out') { if (await cloud.signOut()) this.join(code); else this.ui.title('Your latest game hasn’t been saved online yet, so you’re still signed in. Try again when there’s internet.'); } }; return;
+      s.onclick = async (e) => { const a = e.target.closest('button')?.dataset.a; if (a === 'stay') { this.dropHash(); this.ui.title(); } else if (a === 'out') { if (await cloud.signOut()) this.join(code); else this.stillIn(); } }; return;
     }
     this.ui.loading('Opening your invitation…'); let inv; try { inv = await cloud.invitation(code); } catch (e) { if (e.message !== 'offline') this.dropHash(); return this.ui.title(cloud.sayWhy(e)); }
     const c = inv.info, who = c && `<p class="news">${esc(c.name)} is waiting for you: ${about(c)}</p>`;
@@ -65,7 +65,9 @@ export class Account {
       { say: 'Start playing', act: async (d) => { await cloud.join(code, d.name, d.word); this.dropHash(); this.welcome(); } }, () => { this.dropHash(); this.ui.title(); });
   }
   // Just signed in. Anything played on this computer before can come along.
-  welcome() { this.asked = Date.now(); this.told = {}; if (this.spare().length) this.bring(); else this.ui.title(); }
+  // Signing out was refused because something hasn't been sent yet.
+  stillIn() { const i = [0, 1, 2].find((k) => cloud.cloud.clash[k]); if (i !== undefined) return this.choose(i, 'Choose one of these first, and then you can sign out.'); this.ui.title('Your latest game hasn’t been saved online yet, so you’re still signed in. Try again when there’s internet.'); }
+  welcome() { this.asked = Date.now(); this.told = {}; if (cloud.ready() && this.spare().length) this.bring(); else this.ui.title(); }
   spare() { const mine = sync().slots; return deviceSlots().map((x, i) => ({ x, i })).filter(({ x }) => x && !mine.some((m) => m && m.name === x.name && m.species === x.species && m.mins >= x.mins)); }
   bring() {
     const list = this.spare(), free = sync().slots.findIndex((x) => !x);
@@ -74,29 +76,30 @@ export class Account {
   }
 
   // ---- two copies of one game ----
-  choose(i) {
+  choose(i, first = '') {
     const m = sync().slots[i], c = cloud.cloud.clash[i]; if (!m || !c) return this.ui.title(); const side = (x, a, where) => `<button class="big pick" data-a="${a}"><strong>${where}</strong><span>${esc(x.name)}. ${about(x)}</span><span>Last played ${ago(x.at)}</span></button>`;
-    const s = this.ui.show(`<div class="card"><h1>Two versions</h1><p class="lead">This game was played on two computers without meeting up in between. Which one do you want to carry on with?</p><div class="slots">${side({ ...m, isle: m.state.isle || 'home' }, 'mine', 'The one on this computer')}${side(c.info, 'theirs', 'The one from the other computer')}</div><p class="soft">The other one isn’t deleted. You can get it back for now under Your account, then Older saves.</p><div class="row"><button class="link" data-a="back">Decide later</button></div></div>`);
+    const s = this.ui.show(`<div class="card"><h1>Two versions</h1>${first ? `<p class="problem">${first}</p>` : ''}<p class="lead">This game was played on two computers without meeting up in between. Which one do you want to carry on with?</p><div class="slots">${side({ ...m, isle: m.state.isle || 'home' }, 'mine', 'The one on this computer')}${side(c.info, 'theirs', 'The one from the other computer')}</div><p class="soft">The other one isn’t deleted. You can get it back under Your account, then Older saves.</p><div class="row"><button class="link" data-a="back">Decide later</button></div></div>`);
     s.onclick = async (e) => { const a = e.target.closest('button')?.dataset.a; if (!a) return; if (a !== 'back') { this.ui.loading('One moment…'); await (a === 'mine' ? cloud.keepMine(i) : cloud.takeTheirs(i)); } this.ui.title(cloud.cloud.clash[i] && a !== 'back' ? cloud.SAY.offline : ''); };
   }
 
   // ---- the account ----
   menu() {
-    const me = cloud.player(), d = sync(), slots = d.slots.map((x, i) => ({ x, i })).filter((o) => o.x);
+    const me = cloud.player(), d = sync(), slots = d.slots.map((x, i) => ({ x, i })).filter((o) => o.x || d.revs[o.i] > 0);
     const s = this.ui.show(`<div class="card"><h1>${esc(me.name)}</h1><p class="lead">Sign in with this name and your secret word on any computer, and your games will be there.</p>
-<div class="slots">${slots.map(({ x, i }) => `<button class="big pick" data-older="${i}"><strong>Older saves of ${esc(x.name)}</strong><span>Go back to how things were before</span></button>`).join('')}${this.spare().length ? '<button class="big pick" data-a="bring"><strong>Games on this computer</strong><span>Add one that was played without signing in</span></button>' : ''}<button class="big pick" data-a="word"><strong>Change your secret word</strong><span>Your other computers will ask for the new one</span></button><button class="big pick" data-a="out"><strong>Sign out</strong><span>Your games stay safe online</span></button></div><div class="row"><button class="big go" data-a="back">Back</button></div></div>`);
+<div class="slots">${slots.map(({ x, i }) => `<button class="big pick" data-older="${i}"><strong>Older saves ${x ? `of ${esc(x.name)}` : `from slot ${i + 1}`}</strong><span>${x ? 'Go back to how things were before' : 'Get back a game that was started over'}</span></button>`).join('')}${cloud.ready() && this.spare().length ? '<button class="big pick" data-a="bring"><strong>Games on this computer</strong><span>Add one that was played without signing in</span></button>' : ''}<button class="big pick" data-a="word"><strong>Change your secret word</strong><span>Your other computers will ask for the new one</span></button><button class="big pick" data-a="out"><strong>Sign out</strong><span>Your games stay safe online</span></button></div><div class="row"><button class="big go" data-a="back">Back</button></div></div>`);
     s.onclick = async (e) => {
       const b = e.target.closest('button'), a = b?.dataset.a; if (!b) return; if (b.dataset.older) return this.older(+b.dataset.older);
       if (a === 'back') this.ui.title(); else if (a === 'bring') this.bring(); else if (a === 'word') this.word();
-      else if (a === 'out') { this.ui.loading('Saving your games…'); const ok = await cloud.signOut(); this.ui.title(ok ? '' : 'Your latest game hasn’t been saved online yet, so you’re still signed in. Try again when there’s internet.'); }
+      else if (a === 'out') { this.ui.loading('Saving your games…'); if (await cloud.signOut()) this.ui.title(); else this.stillIn(); }
     };
   }
   word() {
     this.form(`<h1>New secret word</h1><input name="name" type="text" autocomplete="username" value="${esc(cloud.player().name)}" hidden readonly>${field('old', 'Your secret word now', 'password', 'data-word autocomplete="current-password"')}${field('word', 'Your new secret word (6 letters or more)', 'password', 'data-word minlength="6" autocomplete="new-password"')}${SHOW}`, { say: 'Change it', act: async (d) => { await cloud.newWord(d.old, d.word); this.menu(); } }, () => this.menu());
   }
   async older(i) {
-    this.ui.loading('Looking for older saves…'); let list; try { list = await cloud.older(i); } catch (e) { return this.ui.title(cloud.sayWhy(e)); } const was = list.slice(1);
+    if (cloud.cloud.clash[i]) return this.choose(i, 'Choose one of these first. After that you can look through the older saves.');
+    this.ui.loading('Looking for older saves…'); let was; try { was = await cloud.older(i); } catch (e) { return this.ui.title(cloud.sayWhy(e)); }
     const s = this.ui.show(`<div class="card"><h1>Older saves</h1><p class="lead">${was.length ? 'Pick one to go back to. The game you have now joins this list, so you can change your mind.' : 'There aren’t any older saves of this game yet.'}</p><div class="slots older">${was.map((h) => `<button class="big pick" data-rev="${h.rev}"><strong>${ago(h.at)}</strong><span>${esc(h.name)}. ${about(h)}</span></button>`).join('')}</div><div class="row"><button class="link" data-a="back">Back</button></div></div>`);
-    s.onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a) return this.menu(); this.ui.loading('Turning back the tide…'); try { await cloud.goBack(i, +b.dataset.rev); this.ui.title(); } catch (err) { this.ui.title(cloud.sayWhy(err)); } };
+    s.onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a) return this.menu(); this.ui.loading('Turning back the tide…'); try { await cloud.goBack(i, +b.dataset.rev); this.ui.title(); } catch (err) { if (cloud.cloud.clash[i]) this.choose(i); else this.ui.title(cloud.sayWhy(err)); } };
   }
 }

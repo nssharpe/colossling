@@ -3,24 +3,21 @@
 // The copy in this browser is always the one being played, so the game works just as well with no internet. Uploads
 // happen in the background. Each save knows which server copy it carried on from (`rev`) and whether it has anything the
 // server hasn't got yet (`dirty`). If two devices have both played on, neither copy is thrown away: the player picks.
-import { SAVE_VERSION } from './sim/world.js';
+import { SAVE_VERSION, World } from './sim/world.js';
 import * as store from './store.js';
 
-const HOME = 'https://colossling-saves.nssharpe.workers.dev', ME = 'colossling:me', HERE = 'colossling:here';
+const HOME = 'https://colossling-saves.nssharpe.workers.dev', ME = 'colossling:me';
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 // `?saves=http://127.0.0.1:8790` tries things out against a test server, but only from this computer.
 const SERVER = (local && /^http:\/\/127\.0\.0\.1:\d+$/.exec(new URLSearchParams(location.search).get('saves') || '')?.[0]) || HOME;
 const GAP = 90000; // at most one upload this often while playing
-// A number for this browser, made up on the spot, so it can tell its own uploads from another computer's.
-let here = ''; try { here = localStorage.getItem(HERE) || ''; if (!/^[0-9a-f]{12}$/.test(here)) localStorage.setItem(HERE, here = [...crypto.getRandomValues(new Uint8Array(6))].map((x) => x.toString(16).padStart(2, '0')).join('')); } catch { /* a new one each visit */ }
-
 let me = null; try { me = JSON.parse(localStorage.getItem(ME)); } catch { /* not signed in */ }
 if (!me?.token || !me.id) me = null;
 store.useBox(me?.id);
 
 export const player = () => me;
 // status: 'idle' | 'busy' | 'offline' | 'old' (this page needs reloading). clash: slot -> what the server has instead.
-export const cloud = { status: 'idle', saved: 0, clash: {}, onchange: null, checked: false };
+export const cloud = { status: 'idle', saved: 0, clash: {}, onchange: null };
 const tell = () => cloud.onchange?.();
 
 class Trouble extends Error { constructor(code, more) { super(code); this.more = more; } }
@@ -44,7 +41,9 @@ function enter(o) { me = { token: o.token, id: o.id, name: o.name }; try { local
 export async function join(code, name, word) { enter(await call('POST', '/join', { code, name, key: await scramble(name, word) })); await pull(); }
 export async function signIn(name, word) { enter(await call('POST', '/in', { name, key: await scramble(name, word) })); await pull(); }
 export const invitation = (code) => call('GET', `/invite?c=${encodeURIComponent(code)}`);
-export const unsent = () => (me ? store.sync().slots.filter((s) => s?.dirty).length : 0);
+export const unsent = () => { const m = store.sync(); return me ? m.slots.filter((s, i) => (s ? s.dirty : m.cleared[i])).length : 0; };
+// False until this browser has seen what the player already has. Until then an empty slot may not really be empty.
+export const ready = () => !me || store.sync().got;
 export async function signOut() {
   try { await push(true); } catch { /* the screen has already said so */ }
   if (unsent()) return false; // nothing may be lost by signing out
@@ -62,12 +61,25 @@ const alone = (f) => (navigator.locks ? navigator.locks.request('colossling:save
 const turn = (f) => { const next = (working || Promise.resolve()).catch(() => {}).then(() => alone(f)); working = next; return next; };
 
 const looks = (head) => ({ at: head.at, ...head.info });
-const about = (s) => ({ name: s.name, species: s.species, align: s.align, size: s.size, mins: s.mins, isle: s.state.isle || 'home', by: here });
+const about = (s) => ({ name: s.name, species: s.species, align: s.align, size: s.size, mins: s.mins, isle: s.state.isle || 'home', by: store.mark() });
 // Nothing would be lost by carrying on from this copy: it came from this browser (the answer got lost on the way), or the slot was emptied.
-const harmless = (h) => !h.info || h.info.by === here;
+const harmless = (h) => !h.info || h.info.by === store.mark();
 async function fetchSlot(i, rev) {
-  const got = await call('GET', `/save?slot=${i}${rev ? `&rev=${rev}` : ''}`), state = got.info ? await grow(got.body) : null;
-  if (got.v > SAVE_VERSION) throw new Trouble('old-game'); return { rev: got.rev, slot: state && store.asSlot(state, got.info) };
+  const got = await call('GET', `/save?slot=${i}${rev ? `&rev=${rev}` : ''}`); if (got.v > SAVE_VERSION) throw new Trouble('old-game');
+  const state = got.info ? await grow(got.body) : null; return { rev: got.rev, slot: state && store.asSlot(state, got.info) };
+}
+// The server won't put an older kind of save over a newer one, so saves from an older version are brought up to date first.
+const current = (state) => { if (state.v >= SAVE_VERSION) return state; try { return World.load(structuredClone(state))?.save() || state; } catch { return state; } };
+// `keep` asks the server to hold on to the copy this one replaces for longer than usual.
+async function up(i, s, base, keep) { const state = s && current(s.state); return call('POST', `/save?slot=${i}`, { base, keep: !!(keep || s?.keep), v: s ? state.v : SAVE_VERSION, body: s ? await shrink(state) : '', info: s && about(s), eggs: store.sync().eggs }); }
+const top = async (i) => (await call('GET', '/state')).slots.find((x) => x.slot === i);
+
+// The player chose the other computer's copy. Ours goes up first so it can still be found among the older saves, and then
+// theirs carries on from there. `want` remembers the choice, so losing the connection halfway changes nothing.
+async function finish(i, h) {
+  const m = store.sync(), s = m.slots[i], was = s?.at || 0; let t; try { t = await fetchSlot(i, m.want[i]); } catch (e) { if (e.message === 'not-found') store.setWant(i, 0); throw e; }
+  let rev = h.rev; if (rev === m.want[i]) { if (s) rev = (await up(i, s, rev, true)).rev; } else if (!harmless(h)) { store.setWant(i, 0); return false; }
+  if (t.slot) t.slot.keep = true; return store.takeSlot(i, t.slot, rev, { dirty: true, was });
 }
 // Bring down whatever is newer. Called at the title, never in the middle of a game.
 export const pull = (quick) => turn(async () => {
@@ -75,26 +87,32 @@ export const pull = (quick) => turn(async () => {
   try {
     const S = await call('GET', '/state', null, { quick }); store.addEggs(S.eggs); cloud.clash = {};
     for (let i = 0; i < 3; i++) {
-      const h = S.slots.find((x) => x.slot === i), m = store.sync(), mine = m.slots[i], at = m.revs[i] || 0;
-      if (!h || h.rev === at) continue;
+      const h = S.slots.find((x) => x.slot === i), m = store.sync(), mine = m.slots[i], at = m.revs[i] || 0, was = mine?.at || 0;
+      if (h && m.want[i] && await finish(i, h)) continue; if (!h || h.rev === at) continue;
       if (mine?.dirty) { if (harmless(h)) store.rebase(i, h.rev); else cloud.clash[i] = { rev: h.rev, info: looks(h) }; continue; }
-      const { rev, slot } = await fetchSlot(i); store.takeSlot(i, slot, rev);
+      const { rev, slot } = await fetchSlot(i); store.takeSlot(i, slot, rev, { was });
     }
-    cloud.checked = true; cloud.status = 'idle'; cloud.saved = Date.now(); tell(); await send();
+    store.gotAll(); cloud.status = 'idle'; cloud.saved = Date.now(); tell(); await send();
   } catch (e) { put(e.message); }
 });
-// Send up whatever the server hasn't got.
+// Send up whatever the server hasn't got. One slot being refused doesn't hold up the others.
 async function send() {
-  if (!me) return;
-  for (let i = 0; i < 3; i++) {
-    const m = store.sync(), s = m.slots[i], gone = m.cleared[i]; if (cloud.clash[i] || !(s?.dirty || gone)) continue;
-    cloud.status = 'busy'; tell();
-    const at = s?.at, body = s ? await shrink(s.state) : '', info = s && about(s), up = (base) => call('POST', `/save?slot=${i}`, { base, v: s ? s.state.v : SAVE_VERSION, body, info, eggs: m.eggs });
-    const there = async (e) => { if (e.message !== 'elsewhere') throw e; return e.more.head || (await call('GET', '/state')).slots.find((x) => x.slot === i); };
-    let r = null; try { r = await up(m.revs[i] || 0); } catch (e) { const h = await there(e); if (!s && !harmless(h)) { const t = await fetchSlot(i); store.takeSlot(i, t.slot, t.rev); } else if (harmless(h)) try { r = await up(h.rev); } catch (e2) { cloud.clash[i] = { rev: (await there(e2)).rev, info: looks(h) }; } else cloud.clash[i] = { rev: h.rev, info: looks(h) }; }
-    if (r) { store.sent(i, at, r.rev); cloud.saved = Date.now(); } cloud.status = 'idle'; tell();
-  }
+  if (!me) return; let refused = null;
+  for (let i = 0; i < 3; i++) try { await sendOne(i); } catch (e) { if (!['old-game', 'bad-save'].includes(e.message)) throw e; refused = e; }
+  if (refused) throw refused;
 }
+async function sendOne(i) {
+  const m = store.sync(), s = m.slots[i]; if (cloud.clash[i] || m.want[i] || !(s?.dirty || m.cleared[i])) return; cloud.status = 'busy'; tell();
+  const there = async (e) => { if (e.message !== 'elsewhere') throw e; return e.more.head || top(i); }, clash = (h) => { cloud.clash[i] = { rev: h.rev, info: looks(h) }; };
+  let r = null; try { r = await up(i, s, m.revs[i] || 0); } catch (e) {
+    const h = await there(e);
+    if (harmless(h)) try { r = await up(i, s, h.rev); } catch (e2) { clash(await there(e2)); }
+    else if (s) clash(h); else { const t = await fetchSlot(i); store.takeSlot(i, t.slot, t.rev, { was: 0 }); }
+  }
+  if (r) { store.sent(i, s?.at, r.rev); cloud.saved = Date.now(); } cloud.status = 'idle'; tell();
+}
+// Resolves when nothing is on its way up or down, or after `ms` if that takes too long.
+export const settled = (ms) => Promise.race([Promise.resolve(working).catch(() => {}), new Promise((ok) => { setTimeout(ok, ms); })]);
 let last = 0, timer = 0;
 export function push(now = false) {
   if (!me) return Promise.resolve(); clearTimeout(timer); const wait = now ? 0 : last + GAP - Date.now();
@@ -106,21 +124,24 @@ addEventListener('online', () => push(true));
 // The player has looked at both copies and picked one. The other stays on the server among the older saves.
 export const keepMine = (i) => turn(async () => { const c = cloud.clash[i]; if (!c) return; try { store.rebase(i, c.rev); delete cloud.clash[i]; await send(); } catch (e) { put(e.message); } tell(); });
 export const takeTheirs = (i) => turn(async () => {
-  const c = cloud.clash[i]; if (!c) return;
+  const c = cloud.clash[i]; if (!c) return; store.setWant(i, c.rev);
   try {
-    // Ours goes up first and straight back under theirs, so it can still be found among the older saves.
-    const m = store.sync(), s = m.slots[i], theirs = await call('GET', `/save?slot=${i}`); let rev = theirs.rev;
-    if (s) { const a = await call('POST', `/save?slot=${i}`, { base: rev, v: Math.max(theirs.v, s.state.v), body: await shrink(s.state), info: about(s) }), b = await call('POST', `/save?slot=${i}`, { base: a.rev, v: Math.max(theirs.v, s.state.v), body: theirs.body, info: theirs.info }); rev = b.rev; }
-    store.takeSlot(i, theirs.info ? store.asSlot(await grow(theirs.body), theirs.info) : null, rev); delete cloud.clash[i]; cloud.status = 'idle';
+    const h = await top(i); if (await finish(i, h)) { delete cloud.clash[i]; cloud.status = 'idle'; await send(); }
+    else cloud.clash[i] = { rev: h.rev, info: looks(h) }; // it has been played on again in the meantime, so ask again
   } catch (e) { put(e.message); } tell();
 });
 // Has another device played on since this one last looked? Asked when a laptop left open is picked up again.
-export async function behind(i) { if (!me) return false; try { const h = (await call('GET', '/state', null, { quick: 6000 })).slots.find((x) => x.slot === i), m = store.sync(); return !!h && h.rev > (m.revs[i] || 0) && !!h.info && h.info.by !== here; } catch { return false; } }
-export const older = async (i) => (await call('GET', `/older?slot=${i}`)).list.filter((h) => h.info).map((h) => ({ rev: h.rev, ...looks(h) }));
-// Going back is itself a new save, so it can be undone too.
-export const goBack = (i, rev) => turn(async () => { const { slot } = await fetchSlot(i, rev); store.takeSlot(i, slot, store.sync().revs[i] || 0, true); try { await send(); } catch (e) { put(e.message); } });
+export async function behind(i) { if (!me) return false; try { const h = (await call('GET', '/state', null, { quick: 6000 })).slots.find((x) => x.slot === i), m = store.sync(); return !!h && h.rev > (m.revs[i] || 0) && !!h.info && h.info.by !== store.mark(); } catch { return false; } }
+// Leaves out the save that is exactly what's in this browser now.
+export const older = async (i) => { const m = store.sync(), now = m.slots[i] && !m.slots[i].dirty ? m.revs[i] : 0; return (await call('GET', `/older?slot=${i}`)).list.filter((h) => h.info && h.rev !== now).map((h) => ({ rev: h.rev, ...looks(h) })); };
+// Going back is itself a new save, so it can be undone too. The game here has to be safely online first.
+export const goBack = (i, rev) => turn(async () => {
+  if (cloud.clash[i]) throw new Trouble('two-copies'); const { slot } = await fetchSlot(i, rev); await sendOne(i); if (cloud.clash[i]) throw new Trouble('two-copies');
+  const m = store.sync(); if (m.slots[i]?.dirty || m.cleared[i]) throw new Trouble('offline');
+  slot.keep = true; store.takeSlot(i, slot, m.revs[i] || 0, { dirty: true }); try { await send(); } catch (e) { put(e.message); }
+});
 export const SAY = {
-  offline: 'No internet just now. Your game is safe on this computer and will catch up later.', 'bad-invite': 'That invitation has been used, or isn’t quite right.', 'name-taken': 'Somebody has that name already. Try another.', 'bad-name': 'Use 2 to 20 letters or numbers for your name.',
+  'two-copies': 'This game was played on two computers. Choose which one to keep first.', offline: 'No internet just now. Your game is safe on this computer and will catch up later.', 'bad-invite': 'That invitation has been used, or isn’t quite right.', 'name-taken': 'Somebody has that name already. Try another.', 'bad-name': 'Use 2 to 20 letters or numbers for your name.',
   'no-match': 'That name and secret word don’t match.', 'slow-down': 'Too many tries. Wait a minute, then have another go.', 'other-name': 'This invitation is for somebody else’s name.', full: 'There’s no room for more players just now.', 'signed-out': 'You’ve been signed out. Sign in again to carry on.', 'old-game': 'This copy of the game is out of date. Reload the page.',
 };
 export const sayWhy = (e) => SAY[e.message] || 'Something went wrong. Your games on this computer are fine. Try again in a minute.';

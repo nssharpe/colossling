@@ -4,6 +4,7 @@ import { VILLAGE } from './isles.js';
 import { belief, FAITH } from './world.js';
 import { PERILS } from './perils.js';
 import { has } from './growth.js';
+import { nearDoor } from './play.js';
 
 const NAMES = ('Anouk Bram Calla Dov Esme Fenn Greta Hollis Ines Juno Kit Lark Mirek Nola Otis Pia Quill Rosa Soren Tamsin Umar Vesna Wren Ximena Yusuf Zola ' +
   'Ada Bao Cleo Dimitri Elio Farah Gideon Hana Ivo Jae Kofi Leni Mateo Nadia Oona Paz Ravi Sunniva Tariq Uma Vikram Willa Yara Zeke Amara Bodhi Celeste Dario').split(' ');
@@ -79,8 +80,7 @@ function stepVillage(w, v, dt) {
 
   if (needHomes && v.wood >= 16 && homes.every((b) => b.progress >= 1) && homes.length < 18) {
     const used = new Set(homes.map((b) => b.slot));
-    let i = 0; while (used.has(i)) i++;
-    const p = houseSlot(v, i);
+    let i = 0, p = houseSlot(v, 0); while (used.has(i) || (i < 30 && nearDoor(w, p.x, p.z, 4.5))) p = houseSlot(v, ++i);
     if (w.h(p.x, p.z) > 0.8) { v.wood -= 16; w.add(w.s.buildings, { kind: 'house', vid: v.id, x: p.x, z: p.z, y: w.h(p.x, p.z), ry: angleTo(p.x, p.z, v.x, v.z), hp: 1, progress: 0.04, burn: 0, slot: i }); }
   }
   if (v.pop > 0 && v.food > v.pop * 2 && v.pop < built && s.folk.length < 300) {

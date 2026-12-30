@@ -4,7 +4,7 @@ import { clamp, makeRng, dist2, smoothstep, fbm } from '../util.js';
 import { makeTerrain } from './terrain.js';
 import { ISLES, VILLAGE } from './isles.js';
 import { newCreature, stepCreature, creatureSees, feedCreature, dropHeld, playBall } from './creature.js';
-import { stepPlay, placeDoor, doorHit, skip, ballThrown, MOMENTS, tidyPlay } from './play.js';
+import { stepPlay, placeDoor, doorHit, skip, skipped, ballThrown, MOMENTS, tidyPlay } from './play.js';
 import { makeVillage, stepVillages, newFolk, villageOf, assignJob } from './village.js';
 import { shiftAlign, opinion, SPECIES } from './brain.js';
 import { newWishes, stepWishes } from './wishes.js';
@@ -505,7 +505,7 @@ export class World {
 
   stepThings(dt) {
     for (const t of this.s.things) {
-      if (t.gone || t.kind === 'ball') continue; // play.js moves the ball
+      if (t.gone || (t.kind === 'ball' && t.mode !== 'float')) continue; // play.js moves the ball, except in a bubble
       if (t.mode === 'fly') this.flyThing(t, dt);
       else if (t.mode === 'float') this.floatThing(t, dt);
       else if (t.kind === 'murk' && t.mode === 'rest') stepMurk(this, t, dt);
@@ -589,6 +589,7 @@ export class World {
       e.vy = Math.abs(e.vy) * 0.32; e.vx *= 0.55; e.vz *= 0.55;
       if (speed > 9) return;
     }
+    if (e.skips) skipped(this, e); // it skipped all the way ashore
     this.land(e, false, speed);
   }
   cinderLands(e, g) {

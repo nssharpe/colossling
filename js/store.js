@@ -2,7 +2,7 @@
 // Each signed-in player (cloud.js) has a box of their own next to it, so people sharing a computer don't share islands.
 const DEVICE = 'colossling:v1'; let KEY = DEVICE, box = null;
 // `v` must stay 1: older copies of the game throw away anything else.
-const blank = () => ({ v: 1, slots: [null, null, null], settings: { sound: true, music: true }, eggs: [], revs: [0, 0, 0], cleared: [false, false, false] });
+const blank = () => ({ v: 1, slots: [null, null, null], settings: { sound: true, music: true }, eggs: [], revs: [0, 0, 0], cleared: [false, false, false], want: [0, 0, 0], got: false, mark: '' });
 let mem = null;
 let seen = {}; // how new each slot was when this window last read or wrote it
 // Whose saves these are: a player's id, or nothing for the ones that only live on this computer. `drop` forgets a box for good.
@@ -16,7 +16,7 @@ export function loadAll() {
   return mem;
 }
 // Another window may have saved since we last looked, so take its slots before writing ours.
-export function sync() { const m = loadAll(); try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1 && Array.isArray(d.slots)) { m.slots = d.slots; if (d.revs) { m.revs = d.revs; m.cleared = d.cleared; } m.eggs = [...new Set([...m.eggs, ...(d.eggs || [])])]; } } catch { /* keep what we have */ } return m; }
+export function sync() { const m = loadAll(); try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1 && Array.isArray(d.slots)) { m.slots = d.slots; for (const k of ['revs', 'cleared', 'want', 'got', 'mark']) if (d[k]) m[k] = d[k]; m.eggs = [...new Set([...m.eggs, ...(d.eggs || [])])]; } } catch { /* keep what we have */ } return m; }
 export function saveAll() { try { localStorage.setItem(KEY, JSON.stringify(mem)); return true; } catch { return false; } }
 // What this window is about to play. After this, a newer save in the slot can only have come from another window.
 export function openSlot(i) { const s = sync().slots[i]; seen[i] = s?.at || 0; return s?.state; }
@@ -25,7 +25,7 @@ export function writeSlot(i, state) {
   const c = state.creature, e = state.egg, was = sync().slots[i]?.at || 0;
   if (was > (seen[i] ?? was)) return 'elsewhere';
   mem.slots[i] = { at: (seen[i] = Math.max(Date.now(), was + 1)), name: c ? c.name : e.name, species: c ? c.species : e.species, align: c ? c.align : 0, size: c ? c.size : 0, mins: Math.round(state.t / 60), state, dirty: !!box };
-  mem.cleared[i] = false; return saveAll();
+  mem.cleared[i] = false; mem.want[i] = 0; return saveAll();
 }
 // Eggs found on the far islands can be hatched in any slot.
 export function addEgg(species) { const m = sync(); if (m.eggs.includes(species)) return false; m.eggs.push(species); saveAll(); return true; }
@@ -56,11 +56,17 @@ export function clearSlot(i) { const m = sync(); m.slots[i] = null; m.cleared[i]
 
 // ---- for cloud.js ----
 // `revs` is the server copy each slot carries on from. `dirty` marks a slot, and `cleared` an emptied one, that the server hasn't heard about.
+// `want` is the server copy the player chose over the one here, until that has been done. `got` is true once this box has caught up with the server.
+// `mark` is a number for this box, made up on the spot, so a browser can tell its own uploads from another computer's. Signing out forgets it.
+export function mark() { const m = sync(); if (!m.mark) { m.mark = [...crypto.getRandomValues(new Uint8Array(6))].map((x) => x.toString(16).padStart(2, '0')).join(''); saveAll(); } return m.mark; }
+export function gotAll() { const m = sync(); if (!m.got) { m.got = true; saveAll(); } }
+export function setWant(i, rev) { const m = sync(); m.want[i] = rev; saveAll(); }
 export function asSlot(state, info = {}) {
   const who = state.creature || state.egg; if (!who) return null;
   return { at: Date.now(), name: String(who.name || 'Egg').slice(0, 16), species: who.species, align: +info.align || 0, size: +info.size || 0, mins: +info.mins || 0, state };
 }
-export function takeSlot(i, slot, rev, dirty = false) { const m = sync(); if (slot) { slot.at = Math.max(Date.now(), (m.slots[i]?.at || 0) + 1); slot.dirty = dirty; } m.slots[i] = slot; m.revs[i] = rev; m.cleared[i] = false; return saveAll(); }
+// `was` is when the slot was last saved as far as the caller knows. If it has been saved again since, nothing is touched.
+export function takeSlot(i, slot, rev, { dirty = false, was } = {}) { const m = sync(); if (was !== undefined && was !== (m.slots[i]?.at || 0)) return false; if (slot) { slot.at = Math.max(Date.now(), (m.slots[i]?.at || 0) + 1); slot.dirty = dirty; } m.slots[i] = slot; m.revs[i] = rev; m.cleared[i] = false; m.want[i] = 0; return saveAll(); }
 // The copy made at `at` has arrived. If the game has been saved again since, there's still something to send.
 export function sent(i, at, rev) { const m = sync(); m.revs[i] = rev; if (!m.slots[i]) m.cleared[i] = !!at; else if (m.slots[i].at === at) m.slots[i].dirty = false; saveAll(); }
 export function rebase(i, rev) { const m = sync(); m.revs[i] = rev; saveAll(); }

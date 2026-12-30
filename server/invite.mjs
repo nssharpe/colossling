@@ -16,6 +16,10 @@ const sql = forgot ? `INSERT INTO invites (hash, left, note, player, made) SELEC
   : `INSERT INTO invites (hash, left, note, info, body, v, made) VALUES (${q(hash)}, ${+count}, ${q(who)}, ${q(info)}, ${q(body)}, ${q(v)}, ${Date.now()});`;
 const tmp = `${here}/.invite-${raw.slice(0, 6)}.sql`; writeFileSync(tmp, sql);
 try { execFileSync('npx', ['wrangler', 'd1', 'execute', 'colossling-saves', local ? '--local' : '--remote', '--yes', '--file', tmp], { cwd: here, stdio: ['ignore', 'ignore', 'inherit'], shell: true }); } finally { rmSync(tmp); }
+if (forgot) { // nothing was written if nobody has that name
+  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'colossling-saves', local ? '--local' : '--remote', '--yes', '--json', '--command', `"SELECT COUNT(*) AS n FROM invites WHERE hash = '${hash}'"`], { cwd: here, stdio: ['ignore', 'pipe', 'inherit'], shell: true, encoding: 'utf8' });
+  if (!JSON.parse(out.slice(out.indexOf('[')))[0].results[0].n) { console.error(`No player is called "${who}".`); process.exit(1); }
+}
 const code = raw.match(/.{4}/g).join('-'), link = `${local ? 'http://localhost:8784/' : 'https://nssharpe.github.io/colossling/'}#join=${code}`;
 if (!local) { mkdirSync(`${here}/../dist/family-saves`, { recursive: true }); appendFileSync(`${here}/../dist/family-saves/invitations.txt`, `${who}${+count > 1 ? ` (good for ${count} people)` : ''}\n${link}\n\n`); }
 console.log(link);

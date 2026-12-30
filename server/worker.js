@@ -2,7 +2,7 @@
 // slow scrambling of the secret word happens in the browser (js/cloud.js) and only its result ever gets here.
 // New players need an invitation. Nothing about a player is stored except the name they typed and their saves.
 const OK = /^(https:\/\/nssharpe\.github\.io|http:\/\/(localhost|127\.0\.0\.1):\d+|null)$/;
-const SLOTS = 3, MAX = 700000, RECENT = 6, DAYS = 8, PLAYERS = 60;
+const SLOTS = 3, MAX = 700000, RECENT = 6, DAYS = 14, PLAYERS = 60;
 const enc = new TextEncoder(), hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 const sha = async (s) => hex(await crypto.subtle.digest('SHA-512', enc.encode(s)));
 const codeKey = (s) => sha(String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, ''));
@@ -98,7 +98,9 @@ const api = {
     const day = !was || Math.floor(was.at / 864e5) !== Math.floor(now / 864e5) ? 1 : 0, rev = top + 1, eggs = goodEggs([...JSON.parse(p.eggs), ...goodEggs(o.eggs)]);
     try { await env.DB.prepare('INSERT INTO saves (player, slot, rev, at, v, day, info, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(p.id, slot, rev, now, s.v, day, s.info, s.body).run(); }
     catch (e) { if (/UNIQUE|constraint/i.test(e.message)) throw new No(409, 'elsewhere', { head: null }); throw e; } // two devices in the same instant
-    const tidy = [env.DB.prepare('DELETE FROM saves WHERE player = ?1 AND slot = ?2 AND ((day = 0 AND rev <= ?3) OR rev IN (SELECT rev FROM saves WHERE player = ?1 AND slot = ?2 AND day = 1 ORDER BY rev DESC LIMIT 100 OFFSET ?4))').bind(p.id, slot, rev - RECENT, DAYS)];
+    // So is one that somebody might want back: replaced from another computer, by an older save, or by nothing.
+    const had = was && JSON.parse(was.info), keep = !!had && (o.keep === true || had.by !== JSON.parse(s.info)?.by);
+    const tidy = [...(keep ? [env.DB.prepare('UPDATE saves SET day = 1 WHERE player = ? AND slot = ? AND rev = ?').bind(p.id, slot, top)] : []), env.DB.prepare('DELETE FROM saves WHERE player = ?1 AND slot = ?2 AND ((day = 0 AND rev <= ?3) OR rev IN (SELECT rev FROM saves WHERE player = ?1 AND slot = ?2 AND day = 1 ORDER BY rev DESC LIMIT 100 OFFSET ?4))').bind(p.id, slot, rev - RECENT, DAYS)];
     if (eggs.length !== JSON.parse(p.eggs).length) tidy.push(env.DB.prepare('UPDATE players SET eggs = ? WHERE id = ?').bind(JSON.stringify(eggs), p.id));
     await env.DB.batch(tidy); return { rev, at: now, eggs };
   },

@@ -13,11 +13,12 @@ export const theBall = (w) => w.s.things.find((t) => t.kind === 'ball' && !t.gon
 export function placeBall(w) {
   if (theBall(w) || !canPlay(w)) return null; const S = w.isle.spire; let at = { x: S.x + 8, z: S.z + 6 };
   for (let i = 0; i < 16; i++) { const a = i * 0.9 + 0.6, r = 8 + (i % 4) * 2, x = S.x + Math.cos(a) * r, z = S.z + Math.sin(a) * r; if (w.h(x, z) > 0.8 && w.terrain.slopeAt(x, z) < 0.35 && !w.s.things.some((t) => t.mode === 'rest' && dist2(t.x, t.z, x, z) < 2.5)) { at = { x, z }; break; } }
-  return w.addThing('ball', at.x, at.z);
+  const b = w.addThing('ball', at.x, at.z); b.touched = true; return b;
 }
 // It bounces, rolls downhill, floats, and comes back by itself if it goes out to sea.
 export function stepBall(w, e, dt) {
-  if (e.mode !== 'fly') return; const R = 0.75; e.vy -= 20 * dt; e.x = clamp(e.x + e.vx * dt, -126, 126); e.y += e.vy * dt; e.z = clamp(e.z + e.vz * dt, -126, 126); e.roll = (e.roll || 0) + Math.hypot(e.vx, e.vz) * dt / R;
+  if (e.mode !== 'fly') return; e.out = (e.out || 0) + dt; if (e.out > 45) return w.remove(e); // lost or stuck: a new one turns up by the spire
+  const R = 0.75; e.vy -= 20 * dt; e.x = clamp(e.x + e.vx * dt, -126, 126); e.y += e.vy * dt; e.z = clamp(e.z + e.vz * dt, -126, 126); e.roll = (e.roll || 0) + Math.hypot(e.vx, e.vz) * dt / R;
   const g = w.h(e.x, e.z), sea = g < -0.2 && e.y <= 0.05, floor = Math.max(g, sea ? 0 : g), sp = Math.hypot(e.vx, e.vz);
   const wall = w.nearest(w.s.buildings, e.x, e.z, (b) => e.y < b.y + 3, 2.1); if (wall) { const d = dist2(e.x, e.z, wall.x, wall.z) || 1, nx = (e.x - wall.x) / d, nz = (e.z - wall.z) / d, into = e.vx * nx + e.vz * nz; if (into < 0) { e.vx -= 1.7 * into * nx; e.vz -= 1.7 * into * nz; if (into < -6) w.emit('sfx', { name: 'boing', x: e.x, z: e.z }); } }
   if (e.y > floor) return; e.touched = true; e.y = floor;
@@ -27,26 +28,26 @@ export function stepBall(w, e, dt) {
   if (e.vy < -4.5) { if (e.vy < -9) { w.fx('dust', e.x, e.z); w.emit('sfx', { name: 'boing', x: e.x, z: e.z }); } e.vx = e.vx * 0.7 - sx * Math.abs(e.vy) * 0.35; e.vz = e.vz * 0.7 - sz * Math.abs(e.vy) * 0.35; e.vy = Math.abs(e.vy) * 0.6; return; }
   e.vy = 0; const slow = Math.exp(-1.7 * dt); e.vx = e.vx * slow - sx * 7 * dt; e.vz = e.vz * slow - sz * 7 * dt;
   // Anybody it rolls up to gives it a kick.
-  if (sp < 7) { const f = w.nearest(w.s.folk, e.x, e.z, (o) => o.mode === 'walk' && !o.lost && !o.trial, 1.3); if (f && !(e.kicked > w.s.t)) { const a = w.rand() * 6.28; Object.assign(e, { vx: Math.cos(a) * 8, vz: Math.sin(a) * 8, vy: 6, kicked: w.s.t + 5 }); w.emit('sfx', { name: 'cheer', x: e.x, z: e.z }); return; } }
+  if (sp < 7 && e.out < 15) { const f = w.nearest(w.s.folk, e.x, e.z, (o) => o.mode === 'walk' && !o.lost && !o.trial, 1.3); if (f && !(e.kicked > w.s.t)) { const a = w.rand() * 6.28; Object.assign(e, { vx: Math.cos(a) * 8, vz: Math.sin(a) * 8, vy: 6, kicked: w.s.t + 5 }); w.emit('sfx', { name: 'cheer', x: e.x, z: e.z }); return; } }
   // Grass stops it soon enough, even on a slope.
-  e.still = sp < 1.3 ? (e.still || 0) + dt : 0; if ((sp < 0.5 && Math.hypot(sx, sz) < 0.45) || e.still > 1) { e.mode = 'rest'; e.vx = e.vz = e.still = 0; e.by = null; }
+  e.still = sp < 1.3 ? (e.still || 0) + dt : 0; if ((sp < 0.5 && Math.hypot(sx, sz) < 0.45) || e.still > 1 || e.out > 20) { e.mode = 'rest'; e.vx = e.vz = e.still = e.out = 0; e.by = null; }
 }
 // You threw it. `s.play.rally` counts how many times it has gone back and forth.
-export function ballThrown(w, e) { const P = record(w); P.thrown++; P.at = w.s.t; e.touched = false; w.emit('ball', { st: 'thrown' }); }
+export function ballThrown(w, e) { const P = record(w); P.thrown++; P.at = w.s.t; e.touched = false; e.out = 0; w.emit('ball', { st: 'thrown' }); }
 export function ballCaught(w, e) { const P = record(w); if (!e.touched) { P.caught++; w.emit('ball', { st: 'caught' }); } }
 export function ballBack(w, e) {
   const P = record(w), h = w.hand, c = w.s.creature, d = dist2(h.x, h.z, c.x, c.z), near = d < 55, tx = near ? h.x : c.x + Math.sin(c.ry) * 14, tz = near ? h.z : c.z + Math.cos(c.ry) * 14, far = Math.max(4, dist2(tx, tz, e.x, e.z)), T = clamp(0.75 + far / 26, 0.8, 2.2);
-  Object.assign(e, { mode: 'fly', vx: (tx - e.x) / T, vz: (tz - e.z) / T, vy: 10 * T - (e.y - Math.max(0, w.h(tx, tz))) / T * 0.6, by: 'creature', touched: false });
+  Object.assign(e, { mode: 'fly', vx: (tx - e.x) / T, vz: (tz - e.z) / T, vy: 10 * T - (e.y - Math.max(0, w.h(tx, tz))) / T * 0.6, by: 'creature', touched: false, out: 0 });
   if (P.at && w.s.t - P.at < 30) { P.rally = w.s.t - (P.last || -99) < 45 ? P.rally + 1 : 1; P.last = w.s.t; const record_ = P.rally > P.best; if (record_) P.best = P.rally; P.at = 0; w.emit('ball', { st: 'back', n: P.rally, best: record_ }); }
 }
 
 // ---- skipping stones ---------------------------------------------------------------------------
 // A rock that comes in fast and flat bounces off the sea. Returns true if it did.
 export function skip(w, e) {
-  const flat = Math.hypot(e.vx, e.vz); if (e.kind !== 'rock' || !e.by || !e.thrown || flat < 11 || Math.abs(e.vy) > flat * 0.85) { if (e.skips > 1) skipped(w, e); return false; }
+  const flat = Math.hypot(e.vx, e.vz); if (e.kind !== 'rock' || !e.by || !e.thrown || flat < 11 || Math.abs(e.vy) > flat * 0.85) { skipped(w, e); return false; }
   e.skips = (e.skips || 0) + 1; e.y = 0.02; e.vy = Math.min(8.5, Math.abs(e.vy) * 0.52 + 1.6); e.vx *= 0.86; e.vz *= 0.86; w.fx('splash', e.x, e.z, { y: 0 }); w.emit('sfx', { name: 'plink', x: e.x, z: e.z, n: e.skips }); return true;
 }
-function skipped(w, e) { const P = record(w), best = e.skips > P.skips; if (best) P.skips = e.skips; w.emit('skips', { n: e.skips, best }); if (best && e.skips >= 4) remember(w, 'skips', `You skipped a stone ${e.skips} times`); }
+export function skipped(w, e) { const n = e.skips || 0; e.skips = 0; if (n < 2) return; const P = record(w), best = n > P.skips; if (best) P.skips = n; w.emit('skips', { n, best }); if (best && n >= 4) remember(w, 'skips', `You skipped a stone ${n} times`); }
 
 // ---- the old doors -----------------------------------------------------------------------------
 // A stone door stands on every island with a few pictures in front of it. Each picture wants something. Whatever has been
@@ -65,6 +66,7 @@ export const DOORS = {
   gloam: { wants: ['lantern', 'woollop', 'hand', 'thump'], paint: 'moons', rhyme: 'Everything is loud in the dark. Be quiet, then be loud.' },
   crown: { wants: ['tree', 'food', 'creature', 'bounty'], paint: 'rays', rhyme: 'Tell me what a day was like, back when we had them.' },
 };
+export const nearDoor = (w, x, z, r) => { const D = w.s.spots.door; return !!D && [D, ...D.spots].some((p) => dist2(p.x, p.z, x, z) < r); };
 export function placeDoor(w) {
   const S = w.isle.spire, s = w.s, avoid = [...s.villages.map((v) => [v.x, v.z, 17]), ...(s.spots.trials || []).map((t) => [t.x, t.z, 15]), ...s.glyphs.map((g) => [g.x, g.z, 11]), ...s.fields.map((f) => [f.x, f.z, 12]), ...(s.titan ? [[s.titan.x, s.titan.z, 16]] : []), ...s.buildings.map((b) => [b.x, b.z, 11]), [S.x, S.z, 14]];
   let best = null, top = -1e9;
@@ -78,7 +80,8 @@ export function doorFeels(w, who, m, x, z) { const D = w.s.spots.door; if (!D ||
 export function doorHit(w, e) { const D = w.s.spots.door; if (!D || D.open || e.kind !== 'rock' || !e.thrown) return; for (const p of D.spots) if (!p.lit && p.want === 'thump' && dist2(p.x, p.z, e.x, e.z) < 3) light(w, D, p); }
 export function stepPlay(w, dt) {
   const s = w.s, D = s.spots.door; for (const e of s.things) if (e.kind === 'ball') stepBall(w, e, dt);
-  if (s.t % 0.25 >= dt) return; if (s.t % 2 < dt && !theBall(w) && canPlay(w) && placeBall(w)) w.emit('ball', { st: 'new' });
+  if (s.t % 0.25 >= dt) return;
+  if (s.t % 2 < dt) { const b = theBall(w); if (!b && canPlay(w) && placeBall(w)) w.emit('ball', { st: 'new' }); if (b?.mode === 'rest' && w.h(b.x, b.z) < 0.4) Object.assign(b, { mode: 'fly', vx: 0, vy: 0, vz: 0, out: 0 }); } // put down in the sea: let it float home
   if (!D || !s.creature) return;
   if (!D.open) {
     const h = w.hand, still = Math.hypot(h.x - (D.hx ?? 1e9), h.z - (D.hz ?? 1e9)) < 0.7 && !h.hold; D.hx = h.x; D.hz = h.z; D.wait = still ? (D.wait || 0) + 0.25 : 0;
@@ -96,7 +99,7 @@ export const TINTS = ['#f25f4c', '#ffb92e', '#fff6e4', '#22a890', '#3f77e8', '#a
 export const paints = (s) => [...new Set(['spots', 'bands', ...(s.paints || []).filter((p) => Object.hasOwn(PAINTS, p))])];
 export function givePaint(w, id) { const list = (w.s.paints ||= []); if (!list.includes(id)) list.push(id); }
 export function paint(w, p, tint) {
-  const c = w.s.creature; if (!c) return false; if (!p) { c.paint = null; return true; } if (!paints(w.s).includes(p)) return false; const first = !c.paint; c.paint = { p, c: clamp(Math.round(tint ?? c.paint?.c ?? 0), 0, TINTS.length - 1) }; c.glad = 1.6; c.affection = clamp(c.affection + 0.04); if (first) { w.emit('marked'); remember(w, 'paint', `${c.name} wore paint for the first time`); } return true;
+  const c = w.s.creature; if (!c) return false; if (!p) { c.paint = null; return true; } if (!paints(w.s).includes(p)) return false; const first = !c.paint; c.paint = { p, c: clamp(Math.round(tint ?? c.paint?.c ?? 0), 0, TINTS.length - 1) }; c.glad = 1.6; if (!(c.fresh > w.s.t)) { c.affection = clamp(c.affection + 0.04); c.fresh = w.s.t + 120; } if (first) { w.emit('marked'); remember(w, 'paint', `${c.name} wore paint for the first time`); } return true;
 }
 
 // ---- the scrapbook -----------------------------------------------------------------------------

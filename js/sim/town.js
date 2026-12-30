@@ -1,6 +1,7 @@
 // Things a village can build once it believes in you.
 import { angleTo } from '../util.js';
 import { VILLAGE } from './isles.js';
+import { nearDoor } from './play.js';
 
 export const TOWN = {
   well:     { name: 'Well', wood: 18, pop: 0, text: 'Fields stay watered.' },
@@ -29,6 +30,7 @@ function freeSpot(w, v) {
   for (let r = 13; r < 25; r += 2.2) for (let i = 0; i < 16; i++) {
     const a = i * 0.3927 + r * 0.4, x = v.x + Math.cos(a) * r, z = v.z + Math.sin(a) * r;
     if (w.h(x, z) < 1 || w.terrain.slopeAt(x, z) > 0.45 || w.s.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < 4.6) || w.s.fields.some((f) => Math.hypot(f.x - x, f.z - z) < 6.4)) continue;
+    if (nearDoor(w, x, z, 5)) continue; // the old door was here first
     // Keep off the ground where houses will go.
     let house = false; for (let k = 0; k < 18 && !house; k++) { const b = 2.35 + (k % 9) * 0.5, q = 9 + Math.floor(k / 9) * 5.2 + (k % 2) * 2.4; house = Math.hypot(v.x + Math.cos(b) * q - x, v.z + Math.sin(b) * q - z) < 4; }
     if (!house) return { x, z };

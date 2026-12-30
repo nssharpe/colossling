@@ -14,7 +14,7 @@ import { warmTitan } from './view/titanView.js';
 import { IslandView } from './view/island.js';
 import { HandView } from './view/handView.js';
 import { Controls } from './controls.js';
-import { UI, esc } from './ui.js';
+import { UI, esc, TAKEN } from './ui.js';
 import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe } from './store.js';
 import * as cloud from './cloud.js';
@@ -52,7 +52,11 @@ class Game {
   picture(creature, opts) { return portrait(this.renderer, creature, opts); }
 
   attach(world) { this.world = world; this.view.setWorld(world); this.listen(world); }
-  start(slot, species, name) { this.wake(); keepSafe(); this.ui.loading(); setTimeout(() => { this.slot = slot; openSlot(slot); this.attach(World.create({ seed: 7, species, name })); this.begin(); }, 60); }
+  async start(slot, species, name) {
+    if (this.starting) return; this.starting = true; this.wake(); keepSafe(); this.ui.loading(); await cloud.settled(5000); this.starting = false;
+    // A game from another computer, or another window, may have landed here while the egg was being picked.
+    if (sync().slots[slot]) return this.ui.title(TAKEN); setTimeout(() => { this.slot = slot; openSlot(slot); this.attach(World.create({ seed: 7, species, name })); this.begin(); }, 60);
+  }
   async load(slot) {
     this.wake(); keepSafe(); this.ui.loading('Finding your island…');
     if (cloud.player()) { if (Date.now() - cloud.cloud.saved > 30000) await cloud.pull(5000); if (cloud.cloud.clash[slot]) return this.ui.account.choose(slot); if (!sync().slots[slot]) return this.ui.title(); }

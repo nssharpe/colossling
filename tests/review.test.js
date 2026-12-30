@@ -6,6 +6,9 @@ import { newMind, teach, observe } from '../js/sim/brain.js';
 import { feedback, feedbackTarget, callCreature } from '../js/sim/creature.js';
 import { folkThought } from '../js/sim/village.js';
 import { LESSONS, WISHES, epilogue } from '../js/sim/wishes.js';
+import { CASTS } from '../js/sim/miracles.js';
+import { TOWN, build } from '../js/sim/town.js';
+import { theBall, skip, skipped, paint } from '../js/sim/play.js';
 
 const hatched = () => { const w = World.create({ seed: 7 }); while (w.s.egg) w.rubEgg(0.5); return w; };
 const run = (w, secs, until) => { for (let i = 0; i < secs * 20; i++) { w.step(1 / 20); if (until && until()) return true; } return false; };
@@ -106,4 +109,21 @@ test('the creature waits for food you are bringing, and comes over if you set it
   const w = hatched(), c = w.s.creature, f = w.addThing('food', c.x + 9, c.z, { amount: 12 }); c.hunger = 0.6; c.plan = { id: 'explore', steps: [{ do: 'goto', x: c.x - 40, z: c.z, near: 1 }], i: 0, t: 0, total: 0, started: false, credit: 0 };
   w.moveHand(f.x, 5, f.z, 0); assert.ok(w.grab({ type: 'thing', e: f })); const x = c.x; run(w, 6); assert.ok(Math.abs(c.x - x) < 0.5, 'wandered off'); w.moveHand(c.x + 7, 5, c.z, 0); w.hand.vx = w.hand.vz = 0; w.release();
   assert.ok(run(w, 12, () => w.s.wishes.fed)); assert.ok(c.hunger < 0.4);
+});
+test('a ball caught in a bubble comes down again, and one left at sea floats home', () => {
+  const w = hatched(); w.s.wishes.lesson = 9; for (let i = 0; i < 80; i++) w.step(1 / 20); const b = theBall(w); assert.ok(b);
+  CASTS.bubble(w, 'god', b.x, b.z); assert.equal(b.mode, 'float'); for (let i = 0; i < 20 * 60 && b.mode !== 'rest'; i++) w.step(1 / 20); assert.equal(b.mode, 'rest');
+  Object.assign(b, { x: 120, z: 0, y: w.h(120, 0), mode: 'rest' }); assert.ok(w.h(120, 0) < 0); for (let i = 0; i < 20 * 70; i++) w.step(1 / 20); const now = theBall(w); assert.ok(now && w.h(now.x, now.z) > 0.4);
+});
+test('a stone that skips ashore counts then, not when it is dropped in the sea later', () => {
+  const w = hatched(), said = []; w.on('skips', (e) => said.push(e.n)); const e = { kind: 'rock', skips: 3, by: 'god', vx: 0, vy: 0, vz: 0 };
+  skipped(w, e); assert.deepEqual(said, [3]); assert.equal(e.skips, 0); skip(w, e); assert.deepEqual(said, [3]);
+});
+test('clicking paint over and over does not buy love', () => {
+  const w = hatched(), c = w.s.creature; c.affection = 0.2; for (let i = 0; i < 25; i++) paint(w, 'spots', i % 8); assert.ok(c.affection < 0.25);
+});
+test('nothing is ever built on an old door or its stones', () => {
+  const w = hatched(); for (const v of w.s.villages) { v.faithful = true; v.love = 90; v.pop = 30; }
+  for (const v of w.s.villages) for (const kind of Object.keys(TOWN)) { v.wood = 200; if (build(w, v.id, kind)) w.s.buildings.at(-1).progress = 1; }
+  const D = w.s.spots.door; for (const b of w.s.buildings) for (const p of [D, ...D.spots]) assert.ok(Math.hypot(b.x - p.x, b.z - p.z) > 4.4, `${b.kind} at ${b.vid}`);
 });
