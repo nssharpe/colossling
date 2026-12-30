@@ -154,6 +154,13 @@ export class Controls {
     if (w.hand.hold && this.hit?.id === w.hand.hold) this.hit = null;
   }
 
+  // The ring on the ground: where a held thing will land, how far a miracle will spread, or what you're about to pick up.
+  aimAt(held, hit, w, h, tx, tz) {
+    if (held) return { x: h.x, z: h.z, r: 1.3, kind: 'drop' };
+    if (w.hand.charge) { const p = this.spot(); return p && { x: p.x, z: p.z, r: MIRACLES[w.hand.charge].spread || 5, kind: w.canTouch(p.x, p.z) || ['fireball', 'mighty'].includes(w.hand.charge) ? 'cast' : 'far' }; }
+    const e = hit.e; return { x: e.x, z: e.z, r: { store: 3.6, trial: 2.6, glyph: 1.9 }[hit.type] || (e.kind === 'boulder' ? 2.4 : 1.1), kind: w.canTouch(e.x, e.z) ? 'pick' : 'far' };
+  }
+
   placeCamera() {
     const c = this.cam, cam = this.g.view.camera, w = this.world;
     // Rise over any hill between the camera and what it's looking at.
@@ -183,12 +190,20 @@ export class Controls {
 
     if (this.press) this.press.t += dt;
     this.look();
-    const h = this.handPos, hit = this.hit, k = this.scale = clamp(c.dist * 0.05, 0.75, 5), held = w.hand.hold; let tx, ty, tz, mode = 'open';
-    const grabbable = hit && ['thing', 'folk', 'store', 'glyph', 'shell', 'trial'].includes(hit.type);
+    const h = this.handPos, hit = this.hit, k = this.scale = clamp(c.dist * 0.05, 0.75, 5), held = w.hand.hold, o = this.ray.ray.origin, d = this.ray.ray.direction; let tx, ty, tz, mode = 'open', reach;
+    const grabbable = hit && ['thing', 'folk', 'store', 'glyph', 'shell', 'trial'].includes(hit.type), far = this.ground?.t ?? (d.y < 0 ? -o.y / d.y : 120);
     if (!held && (hit?.type === 'creature' || hit?.type === 'egg') && !this.casting && !w.hand.charge) {
-      const d = this.ray.ray, e = hit.e, cy = hit.type === 'egg' ? w.h(e.x, e.z) + 1.5 : e.y + 1.6 * e.size * (e.big || 1), R = hit.type === 'egg' ? 1.3 : 0.9 * e.size * (e.big || 1);
-      const t = Math.max(1, (e.x - d.origin.x) * d.direction.x + (cy - d.origin.y) * d.direction.y + (e.z - d.origin.z) * d.direction.z - R); tx = d.origin.x + d.direction.x * t; ty = d.origin.y + d.direction.y * t; tz = d.origin.z + d.direction.z * t; mode = 'stroke';
-    } else { const p = this.ground || this.onPlane(m.x, m.y, 0) || h; tx = p.x; tz = p.z; ty = Math.max(0, p.y) + (held ? 3.4 : 0.7 * k + (grabbable ? 1.3 : 0.5)); mode = held ? 'grip' : this.casting || w.hand.charge ? 'cast' : grabbable ? 'ready' : this.mode === 'pan' ? 'grip' : 'open'; }
+      const e = hit.e, cy = hit.type === 'egg' ? w.h(e.x, e.z) + 1.5 : e.y + 1.6 * e.size * (e.big || 1), R = hit.type === 'egg' ? 1.3 : 0.9 * e.size * (e.big || 1);
+      const t = reach = Math.max(1, (e.x - o.x) * d.x + (cy - o.y) * d.y + (e.z - o.z) * d.z - R); tx = o.x + d.x * t; ty = o.y + d.y * t; tz = o.z + d.z * t; mode = 'stroke';
+    } else {
+      let p = this.ground || this.onPlane(m.x, m.y, 0) || h, up = 0;
+      // Holding something over the creature or a building means there, not the ground behind it. A flick is left alone.
+      if (held && hit && m.speed < 350 && (hit.type === 'creature' || hit.type === 'store' || hit.type === 'house')) { const e = hit.e, n = Math.hypot(o.x - e.x, o.z - e.z) || 1, r = hit.type === 'creature' ? 1.5 * e.size * (e.big || 1) : 3.2; const x = e.x + ((o.x - e.x) / n) * r, z = e.z + ((o.z - e.z) / n) * r; p = { x, y: w.h(x, z), z }; up = 0.5; }
+      tx = p.x; tz = p.z; ty = Math.max(0, p.y) + (held ? 1.9 + up : 0.7 * k + (grabbable ? 1.3 : 0.5)); mode = held ? 'grip' : this.casting || w.hand.charge ? 'cast' : grabbable ? 'ready' : this.mode === 'pan' ? 'grip' : 'open';
+      // Hover in front of whatever is being pointed at, or just above the ground.
+      const big = hit && !grabbable ? 2.4 : hit?.type === 'store' ? 2.6 : 0.8; reach = far - (0.55 * k + 0.4) / Math.max(0.35, -d.y);
+      if (hit && !held) reach = Math.min(reach, (hit.e.x - o.x) * d.x + ((hit.e.y ?? w.h(hit.e.x, hit.e.z)) + (big > 1 ? 1.6 : 0.6) - o.y) * d.y + (hit.e.z - o.z) * d.z - big - 0.35 * k);
+    }
     if (this.mode !== 'orbit') { h.x = damp(h.x, tx, 26, dt); h.y = damp(h.y, ty, 18, dt); h.z = damp(h.z, tz, 26, dt); }
     w.moveHand(h.x, h.y, h.z, dt);
 
@@ -197,8 +212,13 @@ export class Controls {
       const cr = w.s.creature, near = hit?.type === 'creature' || dist2(h.x, h.z, cr.x, cr.z) < cr.size * 2;
       if (this.press.t > 0.35 && near && m.speed > 18) { this.strokeT += dt; if (Math.random() < 0.15) w.fx('hearts', h.x, h.z, { y: h.y }); if (this.strokeT > 0.85) { this.strokeT = 0; feedback(w, 0.55); } }
     }
-    const V = this.g.hand; V.group.visible = m.inside; V.group.position.copy(h); V.group.rotation.y = c.yaw + Math.PI; V.group.scale.setScalar(k * 1.8);
-    V.update(dt, { align: w.s.god.align, mode, charge: this.casting ? 'any' : w.hand.charge, tilt: mode === 'stroke' ? -0.25 : held ? 0.25 : 0, swing: this.swing });
-    if (w.hand.charge && Math.random() < 0.5) w.fx('spark', h.x, h.z, { y: h.y - 0.3 * k });
+    // The middle of the palm sits exactly on the pointer. Only how far away it hovers is smoothed, so it never lags.
+    // With something in it, the hand goes where the thing is: over the spot it will land on.
+    this.reach = damp(this.reach ?? reach, clamp(reach, 2, Math.max(2, far - 0.3)), 20, dt); this.full = damp(this.full || 0, held ? 1 : 0, 18, dt);
+    const V = this.g.hand, S = k * 1.65, tilt = mode === 'stroke' ? -0.25 : held ? 0.25 : 0; V.group.visible = m.inside; V.group.rotation.y = c.yaw + Math.PI; V.group.scale.setScalar(S);
+    V.update(dt, { align: w.s.god.align, mode, charge: this.casting ? 'any' : w.hand.charge, tilt, swing: this.swing });
+    V.palm(this.palm ||= new THREE.Vector3()); V.group.position.copy(o).addScaledVector(d, this.reach).lerp(h, this.full).sub(this.palm);
+    this.g.view.aim(held || (grabbable && this.active) || w.hand.charge ? this.aimAt(held, hit, w, h, tx, tz) : null, k);
+    if (w.hand.charge && Math.random() < 0.5) { const g = V.group.position; w.fx('spark', g.x + this.palm.x, g.z + this.palm.z, { y: g.y + this.palm.y - 0.3 * k }); }
   }
 }

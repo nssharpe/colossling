@@ -60,8 +60,22 @@ export class IslandView {
     this.flash = 0; this.scene.add(this.hemi, this.sun, this.sun.target);
     this.fx = new Particles(this.scene);
     this.world = null; this.dyn = new THREE.Group(); this.scene.add(this.dyn);
-    this.makeSky(); this.tmp = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3(), c: new THREE.Color() };
+    this.makeSky(); this.makeAim(); this.tmp = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3(), c: new THREE.Color() };
     this.shown = 0; this.t = 0;
+  }
+
+  // The ring on the ground under the hand: what you'd pick up, where a held thing will land, how far a miracle spreads.
+  // It hugs the slope, and shows faintly through hills so it's never lost.
+  makeAim() {
+    const n = 56, g = new THREE.BufferGeometry(), ix = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage)); for (let i = 0; i < n; i++) { const a = i * 2, b = ((i + 1) % n) * 2; ix.push(a, b, a + 1, b, b + 1, a + 1); } g.setIndex(ix);
+    const mat = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, toneMapped: false, ...o });
+    this.aimRing = new THREE.Mesh(g, mat({ polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); this.aimGhost = new THREE.Mesh(g, mat({ depthTest: false })); for (const m of [this.aimRing, this.aimGhost]) { m.frustumCulled = false; m.renderOrder = 4; m.visible = false; this.scene.add(m); } this.aimN = n; this.aimK = 0;
+  }
+  aim(p, k = 1) {
+    this.aimK = damp(this.aimK, p ? 1 : 0, 16, 1 / 60); const on = this.aimK > 0.02; this.aimRing.visible = this.aimGhost.visible = on; if (p) this.aimP = p; if (!on || !this.aimP) return;
+    const { x, z, r, kind } = this.aimP, a = this.aimRing.geometry.attributes.position, wide = clamp(0.09 * k, 0.09, 0.3), R = r * (0.7 + 0.3 * this.aimK) * (kind === 'pick' ? 1 + Math.sin(this.t * 5) * 0.04 : 1), sea = this.extras.level || 0;
+    for (let i = 0; i < this.aimN; i++) { const t = (i / this.aimN) * 6.2832, c = Math.cos(t), s = Math.sin(t); for (const o of [0, 1]) { const px = x + c * (R - o * wide), pz = z + s * (R - o * wide); a.setXYZ(i * 2 + o, px, Math.max(sea, this.world.h(px, pz)) + 0.12, pz); } } a.needsUpdate = true;
+    const col = { pick: '#fff2c4', drop: '#ffd45e', cast: '#8ff0ff', far: '#ff8a66' }[kind]; this.aimRing.material.color.set(col); this.aimGhost.material.color.set(col); this.aimRing.material.opacity = 0.95 * this.aimK; this.aimGhost.material.opacity = 0.22 * this.aimK;
   }
 
   setWorld(w) {

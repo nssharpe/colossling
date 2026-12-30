@@ -4,26 +4,27 @@ import { villageOf } from './village.js';
 import { titanFeels } from './titans.js';
 import { perilFeels } from './perils.js';
 
-// The order is the order of the number keys, so new ones only ever go at the end.
+// The order is the order of the number keys, so new ones only ever go at the end. `spread` is how wide the ring on
+// the ground is while you aim.
 export const MIRACLES = {
-  bounty:    { name: 'Bounty', cost: 25, shape: 'circle', text: 'Food rains from the sky' },
-  rain:      { name: 'Rain', cost: 30, shape: 'wave', text: 'Grows crops and puts out fires' },
-  mend:      { name: 'Mend', cost: 20, shape: 'heart', text: 'Heals people, houses and your creature' },
-  grove:     { name: 'Grove', cost: 25, shape: 'triangle', text: 'A stand of trees springs up' },
-  fireball:  { name: 'Fireball', cost: 20, shape: 'spiral', text: 'A ball of fire to throw' },
-  lightning: { name: 'Lightning', cost: 35, shape: 'zigzag', text: 'A bolt from above' },
-  ward:      { name: 'Ward', cost: 35, shape: 'arch', text: 'A shell of light that nothing can break' },
-  gust:      { name: 'Gust', cost: 20, shape: 'eight', text: 'A wind that can move the weather itself' },
-  lantern:   { name: 'Lantern', cost: 30, shape: 'star', text: 'A small warm sun that hangs in the air' },
-  frost:     { name: 'Frost', cost: 25, shape: 'flake', text: 'Freezes fire, floods and the odd giant' },
-  bubble:    { name: 'Bubble', cost: 25, shape: 'flower', text: 'Floats anything. Even boulders' },
-  slumber:   { name: 'Slumber', cost: 30, shape: 'crescent', text: 'Everyone nearby drops off to sleep' },
-  mighty:    { name: 'Mighty', cost: 45, shape: 'arrow', text: 'Your creature grows gigantic for a while' },
-  quake:     { name: 'Quake', cost: 50, shape: 'hat', text: 'The ground jumps' },
-  flock:     { name: 'Flock', cost: 35, shape: 'vee', text: 'Birds bring supplies, and news of singing shells' },
-  echo:      { name: 'Echo', cost: 40, shape: 'hourglass', text: 'Your last miracle happens again, three times' },
-  dawn:      { name: 'Dawn', cost: 60, shape: 'crown', text: 'Morning comes when you say so' },
-  skyfall:   { name: 'Skyfall', cost: 80, shape: 'steps', text: 'The stars come down. Quite fast' },
+  bounty:    { name: 'Bounty', cost: 25, spread: 3, shape: 'circle', text: 'Food rains from the sky' },
+  rain:      { name: 'Rain', cost: 30, spread: 11, shape: 'wave', text: 'Grows crops and puts out fires' },
+  mend:      { name: 'Mend', cost: 20, spread: 10, shape: 'heart', text: 'Heals people, houses and your creature' },
+  grove:     { name: 'Grove', cost: 25, spread: 7.5, shape: 'triangle', text: 'A stand of trees springs up' },
+  fireball:  { name: 'Fireball', cost: 20, spread: 4, shape: 'spiral', text: 'A ball of fire to throw' },
+  lightning: { name: 'Lightning', cost: 35, spread: 3.4, shape: 'zigzag', text: 'A bolt from above' },
+  ward:      { name: 'Ward', cost: 35, spread: 12, shape: 'arch', text: 'A shell of light that nothing can break' },
+  gust:      { name: 'Gust', cost: 20, spread: 9, shape: 'eight', text: 'A wind that can move the weather itself' },
+  lantern:   { name: 'Lantern', cost: 30, spread: 17, shape: 'star', text: 'A small warm sun that hangs in the air' },
+  frost:     { name: 'Frost', cost: 25, spread: 9, shape: 'flake', text: 'Freezes fire, floods and the odd giant' },
+  bubble:    { name: 'Bubble', cost: 25, spread: 6.5, shape: 'flower', text: 'Floats anything. Even boulders' },
+  slumber:   { name: 'Slumber', cost: 30, spread: 9, shape: 'crescent', text: 'Everyone nearby drops off to sleep' },
+  mighty:    { name: 'Mighty', cost: 45, spread: 2, shape: 'arrow', text: 'Your creature grows gigantic for a while' },
+  quake:     { name: 'Quake', cost: 50, spread: 13, shape: 'hat', text: 'The ground jumps' },
+  flock:     { name: 'Flock', cost: 35, spread: 5, shape: 'vee', text: 'Birds bring supplies, and news of singing shells' },
+  echo:      { name: 'Echo', cost: 40, spread: 8, shape: 'hourglass', text: 'Your last miracle happens again, three times' },
+  dawn:      { name: 'Dawn', cost: 60, spread: 5, shape: 'crown', text: 'Morning comes when you say so' },
+  skyfall:   { name: 'Skyfall', cost: 80, spread: 11, shape: 'steps', text: 'The stars come down. Quite fast' },
 };
 // Too big for a creature to copy.
 export const SOLO = new Set(['mighty', 'echo', 'dawn']);

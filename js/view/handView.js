@@ -46,8 +46,12 @@ export class HandView {
       void x; void z; void l1; void l2; void r;
     }
     this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); this.halo.position.set(0, -0.25, 0.35); this.halo.scale.setScalar(1.7); this.group.add(this.halo);
+    // The hand is the pointer, so nothing may hide it: it's drawn last, over a clean slate.
+    this.group.traverse((o) => { if (!o.isMesh) return; o.renderOrder = 60; o.material.transparent = true; }); this.halo.renderOrder = 70; this.mesh.renderOrder = 50; this.mesh.onBeforeRender = (r) => r.clearDepth();
     this.curl = 0.2; this.point = 0; this.spread = 0; this.a = 0; this.t = 0;
   }
+  // Where the middle of the palm is, measured from the hand's own position. Call after update().
+  palm(v) { v.set(0.03, -0.04, 0.17).applyEuler(this.mesh.rotation).multiplyScalar(this.group.scale.x); const a = this.group.rotation.y, x = v.x, z = v.z; v.x = x * Math.cos(a) + z * Math.sin(a); v.z = -x * Math.sin(a) + z * Math.cos(a); return v; }
   // mode: 'open' | 'ready' | 'grip' | 'stroke' | 'point' | 'cast'
   update(dt, { align, mode, charge, tilt = 0, swing = 0 }) {
     this.t += dt; this.a = damp(this.a, align, 1.5, dt);
