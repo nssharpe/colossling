@@ -16,6 +16,7 @@ import { stepPeril, stepMurk, perilHears } from './perils.js';
 import { stepGrowth, hideShells, findShell, offerKnack, has } from './growth.js';
 import { placeTrials, stepTrial, trialTake, trialFree } from './trials.js';
 import { townOf } from './town.js';
+import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } from './whelks.js';
 
 export const SAVE_VERSION = 2;
 export const DAY = 360; // seconds
@@ -313,7 +314,7 @@ export class World {
     const { type, e } = hit;
     if (type === 'shell') return findShell(this, e);
     if (type === 'titan' || type === 'trial' || type === 'door' || type === 'want' || type === 'statue') return false;
-    if (e.kind !== 'ball' && !this.canTouch(e.x, e.z)) { this.emit('outOfReach', e); return false; } // a toy you threw can always be picked up again
+    if (e.kind !== 'ball' && e.kind !== 'whelk' && !this.canTouch(e.x, e.z)) { this.emit('outOfReach', e); return false; } // toys and whelks can be picked up anywhere
     let take = null;
     if (type === 'folk') { take = e; e.job = null; }
     else if (type === 'thing') {
@@ -356,7 +357,7 @@ export class World {
     const thrown = speed > (h.flick || 16), k = thrown ? Math.min(1, 42 / speed) * 0.8 : 0;
     e.mode = 'fly'; e.by = 'god';
     e.vx = h.vx * k; e.vz = h.vz * k; e.vy = k ? Math.min(14, 4 + speed * 0.22) : 0;
-    e.thrown = thrown;
+    e.thrown = thrown; if (e.kind === 'whelk') letGo(this, e, offer, h.far || 0);
     if (thrown) {
       if (e.kind === 'ball') { const f = Math.min(1, 17 / Math.hypot(e.vx, e.vz)); e.vx *= f; e.vz *= f; e.vy = Math.min(e.vy, 11); ballThrown(this, e); // it's light: a game of catch, not a cannon
         playBall(this, e, 'you threw it'); }
@@ -374,7 +375,7 @@ export class World {
   // ---- miracles ---------------------------------------------------------------------------------
   costOf(m) { return trialFree(this, m) ? 0 : MIRACLES[m].cost; }
   charge(m) {
-    const g = this.s.god;
+    const g = this.s.god; this.hand.whelk = null;
     if (!g.skills[m]) { this.toast(`You haven't learned ${MIRACLES[m].name} yet. Look for a carved stone.`); return false; }
     if (g.wonder < this.costOf(m)) { this.toast('Not enough Wonder yet. It refills as people believe in you.', 'bad'); return false; }
     this.hand.charge = m;
@@ -384,9 +385,10 @@ export class World {
   castCharged(x, z) {
     const m = this.hand.charge;
     if (!m) return false;
-    if (m !== 'fireball' && m !== 'mighty' && !this.canTouch(x, z)) { this.emit('outOfReach', { x, z }); return false; }
+    const shell = usingWhelk(this); // off the shelf: free, and good anywhere
+    if (!shell && m !== 'fireball' && m !== 'mighty' && !this.canTouch(x, z)) { this.emit('outOfReach', { x, z }); return false; }
+    if (shell) spendWhelk(this); else this.s.god.wonder -= this.costOf(m);
     this.hand.charge = null;
-    this.s.god.wonder -= this.costOf(m);
     this.s.stats.casts++;
     const h = this.hand, speed = Math.hypot(h.vx, h.vz);
     this.cast('god', m, x, z, speed > 6 ? { vx: h.vx, vz: h.vz } : null);
@@ -472,7 +474,7 @@ export class World {
     this.stepWonder(dt);
     this.findDangers();
     this.stepThings(dt);
-    this.stepClouds(dt); stepCharms(this, dt); stepPlay(this, dt);
+    this.stepClouds(dt); stepCharms(this, dt); stepPlay(this, dt); stepWhelks(this, dt);
     stepVillages(this, dt);
     stepTitan(this, dt); stepPeril(this, dt); stepTrial(this, dt);
     if (s.creature) { stepCreature(this, dt); if (s.t % 0.5 < dt) { noticeChanges(this); stepGrowth(this); } }
@@ -581,7 +583,7 @@ export class World {
       if (f) { f.mode = 'fly'; f.vx = e.vx * 0.5; f.vz = e.vz * 0.5; f.vy = 6; this.hurt(f, 0.4); if (e.by) this.deed(e.by, 'throw_folk', f.x, f.z); }
     }
     if (e.y > floor) return;
-    e.y = floor;
+    e.y = floor; if (e.kind === 'whelk' && whelkLands(this, e, g < -0.4)) return;
     if (g < -0.4 && skip(this, e)) return; if (e.kind === 'rock') doorHit(this, e);
     if (g < -0.4) { this.fx('splash', e.x, e.z, { y: 0 }); this.emit('sfx', { name: 'splash', x: e.x, z: e.z }); return this.land(e, true, speed); }
     if (speed > 7) {
@@ -650,7 +652,7 @@ function upgrade(s) {
   if (s.v === 1) Object.assign(s, { v: 2, isle: 'home', atlas: {}, charms: [], shells: [], spots: {}, titan: null, peril: null, bag: [], medals: {}, verses: [] });
   if (s.v !== SAVE_VERSION || !Object.hasOwn(ISLES, s.isle) || !Object.keys(s.atlas).every((id) => Object.hasOwn(ISLES, id))) return false;
   const who = s.creature || s.egg; if (!who || !Object.hasOwn(SPECIES, who.species)) return false;
-  tidyPlay(s);
+  tidyPlay(s); tidyWhelks(s);
   // Names of places come from the game, never from the file.
   for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas)]) for (const v of part.villages) { const own = ISLES[id].villages.find((o) => o.id === v.id); if (!own) return false; v.name = own.name; }
   return true;
