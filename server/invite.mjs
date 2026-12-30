@@ -9,10 +9,11 @@ import { gzipSync } from 'node:zlib';
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, rmSync } from 'node:fs';
 const here = import.meta.dirname, args = process.argv.slice(2), local = args.includes('--local'), forgot = args.includes('--forgot'), [who = '', count = '1', file] = args.filter((a) => !a.startsWith('--'));
 const abc = 'abcdefghjkmnpqrstuvwxyz23456789', raw = [...randomBytes(16)].map((b) => abc[b % abc.length]).join(''), hash = createHash('sha512').update(raw).digest('hex'), q = (s) => (s === null ? 'NULL' : typeof s === 'number' ? s : `'${String(s).replace(/'/g, "''")}'`);
+if (!/^[1-9]\d?$/.test(count)) throw new Error('The number of people must be from 1 to 99.');
 let info = null, body = null, v = null;
-if (file) { const { slot: s } = JSON.parse(readFileSync(file, 'utf8')); info = JSON.stringify({ name: s.name, species: s.species, align: s.align, size: s.size, mins: s.mins, isle: s.state.isle || 'home' }); body = gzipSync(JSON.stringify(s.state)).toString('base64'); v = s.state.v; }
+if (file) { const { slot: s } = JSON.parse(readFileSync(file, 'utf8')); info = JSON.stringify({ name: s.name, species: s.species, align: s.align, size: s.size, mins: s.mins, isle: s.state.isle || 'home' }); body = gzipSync(JSON.stringify(s.state)).toString('base64'); v = s.state.v; if (!Number.isInteger(v) || v < 1 || v > 999) throw new Error('That isn’t a Colossling save.'); }
 const sql = forgot ? `INSERT INTO invites (hash, left, note, player, made) SELECT ${q(hash)}, 1, 'forgot', id, ${Date.now()} FROM players WHERE name = ${q(who.trim().toLowerCase())};`
-  : `INSERT INTO invites (hash, left, note, info, body, v, made) VALUES (${q(hash)}, ${+count}, ${q(who)}, ${q(info)}, ${q(body)}, ${v ?? 'NULL'}, ${Date.now()});`;
+  : `INSERT INTO invites (hash, left, note, info, body, v, made) VALUES (${q(hash)}, ${+count}, ${q(who)}, ${q(info)}, ${q(body)}, ${q(v)}, ${Date.now()});`;
 const tmp = `${here}/.invite-${raw.slice(0, 6)}.sql`; writeFileSync(tmp, sql);
 try { execFileSync('npx', ['wrangler', 'd1', 'execute', 'colossling-saves', local ? '--local' : '--remote', '--yes', '--file', tmp], { cwd: here, stdio: ['ignore', 'ignore', 'inherit'], shell: true }); } finally { rmSync(tmp); }
 const code = raw.match(/.{4}/g).join('-'), link = `${local ? 'http://localhost:8784/' : 'https://nssharpe.github.io/colossling/'}#join=${code}`;

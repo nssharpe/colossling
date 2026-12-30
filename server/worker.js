@@ -23,6 +23,16 @@ function checkSave(o) {
 const goodEggs = (e) => (Array.isArray(e) ? [...new Set(e.filter((x) => typeof x === 'string' && /^[a-z]{1,20}$/.test(x)))].slice(0, 12) : []);
 
 async function slow(env, req, kind) { const { success } = await env[kind].limit({ key: req.headers.get('CF-Connecting-IP') || 'local' }); if (!success) throw new No(429, 'slow-down'); }
+// Guessing at one player's secret word gets slower and slower, wherever the tries come from. Never more than 15 minutes, so
+// nobody can lock a player out for long, and devices already signed in don't notice. A quiet day wipes the count.
+const FREE = 8, HOLD = 15 * 60000;
+async function mayTry(env, name) { const f = await env.DB.prepare('SELECT until FROM fails WHERE name = ?').bind(name).first(); if (f && f.until > Date.now()) throw new No(429, 'slow-down'); }
+async function wrong(env, name) {
+  const now = Date.now(), f = await env.DB.prepare('INSERT INTO fails (name, n, at, until) VALUES (?1, 1, ?2, 0) ON CONFLICT (name) DO UPDATE SET n = CASE WHEN at < ?2 - 864e5 THEN 1 ELSE n + 1 END, at = ?2 RETURNING n').bind(name, now).first();
+  if (f.n > FREE) await env.DB.prepare('UPDATE fails SET until = ? WHERE name = ?').bind(now + Math.min(HOLD, 30000 * 2 ** Math.min(10, f.n - FREE - 1)), name).run();
+  throw new No(403, 'no-match');
+}
+const right = (env, name) => env.DB.prepare('DELETE FROM fails WHERE name = ?').bind(name).run();
 async function readBody(req) {
   if (+(req.headers.get('Content-Length') || 0) > MAX + 5000) throw new No(413, 'too-big');
   const t = await req.text(); if (t.length > MAX + 5000) throw new No(413, 'too-big');
@@ -44,7 +54,7 @@ const api = {
     const inv = await env.DB.prepare('SELECT * FROM invites WHERE hash = ? AND left > 0').bind(code).first(); if (!inv) throw new No(404, 'bad-invite');
     if (inv.player) {
       const p = await env.DB.prepare('SELECT * FROM players WHERE id = ?').bind(inv.player).first(); if (!p || p.name !== nameKey(name)) throw new No(409, 'other-name');
-      await env.DB.batch([env.DB.prepare('UPDATE players SET auth = ? WHERE id = ?').bind(await lock(env, p.id, key), p.id), env.DB.prepare('DELETE FROM tokens WHERE player = ?').bind(p.id), env.DB.prepare('UPDATE invites SET left = left - 1 WHERE hash = ?').bind(code)]);
+      await env.DB.batch([env.DB.prepare('UPDATE players SET auth = ? WHERE id = ?').bind(await lock(env, p.id, key), p.id), env.DB.prepare('DELETE FROM tokens WHERE player = ?').bind(p.id), env.DB.prepare('DELETE FROM fails WHERE name = ?').bind(p.name), env.DB.prepare('UPDATE invites SET left = left - 1 WHERE hash = ?').bind(code)]);
       return welcome(env, p.id, p.shown);
     }
     if ((await env.DB.prepare('SELECT COUNT(*) AS n FROM players').first()).n >= PLAYERS) throw new No(503, 'full');
@@ -62,12 +72,13 @@ const api = {
     if (!inv || inv.left < 1) throw new No(404, 'bad-invite'); return { info: inv.info ? JSON.parse(inv.info) : null, forgot: !!inv.player };
   },
   async 'POST /in'(env, req) {
-    await slow(env, req, 'TRIES'); const o = await readBody(req), key = checkKey(o.key), p = await env.DB.prepare('SELECT * FROM players WHERE name = ?').bind(nameKey(o.name)).first();
-    if (!p || p.auth !== await lock(env, p.id, key)) throw new No(403, 'no-match'); return welcome(env, p.id, p.shown);
+    await slow(env, req, 'TRIES'); const o = await readBody(req), key = checkKey(o.key), name = nameKey(checkName(o.name)); await mayTry(env, name);
+    const p = await env.DB.prepare('SELECT * FROM players WHERE name = ?').bind(name).first();
+    if (!p) throw new No(403, 'no-match'); if (p.auth !== await lock(env, p.id, key)) await wrong(env, name); await right(env, name); return welcome(env, p.id, p.shown);
   },
   async 'POST /out'(env, req) { const p = await who(env, req); await env.DB.prepare('DELETE FROM tokens WHERE hash = ?').bind(await sha(p.token)).run(); return {}; },
   async 'POST /word'(env, req) { // a new secret word; every other device has to sign in again
-    await slow(env, req, 'TRIES'); const p = await who(env, req), o = await readBody(req); if (p.auth !== await lock(env, p.id, checkKey(o.old))) throw new No(403, 'no-match');
+    await slow(env, req, 'TRIES'); const p = await who(env, req), o = await readBody(req); await mayTry(env, p.name); if (p.auth !== await lock(env, p.id, checkKey(o.old))) await wrong(env, p.name);
     await env.DB.batch([env.DB.prepare('UPDATE players SET auth = ? WHERE id = ?').bind(await lock(env, p.id, checkKey(o.key)), p.id), env.DB.prepare('DELETE FROM tokens WHERE player = ? AND hash != ?').bind(p.id, await sha(p.token))]); return {};
   },
   async 'GET /state'(env, req) { const p = await who(env, req); const r = await env.DB.prepare(heads).bind(p.id).all(); return { id: p.id, name: p.shown, eggs: JSON.parse(p.eggs), slots: r.results.map(head) }; },
