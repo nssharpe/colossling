@@ -215,7 +215,8 @@ export class Controls {
     // The middle of the palm sits exactly on the pointer. Only how far away it hovers is smoothed, so it never lags.
     // With something in it, the hand goes where the thing is: over the spot it will land on.
     this.reach = damp(this.reach ?? reach, clamp(reach, 2, Math.max(2, far - 0.3)), 20, dt); this.full = damp(this.full || 0, held ? 1 : 0, 18, dt);
-    const V = this.g.hand, S = k * 1.65, tilt = mode === 'stroke' ? -0.25 : held ? 0.25 : 0; V.group.visible = m.inside; V.group.rotation.y = c.yaw + Math.PI; V.group.scale.setScalar(S);
+    const V = this.g.hand, S = k * 1.65, tilt = (mode === 'stroke' ? -0.25 : held ? 0.25 : 0) - clamp(1.05 - c.pitch, 0, 0.85) * (held ? 0.25 : 1); // seen from low down, the hand lifts its fingers so it still looks like a hand
+    V.group.visible = m.inside; V.group.rotation.y = c.yaw + Math.PI; V.group.scale.setScalar(S);
     V.update(dt, { align: w.s.god.align, mode, charge: this.casting ? 'any' : w.hand.charge, tilt, swing: this.swing });
     V.palm(this.palm ||= new THREE.Vector3()); V.group.position.copy(o).addScaledVector(d, this.reach).lerp(h, this.full).sub(this.palm);
     this.g.view.aim(held || (grabbable && this.active) || w.hand.charge ? this.aimAt(held, hit, w, h, tx, tz) : null, k);

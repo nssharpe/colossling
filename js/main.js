@@ -91,6 +91,7 @@ class Game {
 
   listen(w) {
     const fireworks = (at, n) => { for (let i = 0; i < n; i++) setTimeout(() => { if (this.world === w && !this.paused) w.fx('party', at.x + Math.cos(i * 2.4) * 8, at.z + Math.sin(i * 2.4) * 8, { y: w.h(at.x, at.z) + 6 + (i % 3) * 2, dark: at.fear === undefined ? w.s.god.align < -0.1 : at.fear > at.love }); }, i * 350); };
+    this.ui.helpers.listen(w);
     const ui = this.ui, say = (t, k) => { if (this.playing) ui.toast(t, k); }, rich = (t, k) => { if (this.playing) ui.toast(t, k, true); }, me = () => w.s.creature?.name || 'Your creature', told = {};
     w.on('sfx', (e) => { if (e.x === undefined || Math.hypot(e.x - this.controls.cam.focus.x, e.z - this.controls.cam.focus.z) < 30 + this.controls.cam.dist) this.sound(e.name); });
     w.on('toast', (e) => say(e.text, e.tone));
@@ -117,7 +118,7 @@ class Game {
     w.on('lostFaith', (v) => say(`${v.name} has stopped believing in you.`, 'bad'));
     w.on('job', ({ e, job }) => say(`${e.name} is now a ${{ farm: 'farmer', wood: 'woodcutter', build: 'builder' }[job]}.`));
     w.on('born', ({ v, c }) => { if (v.faithful) { this.sound('born'); say(`A baby in ${v.name}! Welcome, ${c.name}.`); } });
-    w.on('lesson', (e) => { this.sound('store'); if (e.finished) say('That’s everything you need. The rest is up to you.', 'good'); });
+    w.on('lesson', (e) => { this.sound('store'); if (e.finished && ui.helpers.level === 'off') say('That’s everything you need. The rest is up to you.', 'good'); });
     w.on('wish', ({ id, more }) => { this.sound('call'); const o = wishInfo(w, id); say(more ? `“${o.title}” isn’t over yet. There’s a new part to it.` : `A wish from ${w.s.villages.find((v) => v.id === o.vid).name}: ${o.title}`); });
     w.on('wishDone', ({ id, res, text, good }) => { this.sound(good === -1 ? 'no' : 'faithful'); say(text.replaceAll('{n}', me()), good === -1 ? 'bad' : 'good'); if (id === 'festival' && res === 'won') fireworks(w.s.villages.find((v) => v.id === 'reedmere'), 9); });
     w.on('changed', ({ text, tone }) => { const c = w.s.creature; this.sound('learned'); say(text, tone); w.fx(tone === 'bad' ? 'cross' : 'mend', c.x, c.z, { y: c.y + 1.4 * c.size }); });
@@ -148,7 +149,7 @@ class Game {
     this.controls.update(dt); this.hand.group.visible &&= this.playing && !this.paused;
     const m = this.world.s.creature; const S = this.world.s, T = S.titan; Object.assign(audio.mood, { align: S.god.align, night: this.world.night, size: m?.size, creature: m?.align, isle: S.isle, storm: S.peril?.on ? 1 : 0, quiet: S.peril?.on && this.world.isle.hazard === 'silence' ? 1 : 0, giant: T && !T.done && T.st !== 'sleep' ? 1 : 0 });
     if (this.playing) { const g = this.ui.goalNow().at; this.view.setMarker(g ? { x: g.x, z: g.z, lift: g === m ? 3.4 * m.size + 1 : g === S.titan ? 13 : g.kind === 'store' ? 7.5 : 5 } : null); this.ui.hud(); const c = this.controls; this.ui.label(c.mode === 'pan' || c.mode === 'orbit' || this.paused || c.mouse.onLand === false ? null : c.hit, c.mouse.x, c.mouse.y); if (!this.paused && (this.saveIn -= dt) < 0) { this.saveIn = 20; this.save(); } } else this.view.setMarker(null);
-    this.view.update(this.paused ? 0.0001 : dt, this.controls.cam); this.renderer.render(this.view.scene, this.view.camera);
+    this.view.update(this.paused ? 0.0001 : dt, this.controls.cam); this.renderer.render(this.view.scene, this.view.camera); this.ui.helpers.update(dt); this.ui.helpers.draw(dt);
   }
   // Drop sharpness, then shadows, if this computer is struggling.
   tune(dt) {

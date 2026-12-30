@@ -120,6 +120,15 @@ const SOUNDS = {
 // The song the giants know, a line at a time: one phrase for each that has been settled.
 const SONG = [[0, 4, 7, 9, 7], [5, 9, 12, 9, 7], [4, 7, 12, 14, 12], [2, 5, 9, 7, 5], [7, 12, 16, 14, 12], [9, 7, 4, 2, 0]];
 export function sing(lines) { if (!ctx || !mood.on || ctx.state !== 'running') return; let t = ctx.currentTime + 0.1; for (let i = 0; i < Math.min(lines, 6); i++) { SONG[i].forEach((s, k) => { for (const [o, v] of [[0, 0.17], [12, 0.07], [-12, 0.1]]) tone(hz(s + o + 7), t + k * 0.36, { type: 'triangle', a: 0.05, d: k === 4 ? 1.4 : 0.55, v }); }); t += 2.3; } }
+// Posset burbles in quick, high glides. Urk grumbles low, with a click in it. The longer the line, the more of it.
+export function babble(who, length) {
+  if (!ctx || !mood.on || ctx.state !== 'running') return; const n = clamp(Math.round(length / 13), 2, 7); let t = ctx.currentTime + 0.02;
+  for (let i = 0; i < n; i++) {
+    const up = i === n - 1 ? 1.25 : 0.86 + Math.random() * 0.3;
+    if (who === 'p') { const f = 560 + Math.random() * 240; tone(f, t, { type: 'triangle', a: 0.015, d: 0.1, v: 0.075, to: f * up }); tone(f * 2.01, t, { a: 0.02, d: 0.08, v: 0.022, to: f * 2 * up }); t += 0.085 + Math.random() * 0.05; }
+    else { const f = 118 + Math.random() * 46; tone(f, t, { type: 'square', a: 0.012, d: 0.12, v: 0.05, to: f * (2 - up) }); hiss(t, { f: 900 + Math.random() * 500, d: 0.035, v: 0.05, q: 3 }); t += 0.12 + Math.random() * 0.06; }
+  }
+}
 const last = {};
 export function play(name) {
   if (!ctx || !mood.on || ctx.state !== 'running' || !SOUNDS[name]) return;

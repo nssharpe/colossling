@@ -79,7 +79,7 @@ export function stepWishes(w, dt) {
   const q = w.s.wishes, s = w.s;
   if (q.lesson < LESSONS.length) {
     q.wait = (q.wait || 0) + dt;
-    if (LESSONS[q.lesson].done(w) && q.wait > 1.2) { q.lesson++; q.wait = 0; w.emit('lesson', { finished: q.lesson >= LESSONS.length }); }
+    if (q.quick && LESSONS[q.lesson].id !== 'egg' ? q.wait > 0.1 : LESSONS[q.lesson].done(w) && q.wait > 1.2) { q.lesson++; q.wait = 0; w.emit('lesson', { finished: q.lesson >= LESSONS.length }); }
   } else if (!s.trial) {
     q.gap -= dt; const busy = Object.keys(q.open).length;
     if (q.gap <= 0 && busy < 3) {

@@ -1,0 +1,133 @@
+// Posset and Urk: when they speak, what about, and being thrown across the screen. Their lines are in talk.js.
+// Each line is said once in a game (`s.heard`), so they never nag. Tips can come back, but not often.
+import { TALK, ISLE_TALK, TITAN_TALK, PERIL_TALK, TALE_TALK, POKE } from './talk.js';
+import { MIRACLES, belief, FAITH } from './sim/world.js';
+import { LESSONS, wishInfo } from './sim/wishes.js';
+import { awake } from './sim/titans.js';
+import { TITANS } from './sim/titans.js';
+import { loadAll, sync, saveAll } from './store.js';
+import { HelpersView } from './view/helpersView.js';
+import { clamp } from './util.js';
+import * as audio from './audio.js';
+
+const $ = (s) => document.querySelector(s), NAMES = { p: 'Posset', u: 'Urk' };
+const NEEDED = new Set(['hello', 'helloAgain', 'egg', 'feed', 'wood', 'cast', 'teach', 'call', 'lessonsDone', 'skipped', 'wonder', 'hungry', 'famine', 'fire']); // still said when they're set to talk less
+const useful = (k) => NEEDED.has(k) || /^(stuck_|titan_|peril_)/.test(k);
+
+export class Helpers {
+  constructor(ui, game) { this.ui = ui; this.g = game; this.view = null; this.queue = []; this.now = null; this.rest = 0; this.look = 0; this.pokes = 0; this.at = { p: { x: -200, y: 30, vx: 0, vy: 0, gone: 0 }, u: { x: -260, y: 30, vx: 0, vy: 0, gone: 0 } }; }
+  get level() { return loadAll().settings.helpers || 'all'; }
+  cycle() { const next = { all: 'few', few: 'off', off: 'all' }[this.level]; sync().settings.helpers = next; saveAll(); if (next === 'off') this.quiet(); return next; }
+  static label(l) { return { all: 'Posset and Urk are chatty', few: 'Posset and Urk only talk when it matters', off: 'Posset and Urk are away' }[l]; }
+  get w() { return this.g.world; }
+  get heard() { return (this.w.s.heard ||= {}); }
+
+  // A game has just been opened.
+  enter() {
+    this.quiet(); this.rest = 1.2; this.stuck = 0; this.snap = this.count(); const s = this.w.s; for (const k of ['p', 'u']) Object.assign(this.at[k], { gone: 0, x: k === 'p' ? -90 : -190, vx: 0, vy: 0, spin: 0, held: false });
+    if (this.level === 'off') return; this.view ||= new HelpersView();
+    if (s.wishes.lesson >= LESSONS.length && !s.heard?.hello) this.say('helloAgain'); else if (!s.creature) this.say('hello');
+    if (ISLE_TALK[s.isle]) this.say(`isle_${s.isle}`, {}, ISLE_TALK[s.isle]);
+  }
+  quiet() { this.queue = []; this.now = null; const b = $('#says'); if (b) b.hidden = true; }
+
+  say(key, vars = {}, lines = TALK[key], { again = 0, soon = false } = {}) {
+    const L = this.level, s = this.w?.s; if (!lines || L === 'off' || !s || (L === 'few' && !useful(key))) return false; const h = this.heard;
+    if (h[key] !== undefined && !(again && s.t - h[key] > again)) return false; h[key] = Math.round(s.t);
+    const item = { key, until: s.t + (useful(key) ? 90 : 40), lines: lines.map((l) => ({ who: l[0], text: l.slice(2).replaceAll('{n}', s.creature?.name || 'your creature').replaceAll('{v}', vars.v || '') })) };
+    if (soon) { this.queue = this.queue.filter((q) => useful(q.key)); this.queue.unshift(item); if (this.now && !useful(this.now.key)) this.next(true); } else this.queue.push(item); return true;
+  }
+  // Something said straight away, whatever else was going on: an answer to a click.
+  answer(who, text) { this.now = { key: 'answer', lines: [{ who, text }], i: -1 }; this.line(); }
+  line() {
+    const n = this.now; n.i++; const l = n.lines[n.i]; if (!l) return this.next(); if (this.at[l.who].gone) return this.line();
+    n.left = 1.9 + l.text.length * 0.052; const b = $('#says'); b.hidden = false; b.className = `panel ${l.who}`; $('#says b').textContent = NAMES[l.who]; $('#says p').textContent = l.text; audio.babble(l.who, l.text.length);
+  }
+  next(cut) { const was = this.now; this.now = null; $('#says').hidden = true; if (!cut && was) this.rest = was.key === 'answer' ? 3 : this.level === 'all' ? 5 : 2; }
+
+  // ---- noticing things -------------------------------------------------------------------------
+  count() { const s = this.w.s, t = s.stats; return { thrown: t.thrown, eaten: t.eaten, praise: t.praise, scold: t.scold }; }
+  listen(w) {
+    const on = (e, f) => w.on(e, (d) => { if (this.g.playing && this.w === w) f(d); });
+    on('hatched', () => this.say('hatched', {}, undefined, { soon: true })); on('faithful', (v) => this.say('believer', { v: v.name })); on('lostFaith', (v) => this.say('lost', { v: v.name })); on('creatureLearned', () => this.say('copied')); on('knack', () => this.say('knack')); on('finery', () => this.say('finery')); on('shell', () => this.say('shell')); on('project', () => this.say('build'));
+    on('trial', (e) => { if (e.st === 'start') this.say('trial'); else if (e.medal) this.say('medal'); });
+    on('wish', ({ id }) => this.say(`tale_${id}`, {}, TALE_TALK[id])); on('titan', ({ id, st }) => { if (st === 'wake') this.say(`titan_${id}`, {}, TITAN_TALK[id], { soon: true }); }); on('peril', ({ kind, st }) => { if (st === 'warn') this.say(`peril_${kind}`, {}, PERIL_TALK[kind], { soon: true }); });
+    on('lesson', (e) => { this.stuck = 0; if (e.finished) this.say(w.s.wishes.quick ? 'skipped' : 'lessonsDone', {}, undefined, { soon: true }); });
+  }
+  notice() {
+    const w = this.w, s = w.s, q = s.wishes, c = s.creature, n = this.count(), was = this.snap; this.snap = n;
+    for (const k of ['thrown', 'eaten', 'praise', 'scold']) if (n[k] > was[k]) this.say(k, {}, undefined, { soon: k === 'eaten' });
+    if (q.lesson < LESSONS.length && !s.won) {
+      const id = LESSONS[q.lesson].id; if (q.quick && id !== 'egg') return; if (id !== 'look') this.say(id, {}, undefined, { soon: true });
+      this.stuck += 0.5; if (this.stuck > 40) this.say(`stuck_${id}`); return;
+    }
+    const again = 420; if (s.god.wonder < 14 && s.stats.casts > 2) this.say('wonder', {}, undefined, { again });
+    if (c?.hunger > 0.85) this.say('hungry', {}, undefined, { again });
+    const thin = s.villages.find((v) => v.pop && v.food < 3 && v.faithful); if (thin) this.say('famine', { v: thin.name }, undefined, { again });
+    const lit = s.buildings.find((b) => b.burn > 0); if (lit) { const v = s.villages.find((o) => o.id === lit.vid); if (v) this.say('fire', { v: v.name }, undefined, { again }); }
+    if (!c) return; const g = s.god.align, a = c.align;
+    if (c.anim === 'sleep' || c.plan?.id === 'sleep') this.say('sleep'); if (w.night > 0.5 && s.isle !== 'gloam') this.say('night');
+    if (a > 0.45) this.say('kindly'); if (a < -0.45) this.say('wicked'); if (g > 0.5) this.say('yougold'); if (g < -0.5) this.say('youdark'); if (g > 0.35 && a < -0.25) this.say('oddpair'); if (g < -0.35 && a > 0.25) this.say('oddpair2');
+  }
+
+  // ---- asking them -----------------------------------------------------------------------------
+  // The most useful thing each can say right now. Posset gives the gentle way, Urk the quick one.
+  advice(who) {
+    const w = this.w, s = w.s, c = s.creature, k = s.god.skills, p = who === 'p', out = [], q = s.wishes, N = c?.name || 'your creature', line = (l) => l.find((x) => x[0] === who)?.slice(2);
+    const say = (t) => t && out.push(t.replaceAll('{n}', N));
+    if (q.lesson < LESSONS.length && !s.won) { const id = LESSONS[q.lesson].id; say(line(TALK[`stuck_${id}`])); say(line(TALK[id] || TALK.hello)); return out; }
+    if (awake(s.titan)) { say(line(TITAN_TALK[s.titan.id])); say(p ? TITANS[s.titan.id].hint : `Throw things at ${TITANS[s.titan.id].name}. Rocks count. {n} can wrestle it too.`); }
+    const v = s.villages.find((o) => !o.faithful && o.pop); const ids = Object.keys(q.open), id = ids[(this.ui.pick || 0) % (ids.length || 1)]; if (id) say(line(TALE_TALK[id]));
+    if (c?.hunger > 0.75) say(p ? '{n} is hungry. Set some food down by its feet.' : 'Feed {n} before it feeds itself.');
+    if (v) {
+      const top = Object.entries(v.seen || {}).sort((a, b) => b[1] - a[1])[0], want = { food: 'food', wood: 'wood', rain: 'rain', wonder: 'a miracle' }[v.want], far = !w.canTouch(v.x, v.z), left = Math.ceil(FAITH - belief(v));
+      if (far) say(p ? `${v.name} is out of your reach. Point there, press C, and {n} will bring your power along.` : `You can’t touch ${v.name} from here. Send {n}. Everybody notices {n}.`);
+      if (want && p) say(`${v.name} is asking for ${want}. Giving people what they ask for counts for more than anything else.`);
+      if (top?.[1] > 3) say(p ? `${v.name} has seen that trick ${top[1]} times. Try something new, and they’ll sit up again.` : `They’re bored. You did the same thing ${top[1]} times. I’m bored too.`);
+      if (!p) say(k.lightning || k.fireball ? `Drop a ${k.fireball ? 'Fireball' : 'Lightning bolt'} just outside ${v.name}. Nobody ignores that.` : `Pick up a rock and throw it near ${v.name}. NEAR. That’s all it takes.`);
+      if (p && c) say('Praise {n} when it dances or helps. A creature that’s good with people wins villages all by itself.'); if (!p && c) say('Get {n} to roar at them. It’s free, and it works on nearly everybody.');
+      say(p ? `Only ${left} more belief and ${v.name} is yours.` : `${left} to go in ${v.name}. Love or fear, the bar doesn’t care which.`);
+    }
+    const stone = s.glyphs?.find((g) => !g.found); if (stone) say(p ? `There’s still a carved stone on this island that would teach you ${MIRACLES[stone.m].name}.` : 'There’s a carved stone you haven’t clicked. Free power, just sitting there in the grass.');
+    if (s.god.wonder < 25) say(p ? 'Rest a little. Your Wonder is low, and it fills by itself.' : 'You’re out of Wonder. Throwing things is free.');
+    if (!v && s.won && this.ui.panels.unsailed) say(p ? 'There are more islands! Press T for the sea chart.' : 'You’ve won this one. Press T. Go and bother somebody new.');
+    if (c && c.size < 3) say(p ? '{n} grows when it eats well and sleeps well. Like anybody.' : 'Bigger is better. Keep {n} fed and busy.'); return out;
+  }
+  poke(who) {
+    if (this.now && this.now.key !== 'answer' && this.now.lines[this.now.i]?.who === who) return this.line(); // a click on whoever is talking moves things along
+    const list = this.advice(who), idle = POKE.idle.filter((l) => l[0] === who).map((l) => l.slice(2)), said = (this.lately ||= { p: [], u: [] })[who], fresh = [...list, ...idle].find((t) => !said.includes(t)) || list[0] || idle[0];
+    said.push(fresh); if (said.length > Math.max(3, list.length)) said.shift(); this.answer(who, fresh);
+  }
+
+  // ---- being picked up and thrown --------------------------------------------------------------
+  hook() {
+    for (const k of ['p', 'u']) {
+      const el = $(`#h${k}`), a = this.at[k]; let from = null, trail = [];
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); from = { x: e.clientX, y: e.clientY }; trail = [[performance.now(), e.clientX, e.clientY]]; });
+      el.addEventListener('pointermove', (e) => { if (!from) return; trail.push([performance.now(), e.clientX, e.clientY]); if (trail.length > 8) trail.shift(); if (a.held || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 9) { a.held = true; a.hx = e.clientX; a.hy = innerHeight - e.clientY; } });
+      const up = () => { if (!from) return; from = null; if (!a.held) { this.g.wake(); return this.poke(k); } a.held = false; const now = performance.now(), old = trail.find((t) => now - t[0] < 120) || trail.at(-1), end = trail.at(-1), dt = Math.max(0.016, (end[0] - old[0]) / 1000); a.vx = (end[1] - old[1]) / dt; a.vy = -(end[2] - old[2]) / dt; if (now - end[0] > 90) a.vx = a.vy = 0; a.fly = true; if (Math.hypot(a.vx, a.vy) > 700) this.fling(k); };
+      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); this.poke(k); } });
+    }
+    $('#says').onclick = () => { if (this.now) this.line(); };
+  }
+  fling(k) { const a = this.at[k], f = Math.min(1, 2600 / Math.hypot(a.vx, a.vy)); a.vx *= f; a.vy = a.vy * f + 260; a.spin = (a.vx < 0 ? 1 : -1) * 11; a.off = true; const lines = POKE.fling.filter((l) => l[0] === k); this.answer(k, lines[this.pokes++ % lines.length].slice(2)); this.now.left = 1.6; this.queue = this.queue.filter((q) => useful(q.key)); }
+
+  update(dt) {
+    const w = this.w, shown = this.g.playing && !this.g.paused && !document.body.classList.contains('finale') && this.level !== 'off' && !!this.view, box = $('#helpers'); if (box) box.hidden = !shown; if (!shown) return;
+    const trial = !!w.s.trial; if ((this.look -= dt) < 0) { this.look = 0.5; if (!trial) this.notice(); }
+    if (this.now) { if (trial && this.now.key !== 'trial') this.next(); else if ((this.now.left -= dt) < 0) this.line(); }
+    else if ((this.rest -= dt) < 0 && !trial && !this.g.controls.casting) { while (this.queue[0] && this.queue[0].until < w.s.t) this.queue.shift(); const q = this.queue.shift(); if (q) { this.now = { ...q, i: -1 }; this.line(); } }
+    const low = innerWidth < 1340 ? 128 : 26, size = innerHeight < 720 ? 58 : 66;
+    for (const [i, k] of ['p', 'u'].entries()) {
+      const a = this.at[k], hx = 58 + i * size * 1.62, hy = low; a.size = size; a.talk = this.now?.lines[this.now.i]?.who === k; a.home = [hx, hy];
+      if (a.gone > 0) { if ((a.gone -= dt) <= 0) { Object.assign(a, { gone: 0, x: -size * 2, y: hy, vx: 0, vy: 0, spin: 0, roll: 0, fly: false, off: false }); const l = POKE.back.filter((x) => x[0] === k); if (this.level === 'all' && !this.now) this.answer(k, l[this.pokes % l.length].slice(2)); } continue; }
+      if (a.held) { a.x += (a.hx - a.x) * Math.min(1, dt * 24); a.y += (a.hy - size * 0.6 - a.y) * Math.min(1, dt * 24); a.roll = clamp((a.hx - a.x) * -0.02, -0.7, 0.7); }
+      else if (a.fly) { a.vy -= 1900 * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.roll = (a.roll || 0) + (a.spin || 0) * dt; if (a.off) { if (a.x < -size * 2 || a.x > innerWidth + size * 2 || a.y < -size * 2) { a.gone = 45; a.fly = false; } } else if (a.y < hy) { a.y = hy; if (Math.abs(a.vy) > 160) { a.vy *= -0.42; a.vx *= 0.6; } else a.fly = false; a.roll *= 0.5; } }
+      else { const d = hx - a.x; a.x += clamp(d * 4, -260, 260) * dt; a.y += (hy + (Math.abs(d) > 4 ? Math.abs(Math.sin(performance.now() / 90)) * 5 : 0) - a.y) * Math.min(1, dt * 12); a.roll = (a.roll || 0) * Math.exp(-dt * 8); }
+      const el = $(`#h${k}`); el.style.transform = `translate(${a.x - size * 0.62}px, ${innerHeight - a.y - size * 1.42}px)`; el.style.width = `${size * 1.24}px`; el.style.height = `${size * 1.5}px`;
+    }
+    const b = $('#says'); if (!b.hidden) { b.style.bottom = `${low + size * 1.62}px`; b.style.setProperty('--tail', `${clamp((this.at[this.now?.lines[this.now.i]?.who || 'p'].x) - 14, 22, 260)}px`); }
+  }
+  draw(dt) { if ($('#helpers')?.hidden !== false || !this.view) return; const w = this.w, m = this.g.controls.mouse; this.view.render(this.g.renderer, dt, this.at, { x: m?.x ?? innerWidth / 2, y: m?.y ?? innerHeight / 2 }, { align: w.s.god.align, night: w.night || 0 }); }
+}
