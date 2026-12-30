@@ -25,6 +25,12 @@ const stoneGeometry = () => merge([[lump(lathe([[1.75, -0.8], [1.62, 0.16], [1.4
 function face(fn, px = 128) { const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d', { willReadFrequently: true }); fn(x, px); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 const spiral = () => face((x, n) => { x.strokeStyle = '#fff'; x.lineWidth = n * 0.055; x.lineCap = 'round'; x.beginPath(); for (let i = 0; i <= 120; i++) { const a = i * 0.13, r = n * (0.04 + 0.0031 * i); x[i ? 'lineTo' : 'moveTo'](n / 2 + Math.cos(a) * r, n / 2 + Math.sin(a) * r); } x.stroke(); });
 
+// What a village statue stands on: two worn steps and a block, with a few flowers left at its feet.
+export function plinthGeometry() {
+  const S = (g, y, seed, a, b) => [flat(at(lump(g, 0.05, seed), 0, y, 0)), a, b], out = [S(box(2.5, 0.4, 2.5), 0.05, 4, '#8b958f', '#bcc6ba'), S(box(1.95, 0.4, 1.95), 0.38, 6, '#97a19a', '#c9d2c5'), S(box(1.5, 0.75, 1.5), 0.9, 8, '#a3aca4', '#d8dfd1')];
+  for (const [x, z, c] of [[-0.8, 1.05, '#ff8fb0'], [-0.55, 1.15, '#ffd35c'], [0.7, 1.1, '#fff1d6'], [0.95, 0.95, '#ff8fb0']]) out.push([at(ball(7, 5), x, 0.36, z, 0.13, 0.1, 0.13), c]); return merge(out);
+}
+export const PLINTH = 1.26;
 export class DoorView {
   constructor(w, mat) {
     const D = (this.D = w.s.spots.door), g = (this.group = new THREE.Group()); this.w = w; const y = w.h(D.x, D.z) - 0.25; g.position.set(D.x, y, D.z); g.rotation.y = D.ry; this.up = D.open ? 1 : 0; this.lit = D.spots.map((p) => (p.lit ? 1 : 0));

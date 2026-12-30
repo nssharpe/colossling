@@ -11,7 +11,7 @@ import * as M from './models.js';
 import { TitanView } from './titanView.js';
 import { glowTexture } from './creatureView.js';
 import { itemGeometry } from './items.js';
-import { ballGeometry, DoorView } from './toys.js';
+import { ballGeometry, DoorView, plinthGeometry, PLINTH } from './toys.js';
 
 const C = (c) => new THREE.Color(c), tmpC = C('#fff');
 const MEDAL = ['#c98a5a', '#d5dde4', '#ffc83d'], NOTE = ['#ff7a8a', '#ffc04d', '#9be06a', '#5ec8ff', '#c08aff'];
@@ -23,11 +23,12 @@ export class Extras {
   setWorld(w) {
     this.w = w; const v = this.v, s = w.s; this.titan?.dispose(); this.titan = null; this.group = new THREE.Group(); v.dyn.add(this.group);
     this.plain = new THREE.MeshLambertMaterial({ vertexColors: true }); this.shiny = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0.22 });
-    this.many = {}; this.singles = new Map(); this.town = new Map(); this.domes = []; this.suns = []; this.game = null; this.gameId = null; this.level = 0; this.storm = 0; this.kind = w.isle.hazard; this.grey = w.isle.look.grey && s.titan?.done !== 'happy' ? 1 : 0; this.crater = 0;
+    this.many = {}; this.singles = new Map(); this.town = new Map(); this.carved = new Map(); this.domes = []; this.suns = []; this.game = null; this.gameId = null; this.level = 0; this.storm = 0; this.kind = w.isle.hazard; this.grey = w.isle.look.grey && s.titan?.done !== 'happy' ? 1 : 0; this.crater = 0;
     if (s.titan) { this.titan = new TitanView(s.titan.id); this.group.add(this.titan.group); }
     this.shells = s.shells.map((g) => { const m = this.mesh(S.prop('shell'), this.shiny); m.position.set(g.x, w.h(g.x, g.z), g.z); m.rotation.y = g.ry; return { g, m }; });
     this.door?.dispose(); this.door = s.spots.door ? new DoorView(w, this.plain) : null; if (this.door) this.group.add(this.door.holder);
     this.stones = (s.spots.trials || []).map((t) => { const m = this.mesh(S.prop('trial'), this.plain); m.position.set(t.x, w.h(t.x, t.z), t.z); return { t, m }; });
+    for (const v of s.villages) if (v.statue) this.statues(0); // carved now, while the island is still loading
   }
   mesh(geo, mat, tint = null) { const m = new THREE.InstancedMesh(geo.clone(), mat, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.setColorAt(0, C(tint || '#fff')); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.group.add(m); return m; }
   // A bunch of the same thing, moved about every frame.
@@ -92,7 +93,18 @@ export class Extras {
     const c = w.s.creature; if (c?.mighty > 0 && Math.random() < 0.5) fx.play({ kind: 'spark', x: c.x + (Math.random() - 0.5) * c.size * 3, y: c.y + Math.random() * c.size * 4, z: c.z + (Math.random() - 0.5) * c.size * 3, color: '#ffc857' });
   }
 
+  // Village statues. They rise out of the ground, and sink back if the village stops believing. One is carved each frame at most, because it takes a moment.
+  statues(dt) {
+    const w = this.w, fx = this.v.fx; let busy = false;
+    for (const v of w.s.villages) {
+      const s = v.statue; let o = this.carved.get(v.id); if (o && s !== o.s) { o.up -= dt / 1.4; o.g.position.y = o.y - (1 - Math.max(0, o.up)) * 4.4; if (o.up <= 0) { o.g.removeFromParent(); o.g.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); } }); this.carved.delete(v.id); } continue; }
+      if (!s) continue;
+      if (!o) { if (busy) continue; busy = true; const g = new THREE.Group(), base = new THREE.Mesh(plinthGeometry(), this.plain), body = this.v.statue(s.look); base.castShadow = base.receiveShadow = true; g.add(base); if (body) { body.position.y = PLINTH; body.scale.setScalar(0.92); body.receiveShadow = true; g.add(body); } this.group.add(g); o = { g, s, y: w.h(s.x, s.z) - 0.05, up: w.s.t - s.at > 4 ? 1 : 0 }; g.position.set(s.x, o.y, s.z); g.rotation.y = s.ry; this.carved.set(v.id, o); }
+      if (o.up < 1) { o.up = Math.min(1, o.up + dt / 3); if (Math.random() < 0.5) fx.play({ kind: 'dust', x: s.x + (Math.random() - 0.5) * 2.4, y: o.y + 0.3, z: s.z + (Math.random() - 0.5) * 2.4 }); } const k = 1 - o.up; o.g.position.y = o.y - k * k * 4.4;
+    }
+  }
   buildings(dt, t) {
+    this.statues(dt || 0.02);
     const seen = new Set(), night = this.w.night || this.w.isle.dusk;
     for (const b of this.w.s.buildings) {
       if (!TOWN[b.kind]) continue; seen.add(b.id); let o = this.town.get(b.id);

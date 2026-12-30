@@ -172,6 +172,16 @@ export class Controls {
     cam.lookAt(c.focus); cam.updateMatrixWorld();
   }
 
+  // Watch something you've thrown: the ball until the game of catch is over, or a stone out over the sea and back again.
+  watch(e, home = false) { if (this.follow) return; const q = this.want; this.chase = { e, home: home && { x: q.x, z: q.z }, x: this.handPos.x, z: this.handPos.z, dist: this.chase?.dist ?? q.dist, t: 0, still: 0 }; }
+  keepUp(dt, busy) {
+    const ch = this.chase, q = this.want; if (!ch) return; if (busy || this.follow || this.world.get(ch.e.id) !== ch.e && !ch.home) { this.chase = null; return; } ch.t += dt; const e = ch.e, gone = e.gone || this.world.get(e.id) !== e;
+    if (gone || e.mode === 'rest') ch.still += dt; else ch.still = 0; const k = Math.min(1, dt * 2.6);
+    if (ch.still > (ch.home ? 1.4 : 3) || ch.t > 40) { if (ch.home) { q.x = ch.home.x; q.z = ch.home.z; } q.dist = ch.dist; this.chase = null; return; }
+    // A stone is followed closely. For the ball, keep both ends of the game in view.
+    if (ch.home) { q.x += (e.x - q.x) * k * 1.6; q.z += (e.z - q.z) * k * 1.6; q.dist += (Math.min(ch.dist, 30) - q.dist) * k; }
+    else { const span = Math.hypot(e.x - ch.x, e.z - ch.z); q.x += ((e.x + ch.x) / 2 - q.x) * k; q.z += ((e.z + ch.z) / 2 - q.z) * k; q.dist += (clamp(span * 1.25, ch.dist, 64) - q.dist) * k; }
+  }
   update(dt) {
     const w = this.world, q = this.want, c = this.cam, m = this.mouse, K = this.keys;
     if (this.active) {
@@ -182,6 +192,7 @@ export class Controls {
       const turn = (K.has('KeyQ') ? 1 : 0) - (K.has('KeyE') ? 1 : 0); if (turn) { q.yaw += turn * dt * 1.6; this.bump('turn', dt); }
       if (K.has('Equal') || K.has('KeyR')) this.zoom(1 - dt * 1.2); if (K.has('Minus') || K.has('KeyF')) this.zoom(1 + dt * 1.2);
       if (this.mode === 'pan') this.follow = false;
+      this.keepUp(dt, f || s || turn || this.mode === 'pan');
       const cr = w.s.creature; if (this.follow && cr) { q.x = cr.x; q.z = cr.z; }
       q.x = clamp(q.x, -115, 115); q.z = clamp(q.z, -115, 115);
     }

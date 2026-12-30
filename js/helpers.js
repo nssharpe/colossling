@@ -1,6 +1,6 @@
 // Posset and Urk: when they speak, what about, and being thrown across the screen. Their lines are in talk.js.
 // Each line is said once in a game (`s.heard`), so they never nag. Tips can come back, but not often.
-import { TALK, ISLE_TALK, TITAN_TALK, PERIL_TALK, TALE_TALK, POKE } from './talk.js';
+import { TALK, DOOR_TALK, ISLE_TALK, TITAN_TALK, PERIL_TALK, TALE_TALK, POKE } from './talk.js';
 import { MIRACLES, belief, FAITH } from './sim/world.js';
 import { LESSONS, wishInfo } from './sim/wishes.js';
 import { awake } from './sim/titans.js';
@@ -8,7 +8,7 @@ import { TITANS } from './sim/titans.js';
 import { loadAll, sync, saveAll } from './store.js';
 import { HelpersView } from './view/helpersView.js';
 import { clamp } from './util.js';
-import { DOORS } from './sim/play.js';
+import { DOORS, theBall, record } from './sim/play.js';
 import { HINTS } from './talk.js';
 import * as audio from './audio.js';
 
@@ -35,9 +35,14 @@ export class Helpers {
 
   say(key, vars = {}, lines = TALK[key], { again = 0, soon = false } = {}) {
     const L = this.level, s = this.w?.s; if (!lines || L === 'off' || !s || (L === 'few' && !useful(key))) return false; const h = this.heard;
-    if (h[key] !== undefined && !(again && s.t - h[key] > again)) return false; h[key] = Math.round(s.t);
-    const item = { key, until: s.t + (useful(key) ? 90 : 40), lines: lines.map((l) => ({ who: l[0], text: l.slice(2).replaceAll('{n}', s.creature?.name || 'your creature').replaceAll('{v}', vars.v || '') })) };
+    if ((h[key] !== undefined && !(again && s.t - h[key] > again)) || this.now?.key === key || this.queue.some((q) => q.key === key)) return false;
+    const item = { key, until: s.t + (useful(key) || key.startsWith('tale_') ? 150 : 60), lines: lines.map((l) => ({ who: l[0], text: l.slice(2).replaceAll('{n}', s.creature?.name || 'your creature').replaceAll('{v}', vars.v || '') })) };
     if (soon) { this.queue = this.queue.filter((q) => useful(q.key)); this.queue.unshift(item); if (this.now && !useful(this.now.key)) this.next(true); } else this.queue.push(item); return true;
+  }
+  // Still worth saying? Not a lesson that's over, or a wish that has been settled.
+  timely(q) {
+    const s = this.w.s, L = LESSONS.findIndex((l) => l.id === q.key.replace('stuck_', '')), tale = q.key.startsWith('tale_') && q.key.slice(5);
+    return q.until > s.t && !(L >= 0 && (s.won || s.wishes.lesson !== L)) && !(tale && !s.wishes.open[tale]);
   }
   // Something said straight away, whatever else was going on: an answer to a click.
   answer(who, text) { this.now = { key: 'answer', lines: [{ who, text }], i: -1 }; this.line(); }
@@ -63,11 +68,12 @@ export class Helpers {
       const id = LESSONS[q.lesson].id; if (q.quick && id !== 'egg') return; if (id !== 'look') this.say(id, {}, undefined, { soon: true });
       this.stuck += 0.5; if (this.stuck > 40) this.say(`stuck_${id}`); return;
     }
+    const ball = theBall(w); if (ball?.mode === 'rest' && !record(w).thrown) this.say('ball'); const held = w.hand.hold && w.get(w.hand.hold); if (held?.kind === 'rock' && w.h(w.hand.x, w.hand.z) < 1.4 && !record(w).skips) this.say('skiphint', {}, undefined, { soon: true });
     const again = 420; if (s.god.wonder < 14 && s.stats.casts > 2) this.say('wonder', {}, undefined, { again });
     if (c?.hunger > 0.85) this.say('hungry', {}, undefined, { again });
     const thin = s.villages.find((v) => v.pop && v.food < 3 && v.faithful); if (thin) this.say('famine', { v: thin.name }, undefined, { again });
     const lit = s.buildings.find((b) => b.burn > 0); if (lit) { const v = s.villages.find((o) => o.id === lit.vid); if (v) this.say('fire', { v: v.name }, undefined, { again }); }
-    if (!c) return; const g = s.god.align, a = c.align, D = s.spots.door, F = this.g.controls.cam.focus; if (D && !D.open && Math.hypot(F.x - D.x, F.z - D.z) < 16 && this.g.controls.cam.dist < 60) this.say('door');
+    if (!c) return; const g = s.god.align, a = c.align, D = s.spots.door, F = this.g.controls.cam.focus; if (D && !D.open && Math.hypot(F.x - D.x, F.z - D.z) < 16 && this.g.controls.cam.dist < 60) this.say(`door_${s.isle}`, {}, DOOR_TALK[s.isle]);
     if (c.anim === 'sleep' || c.plan?.id === 'sleep') this.say('sleep'); if (w.night > 0.5 && s.isle !== 'gloam') this.say('night');
     if (a > 0.45) this.say('kindly'); if (a < -0.45) this.say('wicked'); if (g > 0.5) this.say('yougold'); if (g < -0.5) this.say('youdark'); if (g > 0.35 && a < -0.25) this.say('oddpair'); if (g < -0.35 && a > 0.25) this.say('oddpair2');
   }
@@ -75,7 +81,7 @@ export class Helpers {
   // The old door, or one of its stones, has been clicked.
   door(p) {
     const D = this.w.s.spots.door, N = this.w.s.creature?.name || 'your creature'; if (D.open) return this.level !== 'off' && this.answer('u', 'It’s open. Go on, there’s paint in the wardrobe.');
-    if (!p || p.lit) { if (!this.say('door', {}, undefined, { soon: true }) && this.level !== 'off') this.answer('p', `“${DOORS[this.w.s.isle].rhyme}”`); return; }
+    if (!p || p.lit) { if (!this.say(`door_${this.w.s.isle}`, {}, DOOR_TALK[this.w.s.isle], { soon: true }) && this.level !== 'off') this.answer('p', `“${DOORS[this.w.s.isle].rhyme}”`); return; }
     if (this.level !== 'off') { const [who, text] = HINTS[p.want]; this.answer(who, text.replaceAll('{n}', N)); }
   }
 
@@ -127,7 +133,10 @@ export class Helpers {
     const w = this.w, shown = this.g.playing && !this.g.paused && !document.body.classList.contains('finale') && this.level !== 'off' && !!this.view, box = $('#helpers'); if (box) box.hidden = !shown; if (!shown) return;
     const trial = !!w.s.trial; if ((this.look -= dt) < 0) { this.look = 0.5; if (!trial) this.notice(); }
     if (this.now) { if (trial && this.now.key !== 'trial') this.next(); else if ((this.now.left -= dt) < 0) this.line(); }
-    else if ((this.rest -= dt) < 0 && !trial && !this.g.controls.casting) { while (this.queue[0] && this.queue[0].until < w.s.t) this.queue.shift(); const q = this.queue.shift(); if (q) { this.now = { ...q, i: -1 }; this.line(); } }
+    else if ((this.rest -= dt) < 0 && !trial && !this.g.controls.casting) {
+      while (this.queue[0] && !this.timely(this.queue[0])) this.queue.shift(); const q = this.queue.shift();
+      if (q) { this.heard[q.key] = Math.round(w.s.t); this.now = { ...q, i: -1 }; const tale = q.key.startsWith('tale_') ? Object.keys(w.s.wishes.open).indexOf(q.key.slice(5)) : -1; if (tale >= 0) this.ui.pick = tale; this.line(); } // the wish they're talking about comes up on the panel
+    }
     const low = innerWidth < 1340 ? 128 : 26, size = innerHeight < 720 ? 58 : 66;
     for (const [i, k] of ['p', 'u'].entries()) {
       const a = this.at[k], hx = 58 + i * size * 1.62, hy = low; a.size = size; a.talk = this.now?.lines[this.now.i]?.who === k; a.home = [hx, hy];

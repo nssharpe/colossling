@@ -46,8 +46,10 @@ export const TALK = {
   trial: ['u:A challenge. At last, something with a clock on it.', 'p:It’s only for fun. Nobody in the village minds if you lose. I asked.'],
   medal: ['p:A medal! I’m going to polish it.', 'u:There are shinier ones.'],
   marked: ['p:You painted {n}! It keeps looking at itself in puddles.', 'u:It looks ridiculous. Do more.'],
-  door: ['p:An old door! Those stones in front of it all want something. Look at the pictures.', 'u:Or throw a rock at it. Honestly, that’s one of the answers.'],
+  skiphint: ['p:Flat water, and you’re holding a rock! Throw it low and fast, right out over the sea.', 'u:It’s the only sport I respect.'],
   dooropen: ['p:It opened! Nobody alive has seen that. Except us. And you.', 'u:All that, for paint. Good paint, though.'],
+  carved: ['p:They carved {n} in stone! It’ll look like that forever, whatever happens next.', 'u:So that’s what they’ll remember. I hope it was a good day.'],
+  toppled: ['u:Down it comes. If they start believing again, they’ll carve a new one. It’ll look like {n} looks NOW, so think about that.'],
   skips: ['p:You can skip stones! Low and fast, right out over the sea.', 'u:Finally. A rock with ambition.'],
   ball: ['p:Somebody left a ball out! Throw it, and see if {n} brings it back.', 'u:The ball, or the animal?'],
 
@@ -143,6 +145,17 @@ export const POKE = {
   fling: ['p:Oh! Oh no! Whee!', 'u:I’ll remember thi', 'p:I’ll be right back! Probably!', 'u:WORTH IT', 'p:My lamp! Mind my laaaaamp', 'u:Again! No, not again! Ag'],
   back: ['p:I’m back. I landed on somebody’s bread.', 'u:I’m back. I bounced twice.', 'p:Back! What did I miss?', 'u:That was a long walk for something with no feet.'],
   idle: ['p:I think it’s all going rather well.', 'u:I’ve got nothing. Go and look at something.', 'p:I like the view from here.', 'u:Still here. Still spiky.'],
+};
+
+// The first time you come near the old door on each island.
+export const DOOR_TALK = {
+  home: ['p:An old door! Those stones in front of it all want something. Look at the pictures.', 'u:One of them just wants you to hold still. You’ll hate that one.'],
+  ember: ['p:Another old door! This one wants to be warm, and then it doesn’t.', 'u:Set it on fire. That’s not me being me. That’s the actual answer.'],
+  snow: ['p:A door in the snow! I think it’s lonely. Look what it’s asking for.', 'u:It wants a toy, a woollop and a night-light. It’s a door. It’s older than the hill.'],
+  tide: ['p:This door likes visitors. Look at the pictures, and mind your manners.', 'u:One of these wants a rock thrown at it. From far away. I love this door.'],
+  sand: ['p:There used to be a garden here. I think the door misses it.', 'u:It wants a tree. In a desert. Doors get like that.'],
+  gloam: ['p:Shh. This door is a quiet one. Mostly.', 'u:Then it wants a rock thrown at it. LOUDLY. Finally.'],
+  crown: ['p:The last old door. It only wants to remember what a nice day was like.', 'u:Lunch, a tree and big feet. That’s a nice day. I’ve got no jokes about it.'],
 };
 
 // Clicking a picture stone in front of an old door. [who says it, what]

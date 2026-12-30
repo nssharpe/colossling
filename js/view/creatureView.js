@@ -763,10 +763,10 @@ export class CreatureView {
       w.rotation.set(0.05 + e * 0.15, q * (0.95 - g * 0.55 - e * 0.25 + flap), q * (0.1 * g - 0.35)); w.scale.setScalar(0.72 + g * 0.42 + e * 0.32); w.userData.mesh.morphTargetInfluences[0] = clamp(e * 1.2);
     }
   }
-  // The creature standing still, as one plain shape in its own right: for the stone figure on a shrine.
-  statue(align = 0) {
-    this.group.position.set(0, 0, 0); this.group.rotation.set(0, 0, 0); const c = { size: 1, fat: 0.25, str: 0.2, align, anim: 'idle', animT: 0, move: 0, sad: 0, glad: 0, energy: 1, hunger: 0.2 }, pos = [], idx = [], v = new THREE.Vector3();
-    this.a = align; this.blink = 2; for (let i = 0; i < 12; i++) this.update(c, 1 / 20); this.group.updateMatrixWorld(true); this.mesh.skeleton.update();
+  // The creature standing still, as one plain shape in its own right: for shrines and village statues.
+  statue({ align = 0, fat = 0.25, wear = null } = {}) {
+    this.group.position.set(0, 0, 0); this.group.rotation.set(0, 0, 0); const c = { size: 1, fat, wear, str: 0.2, align, anim: align < -0.35 ? 'roar' : align > 0.35 ? 'cast' : 'idle', animT: align < -0.35 ? 0.85 : 0.45, move: 0, sad: 0, glad: 0, energy: 1, hunger: 0.2 }, pos = [], idx = [], v = new THREE.Vector3();
+    this.a = align; this.blink = 2; for (let i = 0; i < 40; i++) this.update(c, 1 / 20); this.blink = 2; this.update(c, 0.001); this.group.updateMatrixWorld(true); this.mesh.skeleton.update();
     this.group.traverseVisible((o) => {
       if (!o.isMesh || o.material.transparent || !o.geometry.index) return; const base = pos.length / 3, n = o.geometry.attributes.position.count, t = o.geometry.index.array;
       for (let i = 0; i < n; i++) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); pos.push(v.x, v.y, v.z); } for (let i = 0; i < t.length; i++) idx.push(base + t[i]);

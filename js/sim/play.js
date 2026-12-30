@@ -5,6 +5,7 @@ import { TRIALS } from './trials.js';
 import { TITANS } from './titans.js';
 import { FINERY } from './growth.js';
 import { SPECIES } from './brain.js';
+import { onHomes } from './town.js';
 
 // ---- the ball ----------------------------------------------------------------------------------
 export const canPlay = (w) => !!w.s.creature && (w.s.wishes.lesson >= 7 || !!w.s.won);
@@ -38,14 +39,14 @@ export function ballCaught(w, e) { const P = record(w); if (!e.touched) { P.caug
 export function ballBack(w, e) {
   const P = record(w), h = w.hand, c = w.s.creature, d = dist2(h.x, h.z, c.x, c.z), near = d < 55, tx = near ? h.x : c.x + Math.sin(c.ry) * 14, tz = near ? h.z : c.z + Math.cos(c.ry) * 14, far = Math.max(4, dist2(tx, tz, e.x, e.z)), T = clamp(0.75 + far / 26, 0.8, 2.2);
   Object.assign(e, { mode: 'fly', vx: (tx - e.x) / T, vz: (tz - e.z) / T, vy: 10 * T - (e.y - Math.max(0, w.h(tx, tz))) / T * 0.6, by: 'creature', touched: false, out: 0 });
-  if (P.at && w.s.t - P.at < 30) { P.rally = w.s.t - (P.last || -99) < 45 ? P.rally + 1 : 1; P.last = w.s.t; const record_ = P.rally > P.best; if (record_) P.best = P.rally; P.at = 0; w.emit('ball', { st: 'back', n: P.rally, best: record_ }); }
+  if (P.at && w.s.t - P.at < 45) { P.rally = w.s.t - (P.last || -99) < 75 ? P.rally + 1 : 1; P.last = w.s.t; const record_ = P.rally > P.best; if (record_) P.best = P.rally; P.at = 0; w.emit('ball', { st: 'back', n: P.rally, best: record_ }); }
 }
 
 // ---- skipping stones ---------------------------------------------------------------------------
 // A rock that comes in fast and flat bounces off the sea. Returns true if it did.
 export function skip(w, e) {
-  const flat = Math.hypot(e.vx, e.vz); if (e.kind !== 'rock' || !e.by || !e.thrown || flat < 11 || Math.abs(e.vy) > flat * 0.85) { skipped(w, e); return false; }
-  e.skips = (e.skips || 0) + 1; e.y = 0.02; e.vy = Math.min(8.5, Math.abs(e.vy) * 0.52 + 1.6); e.vx *= 0.86; e.vz *= 0.86; w.fx('splash', e.x, e.z, { y: 0 }); w.emit('sfx', { name: 'plink', x: e.x, z: e.z, n: e.skips }); return true;
+  const flat = Math.hypot(e.vx, e.vz); if (Math.max(Math.abs(e.x), Math.abs(e.z)) > 126 || e.kind !== 'rock' || !e.by || !e.thrown || flat < 11 || Math.abs(e.vy) > flat * 0.85) { skipped(w, e); return false; }
+  e.skips = (e.skips || 0) + 1; e.y = 0.02; e.vy = Math.min(8.5, Math.abs(e.vy) * 0.52 + 1.6); e.vx *= 0.86; e.vz *= 0.86; w.fx('splash', e.x, e.z, { y: 0 }); w.fx('ring', e.x, e.z, { y: 0.15 }); w.emit('sfx', { name: 'plink', x: e.x, z: e.z, n: e.skips }); if (e.skips === 1) w.emit('skipping', e); return true;
 }
 export function skipped(w, e) { const n = e.skips || 0; e.skips = 0; if (n < 2) return; const P = record(w), best = n > P.skips; if (best) P.skips = n; w.emit('skips', { n, best }); if (best && n >= 4) remember(w, 'skips', `You skipped a stone ${n} times`); }
 
@@ -66,7 +67,8 @@ export const DOORS = {
   gloam: { wants: ['lantern', 'woollop', 'hand', 'thump'], paint: 'moons', rhyme: 'Everything is loud in the dark. Be quiet, then be loud.' },
   crown: { wants: ['tree', 'food', 'creature', 'bounty'], paint: 'rays', rhyme: 'Tell me what a day was like, back when we had them.' },
 };
-export const nearDoor = (w, x, z, r) => { const D = w.s.spots.door; return !!D && [D, ...D.spots].some((p) => dist2(p.x, p.z, x, z) < r); };
+// Ground where nothing may be built: the old door, its stones, and statues.
+export const nearDoor = (w, x, z, r) => { const D = w.s.spots.door; return [...(D ? [D, ...D.spots] : []), ...w.s.villages.map((v) => v.statue).filter(Boolean)].some((p) => dist2(p.x, p.z, x, z) < r); };
 export function placeDoor(w) {
   const S = w.isle.spire, s = w.s, avoid = [...s.villages.map((v) => [v.x, v.z, 17]), ...(s.spots.trials || []).map((t) => [t.x, t.z, 15]), ...s.glyphs.map((g) => [g.x, g.z, 11]), ...s.fields.map((f) => [f.x, f.z, 12]), ...(s.titan ? [[s.titan.x, s.titan.z, 16]] : []), ...s.buildings.map((b) => [b.x, b.z, 11]), [S.x, S.z, 14]];
   let best = null, top = -1e9;
@@ -84,7 +86,7 @@ export function stepPlay(w, dt) {
   const s = w.s, D = s.spots.door; for (const e of s.things) if (e.kind === 'ball') stepBall(w, e, dt);
   if (s.t % 0.25 >= dt) return;
   if (s.t % 2 < dt) { const b = theBall(w); if (!b && canPlay(w) && placeBall(w)) w.emit('ball', { st: 'new' }); if (b?.mode === 'rest' && w.h(b.x, b.z) < 0.4) Object.assign(b, { mode: 'fly', vx: 0, vy: 0, vz: 0, out: 0 }); } // put down in the sea: let it float home
-  if (!D || !s.creature) return;
+  if (s.t % 2 < dt) stepStatues(w); if (!D || !s.creature) return;
   if (!D.open) {
     const h = w.hand, still = Math.hypot(h.x - (D.hx ?? 1e9), h.z - (D.hz ?? 1e9)) < 0.7 && !h.hold; D.hx = h.x; D.hz = h.z; D.wait = still ? (D.wait || 0) + 0.25 : 0;
     for (const p of D.spots) {
@@ -104,6 +106,26 @@ export function paint(w, p, tint) {
   const c = w.s.creature; if (!c) return false; if (!p) { c.paint = null; return true; } if (!paints(w.s).includes(p)) return false; const first = !c.paint; c.paint = { p, c: clamp(Math.round(tint ?? c.paint?.c ?? 0), 0, TINTS.length - 1) }; c.glad = 1.6; if (!(c.fresh > w.s.t)) { c.affection = clamp(c.affection + 0.04); c.fresh = w.s.t + 120; } if (first) { w.emit('marked'); remember(w, 'paint', `${c.name} wore paint for the first time`); } return true;
 }
 
+// ---- statues -----------------------------------------------------------------------------------
+// A village that believes in you carves your creature in stone, just as it looked that day, and it stays that way however
+// the creature changes. If they stop believing, it comes down, and the next one shows what the creature has become.
+function statueSpot(w, v) {
+  for (const r of [6, 7, 5, 8]) for (let i = 0; i < 20; i++) {
+    const a = 1.2 + i * 2.39996, x = v.x + Math.cos(a) * r, z = v.z + Math.sin(a) * r;
+    if (w.h(x, z) < 0.8 || w.terrain.slopeAt(x, z) > 0.4 || nearDoor(w, x, z, 6) || onHomes(v, x, z, 3.3) || w.s.buildings.some((b) => dist2(b.x, b.z, x, z) < (b.kind === 'store' ? 4.2 : 3.6)) || w.s.fields.some((f) => dist2(f.x, f.z, x, z) < 6)) continue;
+    return { x, z, ry: Math.atan2(x - v.x, z - v.z) };
+  }
+  return null;
+}
+export function stepStatues(w) {
+  const s = w.s; for (const v of s.villages) {
+    if (v.statue && !v.faithful) { w.fx('dust', v.statue.x, v.statue.z); w.emit('sfx', { name: 'crash', x: v.statue.x, z: v.statue.z }); w.emit('statue', { st: 'down', v: v.name }); v.statue = null; v.fell = true; }
+    if (v.statue || !v.faithful || !canPlay(w) || (v.id === 'highcairn' && !v.fell && s.wishes.done.statue?.good !== 1)) continue; // Highcairn has a story about its statue
+    const at = statueSpot(w, v); if (!at) continue; const then = !v.fell && v.id !== 'highcairn' && s.album?.find((m) => m.key === `faith_${v.id}`), look = then?.look || lookOf(s.creature);
+    v.statue = { ...at, at: s.t, day: then?.day || dayOf(s), look: { ...look, wear: { ...look.wear } } }; w.emit('statue', { st: 'up', v: v.name, vid: v.id });
+  }
+}
+
 // ---- the scrapbook -----------------------------------------------------------------------------
 // Each moment is kept once, with what the creature looked like just then, so flicking through shows how it has changed.
 export const lookOf = (c) => ({ species: c.species, align: Math.round(c.align * 100) / 100, size: Math.round(c.size * 100) / 100, fat: Math.round((c.fat || 0) * 100) / 100, wear: { ...(c.wear || {}) }, paint: c.paint ? { ...c.paint } : null });
@@ -116,7 +138,9 @@ export function remember(w, key, text) {
 export function tidyPlay(s) {
   const num = (v, d = 0) => (Number.isFinite(v) ? v : d), okPaint = (p) => (p && Object.hasOwn(PAINTS, p.p) ? { p: p.p, c: clamp(Math.round(num(p.c)), 0, TINTS.length - 1) } : null), list = (v) => (Array.isArray(v) ? v : []);
   if (s.paints) s.paints = [...new Set(list(s.paints).filter((p) => Object.hasOwn(PAINTS, p)))]; if (s.creature?.paint) s.creature.paint = okPaint(s.creature.paint);
-  if (s.album) s.album = list(s.album).filter((m) => m && typeof m.text === 'string' && m.look && Object.hasOwn(SPECIES, m.look.species)).slice(-40).map((m) => ({ key: String(m.key), text: m.text, day: num(m.day, 1), isle: String(m.isle), look: { species: m.look.species, align: clamp(num(m.look.align), -1, 1), size: clamp(num(m.look.size, 1), 0.5, 12), fat: clamp(num(m.look.fat)), wear: Object.fromEntries(Object.entries(m.look.wear || {}).filter(([slot, id]) => Object.hasOwn(FINERY, id) && FINERY[id].slot === slot)), paint: okPaint(m.look.paint) } }));
+  const okLook = (l) => ({ species: l.species, align: clamp(num(l.align), -1, 1), size: clamp(num(l.size, 1), 0.5, 12), fat: clamp(num(l.fat)), wear: Object.fromEntries(Object.entries(l.wear || {}).filter(([slot, id]) => Object.hasOwn(FINERY, id) && FINERY[id].slot === slot)), paint: okPaint(l.paint) });
+  for (const part of [s, ...Object.values(s.atlas || {})]) for (const v of list(part.villages)) if (v.statue) { const o = v.statue; v.statue = [o.x, o.z, o.ry].every(Number.isFinite) && o.look && Object.hasOwn(SPECIES, o.look.species) ? { x: o.x, z: o.z, ry: o.ry, at: num(o.at), day: num(o.day, 1), look: okLook(o.look) } : null; }
+  if (s.album) s.album = list(s.album).filter((m) => m && typeof m.text === 'string' && m.look && Object.hasOwn(SPECIES, m.look.species)).slice(-40).map((m) => ({ key: String(m.key), text: m.text, day: num(m.day, 1), isle: String(m.isle), look: okLook(m.look) }));
   if (s.play) { const p = s.play; s.play = Object.fromEntries(['rally', 'best', 'caught', 'thrown', 'skips'].map((k) => [k, num(p?.[k])])); }
   for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas || {})]) { const D = part.spots?.door; if (D && !(Array.isArray(D.spots) && D.spots.length === DOORS[id].wants.length && D.spots.every((p, i) => p?.want === DOORS[id].wants[i] && Number.isFinite(p.x) && Number.isFinite(p.z)) && [D.x, D.z, D.ry].every(Number.isFinite))) delete part.spots.door; }
 }

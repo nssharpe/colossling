@@ -20,7 +20,7 @@ import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe } from '.
 import * as cloud from './cloud.js';
 import { readShape, SHAPES } from './shapes.js';
 import { portrait, warmPortrait } from './view/portrait.js';
-import { PAINTS } from './sim/play.js';
+import { PAINTS, theBall } from './sim/play.js';
 
 const STEP = 1 / 60, spotV = new THREE.Vector3();
 const canvas = document.getElementById('scene');
@@ -111,6 +111,7 @@ class Game {
       const m = ACTIONS[id].moral; if (m < 0 || (m > 0 && w.s.t - (told[id] ?? -999) > 150)) { told[id] = w.s.t; say(`${me()} was ${ACTIONS[id].say}.`, m > 0 ? 'good' : 'bad'); }
     });
     w.on('learn', (e) => {
+      if (e.asleep) return say(`${me()} smiles in its sleep. Praise it when it’s awake and has just done something.`);
       if (!e.id) return say(e.good ? `${me()} enjoyed that.` : `${me()} doesn’t know what it did wrong.`);
       ui.unsay(`${me()} was ${ACTIONS[e.id].say}.`);
       if (e.same) return rich(`${esc(me())} already knows how you feel about <b>${ACTIONS[e.id].say}</b>.`);
@@ -143,7 +144,10 @@ class Game {
     w.on('finery', ({ id }) => { this.sound('learned'); setTimeout(() => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under Mind, then Wardrobe.`, 'good'), 900); });
     // ---- playing ----
     w.on('ball', (e) => { if (e.st === 'new') ui.helpers.say('ball'); else if (e.st === 'caught') { this.sound('cheer'); say(`${me()} caught it!`, 'good'); } else if (e.st === 'back') { if (e.n > 1) say(e.best ? `${e.n} times back and forth. That’s a record!` : `${e.n} times back and forth.`, e.best ? 'good' : 'plain'); } });
+    w.on('ball', (e) => { if (e.st === 'thrown') this.controls.watch(theBall(w)); }); w.on('skipping', (e) => this.controls.watch(e, true));
+    w.on('noball', ({ st }) => { if (w.s.t - (told.noball ?? -99) < 12) return; told.noball = w.s.t; say({ asleep: `${me()} is asleep. It’ll want to play when it wakes up.`, tired: `${me()} is too tired to play just now.`, far: `${me()} is too far away to notice. Call it over with C.`, told: `${me()} thinks it isn’t allowed to play with the ball. You told it so.` }[st]); });
     w.on('skips', ({ n, best }) => { ui.helpers.say('skips'); if (n > 1) say(`${n} skips${best ? '. Your best yet!' : '.'}`, best ? 'good' : 'plain'); });
+    w.on('statue', (e) => { this.sound(e.st === 'up' ? 'learned' : 'crash'); say(e.st === 'up' ? `${e.v} has carved a statue of ${me()}.` : `${e.v} has pulled down its statue of ${me()}.`, e.st === 'up' ? 'good' : 'bad'); ui.helpers.say(e.st === 'up' ? 'carved' : 'toppled'); });
     w.on('door', (e) => { if (e.st === 'lit') say(e.n < e.of ? `A picture stone is glowing. ${e.n} of ${e.of}.` : 'Every stone is glowing.', 'good'); else { ui.helpers.say('dooropen'); fireworks(w.s.spots.door, 5); setTimeout(() => say(`The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under Mind, then Wardrobe.`, 'good'), 2600); } });
     w.on('marked', () => ui.helpers.say('marked'));
     w.on('knack', () => { this.sound('learned'); say(`${me()} is ready for a new knack. Pick one in its panel.`, 'good'); });

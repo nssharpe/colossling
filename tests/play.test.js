@@ -55,3 +55,11 @@ test('an odd save file canâ€™t bring in paint, pictures or doors the game doesnâ
   s.creature.paint = { p: 'swirl', c: 99 }; s.spots.door.spots[0].want = 'toString'; const o = World.load(s).s;
   assert.deepEqual(o.paints, ['swirl']); assert.deepEqual(o.creature.paint, { p: 'swirl', c: 7 }); assert.equal(o.album.length, 1); assert.deepEqual(o.album[0].look, { species: 'brambuck', align: 1, size: 12, fat: 0, wear: { neck: 'scarf' }, paint: null }); assert.equal(o.album[0].day, 1); assert.equal(o.play.best, 0); assert.ok(o.spots.door.spots.every((p) => WANTS[p.want]));
 });
+test('a village that believes carves the creature as it was that day, and pulls it down if it stops', () => {
+  const w = World.create({ seed: 7 }); while (w.s.egg) w.rubEgg(0.5); const c = w.s.creature, [cock, reed, high] = w.s.villages, said = []; w.on('statue', (e) => said.push(e.st + e.v)); w.s.wishes.lesson = 9; c.align = 0.7; reed.faithful = high.faithful = true; reed.love = high.love = 90;
+  for (let i = 0; i < 60; i++) w.step(1 / 20); assert.ok(cock.statue && reed.statue); assert.equal(high.statue, undefined, 'Highcairn has a story about its statue'); assert.ok(Math.abs(reed.statue.look.align - 0.7) < 0.05);
+  for (const v of [cock, reed]) for (const b of [...w.s.buildings, ...w.s.fields]) assert.ok(Math.hypot(b.x - v.statue.x, b.z - v.statue.z) > 3.5);
+  c.align = -0.8; for (let i = 0; i < 60; i++) w.step(1 / 20); assert.ok(reed.statue.look.align > 0.6, 'stone does not change'); const again = World.load(JSON.parse(JSON.stringify(w.save()))); assert.deepEqual(again.s.villages[1].statue, reed.statue);
+  reed.faithful = false; reed.love = 10; for (let i = 0; i < 60; i++) w.step(1 / 20); assert.equal(reed.statue, null); reed.faithful = true; reed.love = 90; for (let i = 0; i < 60; i++) w.step(1 / 20); assert.ok(reed.statue.look.align < -0.5); assert.equal(said.filter((x) => x.endsWith('Reedmere')).length, 3);
+  high.faithful = true; high.love = 90; w.s.wishes.done.statue = { good: 1, t: 1 }; for (let i = 0; i < 60; i++) w.step(1 / 20); assert.ok(high.statue);
+});

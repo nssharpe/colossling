@@ -12,7 +12,7 @@ export const LESSONS = [
   // Each part gets its own tick. Someone who can't manage them all moves on after a while anyway.
   { id: 'look', text: (w) => [['move', 'Move: drag the ground, or W A S D'], ['turn', 'Turn: Q and E, or right-button drag'], ['zoom', 'Zoom: scroll, or R and F']].map(([k, t]) => `${tried(w, k) ? '✓' : '○'} ${t}`).join('\n'),
     done: (w) => { const n = ['move', 'turn', 'zoom'].filter((k) => tried(w, k)).length; return n === 3 || (n && w.s.wishes.wait > 50); } },
-  { id: 'egg', text: 'Something is stirring by the Spire. Rub the egg gently to warm it.', done: (w) => !!w.s.creature, at: (w) => w.s.egg },
+  { id: 'egg', text: 'Something is stirring by the Spire. Hold the button down on the egg and rub back and forth to warm it.', done: (w) => !!w.s.creature, at: (w) => w.s.egg },
   { id: 'feed', text: 'Your creature is hungry. Press and hold on Cocklebay’s storehouse to pick up food. Keep holding, move with W A S D or push against the edge of the screen, and let go at the creature’s feet.', done: (w) => w.s.wishes.fed, at: (w) => w.storeOf('cocklebay') },
   { id: 'wood', text: 'Cocklebay needs wood. Pull up a tree the same way, carry it over, and set it down by the storehouse.', done: (w) => w.s.stats.given > 0, at: (w) => w.storeOf('cocklebay') },
   { id: 'cast', text: 'Press Space, hold the mouse button and draw a circle in the air. Then click where you want food to fall.', done: (w) => w.s.stats.casts > 0 },

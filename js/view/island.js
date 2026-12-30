@@ -262,8 +262,10 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
   // ---- every frame ------------------------------------------------------------------------------
   put(mesh, n, x, y, z, ry, sx, sy = sx, sz = sx, rx = 0, rz = 0) { const t = this.tmp; t.e.set(rx, ry, rz, 'YXZ'); t.q.setFromEuler(t.e); t.m.compose(t.p.set(x, y, z), t.q, t.s.set(sx, sy, sz)); mesh.setMatrixAt(n, t.m); }
 
-  // A stone copy of the creature, for shrines.
-  statue() { const c = this.world.s.creature; if (!c) return null; const v = new CreatureView(c.species), body = v.statue?.(); v.dispose(); if (!body) return null; const m = new THREE.Mesh(body, new THREE.MeshLambertMaterial({ color: '#cfc8bf' })); m.castShadow = true; m.scale.setScalar(0.8); return m; }
+  // A stone copy of the creature, or of how it once looked, for shrines and villages.
+  statue(look) { const c = look || this.world.s.creature; if (!c) return null; const v = new CreatureView(c.species), body = v.statue(look); v.dispose(); if (!body) return null;
+    const N = body.attributes.normal, col = new Float32Array(N.count * 3); for (let i = 0; i < N.count; i++) { const k = 0.84 + 0.16 * N.getY(i); col[i * 3] = 0.62 * k; col[i * 3 + 1] = 0.6 * k; col[i * 3 + 2] = 0.53 * k; } body.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const m = new THREE.Mesh(body, (this.stoneMat ||= new THREE.MeshLambertMaterial({ vertexColors: true }))); m.castShadow = true; m.scale.setScalar(0.8); return m; }
 
   update(dt, cam) {
     this.fx.frozen(dt < 0.001); this.shade.begin(); this.glows.begin(); const w = this.world, s = w.s; this.t += dt; const t = this.t;

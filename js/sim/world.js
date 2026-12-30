@@ -297,6 +297,7 @@ export class World {
       test('creature', c, c.x, c.y + 2.0 * k, c.z, 0.75 * k, 1);
     }
     if (this.s.egg) test('egg', this.s.egg, this.s.egg.x, this.h(this.s.egg.x, this.s.egg.z) + 1.4, this.s.egg.z, 1.7, 1);
+    for (const v of this.s.villages) if (v.statue) test('statue', v, v.statue.x, this.h(v.statue.x, v.statue.z) + 1.8, v.statue.z, 1.5, -2);
     const D = this.s.spots.door; if (D) { test('door', D, D.x, this.h(D.x, D.z) + 2.6, D.z, 2.6, -1); for (const p of D.spots) test('want', p, p.x, this.h(p.x, p.z) + 0.3, p.z, 1.4, -2); }
     // Standing stones come last. They win over scenery that has grown up among them, but never over anybody or anything
     // you might want to pick up.
@@ -311,7 +312,7 @@ export class World {
     if (!hit || this.hand.hold) return false;
     const { type, e } = hit;
     if (type === 'shell') return findShell(this, e);
-    if (type === 'titan' || type === 'trial' || type === 'door' || type === 'want') return false;
+    if (type === 'titan' || type === 'trial' || type === 'door' || type === 'want' || type === 'statue') return false;
     if (!this.canTouch(e.x, e.z)) { this.emit('outOfReach', e); return false; }
     let take = null;
     if (type === 'folk') { take = e; e.job = null; }
@@ -357,7 +358,8 @@ export class World {
     e.vx = h.vx * k; e.vz = h.vz * k; e.vy = k ? Math.min(14, 4 + speed * 0.22) : 0;
     e.thrown = thrown;
     if (thrown) {
-      if (e.kind === 'ball') { ballThrown(this, e); playBall(this, e, 'you threw it'); }
+      if (e.kind === 'ball') { const f = Math.min(1, 17 / Math.hypot(e.vx, e.vz)); e.vx *= f; e.vz *= f; e.vy = Math.min(e.vy, 11); ballThrown(this, e); // it's light: a game of catch, not a cannon
+        playBall(this, e, 'you threw it'); }
       else if (e.diver) this.emit('sfx', { name: 'cheer', x: e.x, z: e.z });
       else if (e.kind === 'folk') { this.s.stats.thrown++; this.deed('god', 'throw_folk', e.x, e.z); this.emit('sfx', { name: 'yelp', x: e.x, z: e.z }); }
       else if (e.kind === 'rock' && !e.trial) this.deed('god', 'throw_rock', e.x, e.z);

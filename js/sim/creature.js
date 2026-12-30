@@ -123,11 +123,12 @@ export function dropHeld(w, c) {
 
 const plan = (id, steps, extra = {}) => ({ id, steps, i: 0, t: 0, total: 0, started: false, credit: 0, ...extra });
 
-const ballPlan = (c, e, extra) => plan('play_ball', [{ do: 'goto', tid: e.id, near: 0.9 + bulk(c) * 0.6 }, { do: 'catch', tid: e.id }, { do: 'anim', name: 'happy', t: 0.7 }, { do: 'face' }, { do: 'anim', name: 'throw', t: 0.5 }, { do: 'toss' }], extra);
+const ballPlan = (c, e, extra) => plan('play_ball', [{ do: 'goto', tid: e.id, near: 0.9 + bulk(c) * 0.6 }, { do: 'catch', tid: e.id }, { do: 'anim', name: 'happy', t: 0.7 }, { do: 'face' }, { do: 'anim', name: 'throw', t: 0.5 }, { do: 'toss' }, { do: 'again', t: 13 }], extra);
 // You threw the ball, or put it down by its feet. It drops anything that isn't important and goes after it.
 export function playBall(w, e, why) {
-  const c = w.s.creature; if (!c || c.anim === 'sleep' || c.hold || c.sad > 0 || c.energy < 0.08 || dist2(c.x, c.z, e.x, e.z) > 55) return false;
-  if (opinion(c.mind, 'play_ball') < -0.45) return false; // it has been told not to
+  const c = w.s.creature, no = (st) => { if (why === 'you threw it') w.emit('noball', { st }); return false; }; if (!c || c.hold || c.sad > 0) return false;
+  if (c.anim === 'sleep') return no('asleep'); if (c.energy < 0.08) return no('tired'); if (dist2(c.x, c.z, e.x, e.z) > 70) return no('far');
+  if (opinion(c.mind, 'play_ball') < -0.45) return no('told'); // it has been scolded for playing
   c.order = null; c.plan = ballPlan(c, e, { why }); c.think = 0.4; return true;
 }
 
@@ -254,6 +255,9 @@ function runPlan(w, c, dt) {
     }
     case 'face': c.ry = dampAngle(c.ry, angleTo(c.x, c.z, w.hand.x, w.hand.z), 8, dt); setAnim(c, 'idle'); if (p.t > 0.45) next(); return;
     case 'toss': { const e = w.get(c.hold); if (!e) return fail(); c.hold = null; ballBack(w, e); c.playful = clamp(c.playful - 0.12); c.affection = clamp(c.affection + 0.05); c.energy = clamp(c.energy - 0.02); c.glad = 1.4; c.str = clamp(c.str + 0.01); done(w, c); return next(); }
+    case 'again': { // hoping for another go
+      setAnim(c, 'idle'); c.ry = dampAngle(c.ry, angleTo(c.x, c.z, w.hand.x, w.hand.z), 5, dt); if (p.t > st.t || c.hunger > 0.9 || c.energy < 0.1) next(); return;
+    }
     case 'eat': {
       const e = w.get(c.hold);
       if (!e) return fail();
@@ -319,7 +323,7 @@ function done(w, c, deed) { note(w, c); if (deed) w.deed('creature', deed, c.x, 
 // Which deed would praise (sign 1) or a scolding (sign -1) apply to right now?
 export function feedbackTarget(w, sign = 1) {
   const c = w.s.creature;
-  if (!c) return null;
+  if (!c || c.anim === 'sleep') return null; // a pat while it's asleep is only a pat
   if (c.plan && c.plan.started && !ACTIONS[c.plan.id].quiet) return { id: c.plan.id, now: true, holder: c.plan };
   // Scolding can also stop it on the way to something, once the last deed is old news.
   if (sign < 0 && c.plan && !ACTIONS[c.plan.id].quiet && (!c.last || w.s.t - c.last.at > 4)) return { id: c.plan.id, now: true, soon: true, holder: c.plan };
@@ -331,6 +335,7 @@ export function feedback(w, amount) {
   const c = w.s.creature;
   if (!c) return null;
   const good = amount > 0, f = feedbackTarget(w, Math.sign(amount));
+  if (good && c.anim === 'sleep') { c.affection = clamp(c.affection + 0.04); w.emit('sfx', { name: 'purr' }); w.emit('learn', { id: null, good, asleep: true }); return null; }
   if (good) { c.affection = clamp(c.affection + 0.12); c.glad = 1.6; c.anger *= 0.7; w.s.stats.praise++; w.emit('sfx', { name: 'purr' }); }
   else { c.sad = 1.5; c.affection = clamp(c.affection - 0.06); w.s.stats.scold++; w.emit('sfx', { name: 'whimper' }); }
   if (c.anim === 'sleep' && !good) c.plan = null;

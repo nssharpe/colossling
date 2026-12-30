@@ -207,9 +207,10 @@ ${this.account.line()}
       else if (hit.type === 'trial') t = `<b>${TRIALS[e.id].name}</b> Click to have a go`;
       else if (hit.type === 'door') t = e.open ? '<b>The old door</b> Open at last' : `<b>The old door</b> “${DOORS[w.s.isle].rhyme}”`;
       else if (hit.type === 'want') t = e.lit ? '<b>Glowing</b> This one is happy' : `<b>A picture stone</b> It wants ${WANTS[e.want].say}`;
+      else if (hit.type === 'statue') t = `<b>${esc(Y)}, day ${Number(e.statue.day)}</b> Carved by the people of ${esc(e.name)}`;
       else if (hit.type === 'titan') t = `<b>${TITANS[e.id].name}</b> ${e.done === 'happy' ? 'A friend' : e.done ? 'Has had enough' : e.st === 'sleep' ? 'Fast asleep. Probably best' : TITANS[e.id].title}`;
       else if (TOWN[hit.type]) t = `<b>${TOWN[hit.type].name}</b> ${e.burn > 0 ? 'On fire! Make it rain' : e.progress < 1 ? `${Math.round(e.progress * 100)}% built` : e.hp < 0.6 ? 'Damaged. Mend would fix it' : TOWN[hit.type].text}`;
-      else if (hit.type === 'egg') t = '<b>Rub it gently</b>';
+      else if (hit.type === 'egg') t = '<b>Hold and rub</b> Back and forth, to warm it';
       else if (hit.type === 'thing') t = { boulder: '<b>Huge boulder</b> Too heavy for you', woollop: '<b>Woollop</b> Hum.', food: `<b>Food</b> ${Math.floor(e.amount)}`, poop: '<b>Well.</b> Good for crops, at least', murk: '<b>Murk</b> Fling it, or shine a Lantern on it', glim: '<b>Glim</b> Used to be a murk. Feels much better', cinder: '<b>Hot cinder</b> Rain or Frost will cool it', snowball: '<b>Snowball</b> You know what to do', ball: `<b>Woolly ball</b> Throw it for ${esc(Y)}` }[e.kind] || (e.kind === 'item' ? `<b>${ITEM_NAMES[e.look] || 'Something interesting'}</b>` : ''); if (e.look === 'mumblefish') t = '<b>Mumblefish</b> Far too heavy for you. Not for a bubble'; if (e.look === 'bigshroom') t = '<b>Very large mushroom</b> Too heavy for you';
     }
     l.hidden = !t; if (t) { if (this.lt !== t) { this.lt = t; l.innerHTML = t; } l.style.transform = `translate(${Math.min(innerWidth - 250, x + 26)}px, ${Math.max(8, y - 54)}px)`; }
