@@ -627,7 +627,11 @@ export class World {
 // Brings a save from an older version up to date, in place.
 function upgrade(s) {
   if (s.v === 1) Object.assign(s, { v: 2, isle: 'home', atlas: {}, charms: [], shells: [], spots: {}, titan: null, peril: null, bag: [], medals: {}, verses: [] });
-  return s.v === SAVE_VERSION;
+  if (s.v !== SAVE_VERSION || !Object.hasOwn(ISLES, s.isle) || !Object.keys(s.atlas).every((id) => Object.hasOwn(ISLES, id))) return false;
+  const who = s.creature || s.egg; if (!who || !Object.hasOwn(SPECIES, who.species)) return false;
+  // Names of places come from the game, never from the file.
+  for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas)]) for (const v of part.villages) { const own = ISLES[id].villages.find((o) => o.id === v.id); if (!own) return false; v.name = own.name; }
+  return true;
 }
 
 export const belief = (v) => Math.min(100, v.love + v.fear);

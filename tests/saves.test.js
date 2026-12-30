@@ -19,3 +19,11 @@ for (const name of names) test(`old save ${name} opens, plays on, saves and open
   for (const v of w.s.villages) assert.ok(Number.isFinite(v.love + v.fear + v.food + v.wood), v.name);
   const again = World.load(JSON.stringify(w.save())); assert.ok(again); again.step(1 / 60); assert.equal(again.s.folk.length, w.s.folk.length);
 });
+test('a save file from a stranger can’t carry markup in, or names of its own', async () => {
+  const { clean } = await import('../js/store.js'), w = World.create({ seed: 7, name: 'Moss' }), bad = '<img src=x onerror=alert(1)>';
+  const s = JSON.parse(JSON.stringify(w.save())); s.villages[0].name = bad; s.folk[0].name = bad; s.stats.born = bad; s.medals.rings = { best: bad, medal: 2 }; s[bad] = 1;
+  const safe = clean(s); assert.ok(!/[<>"`]/.test(JSON.stringify(Object.values(safe)).replace(/"/g, '')) && !Object.keys(safe).some((k) => /[<>]/.test(k)));
+  const back = World.load(safe); assert.ok(back); assert.equal(back.s.villages[0].name, 'Cocklebay'); back.step(1 / 60);
+  assert.equal(clean(JSON.parse('{"__proto__":{"x":1},"a":1e999}')).x, undefined);
+  for (const wrong of [{ isle: 'constructor' }, { isle: 'nowhere' }, { atlas: { nowhere: {} } }]) assert.equal(World.load({ ...structuredClone(safe), ...wrong }), null);
+});

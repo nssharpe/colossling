@@ -56,7 +56,7 @@ class Game {
   }
   // Off along the shell road to another island. The game is saved first, so a hiccup loses nothing.
   sail(id) {
-    const w = this.world; if (!this.playing || !canSail(w.s, id)) return; this.controls.cancel(); this.controls.setCasting(false); w.s.trial = null; this.save(); this.sound('chime'); this.ui.loading(`${w.s.creature.name} wades out along the shell road to ${ISLES[id].name}…`); this.paused = true;
+    const w = this.world; if (!this.playing || !canSail(w.s, id)) return; this.controls.cancel(); this.controls.setCasting(false); w.s.trial = null; this.save(); this.sound('chime'); this.ui.loading(`${esc(w.s.creature.name)} wades out along the shell road to ${ISLES[id].name}…`); this.paused = true;
     setTimeout(() => {
       try { const next = w.sail(id); if (ISLES[id].titan) warmTitan(ISLES[id].titan); this.attach(next); this.begin(); this.ui.panels.arrive(next); }
       catch (e) { console.warn(e); this.load(this.slot); }

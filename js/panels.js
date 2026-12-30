@@ -15,7 +15,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const MEDALS = ['Bronze', 'Silver', 'Gold'];
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const score = (T, n) => (T.timed ? `${n.toFixed(1)} s` : `${n}`);
+const score = (T, n) => (T.timed ? `${(Number(n) || 0).toFixed(1)} s` : `${Number(n) || 0}`);
 // Where each island sits on the chart, as percentages.
 const SPOTS = { home: [17, 62], ember: [37, 27], snow: [41, 78], tide: [61, 52], sand: [66, 17], gloam: [74, 82], crown: [88, 47] };
 const ROADS = [['home', 'ember'], ['home', 'snow'], ['ember', 'sand'], ['snow', 'tide'], ['ember', 'tide'], ['tide', 'gloam'], ['sand', 'crown'], ['gloam', 'crown']];
@@ -77,7 +77,7 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
   village(vid) {
     if (this.g.paused || this.w.s.trial) return; const w = this.w, v = w.s.villages.find((o) => o.id === vid); if (!v) return;
     const s = this.card(''), draw = () => {
-      s.firstChild.innerHTML = `<header class="bar-head"><h1>${v.name}</h1><button data-a="close">Close</button></header><p class="lead">${v.pop} ${v.pop === 1 ? 'person' : 'people'}, ${Math.floor(v.food)} food, ${Math.floor(v.wood)} wood. ${v.faithful ? 'They believe in you.' : `Belief ${Math.round(belief(v))} of ${FAITH}.`}</p>
+      s.firstChild.innerHTML = `<header class="bar-head"><h1>${esc(v.name)}</h1><button data-a="close">Close</button></header><p class="lead">${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}, ${Math.floor(v.food)} food, ${Math.floor(v.wood)} wood. ${v.faithful ? 'They believe in you.' : `Belief ${Math.round(belief(v))} of ${FAITH}.`}</p>
 <div class="builds">${Object.entries(TOWN).map(([k, T]) => { const no = whyNot(w, v, k), up = w.s.buildings.find((b) => b.vid === v.id && b.kind === k); return `<button data-b="${k}" ${no ? 'aria-disabled="true"' : ''} class="${up ? 'built' : ''}"><b>${T.name}</b><span>${T.text}</span><em>${up ? (up.progress < 1 ? `Going up, ${Math.round(up.progress * 100)}%` : 'Built') : no || `Build it for ${T.wood} wood`}</em></button>`; }).join('')}</div><button class="link" data-a="go">Fly there</button>`;
     }; draw(); s.firstChild.classList.add('wide');
     s.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'close') this.close(); else if (b.dataset.a === 'go') { this.close(); this.g.controls.flyTo(v.x, v.z, 40); } else if (b.dataset.b) { if (build(w, v.id, b.dataset.b)) this.close(); else this.g.sound('nope'); } };

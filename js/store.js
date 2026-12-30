@@ -23,10 +23,22 @@ export function keepSafe() { try { navigator.storage?.persist?.().catch(() => {}
 
 // One island set as a file, for moving to another computer or keeping a copy.
 export const pack = (i) => { const s = sync().slots[i]; return s && JSON.stringify({ game: 'colossling', v: 1, slot: s }); };
+// A file could come from anywhere, so nothing in it may carry markup into the page, and numbers must be numbers.
+const plain = (s) => s.replace(/[<>"`]/g, '').slice(0, 400);
+export function clean(v, depth = 0) {
+  if (typeof v === 'string') return plain(v);
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  if (v === null || typeof v === 'boolean') return v;
+  if (typeof v !== 'object' || depth > 14) return null;
+  if (Array.isArray(v)) return v.slice(0, 6000).map((x) => clean(x, depth + 1));
+  const out = {}; for (const k of Object.keys(v)) if (!['__proto__', 'constructor', 'prototype'].includes(k)) out[plain(k)] = clean(v[k], depth + 1);
+  return out;
+}
 export function unpack(text, i, check) {
-  let d; try { d = JSON.parse(text); } catch { return 'That file isn’t a Colossling save.'; }
+  if (text.length > 3e6) return 'That file isn’t a Colossling save.';
+  let d; try { d = clean(JSON.parse(text)); } catch { return 'That file isn’t a Colossling save.'; }
   if (d?.game !== 'colossling' || !d.slot?.state || !check(d.slot.state)) return 'That file isn’t a Colossling save this version can open.';
-  const { name, species, align, size, mins, state } = d.slot; sync().slots[i] = { at: Date.now(), name: String(name).slice(0, 16), species, align: +align || 0, size: +size || 0, mins: +mins || 0, state };
+  const { align, size, mins, state } = d.slot, who = state.creature || state.egg, species = who.species, name = who.name || 'Egg'; sync().slots[i] = { at: Date.now(), name: String(name).slice(0, 16), species, align: +align || 0, size: +size || 0, mins: +mins || 0, state };
   return saveAll() ? null : 'This browser isn’t letting the game save.';
 }
 export function clearSlot(i) { sync().slots[i] = null; saveAll(); }
