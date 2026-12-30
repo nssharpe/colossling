@@ -4,6 +4,7 @@ import { villageOf } from './village.js';
 import { titanFeels } from './titans.js';
 import { perilFeels } from './perils.js';
 import { doorFeels, nearDoor } from './play.js';
+import { rivalFeels } from './rivals.js';
 
 // The order is the order of the number keys, so new ones only ever go at the end. `spread` is how wide the ring on
 // the ground is while you aim.
@@ -79,6 +80,8 @@ export const DEEDS = {
   chase:        { moral: 0.3, awe: 7 },
   help_up:      { moral: 0.5, awe: 12 },
   gloat:        { moral: -0.45, awe: 12 },
+  make_friend:  { moral: 0.6, awe: 18 },
+  see_off:      { moral: -0.1, awe: 18 },
 };
 
 const folkNear = (w, x, z, r) => w.s.folk.filter((f) => !f.gone && f.mode === 'walk' && dist2(f.x, f.z, x, z) < r);
@@ -181,7 +184,7 @@ export function castMiracle(w, who, m, x, z, vel = null) {
 // A miracle has reached the ground: tell the giants, the weather and whoever asked for it.
 export function arrived(w, who, m, x, z) {
   (w.s.wishes.cast ||= {})[m] = { x, z, t: w.s.t, who };
-  titanFeels(w, who, m, x, z); perilFeels(w, who, m, x, z); doorFeels(w, who, m, x, z);
+  titanFeels(w, who, m, x, z); perilFeels(w, who, m, x, z); doorFeels(w, who, m, x, z); rivalFeels(w, who, m, x, z);
 }
 
 // Miracles that hang around: wards, lanterns, falling stars and so on.

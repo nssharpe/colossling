@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, MIRACLES } from '../js/sim/world.js';
-import { CORKED, SHELF, addWhelk, fromShelf, usingWhelk, giveWhelk, looseWhelks, shelve } from '../js/sim/whelks.js';
+import { corked, SHELF, addWhelk, fromShelf, usingWhelk, giveWhelk, looseWhelks, shelve } from '../js/sim/whelks.js';
 
 const run = (w, sec) => { for (let i = 0; i < sec * 20; i++) w.step(0.05); };
 function grown() { const w = World.create({ seed: 7 }); while (w.s.egg) w.rubEgg(0.5); w.s.wishes.lesson = 7; Object.assign(w.s.creature, { energy: 1, hunger: 0.1 }); w.s.whelkIn = 1e9; return w; }
@@ -13,7 +13,7 @@ const heard = (w) => { const out = []; w.on('cast', (c) => out.push(c)); return 
 test('whelks wash ashore after the lessons, two at most, always somewhere dry', () => {
   const w = World.create({ seed: 7 }); while (w.s.egg) w.rubEgg(0.5); w.s.whelkIn = 1; run(w, 5); assert.equal(looseWhelks(w).length, 0);
   w.s.wishes.lesson = 7; for (let i = 0; i < 5; i++) { w.s.whelkIn = 0.1; run(w, 1); } const list = looseWhelks(w); assert.equal(list.length, 2);
-  for (const e of list) { assert.ok(w.h(e.x, e.z) > 0.4); assert.ok(CORKED.includes(e.m)); }
+  for (const e of list) { assert.ok(w.h(e.x, e.z) > 0.4); assert.ok(corked().includes(e.m)); }
 });
 
 test('setting one down pops it: free, out of reach, and never learned', () => {
@@ -50,8 +50,8 @@ test('one from the shelf is only used up once it has been cast', () => {
 });
 
 test('every corked miracle can be popped, and echo is never corked', () => {
-  assert.ok(!CORKED.includes('echo')); assert.equal(CORKED.length, Object.keys(MIRACLES).length - 1);
-  for (const m of CORKED) { const w = grown(), casts = heard(w); carry(w, addWhelk(w, m, 10, 20), 24, 24); run(w, 5); assert.equal(casts[0]?.m, m); assert.equal(looseWhelks(w).length, 0); }
+  assert.ok(!corked().includes('echo')); assert.equal(corked().length, Object.keys(MIRACLES).length - 1);
+  for (const m of corked()) { const w = grown(), casts = heard(w); carry(w, addWhelk(w, m, 10, 20), 24, 24); run(w, 5); assert.equal(casts[0]?.m, m); assert.equal(looseWhelks(w).length, 0); }
 });
 
 test('the shelf travels, prizes always arrive, and odd files are cleaned', () => {

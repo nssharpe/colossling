@@ -7,7 +7,7 @@ import { creatureSees } from './creature.js';
 
 export const SHELF = 6;
 // An echo needs something to repeat, so it can't be corked.
-export const CORKED = Object.keys(MIRACLES).filter((m) => m !== 'echo');
+export const corked = () => Object.keys(MIRACLES).filter((m) => m !== 'echo');
 const isWhelk = (m) => Object.hasOwn(MIRACLES, m) && m !== 'echo';
 
 // Shells and rivals draw from their own luck, so they never change how anything else on an island turns out.
@@ -22,7 +22,7 @@ export function addWhelk(w, m, x, z, extra = {}) {
 }
 // Half the time it's something you haven't learned yet, so there is always something new to try.
 export function anyMiracle(w) {
-  const fresh = CORKED.filter((m) => !w.s.god.skills[m]); return lucky(w, fresh.length && luck(w) < 0.5 ? fresh : CORKED);
+  const fresh = corked().filter((m) => !w.s.god.skills[m]); return lucky(w, fresh.length && luck(w) < 0.5 ? fresh : corked());
 }
 function beach(w) {
   for (let i = 0; i < 30; i++) {

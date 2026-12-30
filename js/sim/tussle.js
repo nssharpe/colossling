@@ -7,6 +7,7 @@ import { opinion, SPECIES } from './brain.js';
 import { awake } from './titans.js';
 import { bulk, goTo, makePlan, dropHeld } from './creature.js';
 import { luck, lucky } from './whelks.js';
+import { rivalTussle } from './rivals.js';
 
 export const CALLS = {
   shove: { name: 'Shove', text: 'When it’s showing off' },
@@ -143,7 +144,7 @@ function manners(w, T) {
 }
 
 function finish(w, T) {
-  const c = w.s.creature, b = (w.s.bouts ||= { won: 0, lost: 0 }); w.s.tussle = null; c.anim = 'idle'; c.think = 1.5;
+  const c = w.s.creature, b = (w.s.bouts ||= { won: 0, lost: 0 }); w.s.tussle = null; c.anim = 'idle'; c.think = 1.5; if (T.by === 'rival') rivalTussle(w, T.won, T.foe);
   if (T.won === null) return w.emit('tussle', { st: 'over', won: null, by: T.by, foe: T.foe });
   c.energy = clamp(c.energy - 0.1); c.str = clamp(c.str + (T.won ? 0.05 : 0.03)); if (!T.foe.straw) b[T.won ? 'won' : 'lost']++;
   w.emit('tussle', { st: 'over', won: T.won, by: T.by, foe: T.foe });

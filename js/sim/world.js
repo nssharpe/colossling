@@ -17,6 +17,7 @@ import { stepGrowth, hideShells, findShell, offerKnack, has } from './growth.js'
 import { placeTrials, stepTrial, trialTake, trialFree } from './trials.js';
 import { townOf } from './town.js';
 import { stepTussle, tidyBouts } from './tussle.js';
+import { makeRival, stepRival, rivalGets, rivalHears, tidyRivals } from './rivals.js';
 import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } from './whelks.js';
 
 export const SAVE_VERSION = 2;
@@ -73,6 +74,7 @@ export class World {
     if (!s.spots.trials) placeTrials(this);
     if (!s.titan && this.isle.titan) s.titan = makeTitan(this);
     if (!s.spots.door) placeDoor(this);
+    if (!s.rival) s.rival = makeRival(this);
   }
   // Off to another island. Returns the new World; this one is finished with.
   sail(id) { const [s, isNew] = sail(this.save(), id), w = new World(s); if (isNew) { w.settle(); s.sun = (DAY - (s.t % DAY)) % DAY; } // nobody should meet a new island in the dark
@@ -222,7 +224,7 @@ export class World {
     const d = DEEDS[type];
     const byCreature = who === 'creature', log = (this.s.wishes.deeds ||= []);
     log.push({ who, type, x, z, t: this.s.t }); if (log.length > 14) log.shift();
-    perilHears(this, who, type);
+    perilHears(this, who, type); rivalHears(this, who, type, x, z);
     if (d.moral) {
       const holder = byCreature ? this.s.creature : this.s.god;
       // Habits it has been taught shape a creature more than passing whims do.
@@ -246,6 +248,7 @@ export class World {
       const over = v.love + v.fear - 100;
       if (over > 0) { if (d.moral < 0) v.love = Math.max(0, v.love - over); else v.fear = Math.max(0, v.fear - over); }
       v.love = Math.min(100, v.love); v.fear = Math.min(100, v.fear);
+      if (v.rival > 0) v.rival = Math.max(0, v.rival - gain * 0.8); // whatever impresses them about you, somebody else has to live up to
       v.stir = { t: 3.5, x, z, scared: d.moral < 0 };
     }
     if (byCreature && (type === 'dance' || type === 'scare')) this.s.wishes.show = { type, x, z, t: this.s.t };
@@ -479,7 +482,7 @@ export class World {
     stepVillages(this, dt);
     if (!s.tussle) { stepTitan(this, dt); stepPeril(this, dt); } stepTrial(this, dt); // giants and storms wait for a tussle to finish
     if (s.creature) { stepCreature(this, dt); if (s.t % 0.5 < dt) { noticeChanges(this); stepGrowth(this); } }
-    stepTussle(this, dt);
+    stepTussle(this, dt); stepRival(this, dt);
     stepWishes(this, dt);
     if (this.dirty) { this.dirty = false; for (const key of ['things', 'folk', 'buildings']) s[key] = s[key].filter((e) => !e.gone); }
   }
@@ -585,7 +588,7 @@ export class World {
       if (f) { f.mode = 'fly'; f.vx = e.vx * 0.5; f.vz = e.vz * 0.5; f.vy = 6; this.hurt(f, 0.4); if (e.by) this.deed(e.by, 'throw_folk', f.x, f.z); }
     }
     if (e.y > floor) return;
-    e.y = floor; if (e.kind === 'whelk' && whelkLands(this, e, g < -0.4)) return;
+    e.y = floor; if (e.by === 'god' && rivalGets(this, e)) return; if (e.kind === 'whelk' && whelkLands(this, e, g < -0.4)) return;
     if (g < -0.4 && skip(this, e)) return; if (e.kind === 'rock') doorHit(this, e);
     if (g < -0.4) { this.fx('splash', e.x, e.z, { y: 0 }); this.emit('sfx', { name: 'splash', x: e.x, z: e.z }); return this.land(e, true, speed); }
     if (speed > 7) {
@@ -654,7 +657,7 @@ function upgrade(s) {
   if (s.v === 1) Object.assign(s, { v: 2, isle: 'home', atlas: {}, charms: [], shells: [], spots: {}, titan: null, peril: null, bag: [], medals: {}, verses: [] });
   if (s.v !== SAVE_VERSION || !Object.hasOwn(ISLES, s.isle) || !Object.keys(s.atlas).every((id) => Object.hasOwn(ISLES, id))) return false;
   const who = s.creature || s.egg; if (!who || !Object.hasOwn(SPECIES, who.species)) return false;
-  tidyPlay(s); tidyWhelks(s); tidyBouts(s);
+  tidyPlay(s); tidyWhelks(s); tidyBouts(s); tidyRivals(s);
   // Names of places come from the game, never from the file.
   for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas)]) for (const v of part.villages) { const own = ISLES[id].villages.find((o) => o.id === v.id); if (!own) return false; v.name = own.name; }
   return true;

@@ -2,9 +2,9 @@
 import { ISLES } from './isles.js';
 
 // Everything that belongs to an island rather than to you or your creature.
-const HERE = ['villages', 'folk', 'things', 'buildings', 'fields', 'clouds', 'charms', 'glyphs', 'shells', 'won', 'titan', 'peril', 'spots'];
+const HERE = ['villages', 'folk', 'things', 'buildings', 'fields', 'clouds', 'charms', 'glyphs', 'shells', 'won', 'titan', 'peril', 'spots', 'rival'];
 export const fresh = (id) => ({
-  villages: [], folk: [], things: [], buildings: [], fields: [], clouds: [], charms: [], won: null, titan: null, peril: null, spots: {},
+  villages: [], folk: [], things: [], buildings: [], fields: [], clouds: [], charms: [], won: null, titan: null, peril: null, spots: {}, rival: null,
   glyphs: ISLES[id].glyphs.map((g) => ({ ...g, found: false })), shells: [],
 });
 

@@ -74,7 +74,7 @@ function stepVillage(w, v, dt) {
   // Belief fades a little when nothing happens.
   const floor = v.faithful ? (has(s.creature, 'sweetheart') ? 60 : 45) : 8;
   if (belief(v) > floor) { const k = v.faithful ? 0.006 : 0.012; const b = belief(v); v.love -= k * (v.love / b); v.fear -= k * (v.fear / b); }
-  if (!v.faithful && v.pop > 0 && belief(v) >= FAITH) { v.faithful = true; v.stir = { t: 12, x: v.x, z: v.z, scared: v.fear > v.love }; w.emit('faithful', v); }
+  if (!v.faithful && v.pop > 0 && belief(v) >= FAITH && belief(v) > (v.rival || 0)) { v.faithful = true; v.stir = { t: 12, x: v.x, z: v.z, scared: v.fear > v.love }; w.emit('faithful', v); }
   if (v.faithful && belief(v) < 25 && v.id !== 'cocklebay') { v.faithful = false; w.emit('lostFaith', v); }
 
   // What the village would ask for.

@@ -17,7 +17,7 @@ export const RIVALS = {
     acts: ['Groat pays {v} to cheer.', 'Groat hands out buttons in {v}. Everybody takes two.', 'Groat puts up a sign in {v}: BELIEVE NOW, PAY LATER.'],
     friend: 'Groat turns your presents over and over, looking for the price. There isn’t one. It gives {v} back for nothing, and has to sit down.',
     beaten: 'Groat counts its losses twice, picks up its buttons and leaves. It has dropped a few things.',
-    things: { food: 15, tree: 12, rock: 11, wood: 12, whelk: 34, ball: 10 }, likes: { bounty: 12, flock: 10 }, company: 0,
+    things: { food: 30, tree: 24, rock: 20, wood: 24, whelk: 50, ball: 16 }, likes: { bounty: 24, flock: 20 }, company: 0,
   },
   thistle: {
     name: 'Madam Thistledrift', pet: 'Perpetua', species: 'drowsel', align: 0.2, title: 'Please hold your applause. No, don’t',
@@ -26,7 +26,7 @@ export const RIVALS = {
     acts: ['Madam Thistledrift fills {v} with thistledown. Several people sneeze.', 'Madam Thistledrift bows to {v}. It takes some time.', 'Madam Thistledrift is doing her second encore in {v}. Nobody asked for the first.'],
     friend: 'Madam Thistledrift has dropped her fan. “For me?” she says, very quietly, and takes her name off {v}.',
     beaten: 'Madam Thistledrift has never been so insulted, and she has kept a list. She sweeps out, leaving most of her props behind.',
-    things: { whelk: 16 }, likes: { lantern: 17, bubble: 17, grove: 12, dawn: 24, frost: 9, flock: 14, mend: 9 }, dance: 22, company: 0,
+    things: { whelk: 26 }, likes: { lantern: 26, bubble: 26, grove: 20, dawn: 36, frost: 14, flock: 22, mend: 14, rain: 10 }, dance: 34, company: 0,
   },
   nobody: {
     name: 'Old Nobody', pet: 'Hark', species: 'gloamhare', align: -0.05, title: 'Don’t mind me',
@@ -35,7 +35,7 @@ export const RIVALS = {
     acts: ['Old Nobody waves at {v}. After a while, {v} waves back.', 'Old Nobody has tucked in everyone in {v}, including the ones who were up.', 'Old Nobody hums to {v}. It’s hard to say when it began.'],
     friend: 'Old Nobody says it had better be going, and then doesn’t. {v} can be yours. It only wanted to stay a bit.',
     beaten: 'Old Nobody says that’s all right, and goes, so quietly that people keep checking whether it has.',
-    things: { ball: 26, whelk: 14, food: 8 }, likes: { slumber: 14, lantern: 14, ward: 10 }, dance: 12, company: 1.5,
+    things: { ball: 34, whelk: 22, food: 14 }, likes: { slumber: 22, lantern: 22, ward: 16 }, dance: 20, company: 1.5,
   },
 };
 const ORDER = Object.keys(RIVALS);
