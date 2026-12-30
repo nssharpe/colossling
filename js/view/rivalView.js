@@ -13,7 +13,7 @@ export const PETS = {
   groat: { pal: { main: '#5c9c86', belly: '#ecdcaa', accent: '#c58a3c', horn: '#b98232', glow: '#ffe9a0', eye: '#fff8e6', lit: '#ffd257' }, paint: { p: 'spots', c: 1 }, wear: { neck: 'bell' } },
   thistle: { pal: { main: '#c393b2', belly: '#fdeef3', accent: '#7c4f8c', horn: '#f0dcc0', glow: '#ffe0f2', eye: '#fffafc', lit: '#ffd0ea' }, paint: { p: 'swirl', c: 5 }, wear: { neck: 'beads', head: 'shellcrown' } },
   nobody: { pal: { main: '#90a5b0', belly: '#eef2f0', accent: '#566f84', horn: '#6c7f8c', glow: '#dff2ff', eye: '#f7fbff', lit: '#bfe6ff' }, paint: { p: 'bands', c: 2 }, wear: { neck: 'scarf' } },
-  straw: { pal: { main: '#dcb95c', belly: '#f3e0a0', accent: '#b07f2e', horn: '#8a6a3a', glow: '#fff0bf', eye: '#f7edd2', lit: '#ffe08a' }, paint: { p: 'checks', c: 0 }, wear: { head: 'sunhat' } },
+  straw: { pal: { main: '#dcb95c', belly: '#f3e0a0', accent: '#b07f2e', horn: '#8a6a3a', glow: '#fff0bf', eye: '#f7edd2', lit: '#ffe08a' }, wear: { head: 'sunhat', neck: 'scarf' } },
 };
 export const HUES = { groat: '#e0a030', thistle: '#a45cc8', nobody: '#5f8fb8' };
 
@@ -147,7 +147,11 @@ export class RivalView {
   }
   make(id, species) { const v = new CreatureView(species, PETS[id].pal); v.group.visible = false; v.id = id; this.root.add(v.group); return v; }
   // Everything is drawn once behind the loading card, so nothing stalls when somebody arrives.
-  warm(on) { for (const o of [this.hand?.group, this.pet?.group, this.banner?.group]) if (o) o.visible = on; }
+  // In what they wear, and wherever the camera happens to be looking.
+  warm(on) {
+    if (on && this.pet) this.show(this.pet, { ...calm, x: 0, y: 0, z: 0, ry: 0, size: 1, align: RIVALS[this.id].align }, 0.016);
+    for (const o of [this.hand?.group, this.pet?.group, this.banner?.group]) if (o) { o.visible = on; o.traverse((m) => { if (on) { m.userData.cull = m.frustumCulled; m.frustumCulled = false; } else if (m.userData.cull !== undefined) { m.frustumCulled = m.userData.cull; delete m.userData.cull; } }); }
+  }
   size() { const c = this.w.s.creature; return c ? c.size * (c.big || 1) : 1; }
   update(dt, t) {
     const w = this.w, s = w.s, R = s.rival, T = s.tussle; this.t += dt;

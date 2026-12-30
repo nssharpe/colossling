@@ -51,7 +51,7 @@ class Game {
   onScreen(x, y, z) { const v = spotV.set(x, y, z).project(this.view.camera); return v.z > 1 ? null : { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
   picture(creature, opts) { return portrait(this.renderer, creature, opts); }
 
-  attach(world) { this.world = world; this.view.setWorld(world); this.listen(world); }
+  attach(world) { this.world = world; this.view.setWorld(world); this.shadows(this.quality < 4); this.listen(world); }
   async start(slot, species, name) {
     if (this.starting) return; this.starting = true; this.wake(); keepSafe(); this.ui.loading(); await cloud.settled(5000); this.starting = false;
     // A game from another computer, or another window, may have landed here while the egg was being picked.
@@ -73,7 +73,7 @@ class Game {
       catch (e) { console.warn(e); this.sailing = false; this.load(this.slot); }
     }, 500);
   }
-  begin() { this.warned = undefined; const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); warmPortrait(this.renderer, f.species); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
+  begin() { this.warned = undefined; const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); warmPortrait(this.renderer, f.species); if (this.ui.home.ready) this.ui.home.prepare(); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
     this.playing = true; this.paused = this.sailing = false; this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); this.ui.enter(); this.save();
     if (this.world.s.won && !this.world.s.won.seen) this.finale(this.world, 1500); // closed the game before the ending came up
   }
@@ -177,9 +177,11 @@ class Game {
     this.pace = this.pace ? this.pace + (dt - this.pace) * 0.04 : 0.016; this.since = (this.since || 0) + dt; this.slow = this.pace > 0.0215 ? this.slow + dt : Math.max(0, this.slow - dt * 2); this.calm = this.pace < 0.0178 ? (this.calm || 0) + dt : 0;
     if (this.slow > 3.5 && this.quality < 4) { if (this.rose && this.since < 25) this.patience = Math.min(900, (this.patience || 30) * 3); this.sharp(this.quality + 1); this.rose = false; } else if (this.calm > (this.patience || 30) && this.quality > 0) { this.sharp(this.quality - 1); this.rose = true; }
   }
+  // Shadows stop being drawn, and what's left of them fades to nothing. Turning them off in three.js itself would mean making every shader again: ten seconds of frozen game.
+  shadows(on) { this.renderer.shadowMap.autoUpdate = on; this.view.sun.shadow.intensity = on ? 1 : 0; }
   sharp(q) {
     const was = this.quality; this.quality = q; this.slow = this.calm = this.since = 0; this.pace = 0.0185; this.view.lean = q > 2; this.resize();
-    if ((q > 3) !== (was > 3)) { this.renderer.shadowMap.enabled = q < 4; this.view.scene.traverse((o) => { if (o.material) for (const m of [o.material].flat()) m.needsUpdate = true; }); }
+    if ((q > 3) !== (was > 3)) this.shadows(q < 4);
   }
 }
 

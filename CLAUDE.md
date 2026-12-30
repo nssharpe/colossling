@@ -19,13 +19,14 @@ from existing games.
   stories, `changes.js` announces changes in its looks, `world.js` everything else (reach, `deed()`, saving).
   `isles.js` is every island's data, `voyage.js` travel and the folded-up islands in `s.atlas`, `miracles.js`,
   `titans.js` giants, `perils.js` weather, `tales.js` stories, `trials.js` challenges, `growth.js` knacks, things
-  to wear and shells, `town.js` village buildings, `play.js` the ball, skipping stones, old doors, village statues, paint and the scrapbook.
+  to wear and shells, `town.js` village buildings, `rivals.js` the three other hands, `tussle.js` creature fights, `whelks.js` one-use miracles corked in
+  shells and the shelf they're kept on, `play.js` the ball, skipping stones, old doors, village statues, paint and the scrapbook.
 - `js/view/` draws it. `sculpt.js` grows bodies from blobs, `creatureView.js` holds looks and poses,
   `portrait.js` takes its picture for the save slots and the ending. `extras.js` draws everything the far islands
   added, `scenery.js` their plants, houses and props, `items.js` story items, `titanView.js` giants, `finery.js` clothes,
-  `toys.js` the ball and old doors, `air.js` noise and ground patches, `helpersView.js` the advisors.
+  `rivalView.js` the other hands, their creatures and whelks, `homeView.js` the room inside the Spire, `toys.js` the ball and old doors, `air.js` noise and ground patches, `helpersView.js` the advisors.
 - `controls.js` mouse, touch and keys. `shapes.js` reads drawn miracles. `ui.js`, `panels.js` (sea chart, village, challenge,
-  wardrobe, scrapbook), `audio.js`, `store.js`. `helpers.js` is when Posset and Urk speak, `talk.js` is every line they say,
+  wardrobe, scrapbook), `bouts.js` (the fight bar, the rival's card, the strip of whelks and their news), `home.js` (going inside the Spire), `audio.js`, `store.js`. `helpers.js` is when Posset and Urk speak, `talk.js` is every line they say,
   `pictures.js` the small drawings in thought bubbles and on door stones.
 - `cloud.js` (signing in, keeping saves the same on every device), `account.js` (its screens). `server/` is the save server: a
   Cloudflare Worker, `colossling-saves`, with its own D1 database, on the free plan. New players need an invitation:

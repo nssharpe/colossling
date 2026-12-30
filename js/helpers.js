@@ -1,6 +1,7 @@
 // Posset and Urk: when they speak, what about, and being thrown across the screen. Their lines are in talk.js.
 // Each line is said once in a game (`s.heard`), so they never nag. Tips can come back, but not often.
-import { TALK, DOOR_TALK, ISLE_TALK, TITAN_TALK, PERIL_TALK, TALE_TALK, POKE } from './talk.js';
+import { TALK, DOOR_TALK, ISLE_TALK, TITAN_TALK, PERIL_TALK, TALE_TALK, RIVAL_TALK, POKE } from './talk.js';
+import { rivalHere } from './sim/rivals.js';
 import { MIRACLES, belief, FAITH } from './sim/world.js';
 import { LESSONS, wishInfo } from './sim/wishes.js';
 import { awake } from './sim/titans.js';
@@ -13,8 +14,8 @@ import { HINTS } from './talk.js';
 import * as audio from './audio.js';
 
 const $ = (s) => document.querySelector(s), NAMES = { p: 'Posset', u: 'Urk' };
-const NEEDED = new Set(['hello', 'helloAgain', 'egg', 'feed', 'wood', 'cast', 'teach', 'call', 'lessonsDone', 'skipped', 'wonder', 'hungry', 'famine', 'fire']); // still said when they're set to talk less
-const useful = (k) => NEEDED.has(k) || /^(stuck_|titan_|peril_)/.test(k);
+const NEEDED = new Set(['hello', 'helloAgain', 'egg', 'feed', 'wood', 'cast', 'teach', 'call', 'lessonsDone', 'skipped', 'wonder', 'hungry', 'famine', 'fire', 'straw', 'tussle', 'whelk']), RINGSIDE = new Set(['straw', 'tussle', 'tricked', 'wonbout', 'lostbout']); // still said when they're set to talk less
+const useful = (k) => NEEDED.has(k) || /^(stuck_|titan_|peril_|rival_)/.test(k);
 
 export class Helpers {
   constructor(ui, game) { this.ui = ui; this.g = game; this.view = null; this.queue = []; this.now = null; this.rest = 0; this.look = 0; this.pokes = 0; this.at = { p: { x: -200, y: 30, vx: 0, vy: 0, gone: 0 }, u: { x: -260, y: 30, vx: 0, vy: 0, gone: 0 } }; }
@@ -62,13 +63,13 @@ export class Helpers {
     on('lesson', (e) => { this.stuck = 0; if (e.finished) this.say(w.s.wishes.quick ? 'skipped' : 'lessonsDone', {}, undefined, { soon: true }); });
   }
   notice() {
-    const w = this.w, s = w.s, q = s.wishes, c = s.creature, n = this.count(), was = this.snap; this.snap = n;
+    const w = this.w, s = w.s, q = s.wishes, c = s.creature, n = this.count(), was = this.snap, h = this.heard; this.snap = n;
     for (const k of ['thrown', 'eaten', 'praise', 'scold']) if (n[k] > was[k]) this.say(k, {}, undefined, { soon: k === 'eaten' });
     if (q.lesson < LESSONS.length && !s.won) {
       const id = LESSONS[q.lesson].id; if (q.quick && id !== 'egg') return; if (id !== 'look') this.say(id, {}, undefined, { soon: true });
       this.stuck += 0.5; if (this.stuck > 40) this.say(`stuck_${id}`); return;
     }
-    const ball = theBall(w); if (ball?.mode === 'rest' && !record(w).thrown) this.say('ball'); const held = w.hand.hold && w.get(w.hand.hold); if (held?.kind === 'rock' && w.h(w.hand.x, w.hand.z) < 1.4 && !record(w).skips) this.say('skiphint', {}, undefined, { soon: true });
+    if (this.ui.home.ready && h.home === undefined && !s.tussle) this.say('spire'); const ball = theBall(w); if (ball?.mode === 'rest' && !record(w).thrown) this.say('ball'); const held = w.hand.hold && w.get(w.hand.hold); if (held?.kind === 'rock' && w.h(w.hand.x, w.hand.z) < 1.4 && !record(w).skips) this.say('skiphint', {}, undefined, { soon: true });
     const again = 420; if (s.god.wonder < 14 && s.stats.casts > 2) this.say('wonder', {}, undefined, { again });
     if (c?.hunger > 0.85) this.say('hungry', {}, undefined, { again });
     const thin = s.villages.find((v) => v.pop && v.food < 3 && v.faithful); if (thin) this.say('famine', { v: thin.name }, undefined, { again });
@@ -91,6 +92,7 @@ export class Helpers {
     const w = this.w, s = w.s, c = s.creature, k = s.god.skills, p = who === 'p', out = [], q = s.wishes, N = c?.name || 'your creature', line = (l) => l.find((x) => x[0] === who)?.slice(2);
     const say = (t) => t && out.push(t.replaceAll('{n}', N));
     if (q.lesson < LESSONS.length && !s.won) { const id = LESSONS[q.lesson].id; say(line(TALK[`stuck_${id}`])); say(line(TALK[id] || TALK.hello)); return out; }
+    const R = rivalHere(w); if (R && !R.done) say(line(RIVAL_TALK[R.id]));
     if (awake(s.titan)) { say(line(TITAN_TALK[s.titan.id])); say(p ? TITANS[s.titan.id].hint : `Throw things at ${TITANS[s.titan.id].name}. Rocks count. {n} can wrestle it too.`); }
     const v = s.villages.find((o) => !o.faithful && o.pop); const ids = Object.keys(q.open), id = ids[(this.ui.pick || 0) % (ids.length || 1)]; if (id) say(line(TALE_TALK[id]));
     if (c?.hunger > 0.75) say(p ? '{n} is hungry. Set some food down by its feet.' : 'Feed {n} before it feeds itself.');
@@ -105,6 +107,7 @@ export class Helpers {
     }
     const stone = s.glyphs?.find((g) => !g.found); if (stone) say(p ? `There’s still a carved stone on this island that would teach you ${MIRACLES[stone.m].name}.` : 'There’s a carved stone you haven’t clicked. Free power, just sitting there in the grass.');
     const D = s.spots.door; if (D && !D.open && D.spots.some((o) => o.lit)) { const o = D.spots.find((q) => !q.lit); if (HINTS[o.want][0] === who) say(HINTS[o.want][1]); } else if (D && !D.open && p) say(`There’s an old stone door on this island. ${DOORS[s.isle].rhyme}`);
+    if (s.shelf?.length) say(p ? 'There’s a whelk on your shelf, if things get difficult.' : 'You’ve got a whelk just sitting there. What are you saving it for?');
     if (s.god.wonder < 25) say(p ? 'Rest a little. Your Wonder is low, and it fills by itself.' : 'You’re out of Wonder. Throwing things is free.');
     if (!v && s.won && this.ui.panels.unsailed) say(p ? 'There are more islands! Press T for the sea chart.' : 'You’ve won this one. Press T. Go and bother somebody new.');
     if (c && c.size < 3) say(p ? '{n} grows when it eats well and sleeps well. Like anybody.' : 'Bigger is better. Keep {n} fed and busy.'); return out;
@@ -134,7 +137,7 @@ export class Helpers {
     const trial = !!w.s.trial; if ((this.look -= dt) < 0) { this.look = 0.5; if (!trial) this.notice(); }
     if (this.now) { if (trial && this.now.key !== 'trial') this.next(); else if ((this.now.left -= dt) < 0) this.line(); }
     else if ((this.rest -= dt) < 0 && !trial && !this.g.controls.casting) {
-      while (this.queue[0] && !this.timely(this.queue[0])) this.queue.shift(); const q = this.queue.shift();
+      this.queue = this.queue.filter((q) => this.timely(q)); const ring = w.s.tussle && this.queue.findIndex((q) => RINGSIDE.has(q.key)), q = w.s.tussle ? (ring < 0 ? undefined : this.queue.splice(ring, 1)[0]) : this.queue.shift(); // ringside, only the fight matters
       if (q) { this.heard[q.key] = Math.round(w.s.t); this.now = { ...q, i: -1 }; const tale = q.key.startsWith('tale_') ? Object.keys(w.s.wishes.open).indexOf(q.key.slice(5)) : -1; if (tale >= 0) this.ui.pick = tale; this.line(); } // the wish they're talking about comes up on the panel
     }
     const low = innerWidth < 1340 ? 128 : 26, size = innerHeight < 720 ? 58 : 66;

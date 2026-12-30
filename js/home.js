@@ -17,6 +17,8 @@ export const HOME_HTML = `<div id="home" hidden><header class="panel"><div><h1>I
 
 export class Home {
   constructor(ui, game) { this.ui = ui; this.g = game; this.view = null; this.on = false; this.mouse = { x: innerWidth / 2, y: innerHeight / 2 }; addEventListener('pointermove', (e) => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; }); }
+  // Built and made ready while the game settles in, so going home the first time doesn't stop everything.
+  prepare() { if (this.view || !this.g.world?.s.creature) return; const w = this.g.world; this.view = new HomeView(); this.view.enter(w); this.view.resize(innerWidth, innerHeight, 0); this.view.update(0.016, this.mouse); this.g.renderer.compileAsync(this.view.scene, this.view.camera).catch(() => {}); }
   hook() {
     const el = $('#home'); $('#homebtn').onclick = () => this.enter();
     el.onclick = (e) => { const b = e.target.closest('[data-h], [data-shell]'); if (b?.dataset.shell) return this.use(+b.dataset.shell); if (!b) { if (e.target === el) this.close(); return; } this.act(b.dataset.h); };
@@ -25,7 +27,7 @@ export class Home {
   enter() {
     const g = this.g, w = g.world, s = w.s; if (this.on || !g.playing || g.paused || g.sailing) return; if (!this.ready) return this.ui.toast('Finish your first lessons, and the Spire will open.'); if (s.tussle) return; if (s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain');
     g.controls.cancel(); g.controls.setCasting(false); w.hand.charge = w.hand.whelk = null; this.ui.closeMind(); g.sound('door'); g.paused = this.on = true; document.body.classList.add('athome'); this.close();
-    this.view ||= new HomeView(); this.view.enter(w); this.size(); const el = $('#home'); el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); for (const b of el.querySelectorAll('.tag')) b.textContent = b.dataset.h === 'pet' ? s.creature.name : SPOT_LIST[b.dataset.h][0];
+    this.prepare(); this.view.enter(w); this.size(); const el = $('#home'); el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); for (const b of el.querySelectorAll('.tag')) b.textContent = b.dataset.h === 'pet' ? s.creature.name : SPOT_LIST[b.dataset.h][0];
     this.ui.put('#home header p', s.god.align < -0.25 ? 'It’s warm in here, in a way that isn’t altogether friendly.' : s.god.align > 0.25 ? 'Somebody has been leaving flowers.' : 'The more you do outside, the more it changes in here.'); $('#home [data-h="out"]').focus({ preventScroll: true }); this.ui.helpers.say('home');
   }
   leave() { if (!this.on) return; this.on = false; this.close(); this.ui.closeMind(); document.body.classList.remove('athome'); $('#home').hidden = true; this.g.paused = false; this.g.sound('door'); }
@@ -56,7 +58,7 @@ export class Home {
 
   size() { const m = $('#mind').hidden ? $('#homeinfo') : $('#mind'), side = !m.hidden && innerWidth > 900 ? m.offsetWidth / 2 : 0; if (this.W === innerWidth && this.H === innerHeight && this.side === side) return; Object.assign(this, { W: innerWidth, H: innerHeight, side }); this.view.resize(innerWidth, innerHeight, side); }
   tick(dt) {
-    this.size(); this.view.update(dt, this.mouse); this.g.renderer.render(this.view.scene, this.view.camera);
+    this.size(); this.view.plain = !this.g.renderer.shadowMap.autoUpdate; this.view.update(dt, this.mouse); this.g.renderer.render(this.view.scene, this.view.camera);
     for (const b of $('#home').querySelectorAll('.tag')) { const p = this.view.onScreen(SPOT_LIST[b.dataset.h][1]), W = b.offsetWidth; b.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - W - 8, p.x - W / 2)))}px, ${Math.round(Math.min(innerHeight - 46, p.y))}px)`; }
   }
 }

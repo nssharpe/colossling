@@ -53,6 +53,27 @@ export const TALK = {
   skips: ['p:You can skip stones! Low and fast, right out over the sea.', 'u:Finally. A rock with ambition.'],
   ball: ['p:Somebody left a ball out! Throw it, and see if {n} brings it back.', 'u:The ball, or the animal?'],
 
+  // Tussles, whelks, other hands, and home.
+  straw: ['p:That’s Strawbert. It’s only practice, and Strawbert loves it. Watch what it does before you press anything.', 'u:Charging, sidestep. Swinging, brace. Showing off, shove. That’s the whole sport.'],
+  tussle: ['u:Right. Watch the other one, then make the call. Keys 1 to 4, or click.', 'p:{n} will try things on its own, but it does much better with your help.'],
+  tricked: ['u:It started one thing and did another! Wait a blink before you call.', 'p:That isn’t cheating. I checked.'],
+  wonbout: ['p:{n} won! Now watch how it treats the loser, and tell it what you think.', 'u:It’ll either help the other one up or crow about it. I know which I’d pick.'],
+  lostbout: ['p:Nobody’s hurt. {n} just needs a sit-down.', 'u:Losing’s free. Go again.'],
+  dare: ['u:That one wants a tussle. Click it, and say yes. Please say yes.'],
+  rival_groat: ['u:Oh, wonderful. Another hand. This one’s made of money.', 'p:Groat’s paying people to believe in it. I don’t think anybody’s ever given it a present.', 'u:Or have {n} sit on Dumpling. Twice.'],
+  rival_thistle: ['p:Madam Thistledrift! She does seven encores. Most people leave after none.', 'u:Nobody’s ever clapped. You can see it in the wrist.', 'p:If {n} danced for her, or you made something pretty close by, I think she’d cry.'],
+  rival_nobody: ['p:There’s a mitten up there. It’s empty. It’s waving.', 'u:Don’t wave back. Posset. Stop waving.', 'p:It only wants company. Keep your hand beside it for a while, and don’t be in a hurry.'],
+  rivalfriend: ['p:Oh, it’s a friend! They’ve only come to visit.', 'u:Visitors. I’ll hide the good rocks.'],
+  act_groat: ['u:Buttons. They’re changing gods for BUTTONS.', 'p:They are very nice buttons.'],
+  act_thistle: ['p:I clapped a little. Was that wrong?', 'u:You have one foot. What did you clap with?'],
+  act_nobody: ['p:It tucked everybody in. Even the mayor.', 'u:Somebody’s tucked ME in. I don’t know when. I’m annoyed at how well I slept.'],
+  madefriend: ['p:You made a friend! I knew it. Well, I hoped it, very loudly.', 'u:So now there’s more than one of you being nice. I’m outnumbered.'],
+  sawoff: ['u:And don’t come back! Unless you’d like to lose again. Tuesdays are good.', 'p:They’ve left some of their things. Should we post them?'],
+  whelk: ['p:A whelk has washed up! Somebody corked a miracle inside. Pick it up and throw it, and out it comes.', 'u:Or set it down by the Spire and keep it for an emergency. You only get one go.'],
+  kept: ['p:You can see your whelks just above your miracles. Click one when you need it.', 'u:No Wonder needed, and it works anywhere. Even places you can’t reach.'],
+  spire: ['p:Did you know you can go inside the Spire? Click it, or press H. It’s your house!', 'u:There’s a straw animal in there you’re allowed to hit. Best thing in it.'],
+  home: ['p:It’s nice to have a home. Did you see the cushion? {n} picked the color.', 'u:I looked in the trunk. Don’t ask what I was after.'],
+
   // Tips. These can come up again, but not often.
   wonder: ['p:You’re nearly out of Wonder. It fills up by itself, and faster when more people believe in you.'],
   hungry: ['u:{n} is starving. Feed it soon, or somebody’s woollop is going to have a very short day.'],
@@ -139,6 +160,12 @@ export const TALE_TALK = {
   colorthief: ['p:Three Groves. Green, and green, and more green!', 'u:Fire is a color.'],
   lastlamp: ['p:Two Lanterns, quickly, before it goes out.', 'u:Bring the Dawn. Go big. It’s nearly the end.'],
   friends: ['p:All of them are listening. Fill it up with noise and see if it remembers.', 'u:Or break it, and it stays quiet for good. Your choice. It always has been, you know.'],
+};
+// What each would do about another hand, when asked.
+export const RIVAL_TALK = {
+  groat: ['p:Set something down right beside Groat. A tree, some food, anything. It hasn’t worked out what a present is yet.', 'u:Click Groat, and have {n} tussle Dumpling. Win twice, and that’s the end of it.'],
+  thistle: ['p:Have {n} dance near Madam Thistledrift, or put something pretty in the air beside her. Lanterns. Bubbles. She’d melt.', 'u:Click her, and have {n} tussle Perpetua. Win twice, and she’ll flounce off.'],
+  nobody: ['p:Just sit with Old Nobody. Keep your hand near the mitten, with nothing in it. That’s all it wants.', 'u:Click the mitten, and have {n} tussle Hark. Twice. I’ll feel bad about it later.'],
 };
 // Clicking or flinging them.
 export const POKE = {
