@@ -18,6 +18,7 @@ import { loadAll, sync, clearSlot, pack, unpack } from './store.js';
 import * as cloud from './cloud.js';
 import { Account } from './account.js';
 import { Helpers } from './helpers.js';
+import { clamp } from './util.js';
 import { thought, picture } from './pictures.js';
 import { DOORS, WANTS, paint } from './sim/play.js';
 
@@ -219,7 +220,9 @@ ${this.account.line()}
     const b = $('#bubble'), w = this.g.world, c = w?.s.creature, busy = !c || this.g.paused || w.s.trial || this.g.controls.casting || c.anim === 'sleep' && !c.plan; let html = '';
     if (!busy) { const asks = c.ask > w.s.t && feedbackTarget(w); if (c.order || c.sad > 0) html = ''; else if (asks) html = `<b class="q">?</b>${thought(asks.id)}`; else if (c.plan && c.plan.id !== 'watch' && c.plan.id !== 'explore') html = thought(c.plan.id); else if (!c.plan && c.hunger > 0.8) html = `<span class="pic">${picture('food', 30)}</span>`; }
     if (html !== this.bh) { this.bh = html; if (html) { b.innerHTML = html; b.classList.toggle('asking', html.includes('class="q"')); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; } }
-    let at = null; if (html) { const k = c.size * (c.big || 1); at = this.g.onScreen(c.x, c.y + 3.35 * k + 0.5, c.z); if (at && at.y > 20) at.y = Math.max(at.y, 158); } // never over the panels along the top b.hidden = !at || at.x < 60 || at.x > innerWidth - 60 || at.y < 70 || at.y > innerHeight - 120; if (!b.hidden) b.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
+    let at = null; if (html) { const k = c.size * (c.big || 1); const tall = c.species === 'brambuck' ? 3.25 : 2.8; at = this.g.onScreen(c.x, c.y + tall * k + 0.4, c.z);
+      // Close up there's no room above it, so the thought sits beside its head, clear of the panels along the top.
+      if (at && at.y < 158) { const head = this.g.onScreen(c.x, c.y + 2 * k, c.z), foot = this.g.onScreen(c.x, c.y, c.z); if (!head || !foot || head.y < 40) at = null; else { const wide = (foot.y - head.y) * 0.36 + 46; at.x = head.x + (head.x + wide < innerWidth - 330 ? wide : -wide); at.y = clamp(head.y, 158, innerHeight - 130); } } } b.hidden = !at || at.x < 60 || at.x > innerWidth - 60 || at.y < 70 || at.y > innerHeight - 120; if (!b.hidden) b.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
   }
 
   closeMind() { const m = $('#mind'), was = !m.hidden; m.hidden = true; return was; }
