@@ -1,0 +1,14 @@
+{
+  "name": "colossling",
+  "private": true,
+  "type": "module",
+  "description": "Colossling: an original god game about raising a giant creature",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "serve": "python -m http.server 8784 --bind 127.0.0.1",
+    "build": "node tools/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

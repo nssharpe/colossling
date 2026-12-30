@@ -1,0 +1,35 @@
+// Notices when the creature's body crosses into a new stage and says so, because the link between
+// what it does and how it looks is easy to miss while you're busy.
+const GOOD = [0.25, 0.5, 0.8], EVIL = [0.25, 0.5, 0.8], SIZE = [1.5, 2.2, 3.2];
+const SLACK = 0.12; // how far it has to slip back before a stage is lost
+
+const TELL = {
+  brambuck: {
+    good: ['Flower buds are opening around {n}’s neck.', 'Little lights have started following {n} around.', '{n} is glowing with goodness, antlers and all.'],
+    evil: ['Something sharp is poking out of {n}’s back.', '{n} has grown claws, and tusks to match.', '{n} has turned truly monstrous. Its cracks are glowing.'],
+  },
+  puddlefin: {
+    good: ['{n}’s gills are fluffing up, and buds are opening around its neck.', 'Little lights have started following {n} around.', '{n} is glowing with goodness, lily pad and all.'],
+    evil: ['Something sharp is poking out of {n}’s back.', '{n}’s soft gills have shriveled into spines.', '{n} has turned truly monstrous. Its cracks are glowing.'],
+  },
+  owlmoth: {
+    good: ['Buds are opening around {n}’s neck, and its wings look softer.', 'Little lights have started following {n} around.', '{n} is glowing with goodness, wings spread wide.'],
+    evil: ['Something sharp is poking out of {n}’s back.', '{n}’s wings are tearing into rags, and its horns are in.', '{n} has turned truly monstrous. Its cracks are glowing.'],
+  },
+};
+const LOST = { good: '{n}’s flowers have wilted.', evil: '{n}’s spines have fallen out.' };
+const GREW = ['{n} is getting big. Doors are no longer an option.', '{n} is taller than the houses now.', '{n} is enormous. The ground shakes a little.'];
+
+const stage = (value, steps, was) => { let n = 0; while (n < steps.length && value >= steps[n] - (n < was ? SLACK : 0)) n++; return n; };
+
+export function noticeChanges(w) {
+  const c = w.s.creature, now = { good: stage(c.align, GOOD, c.marks?.good || 0), evil: stage(-c.align, EVIL, c.marks?.evil || 0), size: stage(c.size, SIZE, c.marks?.size || 0) };
+  const was = c.marks; c.marks = now;
+  if (!was) return; // just hatched, or an older save: start from how it looks today
+  const say = (text, tone) => w.emit('changed', { text: text.replaceAll('{n}', c.name), tone });
+  for (const side of ['good', 'evil']) {
+    if (now[side] > was[side]) say(TELL[c.species][side][now[side] - 1], side === 'good' ? 'good' : 'bad');
+    else if (was[side] && !now[side]) say(LOST[side], side === 'good' ? 'bad' : 'good');
+  }
+  if (now.size > was.size) say(GREW[now.size - 1], 'plain');
+}

@@ -1,0 +1,176 @@
+// Turns the mouse, trackpad, keyboard or fingers into the hand and the camera.
+import * as THREE from 'three';
+import { clamp, damp, dampAngle, dist2 } from './util.js';
+import { readShape } from './shapes.js';
+import { MIRACLES } from './sim/world.js';
+import { feedback, callCreature } from './sim/creature.js';
+
+export class Controls {
+  constructor(canvas, game) {
+    this.el = canvas; this.g = game;
+    this.cam = { focus: new THREE.Vector3(2, 9, 4), dist: 34, yaw: 0.5, pitch: 0.62 };
+    this.want = { x: 2, z: 4, dist: 34, yaw: 0.5, pitch: 0.62 };
+    this.mouse = { x: innerWidth / 2, y: innerHeight / 2, px: 0, py: 0, speed: 0, inside: false };
+    this.mode = null; this.keys = new Set(); this.casting = false; this.trail = []; this.fingers = new Map(); this.hit = null; this.ground = null;
+    this.ray = new THREE.Raycaster(); this.v2 = new THREE.Vector2(); this.handPos = new THREE.Vector3(0, 12, 10); this.strokeT = 0; this.swing = 0;
+    const on = (t, e, f, o) => t.addEventListener(e, f, o);
+    on(canvas, 'pointerdown', (e) => this.down(e)); on(window, 'pointermove', (e) => this.move(e)); on(window, 'pointerup', (e) => this.up(e)); on(window, 'pointercancel', (e) => this.up(e));
+    on(canvas, 'contextmenu', (e) => e.preventDefault()); on(canvas, 'dblclick', () => this.dbl());
+    on(canvas, 'wheel', (e) => { e.preventDefault(); if (e.ctrlKey || Math.abs(e.deltaY) >= Math.abs(e.deltaX)) this.zoom(Math.exp(clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.012 : 0.0016))); else { this.want.yaw += e.deltaX * 0.003; this.bump('turn', Math.abs(e.deltaX) * 0.003); } }, { passive: false });
+    on(window, 'keydown', (e) => this.key(e)); on(window, 'keyup', (e) => this.keys.delete(e.code)); on(window, 'blur', () => { this.keys.clear(); this.cancel(); });
+  }
+  get world() { return this.g.world; }
+  get active() { return this.g.playing && !this.g.paused; }
+
+  zoom(k) { this.want.dist = clamp(this.want.dist * k, 9, 150); this.bump('zoom', 0.2); }
+  // Counts what the player has tried, for the first lesson.
+  bump(what, n) { if (this.world) { const t = this.world.s.wishes.tried ||= {}; t[what] = (t[what] || 0) + n; } }
+  aim(cx, cy) { this.v2.set((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1); this.ray.setFromCamera(this.v2, this.g.view.camera); return this.ray.ray; }
+  onPlane(cx, cy, y) { const r = this.aim(cx, cy), t = (y - r.origin.y) / r.direction.y; return t > 0 && t < 500 ? r.at(t, new THREE.Vector3()) : null; }
+
+  setCasting(on) { if (this.mode === 'draw') this.mode = null; this.casting = on && !!this.world?.s; if (on && this.world) { this.world.hand.charge = null; this.dropHeld(); } this.trail = []; this.g.ui.setCasting(this.casting); }
+  dropHeld() { const w = this.world; if (w.hand.hold) { w.hand.vx = w.hand.vz = 0; w.release(false); } }
+
+  down(e) {
+    if (!this.active) return;
+    this.g.wake(); this.el.setPointerCapture?.(e.pointerId);
+    this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.inside = true;
+    if (e.pointerType === 'touch') { this.fingers.set(e.pointerId, [e.clientX, e.clientY]); if (this.fingers.size === 2) { this.cancel(); this.mode = 'pinch'; this.pinch = this.span(); return; } }
+    if (e.button === 2 || e.button === 1) { this.mode = this.mode || 'orbit'; return; }
+    if (e.button !== 0 || this.mode) return;
+    this.look();
+    const w = this.world, hit = this.hit;
+    this.press = { t: 0, x: e.clientX, y: e.clientY, far: 0 };
+    if (this.casting) { this.mode = 'draw'; this.trail = [[e.clientX, e.clientY]]; return; }
+    if (w.hand.charge) { this.mode = 'cast'; return; }
+    if (hit?.type === 'creature') { this.mode = 'stroke'; this.strokeT = 0; return; }
+    if (hit?.type === 'egg') { this.mode = 'egg'; return; }
+    if (hit?.type === 'glyph') { w.findGlyph(hit.e); this.mode = 'none'; return; }
+    if (hit && ['thing', 'folk', 'store'].includes(hit.type)) { if (w.grab(hit)) { this.mode = 'hold'; w.hand.vx = w.hand.vy = w.hand.vz = 0; return; } this.mode = 'none'; return; }
+    const r = this.aim(e.clientX, e.clientY); this.panY = this.ground ? this.ground.y : 0; this.panAt = this.onPlane(e.clientX, e.clientY, this.panY); this.mode = this.panAt ? 'pan' : 'orbit'; void r;
+  }
+  move(e) {
+    const m = this.mouse, dx = e.clientX - m.x, dy = e.clientY - m.y; m.x = e.clientX; m.y = e.clientY; m.inside = true; m.onLand = e.target === this.el || !!this.mode;
+    if (this.press) this.press.far += Math.hypot(dx, dy);
+    if (this.fingers.has(e.pointerId)) this.fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (!this.active) return;
+    if (this.mode === 'pinch' && this.fingers.size === 2) { const s = this.span(), p = this.pinch; this.zoom(p.d / Math.max(20, s.d)); this.want.yaw -= (s.a - p.a); this.bump('turn', Math.abs(s.a - p.a)); this.want.pitch = clamp(this.want.pitch + (s.y - p.y) * 0.004, 0.16, 1.35); this.pinch = s; }
+    else if (this.mode === 'orbit') { this.want.yaw -= dx * 0.006; this.want.pitch = clamp(this.want.pitch + dy * 0.005, 0.16, 1.35); this.bump('turn', Math.abs(dx) * 0.004); }
+    else if (this.mode === 'pan') { const p = this.onPlane(e.clientX, e.clientY, this.panY); if (p) { const c = this.cam, gx = clamp(this.panAt.x - p.x, -14, 14), gz = clamp(this.panAt.z - p.z, -14, 14); this.want.x = clamp(this.want.x + gx, -115, 115); this.want.z = clamp(this.want.z + gz, -115, 115); c.focus.x = this.want.x; c.focus.z = this.want.z; this.placeCamera(); this.panAt = this.onPlane(e.clientX, e.clientY, this.panY) || this.panAt; this.bump('move', Math.hypot(gx, gz) * 0.14); } }
+    else if (this.mode === 'draw') { const l = this.trail[this.trail.length - 1]; if (Math.hypot(l[0] - e.clientX, l[1] - e.clientY) > 3) this.trail.push([e.clientX, e.clientY]); this.g.ui.drawTrail(this.trail); }
+  }
+  span() { const [a, b] = [...this.fingers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: Math.atan2(b[1] - a[1], b[0] - a[0]), y: (a[1] + b[1]) / 2 }; }
+  up(e) {
+    this.fingers.delete(e.pointerId);
+    const mode = this.mode, w = this.world; if (!mode) return;
+    if (mode === 'pinch') { if (this.fingers.size < 2) this.mode = null; return; }
+    if ((mode === 'orbit') !== (e.button === 2 || e.button === 1) && mode === 'orbit' && e.button !== 0 && e.type !== 'pointercancel') return;
+    this.mode = null; if (!w || !this.active) return;
+    if (mode === 'hold') {
+      // Only a real flick of the wrist throws, however far out you are. The view sliding along under
+      // the hand doesn't count, and neither does letting go over a panel.
+      const panel = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.panel');
+      w.hand.flick = 16 * clamp(this.cam.dist / 28, 1, 3.2); if (this.mouse.speed < 350 || panel) w.hand.vx = w.hand.vz = 0; w.release(!panel);
+    }
+    else if (mode === 'cast') {
+      let p = this.ground || this.onPlane(this.mouse.x, this.mouse.y, 0); const b = w.s.wishes.open.beacon;
+      // Clicking the beacon's bowl means the beacon, not the hillside behind it.
+      if (b && w.hand.charge === 'fireball' && this.aim(this.mouse.x, this.mouse.y).distanceToPoint(new THREE.Vector3(b.x, w.h(b.x, b.z) + 3.4, b.z)) < 3.4) { p = b; w.hand.vx = w.hand.vz = 0; }
+      if (p) w.castCharged(p.x, p.z);
+    }
+    else if (mode === 'draw') {
+      const s = readShape(this.trail); this.trail = []; this.g.ui.drawTrail([]);
+      if (!s) { this.g.ui.toast("That shape didn’t come through. Hold the button and draw it again, a little bigger.", 'plain'); this.g.sound('no'); return; }
+      const m = Object.keys(MIRACLES).find((k) => MIRACLES[k].shape === s.name);
+      if (w.charge(m)) { this.setCasting(false); w.hand.charge = m; this.g.ui.toast(`${MIRACLES[m].name} is in your hand. ${m === 'fireball' ? 'Click to drop it, or drag and let go to throw it.' : 'Click where you want it.'}`, 'good'); }
+    } else if (mode === 'stroke') {
+      // One short, straight flick is a swat. Anything longer was petting, however lively.
+      const p = this.press, net = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+      if (p.t < 0.35 && net > 80 && p.far < net * 1.4) this.judge(-1); else if (p.far < 6 && p.t < 0.26) this.g.sound('hello');
+    }
+    this.press = null;
+  }
+  cancel() { if (this.world && this.mode === 'hold') this.dropHeld(); this.mode = null; this.trail = []; this.g.ui?.drawTrail([]); }
+  dbl() { if (this.active && this.hit?.type !== 'creature' && this.ground && !this.casting) { this.follow = false; this.want.x = this.ground.x; this.want.z = this.ground.z; this.want.dist = Math.min(this.want.dist, 32); } }
+  // A close look at the creature, then back to a comfortable height unless the player has taken over.
+  closeUp(c, dist, secs) {
+    this.flyTo(c.x, c.z, dist); this.want.pitch = 0.3; const low = this.want.pitch;
+    if (secs) setTimeout(() => this.easeBack(low), secs * 1000);
+  }
+  easeBack(low = this.want.pitch) { if (this.want.pitch === low && low < 0.55) { this.want.pitch = 0.58; this.want.dist = Math.max(this.want.dist, 25); } }
+  flyTo(x, z, dist) { this.follow = false; this.want.x = x; this.want.z = z; if (dist) this.want.dist = dist; }
+
+  key(e) {
+    if (e.target.matches?.('input, textarea') || !this.g.playing) return;
+    if (e.code === 'Escape') { if (this.casting) this.setCasting(false); else if (this.world.hand.charge) this.world.hand.charge = null; else if (this.g.ui.closeMind()) return; else this.g.ui.toggleMenu(); return; }
+    if (this.g.paused || e.ctrlKey || e.metaKey || e.altKey) return;
+    this.keys.add(e.code); this.g.wake(); if (e.repeat) return;
+    const w = this.world, c = w.s.creature, order = Object.keys(MIRACLES), n = Number(e.key);
+    if (e.code === 'Space') { e.preventDefault(); e.target.blur?.(); this.setCasting(!this.casting); }
+    else if (n >= 1 && n <= order.length) this.g.pickMiracle(order[n - 1]);
+    else if (e.code === 'KeyC') this.call();
+    else if (e.code === 'KeyV' && c) this.follow = !this.follow;
+    else if (e.code === 'KeyM') this.g.ui.toggleMind();
+    else if (e.code === 'KeyG') this.judge(1);
+    else if (e.code === 'KeyB') this.judge(-1);
+  }
+  call() { const p = this.ground; if (this.world.s.creature && p) { callCreature(this.world, p.x, p.z); this.world.fx('spark', p.x, p.z); } }
+  judge(sign) {
+    const w = this.world, c = w.s.creature; if (!c) return; feedback(w, sign);
+    w.fx(sign > 0 ? 'hearts' : 'cross', c.x, c.z, { y: c.y + 2.6 * c.size });
+  }
+
+  look() {
+    const r = this.aim(this.mouse.x, this.mouse.y), w = this.world, o = r.origin, d = r.direction;
+    const res = w.pick(o.x, o.y, o.z, d.x, d.y, d.z); this.ground = res.ground; this.hit = res.hit;
+    if (w.hand.hold && this.hit?.id === w.hand.hold) this.hit = null;
+  }
+
+  placeCamera() {
+    const c = this.cam, cam = this.g.view.camera, w = this.world;
+    // Rise over any hill between the camera and what it's looking at.
+    let need = c.pitch; for (let i = 3; i <= 10; i++) { const r = c.dist * Math.cos(c.pitch) * i / 10, up = w.h(c.focus.x + Math.sin(c.yaw) * r, c.focus.z + Math.cos(c.yaw) * r) + 1.5 - c.focus.y; need = Math.max(need, Math.atan2(up, r)); }
+    this.lift = damp(this.lift || 0, Math.min(1.4, need) - c.pitch, 6, 1 / 60); const pitch = c.pitch + this.lift, cp = Math.cos(pitch);
+    cam.position.set(c.focus.x + Math.sin(c.yaw) * cp * c.dist, c.focus.y + Math.sin(pitch) * c.dist, c.focus.z + Math.cos(c.yaw) * cp * c.dist);
+    const g = Math.max(0, w.h(cam.position.x, cam.position.z)) + 2; if (cam.position.y < g) cam.position.y = g;
+    cam.lookAt(c.focus); cam.updateMatrixWorld();
+  }
+
+  update(dt) {
+    const w = this.world, q = this.want, c = this.cam, m = this.mouse, K = this.keys;
+    if (this.active) {
+      let f = (K.has('KeyW') || K.has('ArrowUp') ? 1 : 0) - (K.has('KeyS') || K.has('ArrowDown') ? 1 : 0), s = (K.has('KeyD') || K.has('ArrowRight') ? 1 : 0) - (K.has('KeyA') || K.has('ArrowLeft') ? 1 : 0), v = q.dist * 0.85 * dt;
+      // Carrying something, you can also lean on the edge of the screen.
+      if (this.mode === 'hold') { const lean = (at, size) => clamp((at - (size - 44)) / 30) - clamp((44 - at) / 30); f = clamp(f - lean(m.y, innerHeight), -1, 1); s = clamp(s + lean(m.x, innerWidth), -1, 1); }
+      if (f || s) { q.x -= (Math.sin(q.yaw) * f - Math.cos(q.yaw) * s) * v; q.z -= (Math.cos(q.yaw) * f + Math.sin(q.yaw) * s) * v; this.follow = false; this.bump('move', dt); }
+      const turn = (K.has('KeyQ') ? 1 : 0) - (K.has('KeyE') ? 1 : 0); if (turn) { q.yaw += turn * dt * 1.6; this.bump('turn', dt); }
+      if (K.has('Equal') || K.has('KeyR')) this.zoom(1 - dt * 1.2); if (K.has('Minus') || K.has('KeyF')) this.zoom(1 + dt * 1.2);
+      if (this.mode === 'pan') this.follow = false;
+      const cr = w.s.creature; if (this.follow && cr) { q.x = cr.x; q.z = cr.z; }
+      q.x = clamp(q.x, -115, 115); q.z = clamp(q.z, -115, 115);
+    }
+    c.focus.x = damp(c.focus.x, q.x, 9, dt); c.focus.z = damp(c.focus.z, q.z, 9, dt); c.focus.y = damp(c.focus.y, Math.max(0, w.h(c.focus.x, c.focus.z)) + (this.follow && w.s.creature ? 1.5 * w.s.creature.size : 1), 5, dt);
+    c.dist = damp(c.dist, q.dist, 9, dt); c.yaw = dampAngle(c.yaw, q.yaw, 12, dt); c.pitch = damp(c.pitch, q.pitch, 12, dt); this.placeCamera();
+    m.speed = damp(m.speed, Math.hypot(m.x - m.px, m.y - m.py) / Math.max(dt, 1e-3), 26, dt); const sx = (m.x - m.px) / Math.max(dt, 1e-3); m.px = m.x; m.py = m.y; this.swing = damp(this.swing, -sx * 0.0005, 10, dt);
+
+    if (this.press) this.press.t += dt;
+    this.look();
+    const h = this.handPos, hit = this.hit, k = this.scale = clamp(c.dist * 0.05, 0.75, 5), held = w.hand.hold; let tx, ty, tz, mode = 'open';
+    const grabbable = hit && ['thing', 'folk', 'store', 'glyph'].includes(hit.type);
+    if (!held && (hit?.type === 'creature' || hit?.type === 'egg') && !this.casting && !w.hand.charge) {
+      const d = this.ray.ray, e = hit.e, cy = hit.type === 'egg' ? w.h(e.x, e.z) + 1.5 : e.y + 1.6 * e.size, R = hit.type === 'egg' ? 1.3 : 0.9 * e.size;
+      const t = Math.max(1, (e.x - d.origin.x) * d.direction.x + (cy - d.origin.y) * d.direction.y + (e.z - d.origin.z) * d.direction.z - R); tx = d.origin.x + d.direction.x * t; ty = d.origin.y + d.direction.y * t; tz = d.origin.z + d.direction.z * t; mode = 'stroke';
+    } else { const p = this.ground || this.onPlane(m.x, m.y, 0) || h; tx = p.x; tz = p.z; ty = Math.max(0, p.y) + (held ? 3.4 : 0.7 * k + (grabbable ? 1.3 : 0.5)); mode = held ? 'grip' : this.casting || w.hand.charge ? 'cast' : grabbable ? 'ready' : this.mode === 'pan' ? 'grip' : 'open'; }
+    if (this.mode !== 'orbit') { h.x = damp(h.x, tx, 26, dt); h.y = damp(h.y, ty, 18, dt); h.z = damp(h.z, tz, 26, dt); }
+    w.moveHand(h.x, h.y, h.z, dt);
+
+    if (this.mode === 'egg' && this.active && m.speed > 25) { w.rubEgg(dt); if (w.s.egg) { if (Math.random() < 0.35) w.fx('spark', w.s.egg.x, w.s.egg.z, { y: h.y }); } else this.mode = 'none'; }
+    if (this.mode === 'stroke' && this.active && w.s.creature) {
+      const cr = w.s.creature, near = hit?.type === 'creature' || dist2(h.x, h.z, cr.x, cr.z) < cr.size * 2;
+      if (this.press.t > 0.35 && near && m.speed > 18) { this.strokeT += dt; if (Math.random() < 0.15) w.fx('hearts', h.x, h.z, { y: h.y }); if (this.strokeT > 0.85) { this.strokeT = 0; feedback(w, 0.55); } }
+    }
+    const V = this.g.hand; V.group.visible = m.inside; V.group.position.copy(h); V.group.rotation.y = c.yaw + Math.PI; V.group.scale.setScalar(k * 1.8);
+    V.update(dt, { align: w.s.god.align, mode, charge: this.casting ? 'any' : w.hand.charge, tilt: mode === 'stroke' ? -0.25 : held ? 0.25 : 0, swing: this.swing });
+    if (w.hand.charge && Math.random() < 0.5) w.fx('spark', h.x, h.z, { y: h.y - 0.3 * k });
+  }
+}

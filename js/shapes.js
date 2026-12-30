@@ -1,0 +1,58 @@
+// Glyph outlines, shared by the stones, the buttons and the recognizer. 0..1, y down.
+const ring = (n, f) => [...Array(n)].map((_, i) => f(i / (n - 1)));
+export const SHAPES = {
+  circle: ring(33, (t) => [0.5 + 0.42 * Math.sin(t * 6.283), 0.5 - 0.42 * Math.cos(t * 6.283)]),
+  wave: ring(33, (t) => [0.06 + 0.88 * t, 0.5 - 0.26 * Math.sin(t * 12.566)]),
+  heart: ring(41, (t) => { const a = t * 6.283; return [0.5 + 0.026 * 16 * Math.sin(a) ** 3, 0.46 - 0.027 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))]; }),
+  triangle: [[0.5, 0.1], [0.92, 0.86], [0.08, 0.86], [0.5, 0.1]],
+  spiral: ring(61, (t) => { const a = t * 6.283 * 2.4, r = 0.03 + 0.41 * t; return [0.5 + r * Math.cos(a), 0.5 + r * Math.sin(a)]; }),
+  zigzag: [[0.14, 0.12], [0.86, 0.12], [0.14, 0.88], [0.86, 0.88]],
+};
+
+// ---- reading a drawn shape ---------------------------------------------------------------------
+const PTS = 48;
+function resample(pts, n = PTS) {
+  let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  if (!len) return null;
+  const step = len / (n - 1), out = [pts[0]]; let acc = 0, prev = pts[0];
+  for (let i = 1; i < pts.length && out.length < n;) {
+    const d = Math.hypot(pts[i][0] - prev[0], pts[i][1] - prev[1]);
+    if (acc + d >= step && d > 0) { const t = (step - acc) / d; prev = [prev[0] + (pts[i][0] - prev[0]) * t, prev[1] + (pts[i][1] - prev[1]) * t]; out.push(prev); acc = 0; } else { acc += d; prev = pts[i]; i++; }
+  }
+  while (out.length < n) out.push(pts[pts.length - 1]);
+  return out;
+}
+function normalize(pts, turn = 0) {
+  const n = pts.length, c = Math.cos(turn), s = Math.sin(turn); let mx = 0, my = 0; for (const p of pts) { mx += p[0] / n; my += p[1] / n; }
+  const q = pts.map(([x, y]) => [(x - mx) * c - (y - my) * s, (x - mx) * s + (y - my) * c]);
+  const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]), k = 1 / (Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || 1);
+  return q.map(([x, y]) => [x * k, y * k]);
+}
+const mirror = (p) => p.map(([x, y]) => [1 - x, y]);
+const waveOf = (humps, tall) => ring(41, (t) => [t, 0.5 - tall * Math.sin(t * 6.283 * humps)]);
+const FORMS = [];
+for (const [name, list, closed] of [
+  ['circle', [SHAPES.circle], true], ['heart', [SHAPES.heart], true], ['triangle', [SHAPES.triangle], true],
+  ['wave', [SHAPES.wave, waveOf(2, 0.12), waveOf(1.5, 0.2), waveOf(1.5, 0.12), waveOf(2.5, 0.14), waveOf(3, 0.12), waveOf(1, 0.2), waveOf(1, 0.12)], false],
+  ['spiral', [1.6, 2, 2.4, 2.8, 3.3].flatMap((turns) => [...Array(12)].map((_, i) => i * 0.5236).map((start) => ring(61, (t) => { const a = start + t * 6.283 * turns, r = 0.03 + 0.41 * t; return [0.5 + r * Math.cos(a), 0.5 + r * Math.sin(a)]; }))), false],
+  ['zigzag', [SHAPES.zigzag, [[0.2, 0.05], [0.8, 0.05], [0.2, 0.95], [0.8, 0.95]], [[0.7, 0], [0.25, 0.5], [0.75, 0.5], [0.3, 1]], [[0.12, 0.9], [0.12, 0.1], [0.88, 0.9], [0.88, 0.1]]], false],
+]) for (const base of list) for (const v of [base, mirror(base)]) for (const w of [v, [...v].reverse()]) {
+  const r = resample(w);
+  if (closed) for (let k = 0; k < PTS - 1; k += 3) { const loop = r.slice(0, -1); FORMS.push({ name, p: normalize([...loop.slice(k), ...loop.slice(0, k + 1)]) }); } else FORMS.push({ name, p: normalize(r) });
+}
+// Returns { name, score } (score 0..1), or null when it isn't close to anything.
+export function readShape(points) {
+  if (points.length < 6) return null;
+  const r = resample(points); if (!r) return null;
+  // Too flat to be any shape, however it's tilted.
+  let mx = 0, my = 0; for (const p of r) { mx += p[0] / PTS; my += p[1] / PTS; }
+  let xx = 0, yy = 0, xy = 0; for (const p of r) { xx += (p[0] - mx) ** 2; yy += (p[1] - my) ** 2; xy += (p[0] - mx) * (p[1] - my); }
+  const mid = (xx + yy) / 2, off = Math.hypot((xx - yy) / 2, xy); if ((mid - off) / (mid + off) < 0.012) return null;
+  const best = {};
+  for (const turn of [-0.3, -0.15, 0, 0.15, 0.3]) {
+    const p = normalize(r, turn);
+    for (const f of FORMS) { let d = 0; for (let i = 0; i < PTS; i++) d += Math.hypot(p[i][0] - f.p[i][0], p[i][1] - f.p[i][1]); d /= PTS; if (!(best[f.name] <= d)) best[f.name] = d; }
+  }
+  const [name, d] = Object.entries(best).sort((a, b) => a[1] - b[1])[0];
+  return d < 0.17 ? { name, score: 1 - d / 0.17 } : null;
+}

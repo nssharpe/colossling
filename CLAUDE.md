@@ -1,0 +1,44 @@
+# Colossling
+
+An original single-player god game for the browser: you are a giant hand over an island with three
+villages, raising a creature that learns from praise, scolding and watching you. Its own deeds make it
+good or wicked, and its body, coat and posture change to match. In the spirit of old god games, but
+everything here is original. Keep it that way: no names, characters, look, music, quests or spells
+from existing games.
+
+## Running
+- `npm run serve`, then http://localhost:8784. ES modules don't load from a double-clicked index.html.
+- `npm run build` makes `dist/Colossling.html`, one file that does open with a double-click, and the same file as
+  `docs/index.html`, which GitHub Pages serves at https://nssharpe.github.io/colossling/ (from `main`, `/docs`).
+  To publish: test, build, commit, push.
+- `npm test` runs the rules (about 30 s). Don't run it while the game is open in a browser; it takes far longer.
+
+## Layout
+- `js/sim/` is the rules: no DOM, no three.js, state is plain JSON in `World.s`. Tests cover this.
+  `brain.js` how it learns and chooses, `creature.js` what it does, `village.js`, `wishes.js` lessons and
+  stories, `changes.js` announces changes in its looks, `world.js` everything else (reach, miracles, `deed()`, saving).
+- `js/view/` draws it. `sculpt.js` grows bodies from blobs, `creatureView.js` holds looks and poses,
+  `portrait.js` takes its picture for the save slots and the ending.
+- `controls.js` mouse, touch and keys. `shapes.js` reads drawn miracles. `ui.js`, `audio.js`, `store.js`.
+
+## Rules worth keeping
+- Only the creature's own deeds move its alignment. Yours is separate. Deeds it has been taught count about
+  double, so left alone it stays fairly neutral and its looks show how it was raised.
+- Learning has to be visible: what it's doing and why, which deed you're judging, what changed.
+- Winning must be possible kindly, cruelly or mixed. After changing deeds, belief, growth or hunger, run
+  `node tools/pace.mjs kind|cruel|mixed brambuck|puddlefin|owlmoth`. A nonstop bot should take 15 to 30 minutes.
+- Small creature parts must go through `fuse()`. Separate meshes were the main slowdown.
+- Budget: about 12 to 14 ms of graphics time a frame on the Iris Xe laptop (1902x984, December 2026; steady 60 fps with nothing else running). Frame rates
+  read low whenever another game is open, so compare Windows' per-process 'GPU Engine / Running Time' counter instead.
+- If you change when a body part grows in (`creatureView.js`), check that `changes.js` still describes it truthfully.
+- Text sits on solid panels, never straight on the world. Contrast numbers are at the top of `css/game.css`.
+- `tests/review.test.js` has one test per mistake found in review and playtesting. Add to it when a bug turns up.
+- A throw needs a real flick (`controls.js`, `up`). The view sliding under a held item must never count.
+- Saves live under one localStorage key, `colossling:v1`. If the save shape changes, raise `SAVE_VERSION`
+  and convert old saves instead of dropping them.
+
+## Looking at it
+- `lab.html?s=owlmoth&a=-1,0,1&anim=dance` shows creatures; `lab.html?hand=1` shows the hand.
+- In the console, `await import('./js/playtest.js')` gives helpers that play through real mouse events
+  (`fresh`, `hatch`, `cast`, `carry`, `campaign`, `skip`). It uses the third save slot unless told otherwise.
+- `node tools/watch.mjs owlmoth -1` prints what a creature spends its time on.
