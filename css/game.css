@@ -142,3 +142,4 @@ body:has(#screen:not([hidden])) #hud, .finale #hud { visibility: hidden; }
 @keyframes wade { from { transform: translateX(-262px); } to { transform: translateX(262px); } } @keyframes bobbing { from { transform: translateY(-4px) rotate(-4deg); } to { transform: translateY(6px) rotate(4deg); } } @keyframes swell { to { transform: translateX(26px); } }
 @media (max-width: 800px) { .port svg { width: 120px; height: 105px; } @keyframes wade { from { transform: translateX(-32vw); } to { transform: translateX(32vw); } } }
 @media (prefers-reduced-motion: reduce) { .sea-scene > i, .wader img { animation: none; } }
+.wardrobe img { display: block; width: 100%; height: auto; border-radius: 8px; margin-bottom: 5px; background: #a9d5cf; } .album img { background: #a9d5cf; }

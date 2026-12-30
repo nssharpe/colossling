@@ -229,7 +229,7 @@ ${this.account.line()}
   toggleMind() { const m = $('#mind'); if (!this.g.world?.s.creature) return; m.hidden = !m.hidden; if (!m.hidden) this.mind(); }
   mind() {
     const P = this.panels, c = this.g.world.s.creature, tabs = `<header><h2>${esc(c.name)}</h2><button class="link" id="mindx">Close</button></header><div class="tabs" role="tablist">${[['learned', 'Learned'], ['wardrobe', 'Wardrobe'], ['album', 'Scrapbook'], ['journal', 'Journal']].map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${P.tab === k}">${n}</button>`).join('')}</div>`, html = tabs + (P.tab === 'wardrobe' ? P.wardrobe() : P.tab === 'journal' ? P.journal() : P.tab === 'album' ? P.album() : this.learned(c));
-    if (html === this.mh) return; this.mh = html; const m = $('#mind'); m.innerHTML = html;
+    if (html === this.mh) return; this.mh = html; const m = $('#mind'); m.innerHTML = html; if (P.tab === 'wardrobe' || P.tab === 'album') P.fill(m);
     m.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'mindx') m.hidden = true; else if (b.dataset.tab) { P.tab = b.dataset.tab; m.scrollTop = 0; this.mind(); } else if (b.dataset.w && !b.getAttribute('aria-disabled')) { wear(this.g.world, b.dataset.w); this.mind(); } else if (b.dataset.p !== undefined) { paint(this.g.world, b.dataset.p); this.mind(); } else if (b.dataset.c) { const p = c.paint?.p || 'spots'; paint(this.g.world, p, Number(b.dataset.c)); this.mind(); } };
   }
   learned(c) {

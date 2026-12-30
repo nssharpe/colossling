@@ -19,7 +19,7 @@ import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe } from './store.js';
 import * as cloud from './cloud.js';
 import { readShape, SHAPES } from './shapes.js';
-import { portrait } from './view/portrait.js';
+import { portrait, warmPortrait } from './view/portrait.js';
 import { PAINTS } from './sim/play.js';
 
 const STEP = 1 / 60, spotV = new THREE.Vector3();
@@ -70,7 +70,7 @@ class Game {
     }, 500);
   }
   begin() { this.warned = undefined; const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
-    this.playing = true; this.paused = this.sailing = false; this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); this.ui.enter(); this.save();
+    this.playing = true; this.paused = this.sailing = false; this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); this.ui.enter(); this.save(); clearTimeout(this.warming); this.warming = setTimeout(() => { if (this.playing) warmPortrait(this.renderer, f.species); }, 6000);
     if (this.world.s.won && !this.world.s.won.seen) this.finale(this.world, 1500); // closed the game before the ending came up
   }
   // One last look at the creature before the story ends.

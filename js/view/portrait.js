@@ -14,13 +14,21 @@ function studio() {
   return (set = { scene, cam });
 }
 
+// One model is kept between pictures. Making it, and getting the graphics card ready for it, is nearly all of the work.
+let sitter = null;
+function sit(species) {
+  if (sitter?.species !== species) { if (sitter) { sitter.group.removeFromParent(); sitter.dispose(); } sitter = new CreatureView(species); } studio().scene.add(sitter.group); return sitter;
+}
+// Gets that work out of the way quietly, so the first picture doesn't stop the game.
+export function warmPortrait(renderer, species) { if (sitter?.species === species) return; const { scene, cam } = studio(), v = sit(species); v.update({ size: 1, fat: 0.2, str: 0.1, align: 0.5, anim: 'idle', animT: 0, move: 0, sad: 0, glad: 0, energy: 1, hunger: 0.2, wear: { head: 'sunhat', face: 'goggles' } }, 1 / 20); scene.background.set('#a9d5cf'); renderer.compileAsync?.(scene, cam).catch(() => {}); }
+
 // c: { species, align, size, fat, str, wear, aspect }. close: head and shoulders. room: the size the picture must fit,
 // so that two pictures can share one scale.
 export function portrait(renderer, c, { px = 160, close = false, room = c.size } = {}) {
   const key = [c.species, c.align.toFixed(1), (c.size / room).toFixed(1), (c.fat || 0).toFixed(1), px, close, c.aspect || '', ...['head', 'face', 'neck', 'back', 'arms', 'legs'].map((s) => c.wear?.[s] || ''), c.paint ? c.paint.p + c.paint.c : ''].join();
   if (kept.has(key)) return kept.get(key);
-  const { scene, cam } = studio(), v = new CreatureView(c.species), side = Math.min(px, innerWidth, innerHeight);
-  v.a = c.align; v.group.rotation.y = 0.35; scene.add(v.group);
+  const { scene, cam } = studio(), v = sit(c.species), side = Math.min(px, innerWidth, innerHeight);
+  v.a = c.align; v.group.rotation.y = 0.35;
   const pose = { size: c.size / room, fat: c.fat ?? 0.25, str: c.str ?? 0.1, align: c.align, anim: 'idle', animT: 0, move: 0, sad: 0, glad: 0, energy: 1, hunger: 0.2, wear: c.wear, aspect: c.aspect, paint: c.paint };
   for (let i = 0; i < 24; i++) v.update(pose, 1 / 20); v.blink = 2; for (let i = 0; i < 8; i++) v.update(pose, 1 / 20);
   scene.background.set('#a9d5cf').lerp(new THREE.Color(c.align > 0 ? '#ffe2ae' : '#4a3150'), clamp(Math.abs(c.align)));
@@ -34,6 +42,6 @@ export function portrait(renderer, c, { px = 160, close = false, room = c.size }
   renderer.getViewport(port); renderer.setViewport(0, 0, side, side); renderer.setScissor(0, 0, side, side); renderer.setScissorTest(true);
   renderer.render(scene, cam);
   out.getContext('2d').drawImage(el, 0, el.height - out.height, out.width, out.height, 0, 0, out.width, out.height);
-  renderer.setScissorTest(false); renderer.setViewport(port); v.dispose();
+  renderer.setScissorTest(false); renderer.setViewport(port); v.group.removeFromParent();
   const url = out.toDataURL('image/jpeg', 0.9); kept.set(key, url); return url;
 }
