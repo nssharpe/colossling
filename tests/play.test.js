@@ -95,3 +95,7 @@ test('people cut back woods that have closed in on their village, but leave a fe
   const w = grown(), v = w.s.villages[1], near = () => w.s.things.filter((t) => t.kind === 'tree' && !t.gone && Math.hypot(t.x - v.x, t.z - v.z) < 17).length;
   for (let i = 0; i < 30; i++) w.addThing('tree', v.x + Math.cos(i) * (5 + (i % 11)), v.z + Math.sin(i) * (5 + (i % 11)), { size: 1, type: 0, hp: 1 }); const before = near(); run(w, 130); assert.ok(before > 25); assert.ok(near() <= 9 && near() >= 5, `${near()} left of ${before}`);
 });
+test('the ball can be picked up again wherever it was thrown, though nothing else out there can', () => {
+  const w = grown(); run(w, 5); const e = theBall(w); let x = 0; while (w.canTouch(x, 0) && x < 110) x++; w.s.creature.plan = null; Object.assign(e, { x: x + 3, z: 0, mode: 'rest' }); const rock = w.addThing('rock', x + 3, 1, {});
+  assert.ok(!w.canTouch(x + 3, 0)); w.grab({ type: 'thing', e: rock }); assert.equal(w.hand.hold, null); w.grab({ type: 'thing', e }); assert.equal(w.hand.hold, e.id);
+});

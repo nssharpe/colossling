@@ -34,7 +34,7 @@ export class Controls {
   dropHeld() { const w = this.world; if (w.hand.hold) { w.hand.vx = w.hand.vz = 0; w.release(false); } }
 
   down(e) {
-    if (!this.active) return;
+    if (!this.active) return; this.shy = 0;
     this.g.wake(); this.el.setPointerCapture?.(e.pointerId);
     this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.inside = true;
     if (e.pointerType === 'touch') { this.fingers.set(e.pointerId, [e.clientX, e.clientY]); if (this.fingers.size === 2) { this.cancel(); this.mode = 'pinch'; this.pinch = this.span(); return; } }
@@ -177,7 +177,8 @@ export class Controls {
   // Watch something you've thrown: the ball until the game of catch is over, or a stone out over the sea and back again.
   watch(e, home = false) { if (this.follow) return; const q = this.want; this.chase = { e, home: home && { x: q.x, z: q.z }, x: this.handPos.x, z: this.handPos.z, dist: this.chase?.dist ?? q.dist, t: 0, still: 0 }; }
   keepUp(dt, busy) {
-    const ch = this.chase, q = this.want; if (!ch) return; if (busy || this.follow || this.world.get(ch.e.id) !== ch.e && !ch.home) { this.chase = null; return; } ch.t += dt; const e = ch.e, gone = e.gone || this.world.get(e.id) !== e;
+    const ch = this.chase, q = this.want; if (!ch) return; if (this.mode === 'hold') { ch.x = this.handPos.x; ch.z = this.handPos.z; ch.still = 0; return; } // never slide the view under something being held
+    if (busy || this.follow || this.world.get(ch.e.id) !== ch.e && !ch.home) { this.chase = null; return; } ch.t += dt; const e = ch.e, gone = e.gone || this.world.get(e.id) !== e;
     const cr = this.world.s.creature, playing = !ch.home && cr?.plan?.id === 'play_ball'; if (gone || (e.mode === 'rest' && !playing)) ch.still += dt; else ch.still = 0; const k = Math.min(1, dt * 2.6);
     if (ch.still > (ch.home ? 1.4 : 3) || ch.t > 40) { if (ch.home) { q.x = ch.home.x; q.z = ch.home.z; } q.dist = ch.dist; this.chase = null; return; }
     // A stone is followed closely. For the ball, keep the whole game in view.
@@ -236,8 +237,8 @@ export class Controls {
     V.update(dt, { align: w.s.god.align, mode, charge: this.casting ? 'any' : w.hand.charge, tilt, swing: this.swing });
     V.palm(this.palm ||= new THREE.Vector3()); V.group.position.copy(o).addScaledVector(d, this.reach).lerp(h, this.full).sub(this.palm);
     // Carrying something, the fingertips hold it, so the hand sits just below it on the screen. It keeps out of the way while a creature hatches, too.
-    if (this.shy) this.shy = m.speed > 160 && this.shy < 0.8 ? damp(this.shy, 0, 5, dt) : Math.max(0, this.shy - dt / 14); if (this.shy < 0.02) this.shy = 0;
-    const off = Math.max(this.full * 0.8, clamp((this.shy || 0) * 1.6)); if (off > 0.001) { const g = V.group.position, y = c.yaw; g.x += Math.sin(y) * S * off * 0.85; g.z += Math.cos(y) * S * off * 0.85; g.addScaledVector(up3.setFromMatrixColumn(this.g.view.camera.matrixWorld, 1), -0.3 * S * off); }
+    if (this.shy > 0) this.shy = grabbable ? 0 : this.shy - dt; this.aside = damp(this.aside || 0, this.shy > 0 ? 1 : 0, 9, dt);
+    const off = Math.max(this.full * 0.8, this.aside); if (off > 0.001) { const g = V.group.position, y = c.yaw; g.x += Math.sin(y) * S * off * 0.85; g.z += Math.cos(y) * S * off * 0.85; g.addScaledVector(up3.setFromMatrixColumn(this.g.view.camera.matrixWorld, 1), -0.3 * S * off); }
     this.g.view.aim(held || (grabbable && this.active) || w.hand.charge ? this.aimAt(held, hit, w, h, tx, tz) : null, k);
     if (w.hand.charge && Math.random() < 0.5) { const g = V.group.position; w.fx('spark', g.x + this.palm.x, g.z + this.palm.z, { y: g.y + this.palm.y - 0.3 * k }); }
   }

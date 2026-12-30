@@ -313,7 +313,7 @@ export class World {
     const { type, e } = hit;
     if (type === 'shell') return findShell(this, e);
     if (type === 'titan' || type === 'trial' || type === 'door' || type === 'want' || type === 'statue') return false;
-    if (!this.canTouch(e.x, e.z)) { this.emit('outOfReach', e); return false; }
+    if (e.kind !== 'ball' && !this.canTouch(e.x, e.z)) { this.emit('outOfReach', e); return false; } // a toy you threw can always be picked up again
     let take = null;
     if (type === 'folk') { take = e; e.job = null; }
     else if (type === 'thing') {

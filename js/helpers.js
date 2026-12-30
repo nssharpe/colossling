@@ -27,7 +27,7 @@ export class Helpers {
   // A game has just been opened.
   enter() {
     this.quiet(); this.rest = 1.2; this.stuck = 0; this.snap = this.count(); const s = this.w.s; for (const k of ['p', 'u']) Object.assign(this.at[k], { gone: 0, x: k === 'p' ? -90 : -190, vx: 0, vy: 0, spin: 0, held: false });
-    if (this.level === 'off') return; this.view ||= new HelpersView();
+    if (this.level === 'off') return; if (!this.view) { this.view = new HelpersView(); const a = { y: 300, size: 66 }; this.view.render(this.g.renderer, 0.01, { p: { ...a, x: 300 }, u: { ...a, x: 500 } }, { x: 0, y: 0 }); } // drawn once behind the loading card, so walking on doesn't stall the game
     if (s.wishes.lesson >= LESSONS.length && !s.heard?.hello) this.say('helloAgain'); else if (!s.creature) this.say('hello');
     if (ISLE_TALK[s.isle]) this.say(`isle_${s.isle}`, {}, ISLE_TALK[s.isle]);
   }
