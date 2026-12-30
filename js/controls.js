@@ -207,7 +207,7 @@ export class Controls {
       const cr = w.s.creature; if (this.follow && cr) { q.x = cr.x; q.z = cr.z; }
       q.x = clamp(q.x, -115, 115); q.z = clamp(q.z, -115, 115);
     }
-    c.focus.x = damp(c.focus.x, q.x, 9, dt); c.focus.z = damp(c.focus.z, q.z, 9, dt); c.focus.y = damp(c.focus.y, Math.max(0, w.h(c.focus.x, c.focus.z)) + (w.s.tussle ? 0.95 * w.s.tussle.foe.size : this.follow && w.s.creature ? 1.5 * w.s.creature.size : 1), 5, dt);
+    c.focus.x = damp(c.focus.x, q.x, 9, dt); c.focus.z = damp(c.focus.z, q.z, 9, dt); c.focus.y = damp(c.focus.y, Math.max(0, w.h(c.focus.x, c.focus.z)) + (w.s.tussle ? 0.95 * w.s.tussle.foe.size - Math.max(0, 205 / innerHeight - 0.24) * this.want.dist * 0.6 : this.follow && w.s.creature ? 1.5 * w.s.creature.size : 1), 5, dt);
     c.dist = damp(c.dist, q.dist, 9, dt); c.yaw = dampAngle(c.yaw, q.yaw, 12, dt); c.pitch = damp(c.pitch, q.pitch, 12, dt); this.placeCamera();
     m.speed = damp(m.speed, Math.hypot(m.x - m.px, m.y - m.py) / Math.max(dt, 1e-3), 26, dt); const sx = (m.x - m.px) / Math.max(dt, 1e-3); m.px = m.x; m.py = m.y; this.swing = damp(this.swing, -sx * 0.0005, 10, dt);
 
