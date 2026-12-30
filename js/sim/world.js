@@ -205,6 +205,7 @@ export class World {
     for (const v of this.s.villages) if (v.faithful) out.push({ x: v.x, z: v.z, r: 27 + belief(v) * 0.14 });
     const c = this.s.creature;
     if (c) out.push({ x: c.x, z: c.z, r: 15 + c.size * 2.5, moving: true });
+    const T = this.s.trial; if (T && !T.gates) out.push({ x: T.x, z: T.z, r: 36 }); // a challenge is always within reach
     return out;
   }
   canTouch(x, z) { return this.reach().some((c) => dist2(x, z, c.x, c.z) <= c.r); }
@@ -533,7 +534,7 @@ export class World {
     if (t.think <= 0) { t.think = 2 + this.rand() * 6; t.ry = this.rand() * 6.28; t.go = this.rand() < 0.5; }
     const c = this.s.creature;
     if (c && c.plan && c.plan.id === 'eat_woollop' && dist2(c.x, c.z, t.x, t.z) < 9) { t.go = true; t.ry = Math.atan2(t.x - c.x, t.z - c.z); }
-    if (t.pen && dist2(t.x, t.z, t.pen.x, t.pen.z) > 7) t.ry = Math.atan2(t.pen.x - t.x, t.pen.z - t.z); // brought home, and happy to stay
+    if (t.pen && dist2(t.x, t.z, t.pen.x, t.pen.z) > (t.pen.r || 7)) t.ry = Math.atan2(t.pen.x - t.x, t.pen.z - t.z); // brought home, and happy to stay
     if (t.go) {
       const nx = t.x + Math.sin(t.ry) * dt * 1.3, nz = t.z + Math.cos(t.ry) * dt * 1.3;
       if (this.h(nx, nz) > 0.8 && this.terrain.slopeAt(nx, nz) < 0.8) { t.x = nx; t.z = nz; } else t.ry += 2;

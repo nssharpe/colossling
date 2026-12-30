@@ -64,10 +64,13 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
     s.onclick = (e) => { const a = e.target.closest('button')?.dataset.a; if (a) this.close(); if (a === 'go') startTrial(this.w, id); };
   }
   trialOn(id) {
-    const T = this.w.s.trial, C = this.g.controls, far = { rings: 60, dash: 74, finale: 92, haybed: 46, bowls: 40, snowballs: 40, brigade: 58, roundup: 50, pearls: 50 }[id] || 34; C.follow = false;
-    // Look at the middle of the action, from high enough to see over a dune.
-    const spots = T.bed ? [T, T.bed] : T.pins ? [T, T.pins[0]] : T.targets || T.tables || T.shells ? [T, ...(T.targets || T.tables || T.shells)] : [T], at = { x: spots.reduce((n, p) => n + p.x, 0) / spots.length, z: spots.reduce((n, p) => n + p.z, 0) / spots.length };
-    C.flyTo(at.x, at.z, far); C.want.yaw = T.bed ? 0 : 0.5; C.want.pitch = 0.85; if (['rings', 'dash', 'finale'].includes(id)) C.follow = true;
+    const T = this.w.s.trial, C = this.g.controls, far = { rings: 60, dash: 74, finale: 92 }[id];
+    if (far) { C.flyTo(T.x, T.z, far); C.want.yaw = 0.5; C.want.pitch = 0.85; C.follow = true; }
+    else {
+      // Everything you need, from high enough to see over a dune.
+      const ring = id === 'pearls' ? [0, 1, 2, 3, 4, 5].map((i) => ({ x: T.x + Math.cos(i * 1.05) * 21, z: T.z + Math.sin(i * 1.05) * 21 })) : [], bits = [T.heap, ...(T.heaps || []), T.bed, ...(T.targets || []), ...(T.tables || []), ...(T.pins || []), ...(T.shells || []), ...(T.holes || []), ...(T.fires || []), ...(id === 'pearls' ? [] : (T.ids || []).map((i) => this.w.get(i))), ...ring];
+      C.frame([{ x: T.x, z: T.z }, ...bits.filter(Boolean).map((p) => ({ x: p.x, z: p.z }))], T.bed ? 0 : 0.5, 0.85, 34);
+    }
     if (id === 'shapes') setTimeout(() => { if (this.w.s.trial === T) C.setCasting(true); }, 3100);
   }
   trialOver(e) {

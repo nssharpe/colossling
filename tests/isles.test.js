@@ -119,3 +119,11 @@ test('shells, finery, knacks and buildings', () => {
   const v = w.s.villages[0]; assert.match(whyNot(w, v, 'well'), /believe/); v.faithful = true; v.love = 90; v.wood = 500; v.pop = 30;
   for (const kind of Object.keys(TOWN)) { v.pop = 30; assert.equal(whyNot(w, v, kind), null, kind); assert.ok(build(w, v.id, kind)); assert.ok(run(w, 200, () => { v.food = 200; w.s.sun = (0.5 - ((w.s.t / 360 + 0.32) % 1)) * 360; return w.town(v, kind); }), `${kind} was never built`); }
 });
+
+test('everything a challenge uses can be reached, wherever the creature is standing', () => {
+  for (const isle of Object.keys(ISLES)) for (const id of ISLES[isle].trials) {
+    const w = startAt(isle, 'puddlefin'); assert.ok(startTrial(w, id), `${id} did not start`); const T = w.s.trial; if (T.gates) continue;
+    const c = w.s.creature; c.x = T.x + 90; c.z = T.z;
+    for (const p of [T.heap, ...(T.heaps || []), ...(T.ids || []).map((i) => w.get(i)), ...(T.tables || []), ...(T.fires || []), ...(T.holes || []), ...(T.shells || [])].filter(Boolean)) assert.ok(w.canTouch(p.x, p.z), `${id} has something out of reach`);
+  }
+});

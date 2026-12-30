@@ -104,6 +104,23 @@ export class Controls {
     if (secs) setTimeout(() => this.easeBack(low), secs * 1000);
   }
   easeBack(low = this.want.pitch) { if (this.want.pitch === low && low < 0.55) { this.want.pitch = 0.58; this.want.dist = Math.max(this.want.dist, 25); } }
+  // Stand where every one of these points can be seen between the panel at the top and the miracles below.
+  frame(points, yaw, pitch, min = 26) {
+    const W = innerWidth, H = innerHeight, tan = Math.tan((46 * Math.PI) / 360), wide = tan * (W / H), top = 1 - (2 * 195) / H, low = -1 + (2 * 160) / H, side = 0.8;
+    const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch), w = this.world, ys = points.map((p) => p.y ?? w.h(p.x, p.z));
+    let x = 0, z = 0, dist = min; for (const p of points) { x += p.x / points.length; z += p.z / points.length; }
+    for (; dist < 92; dist += 3) {
+      let fits = false;
+      for (let n = 0; n < 8 && !fits; n++) {
+        const y0 = Math.max(0, w.h(x, z)); let l = 9, r = -9, b = 9, t = -9;
+        points.forEach((p, i) => { const dx = p.x - x - sy * cp * dist, dy = ys[i] - y0 - sp * dist, dz = p.z - z - cy * cp * dist, far = Math.max(1, -(dx * sy * cp + dy * sp + dz * cy * cp)), a = (dx * cy - dz * sy) / (far * wide), u = (-dx * sy * sp + dy * cp - dz * cy * sp) / (far * tan); l = Math.min(l, a); r = Math.max(r, a); b = Math.min(b, u); t = Math.max(t, u); });
+        fits = l > -side && r < side && b > low && t < top;
+        const mx = ((l + r) / 2) * dist * wide, my = (((b + t) / 2 - (top + low) / 2) * dist * tan) / Math.max(0.3, sp); x += cy * mx - sy * my; z += -sy * mx - cy * my;
+      }
+      if (fits) break;
+    }
+    this.flyTo(x, z, dist); this.want.yaw = yaw; this.want.pitch = pitch;
+  }
   flyTo(x, z, dist) { this.follow = false; this.want.x = x; this.want.z = z; if (dist) this.want.dist = dist; }
 
   key(e) {

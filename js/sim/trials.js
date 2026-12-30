@@ -25,7 +25,7 @@ export const TRIALS = {
   roundup: {
     name: 'Woollop roundup', timed: true, secs: 120, medals: [100, 70, 45], prize: 'basket', text: 'Six woollops, one pen. Pick them up and set them down inside the ring.',
     start(w, T) { T.pen = { x: T.x, z: T.z, r: 5 }; T.of = 6; for (let i = 0; i < 6; i++) { const p = dry(w, T.x + Math.cos(i * 1.05) * (13 + (i % 3) * 3), T.z + Math.sin(i * 1.05) * (13 + (i % 3) * 3)); mine(w, T, 'woollop', p.x, p.z, { hop: i, size: 1 }); } },
-    step(w, T) { let n = 0; for (const id of T.ids) { const e = w.get(id); if (!e) { n++; continue; } if (!e.pen && e.mode === 'rest' && dist2(e.x, e.z, T.x, T.z) < 5.2) { e.pen = { x: T.x, z: T.z, r: 3.5 }; ding(w, e); } if (e.pen) n++; } T.n = n; return n >= 6; },
+    step(w, T) { let n = 0; for (const id of T.ids) { const e = w.get(id); if (!e) { n++; continue; } if (!e.pen && e.mode === 'rest' && dist2(e.x, e.z, T.x, T.z) < 5.2) { e.pen = { x: T.x, z: T.z, r: 2.5 }; ding(w, e); } if (e.pen) n++; } T.n = n; return n >= 6; },
   },
   shapes: {
     name: 'Quick on the draw', secs: 60, medals: [6, 11, 16], text: 'Draw the shape you see. Then the next one. Then the next one. No Wonder needed.',
@@ -97,13 +97,15 @@ export function placeTrials(w) {
   const S = w.isle.spire, v = w.isle.villages[0], near = [[S.x - 16 * Math.sign(S.x || 1), S.z * 0.72], [v.x * 0.62, v.z * 0.62 + 8]];
   if (w.s.isle === 'home') near[0] = [-24, -14], near[1] = [-14, 44];
   w.s.spots.trials = w.isle.trials.map((id, i) => ({ id, ...dry(w, near[i][0], near[i][1]) }));
+  // Room to play in.
+  for (const e of [...w.s.things]) if ((e.kind === 'tree' || e.kind === 'rock') && e.mode === 'rest' && !e.item && w.s.spots.trials.some((s) => dist2(s.x, s.z, e.x, e.z) < 11)) w.remove(e);
 }
 export function startTrial(w, id) {
   const at = w.s.spots.trials.find((t) => t.id === id), c = w.s.creature; if (!at || !c || w.s.trial) return false;
   const T = (w.s.trial = { id, x: at.x, z: at.z, t: 0, n: 0, of: 0, count: 3 }); TRIALS[id].start(w, T);
   // Somebody has to be near enough for your hand to work there.
   if (!w.canTouch(at.x, at.z) || TRIALS[id].timed) { c.x += (at.x + 5 - c.x) * (dist2(c.x, c.z, at.x, at.z) > 40 ? 1 : 0); c.z += (at.z + 5 - c.z) * (dist2(c.x, c.z, at.x, at.z) > 40 ? 1 : 0); }
-  c.plan = null; if (c.anim === 'sleep') { c.anim = 'idle'; c.energy = Math.max(c.energy, 0.5); } const seat = TRIALS[id].timed ? { x: at.x + 5, z: at.z + 5 } : dry(w, at.x + 11, at.z - 4); c.order = { ...seat, t: 0, there: false }; // off to one side, out of the way
+  c.plan = null; if (c.anim === 'sleep') { c.anim = 'idle'; c.energy = Math.max(c.energy, 0.5); } const seat = T.gates ? { x: at.x + 5, z: at.z + 5 } : dry(w, at.x + 11, at.z - 4); c.order = { ...seat, t: 0, there: false }; // off to one side, out of the way
   w.emit('trial', { id, st: 'start' }); return true;
 }
 export function stepTrial(w, dt) {
