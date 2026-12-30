@@ -92,7 +92,7 @@ export class UI {
   }
   pickEgg(i) {
     let sp = 'brambuck'; const have = Object.entries(SPECIES).filter(([k, v]) => !v.from || loadAll().eggs.includes(k)), more = Object.keys(SPECIES).length - have.length;
-    const s = this.show(`<div class="card wide"><h1>Choose an egg</h1><div class="eggs" role="radiogroup">${have.map(([k, v]) => `<button role="radio" class="egg" data-s="${k}">${eggArt(k)}<strong>${v.name}</strong><span>${v.blurb}</span></button>`).join('')}</div>${more ? `<p class="soft">${more === 1 ? 'One more kind of egg is' : `${more} more kinds of egg are`} waiting on the far islands.</p>` : ''}
+    const s = this.show(`<div class="card wide"><h1>Choose an egg</h1><div class="eggs ${have.length > 3 ? 'many' : ''}" role="radiogroup">${have.map(([k, v]) => `<button role="radio" class="egg" data-s="${k}">${eggArt(k)}<strong>${v.name}</strong><span>${v.blurb}</span></button>`).join('')}</div>${more ? `<p class="soft">${more === 1 ? 'One more kind of egg is' : `${more} more kinds of egg are`} waiting on the far islands.</p>` : ''}
 <label class="name">Give it a name, or skip this<input maxlength="16" autocomplete="off" spellcheck="false" placeholder="Brambuck"></label><div class="row"><button class="link" data-a="back">Back</button><button class="big go" data-a="go">Begin</button></div></div>`);
     const mark = () => { s.querySelectorAll('.egg').forEach((b) => b.setAttribute('aria-checked', b.dataset.s === sp)); $('input', s).placeholder = SPECIES[sp].name; }; mark();
     s.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) { sp = b.dataset.s; mark(); } else if (b.dataset.a === 'back') this.title(); else if (b.dataset.a === 'go') this.g.start(i, sp, $('input', s).value.trim()); };

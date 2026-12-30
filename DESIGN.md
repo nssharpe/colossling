@@ -14,8 +14,8 @@ It's inspired by the god-game genre; every name, creature, place, picture and so
 
 ## Not in this version
 
-Shared worlds, rival gods, more islands. The rules live apart from the graphics
-(`js/sim`), so any of these could be added later.
+Shared worlds and rival gods. The rules live apart from the graphics (`js/sim`), so either could be
+added later.
 
 ## Must not happen
 
@@ -34,8 +34,31 @@ Shared worlds, rival gods, more islands. The rules live apart from the graphics
 - **Miracles:** drawn as shapes. You know Bounty and Rain; carved stones around the island teach
   Mend, Grove, Fireball and Lightning.
 - **Creatures:** Brambuck, Puddlefin and Owlmoth, hatched by rubbing an egg.
-- **Winning:** all three villages believe. An ending describes the god and creature you became, and
-  play continues.
+- **Winning an island:** all its villages believe, and its giant (if it has one) is settled. An ending
+  describes the god and creature you became, and play continues.
+
+## The wider sea
+
+Finishing an island opens more of the sea chart. The creature wades there, bringing everything it has
+learned. Only one island is awake at a time; the others wait exactly as they were left.
+
+| Island | Opens after | Giant | Trouble | New miracles |
+|---|---|---|---|---|
+| Hearthshell | start | none | none | Mend, Grove, Fireball, Lightning |
+| Cinderwick | 1 | Old Grumble | cinders | Ward, Gust |
+| Mittenfell | 1 | Drumlin | blizzards | Lantern, Frost |
+| Lowwater | 2 | Barnacle Nan | high tides | Bubble, Slumber |
+| Amberglass | 2 | Skitterglass | sandstorms | Mighty, Quake |
+| Gloamwood | 4 | The Lampeater | murks | Flock, Echo |
+| The Quiet Isle | 6 | The Unsung | silences | Dawn, Skyfall |
+
+- **Giants** wake once a village believes. Soothe one with what it likes, or beat it. Either way counts,
+  each leaves a line of an old song, and the last ending depends on how you settled all six.
+- **Trouble** gives a warning, then runs its course unless the right miracle stops it.
+- **Stories** can be settled more than one way, including badly.
+- **Challenges** sit at rings of standing stones: thirteen, each with bronze, silver and gold.
+- **Growing:** a knack to choose at each growth spurt, things to wear from shells and medals, three more
+  kinds of egg from the far islands, and village buildings paid for in wood.
 
 ## Approaches considered
 
