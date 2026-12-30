@@ -24,16 +24,17 @@ export function addWhelk(w, m, x, z, extra = {}) {
 export function anyMiracle(w) {
   const fresh = corked().filter((m) => !w.s.god.skills[m]); return lucky(w, fresh.length && luck(w) < 0.5 ? fresh : corked());
 }
+// Somewhere along the tideline, and not on the far side of the island if that can be helped.
 function beach(w) {
-  for (let i = 0; i < 30; i++) {
+  const c = w.s.creature, spots = []; for (let i = 0; i < 30 && spots.length < 5; i++) {
     const a = luck(w) * 6.28, dx = Math.cos(a), dz = Math.sin(a);
     for (let r = 118; r > 24; r -= 1.5) {
       const x = dx * r, z = dz * r, h = w.h(x, z); if (h < 0.5) continue;
-      if (h < 2.2 && w.terrain.slopeAt(x, z) < 0.5 && !w.nearest(w.s.things, x, z, (t) => t.kind === 'tree' || t.kind === 'rock' || t.kind === 'boulder', 2.5)) return { x, z };
+      if (h < 2.2 && w.terrain.slopeAt(x, z) < 0.5 && !w.nearest(w.s.things, x, z, (t) => t.kind === 'tree' || t.kind === 'rock' || t.kind === 'boulder', 2.5)) spots.push({ x, z });
       break;
     }
   }
-  return null;
+  return spots.sort((a, b) => dist2(a.x, a.z, c.x, c.z) - dist2(b.x, b.z, c.x, c.z))[0] || null;
 }
 export const looseWhelks = (w) => w.s.things.filter((t) => t.kind === 'whelk' && !t.gone);
 

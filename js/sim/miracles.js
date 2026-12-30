@@ -26,7 +26,7 @@ export const MIRACLES = {
   flock:     { name: 'Flock', cost: 35, spread: 5, shape: 'vee', text: 'Birds bring supplies, and news of singing shells' },
   echo:      { name: 'Echo', cost: 40, spread: 8, shape: 'hourglass', text: 'Your last miracle happens again, three times' },
   dawn:      { name: 'Dawn', cost: 60, spread: 5, shape: 'crown', text: 'Morning comes when you say so' },
-  skyfall:   { name: 'Skyfall', cost: 80, spread: 11, shape: 'steps', text: 'The stars come down. Quite fast' },
+  skyfall:   { name: 'Comets', cost: 80, spread: 11, shape: 'steps', text: 'The stars come down. Quite fast' },
 };
 // Too big for a creature to copy.
 export const SOLO = new Set(['mighty', 'echo', 'dawn']);

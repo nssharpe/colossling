@@ -12,10 +12,11 @@ export const CAP = 72; // the most any village can believe in somebody else
 export const RIVALS = {
   groat: {
     name: 'Groat', pet: 'Dumpling', species: 'kettleback', align: -0.15, title: 'Everything has a price',
-    arrive: 'A hand made of old coins has clattered down over {v}. Groat is buying believers.',
+    arrive: 'A hand made of old buttons has clattered down over {v}. Groat is buying believers.',
     hint: 'Groat has paid for everything it ever owned. Nobody has ever just given it something.',
     acts: ['Groat pays {v} to cheer.', 'Groat hands out buttons in {v}. Everybody takes two.', 'Groat puts up a sign in {v}: BELIEVE NOW, PAY LATER.'],
     friend: 'Groat turns your presents over and over, looking for the price. There isn’t one. It gives {v} back for nothing, and has to sit down.',
+    bested: 'Groat has run out of villages to buy. “Fair’s fair,” it says, and slides you a whelk. It’s staying on a while, to see how you do it for nothing.',
     beaten: 'Groat counts its losses twice, picks up its buttons and leaves. It has dropped a few things.',
     things: { food: 30, tree: 24, rock: 20, wood: 24, whelk: 50, ball: 16 }, likes: { bounty: 24, flock: 20 }, company: 0,
   },
@@ -25,8 +26,9 @@ export const RIVALS = {
     hint: 'Madam Thistledrift has never once been clapped. A dance, or anything pretty in the air, would mean the world to her.',
     acts: ['Madam Thistledrift fills {v} with thistledown. Several people sneeze.', 'Madam Thistledrift bows to {v}. It takes some time.', 'Madam Thistledrift is doing her second encore in {v}. Nobody asked for the first.'],
     friend: 'Madam Thistledrift has dropped her fan. “For me?” she says, very quietly, and takes her name off {v}.',
+    bested: 'Madam Thistledrift gives you the smallest bow she has, and a whelk. She’ll be staying on, purely to criticize.',
     beaten: 'Madam Thistledrift has never been so insulted, and she has kept a list. She sweeps out, leaving most of her props behind.',
-    things: { whelk: 26 }, likes: { lantern: 26, bubble: 26, grove: 20, dawn: 36, frost: 14, flock: 22, mend: 14, rain: 10 }, dance: 34, company: 0,
+    things: { whelk: 26 }, likes: { lantern: 22, bubble: 22, grove: 18, dawn: 28, frost: 12, flock: 18, mend: 12, rain: 10 }, dance: 34, company: 0,
   },
   nobody: {
     name: 'Old Nobody', pet: 'Hark', species: 'gloamhare', align: -0.05, title: 'Don’t mind me',
@@ -34,6 +36,7 @@ export const RIVALS = {
     hint: 'Old Nobody doesn’t want a village so much as somebody to sit with. Keep your hand close by, or throw it the ball.',
     acts: ['Old Nobody waves at {v}. After a while, {v} waves back.', 'Old Nobody has tucked in everyone in {v}, including the ones who were up.', 'Old Nobody hums to {v}. It’s hard to say when it began.'],
     friend: 'Old Nobody says it had better be going, and then doesn’t. {v} can be yours. It only wanted to stay a bit.',
+    bested: 'Old Nobody says you’re better at this than it ever was, and gives you a whelk. It would like to stay a bit, if that’s all right.',
     beaten: 'Old Nobody says that’s all right, and goes, so quietly that people keep checking whether it has.',
     things: { ball: 34, whelk: 22, food: 14 }, likes: { slumber: 22, lantern: 22, ward: 16 }, dance: 20, company: 1.5,
   },
@@ -72,7 +75,7 @@ export function stepRival(w, dt) {
   for (const k in R.had) { R.had[k] -= dt / 40; if (R.had[k] <= 0) delete R.had[k]; }
   c.animT += dt; c.move = 0; R.ry += dt * 0.2; if (s.tussle) return; // tussle.js has its creature for now
   if (R.owed !== undefined) rivalTussle(w, R.owed, { ...c }); // the game was closed between the last blow and the handshake
-  const v = claimed(w); if (R.vid && (!v || v.faithful)) { if (v) v.rival = 0; const next = claim(w, R); perch(w, R); w.emit('rival', { st: 'lost', id: R.id, v: v?.name, next: next?.name }); }
+  const v = claimed(w); if (R.vid && (!v || v.faithful)) { if (v) v.rival = 0; const next = claim(w, R); perch(w, R); if (next) w.emit('rival', { st: 'lost', id: R.id, v: v?.name, next: next.name }); else best(w, R); }
   R.x += (R.gx - R.x) * Math.min(1, dt * 0.9); R.z += (R.gz - R.z) * Math.min(1, dt * 0.9); stepPet(w, R, dt);
   if (!R.done && D.company && dist2(w.hand.x, w.hand.z, R.x, R.z) < 11 && !w.hand.hold && !w.hand.charge) warm(w, R, D.company * dt, 'company');
   if (quiet(w)) return; R.t -= dt; if (R.t > 0) return;
@@ -116,6 +119,11 @@ function settle(w, R, how) {
   if (how === 'friend') { R.t = 30; w.deed('god', 'make_friend', R.x, R.z); giveWhelk(w); } else { R.st = 'leave'; R.t = 4; for (let i = 0; i < 2; i++) { const a = i * 3 + 0.5; addWhelk(w, anyMiracle(w), R.x + Math.cos(a) * 3, R.z + Math.sin(a) * 3); } w.deed('creature', 'see_off', R.x, R.z); }
   w.emit('rival', { st: how, id: R.id, text: say(w, D[how], v) });
 }
+// It has lost every village it wanted, fairly. That settles it, but it stays: you can still make a friend of it, or tussle.
+function best(w, R) {
+  const all = (w.s.rivals ||= {}); if (!all[R.id]) { all[R.id] = { st: 'bested', isle: w.s.isle, day: 1 + Math.floor(w.s.t / 360) }; giveWhelk(w); }
+  w.emit('rival', { st: 'bested', id: R.id, text: say(w, RIVALS[R.id].bested, null) });
+}
 function help(w, R) {
   const v = w.s.villages[R.n % w.s.villages.length]; perch(w, R); v.food += 5; v.wood += 3; w.fx('gotFood', v.x, v.z, { n: 5 }); if (R.n % 9 === 8 && looseWhelks(w).length < 2) { const e = addWhelk(w, anyMiracle(w), R.x + 2, R.z + 2); w.emit('whelk', { st: 'present', m: e.m, from: RIVALS[R.id].name }); }
 }
@@ -127,13 +135,13 @@ export function challenge(w) {
 }
 export function rivalTussle(w, won, foe) {
   const R = rivalHere(w); if (!R) return; delete R.owed; Object.assign(R.c, { x: foe.x, z: foe.z, ry: foe.ry, anim: 'idle', animT: 0, tx: undefined, wait: 0 }); if (won === null || R.done) return;
-  const v = claimed(w); if (won) { R.wins++; if (v) v.rival = Math.max(0, v.rival - 30); } else if (v) v.rival = Math.min(CAP, v.rival + 6);
-  if (won && R.wins >= 2 && R.fond < 60) settle(w, R, 'beaten'); else w.emit('rival', { st: won ? 'outdone' : 'smug', id: R.id, wins: R.wins, soft: R.wins >= 2 });
+  const v = claimed(w); if (won) { R.wins++; if (v) v.rival = Math.max(0, v.rival - 30); } // losing costs nothing
+  if (won && R.wins >= 2) settle(w, R, R.fond >= 60 ? 'friend' : 'beaten'); else w.emit('rival', { st: won ? 'outdone' : 'smug', id: R.id, wins: R.wins }); // if it already likes you, that's a friend made
 }
 
 export function tidyRivals(s) {
   const num = (v, d = 0) => (Number.isFinite(v) ? v : d), here = [s, ...Object.values(s.atlas || {})];
-  s.rivals = Object.fromEntries(Object.entries(s.rivals && typeof s.rivals === 'object' ? s.rivals : {}).filter(([id, r]) => Object.hasOwn(RIVALS, id) && ['friend', 'beaten'].includes(r?.st)).map(([id, r]) => [id, { st: r.st, isle: String(r.isle), day: num(r.day, 1) }]));
+  s.rivals = Object.fromEntries(Object.entries(s.rivals && typeof s.rivals === 'object' ? s.rivals : {}).filter(([id, r]) => Object.hasOwn(RIVALS, id) && ['friend', 'beaten', 'bested'].includes(r?.st)).map(([id, r]) => [id, { st: r.st, isle: String(r.isle), day: num(r.day, 1) }]));
   for (const p of here) {
     const R = p.rival; if (R && !(Object.hasOwn(RIVALS, R.id) && ['away', 'here', 'leave', 'gone'].includes(R.st) && [R.x, R.z, R.t, R.c?.x, R.c?.z].every(Number.isFinite) && (R.st === 'away' || (Number.isFinite(R.gx) && Number.isFinite(R.gz))))) p.rival = null;
     else if (R) { R.fond = clamp(num(R.fond), 0, 100); R.skill = clamp(Math.round(num(R.skill, 1)), 1, 3); R.wins = num(R.wins); if (typeof R.owed !== 'boolean') delete R.owed; for (const k of ['x', 'z', 'gx', 'gz']) if (R[k] !== undefined) R[k] = clamp(num(R[k]), -120, 120); for (const k of ['x', 'z']) R.c[k] = clamp(R.c[k], -120, 120); R.n = Math.max(0, Math.floor(num(R.n))); R.ry = num(R.ry); R.had = {}; R.done = ['friend', 'beaten'].includes(R.done) ? R.done : null; R.vid = (p.villages || []).some((v) => v.id === R.vid) ? R.vid : null; R.c = { x: R.c.x, z: R.c.z, ry: num(R.c.ry), anim: 'idle', animT: 0, move: 0 }; }

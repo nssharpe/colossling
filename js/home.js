@@ -11,14 +11,14 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // Name, and where its tag hangs in the room.
 export const SPOT_LIST = {
-  whelks: ['Whelk shelf', [-4.3, 5.35, -3.7]], prizes: ['Trophies', [4.3, 5.35, -3.7]], clothes: ['Wardrobe', [-5.1, 0.1, 0.3]], album: ['Scrapbook', [4.75, 0.35, 1.1]], chart: ['Sea chart', [3.05, 0.1, 3.2]], straw: ['Practice', [-3.35, 0.1, 3]], pet: ['', [0, 0.05, 1.3]],
+  whelks: ['Whelk shelf', [-4.3, 5.35, -3.7]], prizes: ['Trophies', [4.3, 5.35, -3.7]], clothes: ['Wardrobe', [-5.1, 0.1, 0.3]], album: ['Scrapbook', [4.75, 0.35, 1.1]], chart: ['Sea chart', [3.05, 0.1, 3.2]], straw: ['Practice', [-2.75, 0.1, 3.4]], pet: ['', [0, 0.05, 1.3]],
 };
 export const HOME_HTML = `<div id="home" hidden><header class="panel"><div><h1>Inside the Spire</h1><p></p></div><button class="big go" data-h="out">Back outside <kbd>H</kbd></button></header>${Object.keys(SPOT_LIST).map((k) => `<button class="tag" data-h="${k}"></button>`).join('')}<section id="homeinfo" class="panel" hidden></section></div>`;
 
 export class Home {
   constructor(ui, game) { this.ui = ui; this.g = game; this.view = null; this.on = false; this.mouse = { x: innerWidth / 2, y: innerHeight / 2 }; addEventListener('pointermove', (e) => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; }); }
   // Built and made ready while the game settles in, so going home the first time doesn't stop everything.
-  prepare() { const w = this.g.world; if (this.view || !w) return; this.view = new HomeView(); this.view.resize(innerWidth, innerHeight, 0); if (w.s.creature) { this.view.enter(w); this.view.update(0.016, this.mouse); } this.g.renderer.compileAsync(this.view.scene, this.view.camera).catch(() => {}); }
+  prepare() { const w = this.g.world, c = w?.s.creature; if (!w || (this.view && (this.dressed || !c))) return; if (!this.view) { this.view = new HomeView(); this.view.resize(innerWidth, innerHeight, 0); } if (c) { this.dressed = true; this.view.enter(w); this.view.update(0.016, this.mouse); } this.g.renderer.compileAsync(this.view.scene, this.view.camera).catch(() => {}); }
   hook() {
     const el = $('#home'); $('#homebtn').onclick = () => this.enter();
     el.onclick = (e) => { const b = e.target.closest('[data-h], [data-shell]'); if (b?.dataset.shell) return this.use(+b.dataset.shell); if (!b) { if (e.target === el) this.close(); return; } this.act(b.dataset.h); };
@@ -30,9 +30,11 @@ export class Home {
     this.prepare(); this.view.enter(w); this.size(); const el = $('#home'); el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); for (const b of el.querySelectorAll('.tag')) b.textContent = b.dataset.h === 'pet' ? s.creature.name : SPOT_LIST[b.dataset.h][0];
     this.ui.put('#home header p', s.god.align < -0.25 ? 'It’s warm in here, in a way that isn’t altogether friendly.' : s.god.align > 0.25 ? 'Somebody has been leaving flowers.' : 'The more you do outside, the more it changes in here.'); $('#home [data-h="out"]').focus({ preventScroll: true }); this.ui.helpers.say('home');
   }
+  // After a practice bout, or a look at the chart, you're back in the room you came from.
+  again() { const w = this.back; this.back = null; if (w && w === this.g.world && this.g.playing) this.enter(); }
   leave() { if (!this.on) return; this.on = false; this.close(); this.ui.closeMind(); document.body.classList.remove('athome'); $('#home').hidden = true; this.g.paused = false; this.g.sound('door'); }
   // Another game has been opened, or the title screen.
-  reset() { this.on = false; document.body.classList.remove('athome'); $('#home').hidden = true; this.close(); }
+  reset() { this.on = false; this.back = null; document.body.classList.remove('athome'); $('#home').hidden = true; this.close(); }
   close() { const i = $('#homeinfo'); i.hidden = true; i.innerHTML = ''; }
   // Escape and H. The wardrobe or a list closes first.
   key(e) { if (!this.on) return false; if (e.code === 'Escape' || e.code === 'KeyH') { if (!$('#homeinfo').hidden) this.close(); else if (!this.ui.closeMind()) this.leave(); } return true; }
@@ -40,8 +42,8 @@ export class Home {
   act(k) {
     const g = this.g, w = g.world; if (k === 'out') return this.leave();
     if (k === 'pet') { this.view.pat(); return g.sound('purr'); }
-    if (k === 'chart') { if (!this.ui.panels.chartReady) return this.tell('<h2>Sea chart</h2><p>Mostly blank, so far. Win over all three villages here, and there’ll be more to draw.</p>'); this.leave(); return this.ui.panels.chart(); }
-    if (k === 'straw') { this.leave(); return this.ui.bouts.practice(); }
+    if (k === 'chart') { if (!this.ui.panels.chartReady) return this.tell('<h2>Sea chart</h2><p>Mostly blank, so far. Win over all three villages here, and there’ll be more to draw.</p>'); this.leave(); this.back = w; return this.ui.panels.chart(); }
+    if (k === 'straw') { this.leave(); this.back = this.ui.bouts.practice() ? w : null; return; }
     if (k === 'clothes' || k === 'album') { this.close(); return this.ui.openMind(k === 'album' ? 'album' : 'wardrobe'); }
     this.ui.closeMind(); if (k === 'whelks') this.shelf(); else if (k === 'prizes') this.prizes();
   }
@@ -52,13 +54,13 @@ export class Home {
   use(i) { this.leave(); this.ui.bouts.take(i); }
   prizes() {
     const s = this.g.world.s, got = settled(s), M = Object.entries(TRIALS).filter(([id]) => s.medals?.[id]?.medal >= 0), was = (id) => { for (const p of [s, ...Object.values(s.atlas || {})]) if (p?.titan?.id === id) return p.titan.done; }, b = s.bouts;
-    const giants = Object.keys(TITANS).filter((k) => got.has(k)).map((k) => `<li><b>${TITANS[k].name}</b>, ${was(k) === 'happy' ? 'a friend' : 'beaten'}</li>`), hands = Object.keys(RIVALS).filter((k) => got.has(k)).map((k) => `<li><b>${RIVALS[k].name}</b>, ${s.rivals[k].st === 'friend' ? 'a friend' : 'seen off'}</li>`);
+    const giants = Object.keys(TITANS).filter((k) => got.has(k)).map((k) => `<li><b>${TITANS[k].name}</b>, ${was(k) === 'happy' ? 'a friend' : 'beaten'}</li>`), hands = Object.keys(RIVALS).filter((k) => got.has(k)).map((k) => `<li><b>${RIVALS[k].name}</b>, ${{ friend: 'a friend', bested: 'outdone' }[s.rivals[k].st] || 'seen off'}</li>`);
     this.tell(`<h2>Trophies</h2>${giants.length || hands.length ? `<ul class="facts">${giants.join('')}${hands.join('')}</ul>` : '<p>Giants and other hands each leave something behind once you’ve settled things with them. The faint shapes show what’s still to come.</p>'}<p>${M.length ? `Medals: ${M.map(([id, T]) => `${T.name} (${['bronze', 'silver', 'gold'][s.medals[id].medal]})`).join(', ')}.` : 'No challenge medals yet.'}</p>${b ? `<p>Tussles won: ${Number(b.won)}. Lost: ${Number(b.lost)}, but who’s counting.</p>` : ''}`);
   }
 
   size() { const m = $('#mind').hidden ? $('#homeinfo') : $('#mind'), side = !m.hidden && innerWidth > 900 ? m.offsetWidth / 2 : 0; if (this.W === innerWidth && this.H === innerHeight && this.side === side) return; Object.assign(this, { W: innerWidth, H: innerHeight, side }); this.view.resize(innerWidth, innerHeight, side); }
   tick(dt) {
     this.size(); this.view.plain = !this.g.renderer.shadowMap.autoUpdate; this.view.update(dt, this.mouse); this.g.renderer.render(this.view.scene, this.view.camera);
-    for (const b of $('#home').querySelectorAll('.tag')) { const p = this.view.onScreen(SPOT_LIST[b.dataset.h][1]), W = b.offsetWidth; b.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - W - 8, p.x - W / 2)))}px, ${Math.round(Math.min(innerHeight - 46, p.y))}px)`; }
+    for (const b of $('#home').querySelectorAll('.tag')) { const p = this.view.onScreen(SPOT_LIST[b.dataset.h][1]), W = b.offsetWidth; b.style.visibility = this.side && p.x + W / 2 > innerWidth - 2 * this.side - 24 ? 'hidden' : ''; b.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - W - 8, p.x - W / 2)))}px, ${Math.round(Math.min(innerHeight - 46, p.y))}px)`; }
   }
 }

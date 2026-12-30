@@ -19,7 +19,7 @@ export const TELLS = {
   rush: { say: 'lowers its head and scrapes the ground', best: 'dodge' },
   swing: { say: 'swings one arm right back', best: 'brace' },
   strut: { say: 'puffs out its chest and shows off', best: 'shove' },
-  special: { say: 'is glowing. Something big is coming', best: 'dodge' },
+  special: { say: 'is glowing. Something big is coming, so get clear', best: 'dodge' },
 };
 // A big move for each kind of creature, and which one it is depends on what it has become: kind, or wicked.
 export const BIG = {
@@ -121,8 +121,8 @@ export function stepTussle(w, dt) {
   const F = T.foe; T.t += dt; F.animT += dt; F.move = 0; const g = gap(w, T), sx = Math.sin(T.a), sz = Math.cos(T.a);
   if (T.st === 'meet') {
     const mx = T.x + sx * g / 2, mz = T.z + sz * g / 2, fx = T.x - sx * g / 2, fz = T.z - sz * g / 2, there = goTo(w, c, mx, mz, 0.5, dt); if (there) c.anim = 'idle';
-    const d = dist2(F.x, F.z, fx, fz), sp = Math.min(d, 7 * dt); if (d > 0.4) { const a = angleTo(F.x, F.z, fx, fz); F.ry = dampAngle(F.ry, a, 6, dt); F.x += Math.sin(a) * sp; F.z += Math.cos(a) * sp; F.move = 5; F.anim = 'walk'; } else F.anim = 'idle';
-    F.y = Math.max(0, w.h(F.x, F.z)); if ((there && d <= 0.4) || T.t > 14) { go(T, 'ready'); w.emit('tussle', { st: 'ready' }); } return;
+    const d = dist2(F.x, F.z, fx, fz), sp = Math.min(d, Math.max(7, d * 0.9) * dt); if (d > 0.4) { const a = angleTo(F.x, F.z, fx, fz); F.ry = dampAngle(F.ry, a, 6, dt); F.x += Math.sin(a) * sp; F.z += Math.cos(a) * sp; F.move = 5; F.anim = 'walk'; } else F.anim = 'idle';
+    F.y = Math.max(0, w.h(F.x, F.z)); if ((there && d <= 0.4) || T.t > 8) { go(T, 'ready'); w.emit('tussle', { st: 'ready' }); } return;
   }
   if (T.st === 'after') { if (!c.plan || T.t > 12) finish(w, T); return; }
   // Lunges and stumbles, always settling back to where they stood.

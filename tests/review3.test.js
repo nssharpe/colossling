@@ -43,8 +43,20 @@ test('a friend never leaves more whelks lying about than the sea does', () => {
 
 test('how much belief a village needs takes the rival into account everywhere', () => { assert.equal(needed({ rival: 0 }), FAITH); assert.equal(needed({}), FAITH); assert.equal(needed({ rival: CAP }), CAP + 1); });
 
-test('a third win is never promised as the last when friendship is what is left', () => {
-  const { w, R } = met(), said = []; w.on('rival', (e) => said.push(e)); R.fond = 70; R.wins = 1; rivalTussle(w, true, { ...R.c }); assert.equal(R.done, null); assert.equal(said.at(-1).st, 'outdone'); assert.equal(said.at(-1).soft, true);
+test('a second win always settles it: seen off, or a friend if it already likes you', () => {
+  for (const [fond, how] of [[70, 'friend'], [10, 'beaten']]) { const { w, R } = met(); R.fond = fond; R.wins = 1; rivalTussle(w, true, { ...R.c }); assert.equal(R.done, how); assert.equal(w.s.rivals.groat.st, how); }
+});
+
+test('losing a tussle really does cost nothing', () => { const { w, R } = met(), v = claimed(w), was = v.rival; rivalTussle(w, false, { ...R.c }); assert.equal(v.rival, was); assert.equal(R.wins, 0); });
+
+test('winning over every village it wants settles things too, with a whelk, and it stays to be made friends with', () => {
+  const { w, R } = met(), said = []; w.on('rival', (e) => said.push(e.st)); for (let i = 0; i < 4 && claimed(w); i++) { claimed(w).love = 95; run(w, 2.5); }
+  assert.ok(said.includes('bested')); assert.equal(said.filter((x) => x === 'bested').length, 1); assert.equal(w.s.rivals.groat.st, 'bested'); assert.ok(w.s.shelf.length >= 1); assert.equal(R.st, 'here'); assert.equal(R.done, null);
+  const back = World.load(JSON.parse(JSON.stringify(w.save()))); assert.equal(back.s.rivals.groat.st, 'bested'); bring(w, R, 'rock', 11); assert.ok(R.fond > 0);
+});
+
+test('whelks wash up on the nearer side of the island', () => {
+  let far = 0, n = 0; for (let k = 0; k < 12; k++) { const { w, c } = met(); w.s.luck = k * 7919 + 3; w.s.whelkIn = 0; w.step(0.05); for (const e of looseWhelks(w)) { n++; far += Math.hypot(e.x - c.x, e.z - c.z); } } assert.ok(n >= 10); assert.ok(far / n < 80, `on average ${(far / n).toFixed(0)} away`);
 });
 
 test('a damaged file cannot put a rival over the horizon', () => {

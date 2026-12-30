@@ -48,7 +48,7 @@ export class UI {
   <section id="beast" class="panel" hidden>
     <header><h2></h2><button class="link" id="mindbtn" title="What it has learned (M)">Mind</button></header>
     <p id="thought"></p>
-    <div id="alignment"><div class="scale" role="img"><i></i></div><div class="ends"><span>Wicked</span><b></b><span>Kind</span></div></div>
+    <div id="alignment"><div class="scale" role="img"><i></i></div><div class="ends"><span>← Crueler</span><b></b><span>Kinder →</span></div></div>
     <div class="needs"><label>Fed<span class="bar"><i id="nh"></i></span></label><label>Energy<span class="bar"><i id="ne"></i></span></label></div>
     <div id="judge" hidden><p></p><div class="row"><button id="good">Good! <kbd>G</kbd></button><button id="bad">Bad! <kbd>B</kbd></button></div></div>
     <div class="row"><button class="quiet" id="callbtn">Call <kbd>C</kbd></button><button class="quiet" id="findbtn">Follow <kbd>V</kbd></button></div>
@@ -139,6 +139,7 @@ ${this.account.line()}
   // ---- in play -----------------------------------------------------------------------------------
   enter() { this.home.reset(); this.panels.open = false; document.body.classList.remove('finale', 'trialing'); this.hide(); $('#hud').hidden = false; $('#toasts').innerHTML = ''; $('#mind').hidden = true; this.setCasting(false); this.hud(true); this.helpers.enter(); }
   toast(text, tone = 'plain', html = false) {
+    const st = this.g.world?.s.tussle?.st; if (st && st !== 'after' && this.g.playing) { this.held = [...(this.held || []), [text, tone, html]].slice(-3); return; } // news waits until the fight is over
     const box = $('#toasts'), t = document.createElement('div'); t.className = `toast ${tone}`; if (html) t.innerHTML = text; else t.textContent = text;
     if ([...box.children].some((c) => c.textContent === t.textContent)) return;
     box.append(t); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, 3200 + t.textContent.length * 38);
@@ -178,7 +179,7 @@ ${this.account.line()}
     this.put('#goal h2', goal.title); this.put('#goal p', goal.text); $('#showme').hidden = !goal.at; $('#main').hidden = !goal.main; if (goal.main) this.put('#main', goal.main); $('#skip').hidden = s.wishes.quick || !!s.won || s.wishes.lesson >= LESSONS.length; $('#other').hidden = !goal.more; if (goal.more) this.put('#other', goal.more === 1 ? 'See the other wish' : `See ${goal.more} other wishes`);
     const html = s.villages.map((v) => { const b = belief(v), want = { food: 'wants food', wood: 'wants wood', rain: 'wants rain', wonder: 'wants a miracle' }[v.want]; return `<button class="village panel ${v.faithful ? 'ours' : ''}" data-v="${esc(v.id)}" title="${esc(v.name)}: stores and buildings"><b>${esc(v.name)}</b><span class="bar two" title="Love ${Math.round(v.love)}, fear ${Math.round(v.fear)}"><i class="love" style="width:${Number(v.love)}%"></i><i class="fear" style="width:${Number(v.fear)}%"></i>${v.faithful ? '' : `<u style="left:${need(v)}%"></u>${v.rival ? `<u class="theirs" style="left:${Math.round(v.rival)}%"></u>` : ''}`}</span><span class="small">${!v.pop ? 'Empty. A boat is on its way' : v.faithful ? `Believes · ${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}` : `Belief ${Math.round(b)} of ${need(v)}`}${want && v.pop ? ` · ${want}` : ''}</span></button>`; }).join('');
     if (html !== this.vh) { this.vh = html; $('#villages').innerHTML = html; }
-    this.panels.hud(); this.bouts.hud(); $('#homebtn').hidden = !this.home.ready || !!s.trial || !!s.tussle;
+    this.panels.hud(); this.bouts.hud(); if (this.held?.length && !s.tussle) { const h = this.held; this.held = null; setTimeout(() => { if (this.g.world === w) h.forEach((a) => this.toast(...a)); }, 2600); } $('#homebtn').hidden = !this.home.ready || !!s.trial || !!s.tussle;
     const c = s.creature; $('#beast').hidden = !c;
     if (c) {
       this.put('#beast h2', c.name); this.put('#thought', `${cap(creatureThought(c).replace(/^is /, ''))}${c.plan?.why && !c.order ? ` (${c.plan.why})` : ''}`);

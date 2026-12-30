@@ -34,11 +34,11 @@ export class Helpers {
   }
   quiet() { this.queue = []; this.now = null; const b = $('#says'); if (b) b.hidden = true; }
 
-  say(key, vars = {}, lines = TALK[key], { again = 0, soon = false } = {}) {
+  say(key, vars = {}, lines = TALK[key], { again = 0, soon = false, now = false } = {}) {
     const L = this.level, s = this.w?.s; if (!lines || L === 'off' || !s || (L === 'few' && !useful(key))) return false; const h = this.heard;
     if ((h[key] !== undefined && !(again && s.t - h[key] > again)) || this.now?.key === key || this.queue.some((q) => q.key === key)) return false;
     const item = { key, until: s.t + (useful(key) || key.startsWith('tale_') ? 150 : 60), lines: lines.map((l) => ({ who: l[0], text: l.slice(2).replaceAll('{n}', s.creature?.name || 'your creature').replaceAll('{v}', vars.v || '') })) };
-    if (soon) { this.queue = this.queue.filter((q) => useful(q.key)); this.queue.unshift(item); if (this.now && !useful(this.now.key)) this.next(true); } else this.queue.push(item); return true;
+    if (soon) { this.queue = this.queue.filter((q) => useful(q.key)); this.queue.unshift(item); if (this.now && (now || !useful(this.now.key))) this.next(true); } else this.queue.push(item); return true;
   }
   // Still worth saying? Not a lesson that's over, or a wish that has been settled.
   timely(q) {
@@ -107,6 +107,7 @@ export class Helpers {
     }
     const stone = s.glyphs?.find((g) => !g.found); if (stone) say(p ? `There’s still a carved stone on this island that would teach you ${MIRACLES[stone.m].name}.` : 'There’s a carved stone you haven’t clicked. Free power, just sitting there in the grass.');
     const D = s.spots.door; if (D && !D.open && D.spots.some((o) => o.lit)) { const o = D.spots.find((q) => !q.lit); if (HINTS[o.want][0] === who) say(HINTS[o.want][1]); } else if (D && !D.open && p) say(`There’s an old stone door on this island. ${DOORS[s.isle].rhyme}`);
+    if (s.things.some((t) => t.kind === 'whelk' && !t.gone)) say(p ? 'There’s a whelk on the beach with a miracle corked up in it. Press “Show me”, above the miracles.' : 'Something’s washed up on the beach. Go and get it before I do.');
     if (s.shelf?.length) say(p ? 'There’s a whelk on your shelf, if things get difficult.' : 'You’ve got a whelk just sitting there. What are you saving it for?');
     if (s.god.wonder < 25) say(p ? 'Rest a little. Your Wonder is low, and it fills by itself.' : 'You’re out of Wonder. Throwing things is free.');
     if (!v && s.won && this.ui.panels.unsailed) say(p ? 'There are more islands! Press T for the sea chart.' : 'You’ve won this one. Press T. Go and bother somebody new.');

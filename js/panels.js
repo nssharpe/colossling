@@ -35,7 +35,7 @@ export class Panels {
     s.onclick = (e) => { if (e.target.closest('[data-a="close"]')) this.close(); };
     (s.querySelector('.go') || s.querySelector('button'))?.focus({ preventScroll: true }); return s;
   }
-  close() { if (!this.open) return false; this.open = this.charting = false; this.ui.hide(); this.g.paused = false; return true; }
+  close() { if (!this.open) return false; const chart = this.charting; this.open = this.charting = false; this.ui.hide(); this.g.paused = false; if (chart) this.ui.home.again(); return true; }
 
   // ---- the sea chart ---------------------------------------------------------------------------
   get chartReady() { const s = this.w.s; return finished(s) > 0 || Object.keys(s.atlas).length > 0; }

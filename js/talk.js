@@ -60,7 +60,7 @@ export const TALK = {
   wonbout: ['p:{n} won! Now watch how it treats the loser, and tell it what you think.', 'u:It’ll either help the other one up or crow about it. I know which I’d pick.'],
   lostbout: ['p:Nobody’s hurt. {n} just needs a sit-down.', 'u:Losing’s free. Go again.'],
   dare: ['u:That one wants a tussle. Click it, and say yes. Please say yes.'],
-  rival_groat: ['u:Oh, wonderful. Another hand. This one’s made of money.', 'p:Groat’s paying people to believe in it. I don’t think anybody’s ever given it a present.', 'u:Or have {n} sit on Dumpling. Twice.'],
+  rival_groat: ['u:Oh, wonderful. Another hand. This one’s made of buttons.', 'p:Groat’s paying people to believe in it. I don’t think anybody’s ever given it a present.', 'u:Or have {n} sit on Dumpling. Twice.'],
   rival_thistle: ['p:Madam Thistledrift! She does seven encores. Most people leave after none.', 'u:Nobody’s ever clapped. You can see it in the wrist.', 'p:If {n} danced for her, or you made something pretty close by, I think she’d cry.'],
   rival_nobody: ['p:There’s a mitten up there. It’s empty. It’s waving.', 'u:Don’t wave back. Posset. Stop waving.', 'p:It only wants company. Keep your hand beside it for a while, and don’t be in a hurry.'],
   rivalfriend: ['p:Oh, it’s a friend! They’ve only come to visit.', 'u:Visitors. I’ll hide the good rocks.'],
