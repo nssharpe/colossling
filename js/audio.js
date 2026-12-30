@@ -118,6 +118,8 @@ const SOUNDS = {
   boing: (t) => { tone(170, t, { d: 0.2, v: 0.2, to: 330, type: 'triangle' }); tone(330, t + 0.09, { d: 0.12, v: 0.07, to: 240 }); },
   plink: (t) => { tone(880 + Math.random() * 240, t, { d: 0.14, v: 0.12, to: 1500 }); hiss(t, { f: 2600, to: 1400, d: 0.16, v: 0.1 }); },
   door: (t) => { hiss(t, { f: 160, to: 70, d: 3.2, v: 0.4, a: 0.3, q: 0.6, type: 'lowpass' }); for (let i = 0; i < 7; i++) tone(58 + (i % 3) * 7, t + i * 0.4, { d: 0.3, v: 0.16, to: 44 }); [0, 7, 12, 16, 19].forEach((s, i) => tone(hz(s + 12), t + 2.6 + i * 0.12, { d: 1.2, v: 0.09 })); },
+  cork: (t) => { tone(260, t, { d: 0.09, v: 0.34, to: 780 }); hiss(t + 0.03, { f: 1900, to: 700, d: 0.22, v: 0.13 }); [7, 12, 19].forEach((s, i) => tone(hz(s + 12), t + 0.12 + i * 0.06, { d: 0.35, v: 0.08, type: 'triangle' })); },
+  grunt: (t) => { voice(t, 150, 105, 0.32, 0.22); hiss(t + 0.12, { f: 420, to: 200, d: 0.2, v: 0.1 }); },
   tick: (t) => tone(660, t, { d: 0.05, v: 0.07 }),
 };
 // The song the giants know, a line at a time: one phrase for each that has been settled.

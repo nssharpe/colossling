@@ -21,6 +21,11 @@ import { Helpers } from './helpers.js';
 import { clamp } from './util.js';
 import { thought, picture } from './pictures.js';
 import { DOORS, WANTS, paint } from './sim/play.js';
+import { Bouts, HTML as BOUT } from './bouts.js';
+import { Home, HOME_HTML } from './home.js';
+import { RIVALS, rivalHere } from './sim/rivals.js';
+// How much belief a village needs: the usual, or more than it has in somebody else.
+const need = (v) => Math.max(FAITH, Math.floor(v.rival || 0) + 1);
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -32,7 +37,7 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 export const TAKEN = 'A newer game turned up in that slot while you were choosing, so nothing was changed.';
 export class UI {
   constructor(game) {
-    this.g = game; this.glyph = glyph; this.panels = new Panels(this, game); this.account = new Account(this, game); this.helpers = new Helpers(this, game); this.root = $('#ui'); this.lastHud = 0; this.toasts = [];
+    this.g = game; this.glyph = glyph; this.panels = new Panels(this, game); this.account = new Account(this, game); this.helpers = new Helpers(this, game); this.bouts = new Bouts(this, game); this.home = new Home(this, game); this.root = $('#ui'); this.lastHud = 0; this.toasts = [];
     this.root.innerHTML = `
 <div id="hud" hidden>
   <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div>
@@ -40,7 +45,7 @@ export class UI {
   <div id="top"><div id="villages"></div>
     <section id="storm" class="panel" hidden aria-live="polite"><b></b> <span></span> <button class="link" id="seestorm" hidden>Show me</button></section>
     <section id="giant" class="panel" hidden><header><b></b><button class="link" id="seegiant">Show me</button></header><div class="gauge"><i class="calm"></i><i class="hurt"></i></div><div class="ends"><span id="gc"></span><span id="gh"></span></div><p></p></section>
-    <section id="trial" class="panel" hidden><h2></h2><div class="time"></div><div class="score"></div><p></p><button class="link" id="quittrial">Give up</button></section></div>
+    <section id="trial" class="panel" hidden><h2></h2><div class="time"></div><div class="score"></div><p></p><button class="link" id="quittrial">Give up</button></section>${BOUT.top}</div>
   <div id="ask" class="panel" hidden></div>
   <section id="beast" class="panel" hidden>
     <header><h2></h2><button class="link" id="mindbtn" title="What it has learned (M)">Mind</button></header>
@@ -52,13 +57,14 @@ export class UI {
     <button id="knackbtn" hidden>Pick a new knack</button>
   </section>
   <section id="mind" class="panel" hidden></section>
-  <div id="bottom"><div id="toasts" aria-live="polite"></div><div id="drawhint" class="panel" hidden></div>
+  <div id="bottom"><div id="toasts" aria-live="polite"></div><div id="drawhint" class="panel" hidden></div>${BOUT.bar}${BOUT.shelf}
     <section id="miracles" class="panel"><button id="castbtn" title="Draw a miracle (Space)">Draw<kbd>Space</kbd></button><div id="slots"></div><div id="wonder" title="Wonder powers miracles. More believers, more Wonder."><span>Wonder</span><span class="bar"><i></i></span><b></b></div></section></div>
   <button id="chartbtn" class="panel" title="Sea chart (T)" hidden>Sea chart <kbd>T</kbd></button>
+  <button id="homebtn" class="panel" title="Inside the Spire (H)" hidden>Spire <kbd>H</kbd></button>
   <button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button>
   <div id="label" class="panel" hidden></div>
   <section id="helpers" hidden><button id="hp" aria-label="Ask Posset for a gentle idea" title="Posset: click for an idea, or fling"></button><button id="hu" aria-label="Ask Urk for a quick idea" title="Urk: click for an idea, or fling"></button><div id="says" class="panel" role="status" hidden><b></b><p></p></div></section>
-  <canvas id="trail"></canvas>
+  <canvas id="trail"></canvas>${HOME_HTML}
   <svg id="demo" viewBox="0 0 200 200" hidden aria-hidden="true"><circle cx="100" cy="100" r="78"/><circle class="go" cx="100" cy="100" r="78"/><g><circle class="tip" cx="100" cy="22" r="11"/></g></svg>
 </div>
 <div id="screen" hidden></div>`;
@@ -66,7 +72,7 @@ export class UI {
     $('#showme').onclick = () => { const p = this.goalSpot(); if (p) game.controls.flyTo(p.x, p.z, 30); };
     $('#chartbtn').onclick = () => this.panels.chart(); $('#knackbtn').onclick = () => this.panels.knacks(); $('#quittrial').onclick = () => this.panels.quitTrial(); $('#seegiant').onclick = () => { const T = game.world.s.titan; if (T) game.controls.frame([-6, 6].flatMap((o) => [0, 12].map((up) => ({ x: T.x + o * T.size, z: T.z, y: T.y + up * T.size }))), T.ry, 0.62, 34, 275, 225); };
     $('#villages').onclick = (e) => { const v = e.target.closest('[data-v]'); if (v) this.panels.village(v.dataset.v); };
-    this.helpers.hook(); $('#skip').onclick = () => { game.world.s.wishes.quick = true; this.hud(true); };
+    this.helpers.hook(); this.bouts.hook(); this.home.hook(); $('#skip').onclick = () => { game.world.s.wishes.quick = true; this.hud(true); };
     $('#other').onclick = () => { this.pick = (this.pick || 0) + 1; this.hud(true); };
     $('#mindbtn').onclick = () => this.toggleMind(); $('#menubtn').onclick = () => this.toggleMenu(); $('#castbtn').onclick = () => game.controls.setCasting(!game.controls.casting);
     $('#good').onclick = () => game.controls.judge(1); $('#bad').onclick = () => game.controls.judge(-1);
@@ -120,7 +126,7 @@ ${this.account.line()}
     const s = this.show(`<div class="card wide"><h1>Paused</h1><div class="help">
 <p><kbd>Drag</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move the view</p><p><kbd>Right-drag</kbd> or <kbd>Q</kbd> <kbd>E</kbd> turn</p><p><kbd>Scroll</kbd> or <kbd>R</kbd> <kbd>F</kbd> zoom</p><p><kbd>Click and hold</kbd> pick things up. Let go to drop, or fling to throw</p><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> while holding, or lean on the edge of the screen, to carry things far</p>
 <p><kbd>Space</kbd> then hold the button and draw a miracle</p><p><kbd>1</kbd> to <kbd>9</kbd> pick a miracle without drawing. <kbd>Shift</kbd> and a number for the second row</p><p><kbd>C</kbd> call your creature to the hand</p><p><kbd>V</kbd> follow your creature</p>
-<p><kbd>G</kbd> <kbd>B</kbd> say good or bad</p><p><kbd>M</kbd> its mind, wardrobe, paint and scrapbook</p><p><kbd>T</kbd> sea chart, once you’ve won an island</p><p>Click a village’s name at the top to build things there</p></div><div class="row"><button class="link" data-a="snd">${d.settings.sound ? 'Sound is on' : 'Sound is off'}</button><button class="link" data-a="mus">${d.settings.music ? 'Music is on' : 'Music is off'}</button><button class="link" data-a="full">Full screen</button><button class="link" data-a="help">${Helpers.label(this.helpers.level)}</button><button class="big" data-a="quit">Save and quit</button><button class="big go" data-a="back">Keep playing</button></div></div>`);
+<p><kbd>G</kbd> <kbd>B</kbd> say good or bad</p><p><kbd>M</kbd> its mind, wardrobe, paint and scrapbook</p><p><kbd>T</kbd> sea chart, once you’ve won an island</p><p><kbd>H</kbd> go home, inside the Spire</p><p>Click a village’s name at the top to build things there</p></div><div class="row"><button class="link" data-a="snd">${d.settings.sound ? 'Sound is on' : 'Sound is off'}</button><button class="link" data-a="mus">${d.settings.music ? 'Music is on' : 'Music is off'}</button><button class="link" data-a="full">Full screen</button><button class="link" data-a="help">${Helpers.label(this.helpers.level)}</button><button class="big" data-a="quit">Save and quit</button><button class="big go" data-a="back">Keep playing</button></div></div>`);
     s.onclick = (e) => { const b = e.target.closest('button'), a = b?.dataset.a; if (a === 'back') this.toggleMenu(); else if (a === 'quit') this.g.quit(); else if (a === 'snd') { this.g.setSound(!d.settings.sound); b.textContent = d.settings.sound ? 'Sound is on' : 'Sound is off'; } else if (a === 'mus') { this.g.setMusic(!d.settings.music); b.textContent = d.settings.music ? 'Music is on' : 'Music is off'; } else if (a === 'full') this.g.fullScreen(); else if (a === 'help') { b.textContent = Helpers.label(this.helpers.cycle()); if (this.helpers.level !== 'off' && !this.helpers.view) this.helpers.enter(); } };
   }
   ending(w) {
@@ -132,7 +138,7 @@ ${this.account.line()}
   }
 
   // ---- in play -----------------------------------------------------------------------------------
-  enter() { this.panels.open = false; document.body.classList.remove('finale', 'trialing'); this.hide(); $('#hud').hidden = false; $('#toasts').innerHTML = ''; $('#mind').hidden = true; this.setCasting(false); this.hud(true); this.helpers.enter(); }
+  enter() { this.home.reset(); this.panels.open = false; document.body.classList.remove('finale', 'trialing'); this.hide(); $('#hud').hidden = false; $('#toasts').innerHTML = ''; $('#mind').hidden = true; this.setCasting(false); this.hud(true); this.helpers.enter(); }
   toast(text, tone = 'plain', html = false) {
     const box = $('#toasts'), t = document.createElement('div'); t.className = `toast ${tone}`; if (html) t.innerHTML = text; else t.textContent = text;
     if ([...box.children].some((c) => c.textContent === t.textContent)) return;
@@ -155,7 +161,7 @@ ${this.account.line()}
     const w = this.g.world, q = w.s.wishes, T = w.s.titan;
     if (!w.s.won && q.lesson < LESSONS.length) { const l = LESSONS[q.lesson]; return { title: `First steps, ${q.lesson + 1} of ${LESSONS.length}`, text: typeof l.text === 'function' ? l.text(w) : l.text, at: l.at && l.at(w) }; }
     const left = w.s.villages.filter((v) => !v.faithful), ids = Object.keys(q.open), id = ids[(this.pick || 0) % (ids.length || 1)];
-    const main = left[0] ? `Main goal: win over ${left[0].name}, ${Math.round(belief(left[0]))}/${FAITH}` : awake(T) ? `Main goal: settle ${TITANS[T.id].name}` : null;
+    const main = left[0] ? `Main goal: win over ${left[0].name}, ${Math.round(belief(left[0]))}/${need(left[0])}` : awake(T) ? `Main goal: settle ${TITANS[T.id].name}` : null;
     const isles = !main && w.s.won && this.panels.unsailed ? 'More islands are waiting. Open the sea chart (T).' : null;
     if (id) { const o = wishInfo(w, id); return { title: o.title, text: o.text.replaceAll('{n}', w.s.creature?.name || 'your creature'), at: o.at, more: ids.length - 1, main: main || isles }; }
     if (left.length) return { title: `Win over ${left[0].name}`, text: `Call your creature there so your power reaches, then amaze people. Kindness works. So does terror. Repeats impress them less.`, at: left[0] };
@@ -171,9 +177,9 @@ ${this.account.line()}
     const w = this.g.world, s = w.s, goal = this.goalNow();
     this.nudge(w);
     this.put('#goal h2', goal.title); this.put('#goal p', goal.text); $('#showme').hidden = !goal.at; $('#main').hidden = !goal.main; if (goal.main) this.put('#main', goal.main); $('#skip').hidden = s.wishes.quick || !!s.won || s.wishes.lesson >= LESSONS.length; $('#other').hidden = !goal.more; if (goal.more) this.put('#other', goal.more === 1 ? 'See the other wish' : `See ${goal.more} other wishes`);
-    const html = s.villages.map((v) => { const b = belief(v), want = { food: 'wants food', wood: 'wants wood', rain: 'wants rain', wonder: 'wants a miracle' }[v.want]; return `<button class="village panel ${v.faithful ? 'ours' : ''}" data-v="${esc(v.id)}" title="${esc(v.name)}: stores and buildings"><b>${esc(v.name)}</b><span class="bar two" title="Love ${Math.round(v.love)}, fear ${Math.round(v.fear)}"><i class="love" style="width:${Number(v.love)}%"></i><i class="fear" style="width:${Number(v.fear)}%"></i>${v.faithful ? '' : `<u style="left:${FAITH}%"></u>`}</span><span class="small">${!v.pop ? 'Empty. A boat is on its way' : v.faithful ? `Believes · ${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}` : `Belief ${Math.round(b)} of ${FAITH}`}${want && v.pop ? ` · ${want}` : ''}</span></button>`; }).join('');
+    const html = s.villages.map((v) => { const b = belief(v), want = { food: 'wants food', wood: 'wants wood', rain: 'wants rain', wonder: 'wants a miracle' }[v.want]; return `<button class="village panel ${v.faithful ? 'ours' : ''}" data-v="${esc(v.id)}" title="${esc(v.name)}: stores and buildings"><b>${esc(v.name)}</b><span class="bar two" title="Love ${Math.round(v.love)}, fear ${Math.round(v.fear)}"><i class="love" style="width:${Number(v.love)}%"></i><i class="fear" style="width:${Number(v.fear)}%"></i>${v.faithful ? '' : `<u style="left:${need(v)}%"></u>${v.rival ? `<u class="theirs" style="left:${Math.round(v.rival)}%"></u>` : ''}`}</span><span class="small">${!v.pop ? 'Empty. A boat is on its way' : v.faithful ? `Believes · ${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}` : `Belief ${Math.round(b)} of ${need(v)}`}${want && v.pop ? ` · ${want}` : ''}</span></button>`; }).join('');
     if (html !== this.vh) { this.vh = html; $('#villages').innerHTML = html; }
-    this.panels.hud();
+    this.panels.hud(); this.bouts.hud(); $('#homebtn').hidden = !this.home.ready || !!s.trial || !!s.tussle;
     const c = s.creature; $('#beast').hidden = !c;
     if (c) {
       this.put('#beast h2', c.name); this.put('#thought', `${cap(creatureThought(c).replace(/^is /, ''))}${c.plan?.why && !c.order ? ` (${c.plan.why})` : ''}`);
@@ -196,7 +202,10 @@ ${this.account.line()}
   put(sel, text) { const e = $(sel); text = String(text); if (e.textContent !== text) e.textContent = text; }
 
   label(hit, x, y) {
+    const T = this.g.world.s.tussle; if (T && T.st !== 'after') hit = null;
     const l = $('#label'); let t = '';
+    { const w = this.g.world, h = w.hand.hold && w.get(w.hand.hold), R = h && rivalHere(w), D = R && RIVALS[R.id]; // about to be a present?
+      if (D && !R.done && D.things[h.kind] && !h.item && Math.hypot(w.hand.x - R.x, w.hand.z - R.z) < 6.5) { hit = null; t = `<b>${D.name}</b> ${h.kind === 'ball' ? 'Let go to share the ball' : 'Let go here, and it’s a present'}`; } }
     if (hit && !this.g.world.hand.hold && !this.g.controls.casting) {
       const e = hit.e, w = this.g.world, Y = w.s.creature?.name || 'your creature';
       if (hit.type === 'folk') t = `<b>${esc(e.name)}</b> ${esc(folkThought(w, e))}`;
@@ -210,6 +219,10 @@ ${this.account.line()}
       else if (hit.type === 'statue') t = `<b>${esc(Y)}, day ${Number(e.statue.day)}</b> Carved by the people of ${esc(e.name)}`;
       else if (hit.type === 'titan') t = `<b>${TITANS[e.id].name}</b> ${e.done === 'happy' ? 'A friend' : e.done ? 'Has had enough' : e.st === 'sleep' ? 'Fast asleep. Probably best' : TITANS[e.id].title}`;
       else if (TOWN[hit.type]) t = `<b>${TOWN[hit.type].name}</b> ${e.burn > 0 ? 'On fire! Make it rain' : e.progress < 1 ? `${Math.round(e.progress * 100)}% built` : e.hp < 0.6 ? 'Damaged. Mend would fix it' : TOWN[hit.type].text}`;
+      else if (hit.type === 'rival') t = `<b>${RIVALS[e.id].name}</b> ${e.done === 'friend' ? 'A friend' : RIVALS[e.id].title}. Click to find out more`;
+      else if (hit.type === 'pet') t = `<b>${RIVALS[w.s.rival.id].pet}</b> ${w.s.rival.done === 'friend' ? 'Would love a friendly tussle' : `${RIVALS[w.s.rival.id].name}’s creature`}`;
+      else if (hit.type === 'spire') t = '<b>The Spire</b> Your home. Click to go in';
+      else if (hit.type === 'thing' && e.kind === 'whelk') t = `<b>Whelk: ${MIRACLES[e.m].name}</b> Throw it to use it once, or bring it to the Spire to keep`;
       else if (hit.type === 'egg') t = '<b>Hold and rub</b> Back and forth, to warm it';
       else if (hit.type === 'thing') t = { boulder: '<b>Huge boulder</b> Too heavy for you', woollop: '<b>Woollop</b> Hum.', food: `<b>Food</b> ${Math.floor(e.amount)}`, poop: '<b>Well.</b> Good for crops, at least', murk: '<b>Murk</b> Fling it, or shine a Lantern on it', glim: '<b>Glim</b> Used to be a murk. Feels much better', cinder: '<b>Hot cinder</b> Rain or Frost will cool it', snowball: '<b>Snowball</b> You know what to do', ball: `<b>Woolly ball</b> Throw it for ${esc(Y)}` }[e.kind] || (e.kind === 'item' ? `<b>${ITEM_NAMES[e.look] || 'Something interesting'}</b>` : ''); if (e.look === 'mumblefish') t = '<b>Mumblefish</b> Far too heavy for you. Not for a bubble'; if (e.look === 'bigshroom') t = '<b>Very large mushroom</b> Too heavy for you';
     }
@@ -235,8 +248,9 @@ ${this.account.line()}
   }
 
   // While the wardrobe is open the creature stands beside it, facing you.
-  fit() { const m = $('#mind'), C = this.g.controls, c = this.g.world.s.creature, on = !m.hidden && this.panels.tab === 'wardrobe'; if (on && !C.fitting) { C.follow = false; C.want.dist = 8 + c.size * (c.big || 1) * 4.2; C.want.pitch = 0.32; C.want.yaw = c.ry; } if (!on && C.fitting) C.easeBack(); C.fitting = on; }
+  fit() { const m = $('#mind'), C = this.g.controls, c = this.g.world.s.creature, on = !m.hidden && this.panels.tab === 'wardrobe' && !this.home.on; if (on && !C.fitting) { C.follow = false; C.want.dist = 8 + c.size * (c.big || 1) * 4.2; C.want.pitch = 0.32; C.want.yaw = c.ry; } if (!on && C.fitting) C.easeBack(); C.fitting = on; }
   closeMind() { const m = $('#mind'), was = !m.hidden; m.hidden = true; if (was) this.fit(); return was; }
+  openMind(tab) { const m = $('#mind'); this.panels.tab = tab; m.hidden = false; this.mind(); m.scrollTop = 0; this.fit(); }
   toggleMind() { const m = $('#mind'); if (!this.g.world?.s.creature) return; m.hidden = !m.hidden; if (!m.hidden) { this.mind(); m.scrollTop = 0; } this.fit(); }
   mind() {
     const P = this.panels, c = this.g.world.s.creature, tabs = `<div class="mindtop"><header><h2>${esc(c.name)}</h2><button class="link" id="mindx">Close</button></header><div class="tabs" role="tablist">${[['learned', 'Learned'], ['wardrobe', 'Wardrobe'], ['album', 'Scrapbook'], ['journal', 'Journal']].map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${P.tab === k}">${n}${k === 'wardrobe' && this.freshPaint ? ' <i class="new">New</i>' : ''}</button>`).join('')}</div></div>`, html = tabs + (P.tab === 'wardrobe' ? P.wardrobe() : P.tab === 'journal' ? P.journal() : P.tab === 'album' ? P.album() : this.learned(c));

@@ -49,10 +49,11 @@ export function whyNoTussle(w) {
 
 // Somewhere flat, dry and clear of houses.
 export function ringSpot(w, x, z, room = 8) {
+  const D = w.s.spots.door, stones = [...w.s.glyphs, ...(w.s.spots.trials || []), ...(D ? [D, ...D.spots] : []), ...w.s.villages.map((v) => v.statue).filter(Boolean)];
   let best = null, score = 1e9;
   for (let i = 0; i < 260; i++) {
     const a = i * 2.39996, r = Math.sqrt(i) * 3, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (Math.hypot(px, pz) > 100 || w.h(px, pz) < 1 || w.terrain.slopeAt(px, pz) > 0.45) continue;
-    if (w.nearest(w.s.buildings, px, pz, undefined, room + 3)) continue; const S = w.isle.spire; if (dist2(px, pz, S.x, S.z) < room + 5) continue;
+    if (w.nearest(w.s.buildings, px, pz, undefined, room + 3)) continue; const S = w.isle.spire; if (dist2(px, pz, S.x, S.z) < room + 5 || stones.some((o) => dist2(px, pz, o.x, o.z) < room + 1)) continue;
     let q = r; for (const t of w.s.things) if ((t.kind === 'tree' || t.kind === 'boulder') && dist2(t.x, t.z, px, pz) < room) q += 6; for (const o of [[room, 0], [-room, 0], [0, room], [0, -room]]) if (w.h(px + o[0], pz + o[1]) < 0.4) q += 40;
     if (q < score) { score = q; best = { x: px, z: pz }; }
   }
@@ -67,7 +68,7 @@ export function startTussle(w, foe, by = 'straw') {
   const T = w.s.tussle = {
     by, x: at.x, z: at.z, a, st: 'meet', t: 0, n: 0, tell: null, fake: null, call: null, last: null, won: null,
     foe: { anim: 'idle', animT: 0, move: 0, ry: a, y: w.h(foe.x, foe.z), glad: 0, sad: 0, energy: 1, hunger: 0.2, fat: 0.3, str: 0.3, ...foe },
-    me: { puff: 65 + 35 * c.energy, nerve: 0, push: 0, side: 0 }, it: { puff: 90 + 10 * foe.skill, nerve: 0, push: 0, side: 0 },
+    me: { puff: 65 + 35 * c.energy, nerve: 0, push: 0, side: 0 }, it: { puff: 115 + 15 * foe.skill, nerve: 0, push: 0, side: 0 },
   };
   T.me.full = T.me.puff; T.it.full = T.it.puff; w.emit('tussle', { st: 'start', by, foe: T.foe }); return T;
 }

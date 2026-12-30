@@ -6,6 +6,7 @@ import { readShape } from './shapes.js';
 import { MIRACLES } from './sim/world.js';
 import { feedback, callCreature } from './sim/creature.js';
 import { trialTap, trialDraw } from './sim/trials.js';
+import { usingWhelk } from './sim/whelks.js';
 
 export class Controls {
   constructor(canvas, game) {
@@ -42,7 +43,8 @@ export class Controls {
     if (e.button !== 0 || this.mode) return;
     this.look();
     const w = this.world, hit = this.hit;
-    this.press = { t: 0, x: e.clientX, y: e.clientY, far: 0 };
+    if (w.s.tussle && !(w.s.tussle.st === 'after' && hit?.type === 'creature')) { this.mode = 'orbit'; return; } // during a tussle you can only look, and call the moves
+    this.press = { t: 0, x: e.clientX, y: e.clientY, far: 0, home: hit?.type === 'spire' };
     if (this.casting) { this.mode = 'draw'; this.trail = [[e.clientX, e.clientY]]; return; }
     if (w.hand.charge && hit?.type === 'egg') w.hand.charge = null; // the egg wants rubbing, not a miracle
     if (w.hand.charge) { this.mode = 'cast'; return; }
@@ -53,6 +55,7 @@ export class Controls {
     if (hit?.type === 'door' || hit?.type === 'want') { this.g.ui.helpers.door(hit.type === 'want' ? hit.e : null); if (hit.type === 'door') { this.mode = 'none'; return; } }
     if (hit?.type === 'creature') { this.mode = 'stroke'; this.strokeT = 0; return; }
     if (hit?.type === 'egg') { this.mode = 'egg'; return; }
+    if (hit?.type === 'rival' || hit?.type === 'pet') { this.g.ui.bouts.about(); this.mode = 'none'; return; }
     if (hit?.type === 'glyph') { w.findGlyph(hit.e); this.mode = 'none'; return; }
     if (hit && ['thing', 'folk', 'store'].includes(hit.type)) { if (w.grab(hit)) { this.mode = 'hold'; w.hand.vx = w.hand.vy = w.hand.vz = 0; return; } this.mode = 'none'; return; }
     const r = this.aim(e.clientX, e.clientY); this.panY = this.ground ? this.ground.y : 0; this.panAt = this.onPlane(e.clientX, e.clientY, this.panY); this.mode = this.panAt ? 'pan' : 'orbit'; void r;
@@ -74,6 +77,7 @@ export class Controls {
     if (mode === 'pinch') { if (this.fingers.size < 2) this.mode = null; return; }
     if ((mode === 'orbit') !== (e.button === 2 || e.button === 1) && mode === 'orbit' && e.button !== 0 && e.type !== 'pointercancel') return;
     this.mode = null; if (!w || !this.active) return;
+    if (mode === 'pan' && this.press?.home && this.press.far < 7 && this.press.t < 0.45) { this.press = null; return this.g.ui.home.enter(); }
     if (mode === 'hold') {
       // Only a real flick of the wrist throws, however far out you are. The view sliding along under
       // the hand doesn't count, and neither does letting go over a panel.
@@ -129,10 +133,11 @@ export class Controls {
 
   key(e) {
     if (e.target.matches?.('input, textarea') || !this.g.playing) return;
+    if (!this.g.ui.panels.open && this.g.ui.home.key(e)) return;
     if (e.code === 'KeyT' && this.g.ui.panels.open && this.g.ui.panels.charting) return void this.g.ui.panels.close();
-    if (e.code === 'Escape') { if (this.g.paused) this.g.ui.toggleMenu(); else if (this.casting && !this.world.s.trial?.ask) this.setCasting(false); else if (this.world.hand.charge) this.world.hand.charge = null; else if (this.g.ui.closeMind()) return; else this.g.ui.toggleMenu(); return; }
+    if (e.code === 'Escape') { if (this.g.paused) this.g.ui.toggleMenu(); else if (this.casting && !this.world.s.trial?.ask) this.setCasting(false); else if (this.world.hand.charge) this.world.hand.charge = this.world.hand.whelk = null; else if (this.g.ui.closeMind()) return; else this.g.ui.toggleMenu(); return; }
     if (this.g.paused || e.ctrlKey || e.metaKey || e.altKey) return;
-    this.keys.add(e.code); this.g.wake(); if (e.repeat) return;
+    this.keys.add(e.code); this.g.wake(); if (e.repeat) return; if (this.g.ui.bouts.key(e)) return;
     const w = this.world, c = w.s.creature, order = Object.keys(MIRACLES), digit = Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1] || 0), n = digit && digit + (e.shiftKey ? 9 : 0);
     if (e.code === 'Space') { e.preventDefault(); e.target.blur?.(); this.setCasting(!this.casting); }
     else if (n >= 1 && n <= order.length) this.g.pickMiracle(order[n - 1]);
@@ -140,6 +145,7 @@ export class Controls {
     else if (e.code === 'KeyV' && c) this.follow = !this.follow;
     else if (e.code === 'KeyM') this.g.ui.toggleMind();
     else if (e.code === 'KeyT') this.g.ui.panels.chart();
+    else if (e.code === 'KeyH') this.g.ui.home.enter();
     else if (e.code === 'KeyG') this.judge(1);
     else if (e.code === 'KeyB') this.judge(-1);
   }
@@ -160,8 +166,8 @@ export class Controls {
   // The ring on the ground: where a held thing will land, how far a miracle will spread, or what you're about to pick up.
   aimAt(held, hit, w, h, tx, tz) {
     if (held) return { x: h.x, z: h.z, r: 1.3, kind: 'drop' };
-    if (w.hand.charge) { const p = this.spot(); return p && { x: p.x, z: p.z, r: MIRACLES[w.hand.charge].spread || 5, kind: w.canTouch(p.x, p.z) || ['fireball', 'mighty'].includes(w.hand.charge) ? 'cast' : 'far' }; }
-    const e = hit.e; return { x: e.x, z: e.z, r: { store: 3.6, trial: 2.6, glyph: 1.9 }[hit.type] || (e.kind === 'boulder' ? 2.4 : 1.1), kind: w.canTouch(e.x, e.z) ? 'pick' : 'far' };
+    if (w.hand.charge) { const p = this.spot(); return p && { x: p.x, z: p.z, r: MIRACLES[w.hand.charge].spread || 5, kind: w.canTouch(p.x, p.z) || usingWhelk(w) || ['fireball', 'mighty'].includes(w.hand.charge) ? 'cast' : 'far' }; }
+    const e = hit.e; return { x: e.x, z: e.z, r: { store: 3.6, trial: 2.6, glyph: 1.9 }[hit.type] || (e.kind === 'boulder' ? 2.4 : 1.1), kind: w.canTouch(e.x, e.z) || e.kind === 'whelk' || e.kind === 'ball' ? 'pick' : 'far' };
   }
 
   placeCamera() {
@@ -201,7 +207,7 @@ export class Controls {
       const cr = w.s.creature; if (this.follow && cr) { q.x = cr.x; q.z = cr.z; }
       q.x = clamp(q.x, -115, 115); q.z = clamp(q.z, -115, 115);
     }
-    c.focus.x = damp(c.focus.x, q.x, 9, dt); c.focus.z = damp(c.focus.z, q.z, 9, dt); c.focus.y = damp(c.focus.y, Math.max(0, w.h(c.focus.x, c.focus.z)) + (this.follow && w.s.creature ? 1.5 * w.s.creature.size : 1), 5, dt);
+    c.focus.x = damp(c.focus.x, q.x, 9, dt); c.focus.z = damp(c.focus.z, q.z, 9, dt); c.focus.y = damp(c.focus.y, Math.max(0, w.h(c.focus.x, c.focus.z)) + (w.s.tussle ? 0.95 * w.s.tussle.foe.size : this.follow && w.s.creature ? 1.5 * w.s.creature.size : 1), 5, dt);
     c.dist = damp(c.dist, q.dist, 9, dt); c.yaw = dampAngle(c.yaw, q.yaw, 12, dt); c.pitch = damp(c.pitch, q.pitch, 12, dt); this.placeCamera();
     m.speed = damp(m.speed, Math.hypot(m.x - m.px, m.y - m.py) / Math.max(dt, 1e-3), 26, dt); const sx = (m.x - m.px) / Math.max(dt, 1e-3); m.px = m.x; m.py = m.y; this.swing = damp(this.swing, -sx * 0.0005, 10, dt);
 

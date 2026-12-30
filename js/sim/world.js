@@ -301,6 +301,8 @@ export class World {
       test('creature', c, c.x, c.y + 0.9 * k, c.z, 0.8 * k, 1);
       test('creature', c, c.x, c.y + 2.0 * k, c.z, 0.75 * k, 1);
     }
+    const R = this.s.rival; if (R && (R.st === 'here')) { test('rival', R, R.x, this.h(R.x, R.z) + 5.4, R.z, 2.8, -2); if (!this.s.tussle) test('pet', R.c, R.c.x, this.h(R.c.x, R.c.z) + 1.5 * (c ? c.size : 1), R.c.z, 1.2 * (c ? c.size : 1), -1); }
+    const Sp = this.isle.spire; test('spire', Sp, Sp.x, this.h(Sp.x, Sp.z) + 2.2, Sp.z, 2.3, -4);
     if (this.s.egg) test('egg', this.s.egg, this.s.egg.x, this.h(this.s.egg.x, this.s.egg.z) + 1.4, this.s.egg.z, 1.7, 1);
     for (const v of this.s.villages) if (v.statue) test('statue', v, v.statue.x, this.h(v.statue.x, v.statue.z) + 1.8, v.statue.z, 1.5, -2);
     const D = this.s.spots.door; if (D) { test('door', D, D.x, this.h(D.x, D.z) + 2.6, D.z, 2.6, -1); for (const p of D.spots) test('want', p, p.x, this.h(p.x, p.z) + 0.3, p.z, 1.4, -2); }

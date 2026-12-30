@@ -389,7 +389,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
 
   makeCreature(species) { this.creature = new CreatureView(species); this.creature.group.visible = false; this.dyn.add(this.creature.group); }
   // Build the body and ready every material while the loading card is up, so hatching doesn't stall.
-  warmUp(species) { if (!this.creature) this.makeCreature(species); this.r.compile(this.scene, this.camera); }
+  warmUp(species) { if (!this.creature) this.makeCreature(species); const R = this.extras.rivals; R?.warm(true); this.r.compile(this.scene, this.camera); if (R?.hand) this.r.render(this.scene, this.camera); R?.warm(false); }
 
   updateCreature(dt) {
     const real = this.world.s.creature; if (!real) return; const c = { ...real, size: real.size * (real.big || 1) };

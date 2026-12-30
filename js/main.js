@@ -94,11 +94,11 @@ class Game {
     this.ui.panels.card('<h1>Played somewhere else</h1><p class="lead">These islands have been played in another window or on another computer since you opened them here. That newer game is safe.</p><p>Carry on there, or open the newer game here from the title.</p><div class="row"><button class="big go" data-a="title">Back to the title</button></div>').onclick = (e) => { if (e.target.closest('[data-a="title"]')) { this.ui.panels.open = false; this.paused = false; this.ui.title(); } };
     this.playing = false;
   }
-  pickMiracle(m) { if (!this.playing || this.paused) return; if (this.world.s.trial?.ask) return this.ui.toast('This one has to be drawn. Hold the button and draw the shape.', 'plain'); this.controls.setCasting(false); if (this.world.hand.charge === m) { this.world.hand.charge = null; return; } if (this.world.charge(m)) this.world.hand.charge = m; else this.sound('no'); }
+  pickMiracle(m) { if (!this.playing || this.paused || this.world.s.tussle) return; if (this.world.s.trial?.ask) return this.ui.toast('This one has to be drawn. Hold the button and draw the shape.', 'plain'); this.controls.setCasting(false); if (this.world.hand.charge === m) { this.world.hand.charge = null; return; } if (this.world.charge(m)) this.world.hand.charge = m; else this.sound('no'); }
 
   listen(w) {
     const fireworks = (at, n) => { for (let i = 0; i < n; i++) setTimeout(() => { if (this.world === w && !this.paused) w.fx('party', at.x + Math.cos(i * 2.4) * 8, at.z + Math.sin(i * 2.4) * 8, { y: w.h(at.x, at.z) + 6 + (i % 3) * 2, dark: at.fear === undefined ? w.s.god.align < -0.1 : at.fear > at.love }); }, i * 350); };
-    this.ui.helpers.listen(w);
+    this.ui.helpers.listen(w); this.ui.bouts.listen(w);
     const ui = this.ui, say = (t, k) => { if (this.playing) ui.toast(t, k); }, rich = (t, k) => { if (this.playing) ui.toast(t, k, true); }, me = () => w.s.creature?.name || 'Your creature', told = {};
     w.on('sfx', (e) => { if (e.x === undefined || Math.hypot(e.x - this.controls.cam.focus.x, e.z - this.controls.cam.focus.z) < 30 + this.controls.cam.dist) this.sound(e.name); });
     w.on('toast', (e) => say(e.text, e.tone));
@@ -161,6 +161,7 @@ class Game {
   // One frame of game and picture. Tests call this directly.
   tick(dt) {
     if (!this.world) return;
+    if (this.ui.home.on) return this.ui.home.tick(dt); // indoors: the island waits
     if (!this.playing) { this.controls.want.yaw += dt * 0.04; Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 }); }
     if (!this.paused) this.simulate(dt);
     this.controls.update(dt); this.hand.group.visible &&= this.playing && !this.paused;

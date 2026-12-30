@@ -452,9 +452,11 @@ const SLOTS = ['head', 'neck', 'back'];
 const wardrobe = new Map();
 function garment(species, id) { const k = `${species}:${id}`; if (!wardrobe.has(k)) wardrobe.set(k, FINERY_MODELS[id] ? [FINERY_MODELS[id](species)].flat() : []); return wardrobe.get(k); }
 
+const QUICK = new Set(['rush', 'swing', 'shove', 'brace', 'dodge', 'special', 'reel']);
 export class CreatureView {
-  constructor(species) {
-    this.species = species;
+  // `pal` gives it colors of its own that don't follow its alignment: { main, belly, accent, horn, glow, eye, lit }.
+  constructor(species, pal = null) {
+    this.species = species; this.pal = pal ? { evil: { ...PALETTES[species].evil, ...pal }, mid: { ...PALETTES[species].mid, ...pal }, good: { ...PALETTES[species].good, ...pal } } : PALETTES[species];
     this.group = new THREE.Group();
     const sk = makeSkeleton(jointsOf(species)); this.b = sk.bones; this.where = sk.where; this.index = sk.index;
     const sp = SPEC[species]; this.grafted = !!GRAFTS[species];
@@ -632,7 +634,7 @@ export class CreatureView {
   update(c, dt, look = null) {
     this.t += dt; const t = this.t, b = this.b;
     this.a = damp(this.a, c.align, 1.5, dt);
-    const a = this.a, g = clamp(a), e = clamp(-a), pal = PALETTES[this.species], sp = SPEC[this.species];
+    const a = this.a, g = clamp(a), e = clamp(-a), pal = this.pal, sp = SPEC[this.species];
     const u = this.coat.userData.u;
     tint(u.uMain.value, pal, 'main', a); tint(u.uBelly.value, pal, 'belly', a); tint(u.uAccent.value, pal, 'accent', a); u.uGlow.value.set(a < 0 ? pal.evil.glow : pal.good.glow);
     u.uGood.value = g; u.uEvil.value = e; u.uTime.value = t; const pt = c.paint && Object.hasOwn(PAINTS, c.paint.p) ? c.paint : null; u.uPaint.value.x = pt ? Object.keys(PAINTS).indexOf(pt.p) + 1 : 0; if (pt) u.uTint.value.set(TINTS[pt.c] || TINTS[0]);
@@ -741,6 +743,19 @@ export class CreatureView {
       case 'cower': y -= 0.2 * legs; for (const s of 'LR') { P['leg' + s][0] = -0.8; P['shin' + s][0] = 1.3; P['foot' + s][0] = -0.4; } P.spine[0] = 0.55; P.head = [0.35, wave(12, 0.04), 0]; arms(-1.7, -0.1, -1.6); break;
       case 'sleep': y -= 0.52 * legs; for (const [s, q] of [['L', 1], ['R', -1]]) { set('leg' + s, -1.5, 0, q * 0.35); set('shin' + s, 0.35); set('foot' + s, 0); } P.spine[0] = 0.5 + breathe * 0.04; P.chest[0] = 0.35 + breathe * 0.04; P.head = [0.5, 0, 0.18]; arms(-0.55, -0.45, -0.6); break;
       case 'look': P.head[2] = Math.sin(t * 1.1) * 0.12; break;
+      // Tussling. Each warning has its own outline, so it can be read from across the island.
+      case 'tell_rush': { const m = clamp(k / 0.35), q = Math.max(0, Math.sin(k * 7)); y -= 0.16 * legs * m; lean = 0.2 * m; P.spine[0] += 0.75 * m; P.head = [-0.15, wave(5, 0.08), 0]; arms(0.7 * m, 0.15, -0.5); P.legL[0] = -0.55 * m; P.shinL[0] = 0.95 * m; P.legR[0] = 0.5 * q * m; P.shinR[0] = 0.5 * m + 0.5 * q; break; }
+      case 'tell_swing': { const m = clamp(k / 0.35); P.spine[1] = -0.75 * m; P.chest[1] = -0.35 * m; P.head[1] = 0.8 * m; set('armR', 1.1 * m, 0, -1.25 * m); set('foreR', -1.0 * m); set('armL', -0.9 * m, 0, 0.35); set('foreL', -0.5); roll = -0.12 * m + wave(16, 0.015); P.legR[0] = 0.35 * m; P.legL[0] = -0.3 * m; break; }
+      case 'tell_strut': case 'strut': { const m = clamp(k / 0.3), q = Math.sin(t * 5); y += Math.abs(q) * 0.07; P.spine[0] = -0.28 * m; P.chest[0] = -0.3 * m; P.head = [-0.2, q * 0.35, 0.1 * q]; set('armL', 0.35, 0, 0.75 * m); set('armR', 0.35, 0, -0.75 * m); set('foreL', -1.5 * m, 0, -0.6 * m); set('foreR', -1.5 * m, 0, 0.6 * m); roll = q * 0.09; break; }
+      case 'tell_special': { const m = clamp(k / 0.6); y -= 0.12 * legs * m; arms(-2.5 * m, 0.5 * m, -0.3); P.spine[0] -= 0.25 * m; P.head[0] -= 0.35 * m; roll = wave(34, 0.025 * m); this.coat.userData.u.uFlash.value = m * (0.6 + 0.35 * Math.sin(t * 11)); break; }
+      case 'rush': { const m = Math.sin(clamp(k / 0.7) * 3.14); lean = 0.5 * m; P.spine[0] += 0.7 * m; P.head[0] -= 0.4 * m; arms(0.9 * m, 0.1, -0.3); P.legL[0] = Math.sin(k * 22) * 0.7 * m; P.legR[0] = -P.legL[0]; break; }
+      case 'swing': { const m = clamp(k / 0.22), o = 1 - clamp((k - 0.45) / 0.5); P.spine[1] = lerp(-0.75, 0.85, m) * o; P.chest[1] = lerp(-0.35, 0.4, m) * o; set('armR', lerp(1.1, -1.7, m) * o, 0, -0.7 * o); set('foreR', -0.25 * o); lean = 0.14 * m * o; break; }
+      case 'shove': { const m = clamp(k / 0.18), o = 1 - clamp((k - 0.45) / 0.5); arms(lerp(-0.7, -1.6, m) * o, -0.16, lerp(-1.6, 0, m) * o); lean = 0.24 * m * o; P.spine[0] += 0.35 * m * o; P.legR[0] = 0.55 * m * o; P.legL[0] = -0.45 * m * o; P.shinL[0] = 0.4 * m * o; break; }
+      case 'brace': { const m = clamp(k / 0.14) * (1 - clamp((k - 0.7) / 0.35)); y -= 0.2 * legs * m; for (const [s, q] of [['L', 1], ['R', -1]]) { P['leg' + s] = [-0.6 * m, 0, q * 0.32 * m]; P['shin' + s][0] = 1.0 * m; P['foot' + s][0] = -0.35 * m; } P.spine[0] += 0.3 * m; P.head[0] += 0.2 * m; arms(-1.75 * m, -0.42 * m, -1.35 * m); break; }
+      case 'dodge': { const m = Math.sin(clamp(k / 0.65) * 3.14); y += 0.28 * m; roll = 0.5 * m; P.spine[2] = 0.2 * m; set('armL', -0.5, 0, 1.4 * m); set('armR', -0.5, 0, -0.9 * m); P.legL[2] = 0.45 * m; P.legR[2] = -0.1; P.shinL[0] = 0.6 * m; break; }
+      case 'special': { const up = Math.sin(clamp(k / 0.55) * 3.14), m = clamp(k / 0.3), o = 1 - clamp((k - 0.75) / 0.3); y += 0.75 * up; arms(lerp(-2.7, -1.1, clamp((k - 0.3) / 0.25)) * o, 0.4 * o, -0.2); lean = 0.22 * clamp((k - 0.3) / 0.25) * o; for (const s of 'LR') { P['leg' + s][0] = -0.9 * up; P['shin' + s][0] = 1.2 * up; } this.coat.userData.u.uFlash.value = m * o; break; }
+      case 'reel': { const m = 1 - clamp((k - 0.35) / 0.65); lean = -0.34 * m; P.spine[0] = -0.4 * m; P.head = [-0.35 * m, wave(18, 0.2 * m), 0]; set('armL', -0.9 * m, 0, (1.1 + wave(17, 0.45)) * m); set('armR', -0.9 * m, 0, (-1.1 + wave(15, 0.45)) * m); P.legL[0] = -0.6 * m; P.shinL[0] = 0.5 * m; break; }
+      case 'sit': { const m = clamp(k / 0.3); y -= 0.55 * legs * m; for (const [s, q] of [['L', 1], ['R', -1]]) { set('leg' + s, -1.45 * m, 0, q * 0.38 * m); set('shin' + s, 0.22 * m); set('foot' + s, -0.1); } P.spine[0] = 0.12; P.head = [0.1 + wave(3.1, 0.12), 0, wave(2.3, 0.22)]; arms(0.35 * m, 0.3 * m, -0.2); break; }
       default: this.coat.userData.u.uFlash.value *= 0.9;
     }
     if (n !== 'cast') this.coat.userData.u.uFlash.value *= Math.exp(-dt * 5);
@@ -748,14 +763,14 @@ export class CreatureView {
 
     // Eyes and head follow whatever has its attention.
     this.headAim ||= new THREE.Vector2(); let ax = 0, ay = 0;
-    if (look && !['sleep', 'cower', 'eat', 'dance'].includes(n)) {
+    if (look && !['sleep', 'cower', 'eat', 'dance', 'sit', 'reel', 'tell_strut', 'strut'].includes(n)) {
       this.look.copy(look); this.group.worldToLocal(this.look); this.look.y -= SPEC[this.species].look ?? 2.1;
       if (this.look.z > -0.5) { ay = clamp(Math.atan2(this.look.x, Math.max(0.3, this.look.z)), -0.9, 0.9); ax = clamp(-Math.atan2(this.look.y, Math.hypot(this.look.x, this.look.z)), -0.7, 0.5); }
     }
     this.headAim.set(damp(this.headAim.x, ax, 6, dt), damp(this.headAim.y, ay, 6, dt));
     P.head[0] += this.headAim.x * 0.7; P.head[1] += this.headAim.y * 0.75; P.neck[1] = (P.neck[1] || 0) + this.headAim.y * 0.25;
 
-    const rate = n === 'smash' || n === 'throw' ? 24 : 13;
+    const rate = n === 'smash' || n === 'throw' || QUICK.has(n) ? 24 : 13;
     for (const name in P) { const o = b[name].rotation, p = P[name]; o.x = dampAngle(o.x, p[0], rate, dt); o.y = dampAngle(o.y, p[1], rate, dt); o.z = dampAngle(o.z, p[2], rate, dt); }
     b.root.position.y = damp(b.root.position.y, y, 14, dt); b.root.rotation.set(damp(b.root.rotation.x, lean, 9, dt), damp(b.root.rotation.y, spin, 9, dt), damp(b.root.rotation.z, roll, 12, dt));
     if (this.wings) for (const w of this.wings) {
