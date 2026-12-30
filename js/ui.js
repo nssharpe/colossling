@@ -15,6 +15,8 @@ import { eggColors } from './view/island.js';
 import { World } from './sim/world.js';
 import { SHAPES } from './shapes.js';
 import { loadAll, sync, clearSlot, pack, unpack } from './store.js';
+import * as cloud from './cloud.js';
+import { Account } from './account.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,7 +27,7 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 export class UI {
   constructor(game) {
-    this.g = game; this.glyph = glyph; this.panels = new Panels(this, game); this.root = $('#ui'); this.lastHud = 0; this.toasts = [];
+    this.g = game; this.glyph = glyph; this.panels = new Panels(this, game); this.account = new Account(this, game); this.root = $('#ui'); this.lastHud = 0; this.toasts = [];
     this.root.innerHTML = `
 <div id="hud" hidden>
   <section id="goal" class="panel" aria-live="polite"><h2></h2><p></p><p id="main" hidden></p><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button></div></section>
@@ -72,25 +74,26 @@ export class UI {
   title(problem = '') {
     document.body.classList.remove('finale'); $('#hud').hidden = true; const d = sync();
     const s = this.show(`<div class="card title"><h1>Colossling</h1><p class="lead">You are the hand over a scatter of small islands. Raise something enormous.</p>${problem ? `<p class="problem">${problem}</p>` : ''}
-<div class="slots">${d.slots.map((x, i) => x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Start over</button></span></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`).join('')}</div>
-<p class="soft">Your progress saves by itself, in this browser on this computer.</p>
+<div class="slots">${d.slots.map((x, i) => x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${cloud.cloud.clash[i] ? 'Played on two computers. Choose which to keep' : `${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min`}</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Start over</button></span></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`).join('')}</div>
+${this.account.line()}
 <div class="row"><button class="link" id="snd"></button><button class="link" id="full">Full screen</button></div></div>`);
     $('#full', s).onclick = () => this.g.fullScreen();
     // Draw each creature's picture a moment later, so the menu itself appears at once.
     const faces = [...s.querySelectorAll('[data-face]')], next = () => { const f = faces.shift(); if (!f || !f.isConnected) return; const c = d.slots[+f.dataset.face]?.state.creature; if (c) f.src = this.g.picture(c, { px: 120, close: true, room: c.size }); setTimeout(next, 30); }; setTimeout(next, 60);
     const snd = $('#snd', s), label = () => { snd.textContent = d.settings.sound ? 'Sound is on' : 'Sound is off'; }; label(); snd.onclick = () => { this.g.setSound(!d.settings.sound); label(); };
-    s.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.load) this.g.load(+b.dataset.load); else if (b.dataset.new) this.pickEgg(+b.dataset.new); else if (b.dataset.clear) this.confirmClear(+b.dataset.clear); else if (b.dataset.save) this.saveFile(+b.dataset.save); else if (b.dataset.open) this.openFile(+b.dataset.open); };
+    s.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.load) this.g.load(+b.dataset.load); else if (b.dataset.a) this.account.act(b.dataset.a); else if (b.dataset.new) this.pickEgg(+b.dataset.new); else if (b.dataset.clear) this.confirmClear(+b.dataset.clear); else if (b.dataset.save) this.saveFile(+b.dataset.save); else if (b.dataset.open) this.openFile(+b.dataset.open); };
+    this.account.opened();
   }
   saveFile(i) {
     const x = sync().slots[i], a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pack(i)], { type: 'application/json' })); a.download = `Colossling ${x.name.replace(/[^\p{L}\p{N} _-]/gu, '') || 'save'}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
   openFile(i) {
     const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json';
-    f.onchange = async () => { if (!f.files[0]) return; const bad = unpack(await f.files[0].text(), i, (st) => { try { return !!World.load(structuredClone(st)); } catch { return false; } }); this.title(bad || ''); }; f.click();
+    f.onchange = async () => { if (!f.files[0]) return; const bad = unpack(await f.files[0].text(), i, (st) => { try { return !!World.load(structuredClone(st)); } catch { return false; } }); if (!bad) cloud.push(true); this.title(bad || ''); }; f.click();
   }
   confirmClear(i) {
-    const x = loadAll().slots[i], s = this.show(`<div class="card"><h1>Start over?</h1><p class="lead">${esc(x.name)} and all of their islands will be gone for good.</p><div class="row"><button class="big" data-a="no">Keep ${esc(x.name)}</button><button class="big danger" data-a="yes">Start over</button></div></div>`);
-    s.onclick = (e) => { const a = e.target.closest('button')?.dataset.a; if (a === 'yes') { clearSlot(i); this.pickEgg(i); } else if (a === 'no') this.title(); };
+    const x = loadAll().slots[i], s = this.show(`<div class="card"><h1>Start over?</h1><p class="lead">${esc(x.name)} and all of their islands will be gone${cloud.player() ? ' from every computer you sign in on' : ' for good'}.</p><div class="row"><button class="big" data-a="no">Keep ${esc(x.name)}</button><button class="big danger" data-a="yes">Start over</button></div></div>`);
+    s.onclick = (e) => { const a = e.target.closest('button')?.dataset.a; if (a === 'yes') { clearSlot(i); cloud.push(true); this.pickEgg(i); } else if (a === 'no') this.title(); };
   }
   pickEgg(i) {
     let sp = 'brambuck'; const have = Object.entries(SPECIES).filter(([k, v]) => !v.from || loadAll().eggs.includes(k)), more = Object.keys(SPECIES).length - have.length;

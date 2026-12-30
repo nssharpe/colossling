@@ -17,6 +17,7 @@ import { Controls } from './controls.js';
 import { UI, esc } from './ui.js';
 import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe } from './store.js';
+import * as cloud from './cloud.js';
 import { readShape, SHAPES } from './shapes.js';
 import { portrait } from './view/portrait.js';
 
@@ -31,11 +32,13 @@ class Game {
     this.view = new IslandView(r); this.hand = new HandView(); this.view.scene.add(this.hand.group);
     this.ui = new UI(this); this.controls = new Controls(canvas, this); audio.mood.on = loadAll().settings.sound; audio.mood.music = loadAll().settings.music;
     addEventListener('resize', () => this.resize()); this.resize();
-    addEventListener('pagehide', () => this.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); audio.hush(document.hidden); });
+    addEventListener('pagehide', () => this.save(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.away = Date.now(); this.save(true); } else this.back(); audio.hush(document.hidden); });
     this.last = performance.now(); r.setAnimationLoop(() => this.frame());
     // A quiet island behind the title.
-    this.attach(World.create({ seed: 7 })); this.ui.title();
+    this.attach(World.create({ seed: 7 })); if (!this.ui.account.start()) this.ui.title();
   }
+  // A laptop left open and picked up again: has the game been played on another computer since?
+  async back() { if (!this.playing || Date.now() - this.away < 60000) return; const w = this.world; if (await cloud.behind(this.slot) && this.playing && this.world === w) this.elsewhere(); }
   resize() { this.renderer.setPixelRatio(Math.min(devicePixelRatio, [1.5, 1, 0.75, 0.75][this.quality])); this.renderer.setSize(innerWidth, innerHeight, false); this.view.camera.aspect = innerWidth / innerHeight; this.view.camera.updateProjectionMatrix(); }
   sound(n) { audio.play(n); }
   wake() { audio.wake(); }
@@ -47,8 +50,9 @@ class Game {
 
   attach(world) { this.world = world; this.view.setWorld(world); this.listen(world); }
   start(slot, species, name) { this.wake(); keepSafe(); this.ui.loading(); setTimeout(() => { this.slot = slot; openSlot(slot); this.attach(World.create({ seed: 7, species, name })); this.begin(); }, 60); }
-  load(slot) {
+  async load(slot) {
     this.wake(); keepSafe(); this.ui.loading('Finding your island…');
+    if (cloud.player()) { if (Date.now() - cloud.cloud.saved > 30000) await cloud.pull(5000); if (cloud.cloud.clash[slot]) return this.ui.account.choose(slot); if (!sync().slots[slot]) return this.ui.title(); }
     setTimeout(() => {
       try { const w = World.load(openSlot(slot)); if (!w) throw new Error('unknown save'); this.slot = slot; this.attach(w); this.begin(); }
       catch (e) { console.warn(e); this.playing = false; this.attach(World.create({ seed: 7 })); this.ui.title('That island could not be opened. Your other islands are fine.'); }
@@ -56,7 +60,7 @@ class Game {
   }
   // Off along the shell road to another island. The game is saved first, so a hiccup loses nothing.
   sail(id) {
-    const w = this.world; if (!this.playing || !canSail(w.s, id)) return; this.controls.cancel(); this.controls.setCasting(false); w.s.trial = null; this.save(); if (!this.playing) return; this.sound('chime'); this.ui.loading(`${esc(w.s.creature.name)} wades out along the shell road to ${ISLES[id].name}…`); this.paused = true;
+    const w = this.world; if (!this.playing || !canSail(w.s, id)) return; this.controls.cancel(); this.controls.setCasting(false); w.s.trial = null; this.save(true); if (!this.playing) return; this.sound('chime'); this.ui.loading(`${esc(w.s.creature.name)} wades out along the shell road to ${ISLES[id].name}…`); this.paused = true;
     setTimeout(() => {
       try { const next = w.sail(id); if (ISLES[id].titan) warmTitan(ISLES[id].titan); this.attach(next); this.begin(); this.ui.panels.arrive(next); }
       catch (e) { console.warn(e); this.load(this.slot); }
@@ -72,12 +76,15 @@ class Game {
     document.body.classList.add('finale'); fireworks?.(c, Math.floor(ms / 400));
     setTimeout(() => { if (this.world === w && this.playing && !w.s.won.seen) this.ui.ending(w); }, ms);
   }
-  quit() { this.save(); this.playing = false; this.paused = false; this.ui.title(); }
-  save() {
-    if (!this.playing || !this.world) return; const ok = writeSlot(this.slot, this.world.save()); if (ok === true || this.warned === ok) return; this.warned = ok;
-    if (ok !== 'elsewhere') return this.ui.toast('This browser isn’t letting the game save.', 'bad');
-    // Anything done here from now on would be lost, so stop.
-    this.ui.panels.card('<h1>Played somewhere else</h1><p class="lead">These islands have been played in another window or tab since you opened them here. That newer game is safe.</p><p>Carry on in the other window, or open the newer game here from the title.</p><div class="row"><button class="big go" data-a="title">Back to the title</button></div>').onclick = (e) => { if (e.target.closest('[data-a="title"]')) { this.ui.panels.open = false; this.paused = false; this.ui.title(); } };
+  quit() { this.save(true); this.playing = false; this.paused = false; this.ui.title(); }
+  save(now) {
+    if (!this.playing || !this.world) return; const ok = writeSlot(this.slot, this.world.save()); if (ok === true) cloud.push(now); if (ok === true || this.warned === ok) return; this.warned = ok;
+    if (ok !== 'elsewhere') return this.ui.toast('This browser isn’t letting the game save.', 'bad'); this.elsewhere();
+  }
+  // Anything done here from now on would be lost, so stop.
+  elsewhere() {
+    this.controls.cancel(); this.controls.setCasting(false);
+    this.ui.panels.card('<h1>Played somewhere else</h1><p class="lead">These islands have been played in another window or on another computer since you opened them here. That newer game is safe.</p><p>Carry on there, or open the newer game here from the title.</p><div class="row"><button class="big go" data-a="title">Back to the title</button></div>').onclick = (e) => { if (e.target.closest('[data-a="title"]')) { this.ui.panels.open = false; this.paused = false; this.ui.title(); } };
     this.playing = false;
   }
   pickMiracle(m) { if (!this.playing || this.paused) return; if (this.world.s.trial?.ask) return this.ui.toast('This one has to be drawn. Hold the button and draw the shape.', 'plain'); this.controls.setCasting(false); if (this.world.charge(m)) this.world.hand.charge = m; else this.sound('no'); }

@@ -25,6 +25,11 @@ from existing games.
   added, `scenery.js` their plants, houses and props, `items.js` story items, `titanView.js` giants, `finery.js` clothes.
 - `controls.js` mouse, touch and keys. `shapes.js` reads drawn miracles. `ui.js`, `panels.js` (sea chart, village, challenge,
   wardrobe), `audio.js`, `store.js`.
+- `cloud.js` (signing in, keeping saves the same on every device), `account.js` (its screens). `server/` is the save server: a
+  Cloudflare Worker, `colossling-saves`, with its own D1 database, on the free plan. New players need an invitation:
+  `node server/invite.mjs "for whom"`, and `--forgot "Player name"` lets somebody choose a new secret word. Links are noted in
+  `dist/family-saves/invitations.txt`, which stays out of git along with `server/secret.json`. To deploy: `cd server`, then
+  `npx wrangler deploy --secrets-file secret.json`. `server/test.mjs` tries everything against a running server.
 
 ## Rules worth keeping
 - Only the creature's own deeds move its alignment. Yours is separate. Deeds it has been taught count about
@@ -40,7 +45,8 @@ from existing games.
 - Text sits on solid panels, never straight on the world. Contrast numbers are at the top of `css/game.css`.
 - `tests/review.test.js` has one test per mistake found in review and playtesting. Add to it when a bug turns up.
 - A throw needs a real flick (`controls.js`, `up`). The view sliding under a held item must never count.
-- Saves live under one localStorage key, `colossling:v1`. If the save shape changes, raise `SAVE_VERSION`
+- The browser's copy is the one being played. The server never blocks a game, and when two devices have both played on, the player picks.
+- Saves live under the localStorage key `colossling:v1`, and a signed-in player's under `colossling:v1:<id>`. If the save shape changes, raise `SAVE_VERSION`
   and convert old saves instead of dropping them. The store's own outer `v` must stay 1. `tests/saves/` holds real old saves.
 - Save files can come from anyone: `clean()` in `store.js` and the checks in `World.load` guard the page. Escape names in HTML.
 - Never call `view.setWorld` twice on one World. Travel makes a new one: `w.sail(id)`.

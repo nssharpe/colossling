@@ -1,2 +1,8 @@
 node_modules/
 dist/
+
+server/.wrangler/
+server/.dev.vars
+server/.invite-*.sql
+server/node_modules/
+server/secret.json
