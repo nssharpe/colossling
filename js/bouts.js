@@ -61,7 +61,7 @@ export class Bouts {
     const R = rivalHere(w), rb = $('#rival'); rb.hidden = !R || !!s.trial || on || R.done === 'friend' && s.t - (this.madeUp ?? -99) > 25;
     if (!rb.hidden) {
       const D = RIVALS[R.id], v = claimed(w); if (this.sid !== R.id) { this.sid = R.id; $('#rival .sign').innerHTML = sign(R.id, 38); } this.ui.put('#rival b', D.name);
-      this.ui.put('#rival p', R.done ? 'A friend of yours.' : v ? `${v.name} believes in ${D.name} ${Math.round(v.rival)}, and in you ${Math.round(belief(v))}.` : 'Only visiting. There’s nobody left here to win over.');
+      this.ui.put('#rival p', R.done === 'friend' ? 'A friend of yours.' : R.done ? 'Off home, in something of a hurry.' : v ? `${v.name} believes in ${D.name} ${Math.round(v.rival)}, and in you ${Math.round(belief(v))}.` : 'Only visiting. There’s nobody left here to win over.');
     }
     const sh = $('#shelf'), list = s.shelf || []; sh.hidden = !list.length || on || !!s.trial; const html = list.map((m, i) => `<button data-i="${i}" title="${MIRACLES[m].name}, once. No Wonder needed, and it works anywhere" aria-label="Whelk: ${MIRACLES[m].name}">${shellArt(m, 32)}</button>`).join('');
     if (html !== this.sh) { this.sh = html; sh.innerHTML = `<span>Whelks</span>${html}`; } const using = usingWhelk(w) ? w.hand.whelk : -1; for (const b of sh.querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.i === using);
@@ -71,8 +71,8 @@ export class Bouts {
   about() {
     const w = this.w, R = rivalHere(w); if (!R || this.g.paused || w.s.trial || w.s.tussle) return; const D = RIVALS[R.id], v = claimed(w), c = w.s.creature, no = whyNoTussle(w), N = esc(c.name), left = 2 - R.wins;
     const s = this.ui.panels.card(`<div class="who">${sign(R.id, 92)}<div><h1>${D.name}</h1><p class="lead">“${D.title}.”</p></div></div>
-${R.done ? `<p>${D.name} is a friend, and helps out around the island now and then.</p>` : `<ul class="ways"><li><b>Outdo them.</b> ${v ? `${esc(v.name)} will believe in whoever amazes it more. ${D.name} is at ${Math.round(v.rival)} there, and never goes past ${CAP}.` : 'Nothing left to win here. They’ve only come to look.'}</li>
-<li><b>Out-tussle them.</b> ${left > 0 ? `${N} has to beat ${D.pet} ${left === 2 ? 'twice' : 'once more'}. Losing costs nothing, and you can always try again.` : 'Done.'}</li><li><b>Make friends.</b> ${D.hint}<span class="small">Friendship ${Math.round(R.fond)} of 100</span><span class="bar friend"><i style="width:${R.fond}%"></i></span></li></ul>`}
+${R.done ? `<p>${R.done === 'friend' ? `${D.name} is a friend, and helps out around the island now and then.` : `${D.name} is packing up and going home.`}</p>` : `<ul class="ways"><li><b>Outdo them.</b> ${v ? `${esc(v.name)} will believe in whoever amazes it more. ${D.name} is at ${Math.round(v.rival)} there, and never goes past ${CAP}.` : 'Nothing left to win here. They’ve only come to look.'}</li>
+<li><b>Out-tussle them.</b> ${left > 0 ? `${N} has to beat ${D.pet} ${left === 2 ? 'twice' : 'once more'}. Losing costs nothing, and you can always try again.` : `Done, fair and square. ${D.name} can’t stay cross with you now, so a little more kindness will do the rest.`}</li><li><b>Make friends.</b> ${D.hint}<span class="small">Friendship ${Math.round(R.fond)} of 100</span><span class="bar friend"><i style="width:${R.fond}%"></i></span></li></ul>`}
 <div class="row"><button class="big" data-a="close">Close</button>${R.done && R.done !== 'friend' ? '' : `<button class="big go" data-a="dare" ${no ? 'aria-disabled="true"' : ''}>${no ? esc(no) : `Tussle with ${D.pet}`}</button>`}</div>`, { wide: true });
     s.onclick = (e) => { const b = e.target.closest('button'), a = b?.dataset.a; if (!a || b.getAttribute('aria-disabled') === 'true') return; this.ui.panels.close(); if (a === 'dare') challenge(w); };
   }
@@ -92,6 +92,7 @@ ${R.done ? `<p>${D.name} is a friend, and helps out around the island now and th
   leave() { const C = this.g.controls, p = this.was; this.was = null; if (p) { C.want.dist = Math.max(22, Math.min(p.dist, 60)); C.want.pitch = Math.max(0.45, p.pitch); } }
 
   listen(w) {
+    this.told = this.madeUp = undefined; this.hintT = 0;
     const ui = this.ui, H = ui.helpers, on = (e, f) => w.on(e, (d) => { if (this.g.playing && this.w === w) f(d); }), me = () => w.s.creature?.name || 'Your creature', say = (t, k) => ui.toast(t, k), snd = (n) => this.g.sound(n);
     on('tussle', (e) => {
       const T = w.s.tussle;
@@ -106,12 +107,12 @@ ${R.done ? `<p>${D.name} is a friend, and helps out around the island now and th
       else if (e.st === 'act') { say(e.text); if (e.n % 3 === 1) H.say(`act_${e.id}`); } else if (e.st === 'dare') { say(`${D.pet} is stamping its feet. It wants a tussle.`); H.say('dare'); }
       else if (e.st === 'warmer') { snd('hello'); if (!(w.s.t - (this.told ?? -99) < 3)) { this.told = w.s.t; say(`${D.name} ${e.fond > 66 ? 'is nearly smiling, and it’s a hand' : e.fond > 33 ? 'is starting to like you' : 'didn’t expect that'}. ${Math.round(e.fond)} of 100.`, 'good'); } } else if (e.st === 'colder') say(`${D.name} didn’t care for that.`, 'bad');
       else if (e.st === 'lost') say(e.next ? `${D.name} has lost ${e.v} to you, and has moved on to ${e.next}.` : `${D.name} has nobody left here to impress.`, 'good');
-      else if (e.st === 'outdone') say(`${D.name} saw that. One more win, and it’s over.`, 'good'); else if (e.st === 'smug') { say(`${D.name} looks pleased. You can try again whenever you like.`); }
+      else if (e.st === 'outdone') say(e.soft ? `${D.name} can’t even stay cross with you. A little more kindness, and you’ve made a friend.` : `${D.name} saw that. One more win, and it’s over.`, 'good'); else if (e.st === 'smug') { say(`${D.name} looks pleased. You can try again whenever you like.`); }
       else if (e.st === 'friend') { this.madeUp = w.s.t; snd('faithful'); say(e.text, 'good'); w.fx('hearts', R.x, R.z, { y: w.h(R.x, R.z) + 6, big: true }); H.say('madefriend', {}, undefined, { soon: true }); } else if (e.st === 'beaten') { snd('boom'); say(e.text, 'good'); H.say('sawoff', {}, undefined, { soon: true }); }
     });
     on('whelk', (e) => {
       const N = MIRACLES[e.m].name;
-      if (e.st === 'ashore') { snd('chime'); say(`Something has washed up on the beach. It has a cork in it.`); H.say('whelk', {}, undefined, { soon: true }); w.s.seenWhelk = { x: e.e.x, z: e.e.z, id: e.e.id }; }
+      if (e.st === 'ashore') { snd('chime'); say(`Something has washed up on the beach. It has a cork in it.`); H.say('whelk', {}, undefined, { soon: true }); }
       else if (e.st === 'kept') { say(`${N} is on the shelf, for whenever you need it.`, 'good'); H.say('kept'); } else if (e.st === 'prize') setTimeout(() => { if (this.w === w) say(`You’ve been given a whelk: ${N}, corked up and good for one go.`, 'good'); }, 1600); else if (e.st === 'present') say(`${e.from} has left you a whelk, and is pretending not to have.`, 'good'); else if (e.st === 'popped' && !w.s.god.skills[e.m]) say(`So that’s ${N}! There’s a carved stone somewhere that teaches it for good.`, 'good');
     });
   }

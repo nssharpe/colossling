@@ -9,7 +9,7 @@ import { TOWN, whyNot, build } from './sim/town.js';
 import { KNACKS, FINERY, LORE, chooseKnack, wear, shellPrize, ageName } from './sim/growth.js';
 import { progress, finished, canSail } from './sim/voyage.js';
 import { talesTold, talesIn } from './sim/wishes.js';
-import { belief, FAITH } from './sim/world.js';
+import { belief, needed } from './sim/world.js';
 import { PAINTS, TINTS, paints, lookOf } from './sim/play.js';
 
 const TINT_NAMES = ['Red', 'Yellow', 'Cream', 'Teal', 'Blue', 'Violet', 'Ink', 'Pink'];
@@ -92,7 +92,7 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
   village(vid) {
     if (this.g.paused || this.w.s.trial) return; const w = this.w, v = w.s.villages.find((o) => o.id === vid); if (!v) return;
     const s = this.card(''), draw = () => {
-      s.firstChild.innerHTML = `<header class="bar-head"><h1>${esc(v.name)}</h1><button data-a="close">Close</button></header><p class="lead">${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}, ${Math.floor(v.food)} food, ${Math.floor(v.wood)} wood. ${v.faithful ? 'They believe in you.' : `Belief ${Math.round(belief(v))} of ${FAITH}.`}</p>
+      s.firstChild.innerHTML = `<header class="bar-head"><h1>${esc(v.name)}</h1><button data-a="close">Close</button></header><p class="lead">${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}, ${Math.floor(v.food)} food, ${Math.floor(v.wood)} wood. ${v.faithful ? 'They believe in you.' : `Belief ${Math.round(belief(v))} of ${needed(v)}.`}</p>
 <div class="builds">${Object.entries(TOWN).map(([k, T]) => { const no = whyNot(w, v, k), up = w.s.buildings.find((b) => b.vid === v.id && b.kind === k); return `<button data-b="${k}" ${no ? 'aria-disabled="true"' : ''} class="${up ? 'built' : ''}"><b>${T.name}</b><span>${T.text}</span><em>${up ? (up.progress < 1 ? `Going up, ${Math.round(up.progress * 100)}%` : 'Built') : no || `Build it for ${T.wood} wood`}</em></button>`; }).join('')}</div><button class="link" data-a="go">Fly there</button>`;
     }; draw(); s.firstChild.classList.add('wide');
     s.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'close') this.close(); else if (b.dataset.a === 'go') { this.close(); this.g.controls.flyTo(v.x, v.z, 40); } else if (b.dataset.b) { if (build(w, v.id, b.dataset.b)) this.close(); else this.g.sound('nope'); } };

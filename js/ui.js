@@ -1,6 +1,6 @@
 // Panels, labels and menus. All text sits on solid panels, because the sky and land behind change color.
 import { PERILS } from './sim/perils.js';
-import { MIRACLES, belief, FAITH } from './sim/world.js';
+import { MIRACLES, belief, needed as need } from './sim/world.js';
 import { SOLO } from './sim/miracles.js';
 import { ACTIONS, SPECIES, opinion, alignWord } from './sim/brain.js';
 import { feedbackTarget, creatureThought } from './sim/creature.js';
@@ -24,8 +24,6 @@ import { DOORS, WANTS, paint } from './sim/play.js';
 import { Bouts, HTML as BOUT } from './bouts.js';
 import { Home, HOME_HTML } from './home.js';
 import { RIVALS, rivalHere } from './sim/rivals.js';
-// How much belief a village needs: the usual, or more than it has in somebody else.
-const need = (v) => Math.max(FAITH, Math.floor(v.rival || 0) + 1);
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -87,6 +85,7 @@ export class UI {
   show(html) { const s = $('#screen'); s.innerHTML = html; s.hidden = false; return s; }
   hide() { $('#screen').hidden = true; $('#screen').innerHTML = ''; }
   title(problem = '') {
+    this.home?.reset();
     document.body.classList.remove('finale'); $('#hud').hidden = true; const d = sync();
     const s = this.show(`<div class="card title"><h1>Colossling</h1><p class="lead">You are the hand over a scatter of small islands. Raise something enormous.</p>${problem ? `<p class="problem">${problem}</p>` : ''}
 <div class="slots">${d.slots.map((x, i) => x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${cloud.cloud.clash[i] ? 'Played on two computers. Choose which to keep' : `${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min`}</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Start over</button></span></div>` : !cloud.ready() ? `<div class="slot"><button class="big new" disabled><strong>Slot ${i + 1}</strong><span>Waiting for your games</span></button></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`).join('')}</div>
@@ -205,7 +204,7 @@ ${this.account.line()}
     const T = this.g.world.s.tussle; if (T && T.st !== 'after') hit = null;
     const l = $('#label'); let t = '';
     { const w = this.g.world, h = w.hand.hold && w.get(w.hand.hold), R = h && rivalHere(w), D = R && RIVALS[R.id]; // about to be a present?
-      if (D && !R.done && D.things[h.kind] && !h.item && Math.hypot(w.hand.x - R.x, w.hand.z - R.z) < 6.5) { hit = null; t = `<b>${D.name}</b> ${h.kind === 'ball' ? 'Let go to share the ball' : 'Let go here, and it’s a present'}`; } }
+      if (D && !R.done && D.things[h.kind] && !h.item && (w.hand.far || 0) > 2.5 && Math.hypot(w.hand.x - R.x, w.hand.z - R.z) < 6.5) { hit = null; t = `<b>${D.name}</b> ${h.kind === 'ball' ? 'Let go to share the ball' : 'Let go here, and it’s a present'}`; } }
     if (hit && !this.g.world.hand.hold && !this.g.controls.casting) {
       const e = hit.e, w = this.g.world, Y = w.s.creature?.name || 'your creature';
       if (hit.type === 'folk') t = `<b>${esc(e.name)}</b> ${esc(folkThought(w, e))}`;

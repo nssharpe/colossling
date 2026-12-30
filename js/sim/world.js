@@ -20,7 +20,7 @@ import { stepTussle, tidyBouts } from './tussle.js';
 import { makeRival, stepRival, rivalGets, rivalHears, tidyRivals } from './rivals.js';
 import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } from './whelks.js';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const DAY = 360; // seconds
 export const FAITH = 60; // belief needed for a village to be yours
 
@@ -363,7 +363,7 @@ export class World {
     const thrown = speed > (h.flick || 16), k = thrown ? Math.min(1, 42 / speed) * 0.8 : 0;
     e.mode = 'fly'; e.by = 'god';
     e.vx = h.vx * k; e.vz = h.vz * k; e.vy = k ? Math.min(14, 4 + speed * 0.22) : 0;
-    e.thrown = thrown; if (e.kind === 'whelk') letGo(this, e, offer, h.far || 0);
+    e.thrown = thrown; e.gift = !!offer && (thrown || (h.far || 0) > 2.5); if (e.kind === 'whelk') letGo(this, e, offer, h.far || 0);
     if (thrown) {
       if (e.kind === 'ball') { const f = Math.min(1, 17 / Math.hypot(e.vx, e.vz)); e.vx *= f; e.vz *= f; e.vy = Math.min(e.vy, 11); ballThrown(this, e); // it's light: a game of catch, not a cannon
         playBall(this, e, 'you threw it'); }
@@ -657,6 +657,7 @@ export class World {
 // Brings a save from an older version up to date, in place.
 function upgrade(s) {
   if (s.v === 1) Object.assign(s, { v: 2, isle: 'home', atlas: {}, charms: [], shells: [], spots: {}, titan: null, peril: null, bag: [], medals: {}, verses: [] });
+  if (s.v === 2) s.v = 3; // rivals, tussles and whelks: the tidying below fills in what's missing
   if (s.v !== SAVE_VERSION || !Object.hasOwn(ISLES, s.isle) || !Object.keys(s.atlas).every((id) => Object.hasOwn(ISLES, id))) return false;
   const who = s.creature || s.egg; if (!who || !Object.hasOwn(SPECIES, who.species)) return false;
   tidyPlay(s); tidyWhelks(s); tidyBouts(s); tidyRivals(s);
@@ -666,4 +667,6 @@ function upgrade(s) {
 }
 
 export const belief = (v) => Math.min(100, v.love + v.fear);
+// How much belief a village needs: the usual, or more than it has in somebody else.
+export const needed = (v) => Math.max(FAITH, Math.floor(v.rival || 0) + 1);
 export { newFolk, dropHeld, progress, hitTitan, offerKnack };

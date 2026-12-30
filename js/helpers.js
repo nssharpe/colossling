@@ -2,7 +2,7 @@
 // Each line is said once in a game (`s.heard`), so they never nag. Tips can come back, but not often.
 import { TALK, DOOR_TALK, ISLE_TALK, TITAN_TALK, PERIL_TALK, TALE_TALK, RIVAL_TALK, POKE } from './talk.js';
 import { rivalHere } from './sim/rivals.js';
-import { MIRACLES, belief, FAITH } from './sim/world.js';
+import { MIRACLES, belief, needed } from './sim/world.js';
 import { LESSONS, wishInfo } from './sim/wishes.js';
 import { awake } from './sim/titans.js';
 import { TITANS } from './sim/titans.js';
@@ -97,7 +97,7 @@ export class Helpers {
     const v = s.villages.find((o) => !o.faithful && o.pop); const ids = Object.keys(q.open), id = ids[(this.ui.pick || 0) % (ids.length || 1)]; if (id) say(line(TALE_TALK[id]));
     if (c?.hunger > 0.75) say(p ? '{n} is hungry. Set some food down by its feet.' : 'Feed {n} before it feeds itself.');
     if (v) {
-      const top = Object.entries(v.seen || {}).sort((a, b) => b[1] - a[1])[0], want = { food: 'food', wood: 'wood', rain: 'rain', wonder: 'a miracle' }[v.want], far = !w.canTouch(v.x, v.z), left = Math.ceil(FAITH - belief(v));
+      const top = Object.entries(v.seen || {}).sort((a, b) => b[1] - a[1])[0], want = { food: 'food', wood: 'wood', rain: 'rain', wonder: 'a miracle' }[v.want], far = !w.canTouch(v.x, v.z), left = Math.max(1, Math.ceil(needed(v) - belief(v)));
       if (far) say(p ? `${v.name} is out of your reach. Point there, press C, and {n} will bring your power along.` : `You can’t touch ${v.name} from here. Send {n}. Everybody notices {n}.`);
       if (want && p) say(`${v.name} is asking for ${want}. Giving people what they ask for counts for more than anything else.`);
       if (top?.[1] > 3) say(p ? `${v.name} has seen that trick ${top[1]} times. Try something new, and they’ll sit up again.` : `They’re bored. You did the same thing ${top[1]} times. I’m bored too.`);

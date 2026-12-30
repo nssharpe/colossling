@@ -5,7 +5,7 @@
 import { clamp, dist2, angleTo, dampAngle } from '../util.js';
 import { awake } from './titans.js';
 import { bulk } from './creature.js';
-import { luck, lucky, addWhelk, anyMiracle, giveWhelk } from './whelks.js';
+import { luck, lucky, addWhelk, anyMiracle, giveWhelk, looseWhelks } from './whelks.js';
 import { ringSpot, startTussle, whyNoTussle } from './tussle.js';
 
 export const CAP = 72; // the most any village can believe in somebody else
@@ -71,6 +71,7 @@ export function stepRival(w, dt) {
   if (R.st === 'leave') { R.t -= dt; if (R.t <= 0) R.st = 'gone'; return; }
   for (const k in R.had) { R.had[k] -= dt / 40; if (R.had[k] <= 0) delete R.had[k]; }
   c.animT += dt; c.move = 0; R.ry += dt * 0.2; if (s.tussle) return; // tussle.js has its creature for now
+  if (R.owed !== undefined) rivalTussle(w, R.owed, { ...c }); // the game was closed between the last blow and the handshake
   const v = claimed(w); if (R.vid && (!v || v.faithful)) { if (v) v.rival = 0; const next = claim(w, R); perch(w, R); w.emit('rival', { st: 'lost', id: R.id, v: v?.name, next: next?.name }); }
   R.x += (R.gx - R.x) * Math.min(1, dt * 0.9); R.z += (R.gz - R.z) * Math.min(1, dt * 0.9); stepPet(w, R, dt);
   if (!R.done && D.company && dist2(w.hand.x, w.hand.z, R.x, R.z) < 11 && !w.hand.hold && !w.hand.charge) warm(w, R, D.company * dt, 'company');
@@ -97,7 +98,7 @@ function warm(w, R, n, how) {
 }
 // Something was let go right beside it. Presents have to be put there on purpose.
 export function rivalGets(w, e) {
-  const R = rivalHere(w), D = R && RIVALS[R.id]; if (!R || R.done || (e.by !== 'god' && !e.was) || e.item || e.trial || e.fixture || !D.things[e.kind] || dist2(e.x, e.z, R.x, R.z) > 6.5) return false;
+  const R = rivalHere(w), D = R && RIVALS[R.id]; if (!R || R.done || (e.by === 'god' ? !e.gift : !e.was) || e.item || e.trial || e.fixture || !D.things[e.kind] || dist2(e.x, e.z, R.x, R.z) > 6.5) return false;
   if (e.kind === 'ball') { warm(w, R, D.things.ball, 'ball'); Object.assign(e, { mode: 'fly', vx: (w.hand.x - e.x) * 0.7, vz: (w.hand.z - e.z) * 0.7, vy: 9, by: null }); return true; } // it throws it back
   w.remove(e); warm(w, R, D.things[e.kind], e.kind); return true;
 }
@@ -116,7 +117,7 @@ function settle(w, R, how) {
   w.emit('rival', { st: how, id: R.id, text: say(w, D[how], v) });
 }
 function help(w, R) {
-  const v = w.s.villages[R.n % w.s.villages.length]; perch(w, R); v.food += 5; v.wood += 3; w.fx('gotFood', v.x, v.z, { n: 5 }); if (R.n % 9 === 8) { const e = addWhelk(w, anyMiracle(w), R.x + 2, R.z + 2); w.emit('whelk', { st: 'present', m: e.m, from: RIVALS[R.id].name }); }
+  const v = w.s.villages[R.n % w.s.villages.length]; perch(w, R); v.food += 5; v.wood += 3; w.fx('gotFood', v.x, v.z, { n: 5 }); if (R.n % 9 === 8 && looseWhelks(w).length < 2) { const e = addWhelk(w, anyMiracle(w), R.x + 2, R.z + 2); w.emit('whelk', { st: 'present', m: e.m, from: RIVALS[R.id].name }); }
 }
 
 // ---- tussles -------------------------------------------------------------------------------------
@@ -125,9 +126,9 @@ export function challenge(w) {
   return startTussle(w, { name: D.pet, species: D.species, size: bulk(c) * (0.92 + 0.06 * R.skill), align: D.align, skill: R.skill, x: R.c.x, z: R.c.z, ry: R.c.ry }, 'rival');
 }
 export function rivalTussle(w, won, foe) {
-  const R = rivalHere(w); if (!R) return; Object.assign(R.c, { x: foe.x, z: foe.z, ry: foe.ry, anim: 'idle', animT: 0, tx: undefined, wait: 0 }); if (won === null || R.done) return;
+  const R = rivalHere(w); if (!R) return; delete R.owed; Object.assign(R.c, { x: foe.x, z: foe.z, ry: foe.ry, anim: 'idle', animT: 0, tx: undefined, wait: 0 }); if (won === null || R.done) return;
   const v = claimed(w); if (won) { R.wins++; if (v) v.rival = Math.max(0, v.rival - 30); } else if (v) v.rival = Math.min(CAP, v.rival + 6);
-  if (won && R.wins >= 2 && R.fond < 60) settle(w, R, 'beaten'); else w.emit('rival', { st: won ? 'outdone' : 'smug', id: R.id, wins: R.wins });
+  if (won && R.wins >= 2 && R.fond < 60) settle(w, R, 'beaten'); else w.emit('rival', { st: won ? 'outdone' : 'smug', id: R.id, wins: R.wins, soft: R.wins >= 2 });
 }
 
 export function tidyRivals(s) {
@@ -135,7 +136,7 @@ export function tidyRivals(s) {
   s.rivals = Object.fromEntries(Object.entries(s.rivals && typeof s.rivals === 'object' ? s.rivals : {}).filter(([id, r]) => Object.hasOwn(RIVALS, id) && ['friend', 'beaten'].includes(r?.st)).map(([id, r]) => [id, { st: r.st, isle: String(r.isle), day: num(r.day, 1) }]));
   for (const p of here) {
     const R = p.rival; if (R && !(Object.hasOwn(RIVALS, R.id) && ['away', 'here', 'leave', 'gone'].includes(R.st) && [R.x, R.z, R.t, R.c?.x, R.c?.z].every(Number.isFinite) && (R.st === 'away' || (Number.isFinite(R.gx) && Number.isFinite(R.gz))))) p.rival = null;
-    else if (R) { R.fond = clamp(num(R.fond), 0, 100); R.skill = clamp(Math.round(num(R.skill, 1)), 1, 3); R.wins = num(R.wins); R.n = Math.max(0, Math.floor(num(R.n))); R.ry = num(R.ry); R.had = {}; R.done = ['friend', 'beaten'].includes(R.done) ? R.done : null; R.vid = (p.villages || []).some((v) => v.id === R.vid) ? R.vid : null; R.c = { x: R.c.x, z: R.c.z, ry: num(R.c.ry), anim: 'idle', animT: 0, move: 0 }; }
+    else if (R) { R.fond = clamp(num(R.fond), 0, 100); R.skill = clamp(Math.round(num(R.skill, 1)), 1, 3); R.wins = num(R.wins); if (typeof R.owed !== 'boolean') delete R.owed; for (const k of ['x', 'z', 'gx', 'gz']) if (R[k] !== undefined) R[k] = clamp(num(R[k]), -120, 120); for (const k of ['x', 'z']) R.c[k] = clamp(R.c[k], -120, 120); R.n = Math.max(0, Math.floor(num(R.n))); R.ry = num(R.ry); R.had = {}; R.done = ['friend', 'beaten'].includes(R.done) ? R.done : null; R.vid = (p.villages || []).some((v) => v.id === R.vid) ? R.vid : null; R.c = { x: R.c.x, z: R.c.z, ry: num(R.c.ry), anim: 'idle', animT: 0, move: 0 }; }
     for (const v of Array.isArray(p.villages) ? p.villages : []) if (v.rival !== undefined) v.rival = p.rival?.vid === v.id ? clamp(num(v.rival), 0, CAP) : 0;
   }
 }

@@ -133,7 +133,7 @@ export function stepTussle(w, dt) {
   else if (T.st === 'tell') { if (T.fake && T.t > 0.7) { T.fake = null; T.look -= 0.7; T.t = 0; pose(F, `tell_${T.tell}`); w.emit('tussle', { st: 'tell', tell: T.tell, trick: true }); } else if (T.t > T.look) { T.call = ownIdea(w, T); resolve(w, T, true); } }
   else if (T.st === 'act' && T.t > 1.05) {
     if (T.it.puff > 0 && T.me.puff > 0) { pose(c, 'idle'); pose(F, 'idle'); go(T, 'rest'); }
-    else { T.won = T.it.puff <= 0; pose(T.won ? F : c, 'sit'); pose(T.won ? c : F, 'happy'); if (T.won) c.glad = 3; go(T, 'down'); w.fx('dust', T.x, T.z, { big: true }); w.emit('sfx', { name: 'boom', x: T.x, z: T.z }); w.emit('tussle', { st: 'down', won: T.won, by: T.by, foe: F }); }
+    else { T.won = T.it.puff <= 0; if (T.by === 'rival' && w.s.rival) w.s.rival.owed = T.won; pose(T.won ? F : c, 'sit'); pose(T.won ? c : F, 'happy'); if (T.won) c.glad = 3; go(T, 'down'); w.fx('dust', T.x, T.z, { big: true }); w.emit('sfx', { name: 'boom', x: T.x, z: T.z }); w.emit('tussle', { st: 'down', won: T.won, by: T.by, foe: F }); }
   } else if (T.st === 'rest' && T.t > 0.7 - 0.1 * F.skill) nextTell(w, T);
   else if (T.st === 'down' && T.t > 2) { if (T.won && !F.straw) manners(w, T); else finish(w, T); }
 }
@@ -151,12 +151,12 @@ function finish(w, T) {
   w.emit('tussle', { st: 'over', won: T.won, by: T.by, foe: T.foe });
 }
 // Called off, with no hard feelings.
-export function stopTussle(w) { const T = w.s.tussle; if (T) { T.won = null; w.s.creature.plan = null; finish(w, T); } }
+export function stopTussle(w) { const T = w.s.tussle; if (T && ['down', 'after'].includes(T.st)) { w.s.creature.plan = null; return finish(w, T); } if (T) { T.won = null; w.s.creature.plan = null; finish(w, T); } }
 
-// Something to practice on: a creature made of straw, about your size and none too bright.
+// Something to practice on: somebody's idea of your own creature, made of straw, about its size and none too bright.
 export function strawFoe(w) {
   const c = w.s.creature, S = w.isle.spire, a = angleTo(S.x, S.z, c.x, c.z);
-  return { name: 'Strawbert', species: 'brambuck', straw: true, size: bulk(c) * 0.92, align: 0, skill: 0, x: S.x + Math.sin(a) * 16, z: S.z + Math.cos(a) * 16 };
+  return { name: 'Strawbert', species: c.species, straw: true, size: bulk(c) * 0.92, align: 0, skill: 0, x: S.x + Math.sin(a) * 16, z: S.z + Math.cos(a) * 16 };
 }
 export function tidyBouts(s) { s.tussle = null; const n = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0); if (s.bouts) s.bouts = { won: n(s.bouts.won), lost: n(s.bouts.lost) }; }
 export const knownSpecies = (id) => Object.hasOwn(SPECIES, id);

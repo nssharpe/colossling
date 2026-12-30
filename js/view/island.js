@@ -104,7 +104,7 @@ export class IslandView {
   }
 
   setWorld(w) {
-    this.world = w; this.creature?.dispose(); this.creature = null; this.extras.dispose(); this.pop = 1;
+    this.world = w; this.asides = null; this.creature?.dispose(); this.creature = null; this.extras.dispose(); this.pop = 1;
     this.dyn.traverse((o) => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { if (m.map && m.map !== glowTexture()) m.map.dispose(); for (const u of Object.values(m.uniforms || {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); } }); this.dyn.clear();
     this.shown = w.s.god.align;
     this.makeTerrain(); this.makeWater(); this.makeGrass(); this.makeInstances(); this.makeLandmarks(); this.extras.setWorld(w);

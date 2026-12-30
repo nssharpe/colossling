@@ -6,6 +6,7 @@ import { TITANS } from './titans.js';
 import { FINERY } from './growth.js';
 import { SPECIES } from './brain.js';
 import { onHomes } from './town.js';
+import { rivalGets } from './rivals.js';
 
 // ---- the ball ----------------------------------------------------------------------------------
 export const canPlay = (w) => !!w.s.creature && (w.s.wishes.lesson >= 7 || !!w.s.won);
@@ -22,7 +23,7 @@ export function stepBall(w, e, dt) {
   const R = 0.75; e.vy -= 20 * dt; e.x = clamp(e.x + e.vx * dt, -126, 126); e.y += e.vy * dt; e.z = clamp(e.z + e.vz * dt, -126, 126); e.roll = (e.roll || 0) + Math.hypot(e.vx, e.vz) * dt / R;
   const g = w.h(e.x, e.z), sea = g < -0.2 && e.y <= 0.05, floor = Math.max(g, sea ? 0 : g), sp = Math.hypot(e.vx, e.vz);
   const wall = w.nearest(w.s.buildings, e.x, e.z, (b) => e.y < b.y + 3, 2.1); if (wall) { const d = dist2(e.x, e.z, wall.x, wall.z) || 1, nx = (e.x - wall.x) / d, nz = (e.z - wall.z) / d, into = e.vx * nx + e.vz * nz; if (into < 0) { e.vx -= 1.7 * into * nx; e.vz -= 1.7 * into * nz; if (into < -6) w.emit('sfx', { name: 'boing', x: e.x, z: e.z }); } }
-  if (e.y > floor) return; e.touched = true; e.y = floor;
+  if (e.y > floor) return; e.touched = true; e.y = floor; if (e.by === 'god' && rivalGets(w, e)) return;
   if (sea) { if (e.vy < -6) { w.fx('splash', e.x, e.z, { y: 0 }); w.emit('sfx', { name: 'splash', x: e.x, z: e.z }); } e.vy = 0; const S = w.isle.spire, d = dist2(e.x, e.z, S.x, S.z) || 1; e.vx += ((S.x - e.x) / d * 7 - e.vx) * dt * 1.5; e.vz += ((S.z - e.z) / d * 7 - e.vz) * dt * 1.5; return; }
   if (g < 0.7 && e.vy > -4.5) { const S = w.isle.spire, d = dist2(e.x, e.z, S.x, S.z) || 1; e.vy = 0; e.vx += ((S.x - e.x) / d * 5 - e.vx) * dt * 2; e.vz += ((S.z - e.z) / d * 5 - e.vz) * dt * 2; return; } // the last wave carries it up the beach
   const sx = w.h(e.x + 0.6, e.z) - w.h(e.x - 0.6, e.z), sz = w.h(e.x, e.z + 0.6) - w.h(e.x, e.z - 0.6);

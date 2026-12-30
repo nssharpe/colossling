@@ -39,7 +39,7 @@ test('it never takes back a village that believes in you, and waits politely for
 });
 
 test('presents, set down beside it, make a friend of Groat', () => {
-  const { w, R, seen } = met(); const v = claimed(w), align = w.s.god.align; for (let i = 0; i < 14 && !R.done; i++) { const e = i % 3 === 0 ? w.addThing('food', R.x, R.z, { amount: 5 }) : i % 3 === 1 ? w.addThing('rock', R.x, R.z, {}) : w.addThing('tree', R.x, R.z, { size: 0.8, hp: 1 }); w.s.creature.x = R.x + 4; w.s.creature.z = R.z + 4; w.s.creature.plan = null; assert.ok(w.grab({ type: 'thing', e })); w.moveHand(R.x + 1, 5, R.z, 0); Object.assign(w.hand, { vx: 0, vz: 0 }); w.release(false); run(w, 3); }
+  const { w, R, seen } = met(); const v = claimed(w), align = w.s.god.align; for (let i = 0; i < 14 && !R.done; i++) { const e = i % 3 === 0 ? w.addThing('food', R.x, R.z, { amount: 5 }) : i % 3 === 1 ? w.addThing('rock', R.x, R.z, {}) : w.addThing('tree', R.x, R.z, { size: 0.8, hp: 1 }); w.s.creature.x = R.x + 13; w.s.creature.z = R.z + 13; w.s.creature.plan = null; e.x = R.x + 9; assert.ok(w.grab({ type: 'thing', e })); w.moveHand(R.x + 1, 5, R.z, 0); Object.assign(w.hand, { vx: 0, vz: 0 }); w.release(); run(w, 3); }
   assert.equal(R.done, 'friend'); assert.equal(v.rival, 0); assert.equal(R.vid, null); assert.equal(w.s.rivals.groat.st, 'friend'); assert.ok(w.s.shelf.length >= 1); assert.ok(w.s.god.align > align); assert.ok(seen.some((e) => e.st === 'friend' && !e.text.includes('{v}')));
   const food = w.s.villages.reduce((a, o) => a + o.food, 0); run(w, 100); assert.ok(R.st === 'here'); assert.equal(typeof food, 'number');
 });
@@ -48,7 +48,7 @@ test('each rival can be won over in its own way', () => {
   const as = (id) => { const m = met(); m.R.id = id; return m; };
   { const { w, R } = as('thistle'); for (let i = 0; i < 8 && !R.done; i++) { w.deed('creature', 'dance', R.x + 3, R.z); if (R.done) break; w.cast('god', ['lantern', 'bubble', 'grove'][i % 3], R.x, R.z); } assert.equal(R.done, 'friend'); }
   { const { w, R } = as('nobody'); for (let i = 0; i < 1000 && !R.done; i++) { w.moveHand(R.x + 2, 6, R.z, 0.1); w.step(0.1); } assert.equal(R.done, 'friend'); }
-  { const { w, R } = as('nobody'); const e = w.addThing('ball', R.x, R.z, { by: 'god' }); assert.ok(rivalGets(w, e)); assert.ok(R.fond > 20); assert.ok(w.get(e.id)); } // it throws the ball back
+  { const { w, R } = as('nobody'); const e = w.addThing('ball', R.x, R.z, { by: 'god', gift: true }); assert.ok(rivalGets(w, e)); assert.ok(R.fond > 20); assert.ok(w.get(e.id)); } // it throws the ball back
 });
 
 test('beat its creature twice and it goes, leaving two whelks behind', () => {

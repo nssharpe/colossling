@@ -165,7 +165,7 @@ export class RivalView {
       const v = claimed(w); if (v) { this.banner.group.position.set(v.x + 2.6, w.h(v.x + 2.6, v.z + 2.2) - 0.1, v.z + 2.2); this.banner.group.rotation.y = 0.5; } this.banner.update(dt, t, !!v && here);
       const p = this.pet, F = T?.by === 'rival' ? T.foe : null; if (here || F) { const c = R.c, size = this.size() * (0.92 + 0.06 * R.skill) * (F ? 1 : Math.min(1, this.pop * 1.05)); this.show(p, F ? { ...F } : { ...calm, ...c, align: RIVALS[R.id].align, y: Math.max(0, w.h(c.x, c.z)), size, glad: R.done === 'friend' && c.anim === 'idle' ? 0.5 : 0 }, dt); } else p.group.visible = false;
     }
-    const F = T && T.by !== 'rival' ? T.foe : null; if (F) { this.straw ||= this.make('straw', 'brambuck'); this.show(this.straw, F, dt); } else if (this.straw) this.straw.group.visible = false;
+    const F = T && T.by !== 'rival' ? T.foe : null; if (F) { this.straw ||= this.make('straw', F.species); this.show(this.straw, F, dt); } else if (this.straw) this.straw.group.visible = false;
   }
   show(v, c, dt) {
     const P = PETS[v.id], o = this.w.s.creature, g = v.group; g.visible = true; g.position.set(c.x, c.y, c.z); g.rotation.y = c.ry; const near = o && dist2(o.x, o.z, c.x, c.z) < 30 + 4 * c.size;
