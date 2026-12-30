@@ -112,7 +112,7 @@ export class Extras {
     this.level = K === 'tide' ? damp(this.level, p?.on ? 2.15 * smoothstep(0, 5, Math.min(p.t, 40 - p.t)) : p?.warned ? -1.1 : 0, 0.7, dt) : 0;
     if (dt > 0.001) {
       const calm = { ash: 0.5, snow: 1.3, spray: 0.4, dust: 0.45, spores: 0.7, motes: 0.35 }[look.drift] || 0; if (look.drift) fx.drift(look.drift, cam.focus, cam.dist, calm * quality * far, 1);
-      if (k > 0.05) { if (K === 'blizzard') fx.drift('snow', cam.focus, cam.dist, 11 * k * quality * far, 9); else if (K === 'sandstorm') fx.drift('dust', cam.focus, cam.dist, 12 * k * quality * far, 7); else if (K === 'eruption') fx.drift('ash', cam.focus, cam.dist, 4 * k * quality, 1.5); else if (K === 'tide') fx.drift('spray', cam.focus, cam.dist, 4 * k * quality, 3); }
+      if (k > 0.05) { if (K === 'blizzard') fx.drift('blizzard', cam.focus, cam.dist, 16 * k * quality * Math.max(far, 0.6), 1); else if (K === 'sandstorm') fx.drift('sandstorm', cam.focus, cam.dist, 14 * k * quality * Math.max(far, 0.6), 1); else if (K === 'eruption') fx.drift('ash', cam.focus, cam.dist, 4 * k * quality, 1.5); else if (K === 'tide') fx.drift('spray', cam.focus, cam.dist, 4 * k * quality, 3); }
       const cr = w.isle.crater; if (cr) { const y = w.h(cr.x, cr.z) + 1; if (Math.random() < 0.35 + k) fx.flame(cr.x + (Math.random() - 0.5) * 5, y, cr.z + (Math.random() - 0.5) * 5, 1.6 + k * 2.2); if (Math.random() < 0.1 + k * 0.5) fx.solid.add({ x: cr.x, y: y + 6, z: cr.z, vy: 3.5 + k * 3, vx: 1.4, vz: Math.random() - 0.5, size: 2.4, grow: 1.7, life: 5, c: C('#5a4e52'), a: 0.35 + k * 0.2 }); }
     }
   }

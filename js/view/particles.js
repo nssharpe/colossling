@@ -31,6 +31,8 @@ const R = (a, b) => a + Math.random() * (b - a);
 const DRIFT = {
   ash: { c: ['#5a4e52', '#8d7f7c', '#3d3438'], vx: 1.2, vy: -1.1, size: [0.12, 0.26], life: 5, a: 0.75 },
   snow: { c: ['#ffffff', '#eaf4ff'], vx: 1.6, vz: 0.6, vy: -2.4, size: [0.14, 0.3], life: 4.5, a: 0.9 },
+  blizzard: { c: ['#ffffff', '#eef6ff'], vx: 19, vz: 5, vy: -4, size: [0.22, 0.5], life: 1.6, a: 0.9 },
+  sandstorm: { c: ['#f0c88a', '#d9a260', '#ffe2b0'], vx: 23, vz: 4, vy: -0.6, size: [0.25, 0.8], life: 1.4, a: 0.55, low: 0.2 },
   spray: { c: ['#ffffff', '#d9fbff'], vx: 1.4, vy: 0.3, size: [0.08, 0.16], life: 3, a: 0.5 },
   dust: { c: ['#f6dcae', '#e0b87a'], vx: 3, vy: 0.1, size: [0.12, 0.3], life: 3, a: 0.45, low: 0.3 },
   spores: { c: ['#8ff0d8', '#c9a8ff', '#ffe27a'], vx: 0.4, vy: 0.35, size: [0.16, 0.38], life: 5, a: 0.75, glow: true, low: 0.4 },

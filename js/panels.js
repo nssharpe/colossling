@@ -14,6 +14,7 @@ import { belief, FAITH } from './sim/world.js';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const MEDALS = ['Bronze', 'Silver', 'Gold'];
+const TROUBLE = { eruption: 'hot cinders from the mountain', blizzard: 'blizzards', tide: 'a very high tide', sandstorm: 'sandstorms', murks: 'murks, who steal food in the dark', silence: 'silences, which are worse than they sound' };
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const score = (T, n) => (T.timed ? `${(Number(n) || 0).toFixed(1)} s` : `${Number(n) || 0}`);
 // Where each island sits on the chart, as percentages.
@@ -53,7 +54,7 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
   }
   arrive(w) {
     const I = w.isle, T = I.titan && TITANS[I.titan]; if (!w.arrived) return this.ui.toast(`Back on ${I.name}.`, 'good');
-    this.card(`<h1>${I.name}</h1><p class="lead">${I.blurb}</p><ul class="facts"><li><b>${I.villages.length} villages</b> that have never heard of you: ${I.villages.map((v) => v.name).join(', ')}.</li>${T ? '<li><b>Something very large is asleep here.</b> It will wake once a village believes in you. You can make friends with it, or fight it. Both work.</li>' : ''}<li><b>${PERILS[I.hazard]?.name || 'Weather'}</b> turns up from time to time. The right miracle stops it.</li><li><b>${I.glyphs.length} carved stones</b> with new miracles, five singing shells, and two rings of standing stones to try your luck at.</li></ul><button class="big go" data-a="close">Let’s go</button>`, { wide: true });
+    this.card(`<h1>${I.name}</h1><p class="lead">${I.blurb}</p><ul class="facts"><li><b>${I.villages.length} villages</b> that have never heard of you: ${I.villages.map((v) => v.name).join(', ')}.</li>${T ? '<li><b>Something very large is asleep here.</b> It will wake once a village believes in you. You can make friends with it, or fight it. Both work.</li>' : ''}<li><b>Trouble to watch for:</b> ${TROUBLE[I.hazard]}. The right miracle stops it.</li><li><b>${I.glyphs.length} carved stones</b> with new miracles, five singing shells, and ${I.trials.length > 1 ? 'two rings' : 'a ring'} of standing stones to try your luck at.</li></ul><button class="big go" data-a="close">Let’s go</button>`, { wide: true });
   }
 
   // ---- challenges --------------------------------------------------------------------------------
@@ -64,7 +65,9 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
   }
   trialOn(id) {
     const T = this.w.s.trial, C = this.g.controls, far = { rings: 60, dash: 74, finale: 92, haybed: 46, bowls: 40, snowballs: 40, brigade: 58, roundup: 50, pearls: 50 }[id] || 34; C.follow = false;
-    const at = T.bed ? { x: (T.x + T.bed.x) / 2, z: (T.z + T.bed.z) / 2 } : T; C.flyTo(at.x, at.z, far); if (['rings', 'dash', 'finale'].includes(id)) C.follow = true;
+    // Look at the middle of the action, from high enough to see over a dune.
+    const spots = T.bed ? [T, T.bed] : T.pins ? [T, T.pins[0]] : T.targets || T.tables || T.shells ? [T, ...(T.targets || T.tables || T.shells)] : [T], at = { x: spots.reduce((n, p) => n + p.x, 0) / spots.length, z: spots.reduce((n, p) => n + p.z, 0) / spots.length };
+    C.flyTo(at.x, at.z, far); C.want.yaw = T.bed ? 0 : 0.5; C.want.pitch = 0.85; if (['rings', 'dash', 'finale'].includes(id)) C.follow = true;
     if (id === 'shapes') setTimeout(() => { if (this.w.s.trial === T) C.setCasting(true); }, 3100);
   }
   trialOver(e) {
@@ -107,8 +110,8 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
     const up = awake(T) && !s.trial; gi.hidden = !up;
     if (up) { const N = TITANS[T.id]; this.ui.put('#giant b', N.name); $('#giant .calm').style.width = `${T.calm}%`; $('#giant .hurt').style.width = `${T.hurt}%`; this.ui.put('#giant p', N.hint); this.ui.put('#gc', `Calm ${Math.round(T.calm)}`); this.ui.put('#gh', `Beaten ${Math.round(T.hurt)}`); }
     const p = s.peril, P = PERILS[w.isle.hazard], stormy = p && (p.on || p.warned) && !s.trial; st.hidden = !stormy;
-    if (stormy) { this.ui.put('#storm b', p.on ? P.name.replace(/([^!])$/, '$1.') : `${P.name.replace(/!$/, '')}, any moment now.`); this.ui.put('#storm span', `${P.stops.map((m) => (s.god.skills[m] ? MIRACLES[m].name : null)).filter(Boolean).join(' or ') || 'You don’t know the miracle that stops it yet. It'} ${P.stops.some((m) => s.god.skills[m]) ? 'would stop it' : 'will pass'}. ${Math.max(0, Math.ceil(p.t))} s`); }
-    const t = s.trial; tr.hidden = !t; document.body.classList.toggle('trialing', !!t);
+    if (stormy) { this.ui.put('#storm b', p.on ? P.name.replace(/([^!])$/, '$1.') : `${P.name.replace(/!$/, '')}, any moment now.`); this.ui.put('#storm span', `${P.stops.map((m) => (s.god.skills[m] ? MIRACLES[m].name : null)).filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1') || 'You don’t know the miracle that stops it yet. It'} ${P.stops.some((m) => s.god.skills[m]) ? 'would stop it' : 'will pass'}. ${Math.max(0, Math.ceil(p.t))} s`); }
+    const t = s.trial; tr.hidden = !t; if (!t) { $('#ask').hidden = true; this.asked = null; } document.body.classList.toggle('trialing', !!t);
     if (t) {
       const D = TRIALS[t.id]; this.ui.put('#trial h2', D.name); this.ui.put('#trial .time', t.count > 0 ? Math.ceil(t.count) : clock(D.timed ? t.t : trialClock(w)));
       this.ui.put('#trial .score', D.timed ? `${t.n} of ${t.of}` : `${t.n} ${t.n === 1 ? 'point' : 'points'}`); this.ui.put('#trial p', t.count > 0 ? D.text : t.said || (D.timed ? `Gold under ${D.medals[2]} s` : `Gold at ${D.medals[2]}`));

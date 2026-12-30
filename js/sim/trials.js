@@ -103,7 +103,7 @@ export function startTrial(w, id) {
   const T = (w.s.trial = { id, x: at.x, z: at.z, t: 0, n: 0, of: 0, count: 3 }); TRIALS[id].start(w, T);
   // Somebody has to be near enough for your hand to work there.
   if (!w.canTouch(at.x, at.z) || TRIALS[id].timed) { c.x += (at.x + 5 - c.x) * (dist2(c.x, c.z, at.x, at.z) > 40 ? 1 : 0); c.z += (at.z + 5 - c.z) * (dist2(c.x, c.z, at.x, at.z) > 40 ? 1 : 0); }
-  c.plan = null; if (c.anim === 'sleep') { c.anim = 'idle'; c.energy = Math.max(c.energy, 0.5); } c.order = { x: at.x + 5, z: at.z + 5, t: 0, there: false };
+  c.plan = null; if (c.anim === 'sleep') { c.anim = 'idle'; c.energy = Math.max(c.energy, 0.5); } const seat = TRIALS[id].timed ? { x: at.x + 5, z: at.z + 5 } : dry(w, at.x + 11, at.z - 4); c.order = { ...seat, t: 0, there: false }; // off to one side, out of the way
   w.emit('trial', { id, st: 'start' }); return true;
 }
 export function stepTrial(w, dt) {

@@ -112,7 +112,7 @@ class Game {
     // ---- the wider sea ----
     w.on('titan', ({ id, st, tired, kind, who }) => {
       const T = TITANS[id];
-      if (st === 'wake') { this.sound('giant'); say(T.wake, 'bad'); ui.focusGiant(); this.controls.flyTo(w.s.titan.x, w.s.titan.z, 62); }
+      if (st === 'wake') { this.sound('giant'); say(T.wake, 'bad'); ui.focusGiant(); this.controls.flyTo(w.s.titan.x, w.s.titan.z, 58 * w.s.titan.size + 12); this.controls.want.pitch = 0.5; }
       else if (st === 'calmer' && tired && w.s.t - (told.tired ?? -99) > 12) { told.tired = w.s.t; say(`${T.name} has had enough ${MIRACLES[kind]?.name || (kind === 'dance' ? 'cuddling' : 'food')} for now. Try something else it likes.`); }
       else if (st === 'happy' || st === 'beaten') { this.sound(st === 'happy' ? 'sigh' : 'boom'); say(T[st], st === 'happy' ? 'good' : 'bad'); setTimeout(() => audio.sing(w.s.verses.length), 1400); fireworks(w.s.titan, 7); void who; }
     });

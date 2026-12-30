@@ -50,6 +50,10 @@ export const SPECIES = {
   brambuck:  { name: 'Brambuck', learn: 1.0, watch: 1.0, speed: 1.0, grow: 1.12, hunger: 1.15, play: 0.9, blurb: 'Big, steady and always hungry. Grows the largest.' },
   puddlefin: { name: 'Puddlefin', learn: 1.35, watch: 1.0, speed: 1.12, grow: 1.0, hunger: 1.0, play: 1.25, blurb: 'Playful and quick to take a lesson from praise or scolding.' },
   owlmoth:   { name: 'Owlmoth', learn: 1.0, watch: 1.6, speed: 1.05, grow: 0.95, hunger: 0.9, play: 1.0, blurb: 'Watchful. Picks up your miracles and habits fastest.' },
+  // These three hatch from eggs won on other islands.
+  kettleback: { name: 'Kettleback', from: 'ember', learn: 1.0, watch: 0.95, speed: 0.86, grow: 1.08, hunger: 1.3, play: 0.8, blurb: 'Slow, sturdy and warm to lean on, with a very big appetite.' },
+  drowsel:    { name: 'Drowsel', from: 'snow', learn: 0.78, watch: 0.95, speed: 0.9, grow: 1.12, hunger: 0.9, play: 0.75, blurb: 'Gentle and in no hurry to learn, but it shoots up like nothing else.' },
+  gloamhare:  { name: 'Gloamhare', from: 'gloam', learn: 1.05, watch: 1.15, speed: 1.3, grow: 0.92, hunger: 1.0, play: 1.45, blurb: 'Quick on its feet and always ready to play.' },
 };
 
 export function newMind() {
