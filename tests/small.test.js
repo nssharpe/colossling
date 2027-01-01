@@ -8,7 +8,10 @@ import { World, SAVE_VERSION } from '../js/sim/world.js';
 import { dist2 } from '../js/util.js';
 import { bulk } from '../js/sim/creature.js';
 import { BEADS, GAIT, STEPS, TONGUES, beadCount, beadsOf, canShrink, floorAt, getOff, getOn, gridOf, growBack, hasBead, hiding, shrink, solids, startHide, tidyTiny, tidyTune, tuneOf, newTiny } from '../js/sim/small.js';
-import { humTo } from '../js/sim/small.js';
+import { humTo, stepSmall, whatsNear } from '../js/sim/small.js';
+import { TITANS } from '../js/sim/titans.js';
+import { RIVALS } from '../js/sim/rivals.js';
+import { SMALL_TALK, smallTalk } from '../js/smalltalk.js';
 import { HANDWEAR, SLOTS, earned, putOn, wears } from '../js/sim/handwear.js';
 import { ASKS, ASK_IDS, snap } from '../js/sim/snaps.js';
 import { ISLES } from '../js/sim/isles.js';
@@ -119,4 +122,17 @@ test('swimming out to sea ends in words, not in a wall you can’t see', () => {
 test('humming sends it to sleep if you’re beside it, and it says so when it won’t go', () => {
   const w = open(), c = w.s.creature; c.hunger = 0.2; c.energy = 1; c.anger = 0; shrink(w, c.x + 9, c.z); const m = w.small; m.x = c.x + 40; assert.equal(humTo(w), 'far'); const by = () => { m.x = c.x + 2 + c.size * 0.9; m.z = c.z; }; by(); c.hunger = 0.95; assert.equal(humTo(w), 'hungry'); c.hunger = 0.2; by(); assert.equal(humTo(w), ''); for (let i = 0; i < 30; i++) w.step(1 / 30); assert.ok(asleep(w));
   let t = 0; while (asleep(w) && t < 90) { w.step(1 / 30); t += 1 / 30; } assert.ok(t > 15, `long enough to climb in: ${t}`); assert.ok(t < 89, 'and not for ever');
+});
+
+test('giants and rivals are solid, and every one of them has something to say', () => {
+  for (const id of Object.keys(TITANS)) for (const st of ['asleep', 'awake', 'happy', 'beaten']) assert.ok(SMALL_TALK.giant[id]?.[st]?.length, `${id} ${st}`);
+  for (const id of Object.keys(RIVALS)) { assert.ok(SMALL_TALK.rival[id].here.length && SMALL_TALK.rival[id].friend.length && SMALL_TALK.pet[id].length, id); }
+  const w = World.load(raw()), s = w.s, c = s.creature, T = s.titan; s.peril = null; s.rival = null; assert.ok(T, 'there’s a giant here'); T.st = 'sleep'; T.done = null; shrink(w, { x: c.x + 3, z: c.z }); const m = w.small;
+  Object.assign(m, { x: T.x + 8, z: T.z, y: w.h(T.x + 8, T.z) }); let n = whatsNear(w, m); assert.equal(n.k, 'giant'); const [who] = smallTalk(n, T, s.rival); assert.notEqual(who, TITANS[T.id].name, 'its name would give it away before it wakes');
+  T.st = 'walk'; n = whatsNear(w, m); assert.equal(smallTalk(n, T, s.rival)[0], TITANS[T.id].name);
+  // Nobody can end up standing inside one, even when it walks at you.
+  T.id = 'grumble'; T.st = 'sleep'; m.look = 0; const from = { x: T.x + 12, z: T.z }; Object.assign(m, from, { y: w.h(from.x, from.z) }); for (let t = 0; t < 4; t += 1 / 60) { m.go = { x: -1, z: 0, run: true }; stepSmall(w, 1 / 60); } assert.ok(dist2(m.x, m.z, T.x, T.z) > 6.9, `${dist2(m.x, m.z, T.x, T.z)}`);
+});
+test('no lost bead is stuck inside anything that can’t be moved', () => {
+  let w = World.load(raw()); for (const id of Object.keys(ISLES)) { if (id === 'own') continue; if (w.s.isle !== id) w = w.sail(id); for (const b of beadsOf(w)) for (const o of solids(w, b.x, b.z, 30)) if (o.e.kind !== 'rock') assert.ok(dist2(o.x, o.z, b.x, b.z) > o.r, `${id}: a bead inside ${o.e.kind || o.e.id || 'something'}`); }
 });

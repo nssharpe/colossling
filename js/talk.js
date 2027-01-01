@@ -80,6 +80,7 @@ export const TALK = {
   smallBack: ['p:You’re back! You were so little. I could nearly have carried you.', 'u:There are beads lying about down there. Very small, and they hum. I’m not saying whose bracelet they fell off.'],
   asleep: ['p:Shh. {n} is dreaming. If you went small and walked up very quietly, you could climb in by its ear.', 'u:I went once. There was a sandwich. I don’t want to talk about it.'],
   dreamBack: ['p:What was it like in there? Was it nice? I hope it was nice.', 'u:Those are winks you’ve got stuck to you. It has forty. Everybody has forty.'],
+  hum: ['p:{n} loves being hummed to. Go small, stand by its feet and press N, and it nods right off.', 'u:And once it’s asleep there’s a way in. By the ear. That’s all I’m saying.'],
   tune: ['p:There’s a thumb piano in the Spire now. Whatever you make up, the whole island will play.', 'u:Even if it’s bad. ESPECIALLY if it’s bad.'],
   home: ['p:It’s nice to have a home. Did you see the cushion? {n} picked the color.', 'u:I looked in the trunk. Don’t ask what I was after.'],
 

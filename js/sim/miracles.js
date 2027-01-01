@@ -154,7 +154,7 @@ export const CASTS = {
     for (const t of w.s.things) if (t.kind === 'murk' && dist2(t.x, t.z, x, z) < 10) t.dazed = 14;
     w.fx('slumber', x, z); w.deed(who, 'slumber', x, z);
   },
-  mighty(w, who, x, z) { const c = w.s.creature; if (!c) return; c.mighty = 45; c.energy = Math.min(1, c.energy + 0.3); w.fx('mighty', c.x, c.z); w.deed(who, 'mighty', c.x, c.z); w.emit('sfx', { name: 'roar', x: c.x, z: c.z }); },
+  mighty(w, who, x, z) { const c = w.s.creature; if (!c) return; if (!(c.mighty > 0)) w.toast(`${c.name} shoots up! It’s half as big again, for a little while.`, 'good'); c.mighty = 45; c.energy = Math.min(1, c.energy + 0.3); w.fx('mighty', c.x, c.z); w.deed(who, 'mighty', c.x, c.z); w.emit('sfx', { name: 'roar', x: c.x, z: c.z }); },
   quake(w, who, x, z) {
     let hits = 0;
     for (const b of w.s.buildings) { const d = dist2(b.x, b.z, x, z); if (d < 13 && !w.warded(b.x, b.z)) { w.damage(b, 0.45 * (1 - d / 20)); hits++; } }

@@ -349,7 +349,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
   // While two creatures tussle, whatever stands between them and the camera sinks out of the way.
   aside(e) {
     const T = this.world.s.tussle, k = this.asides ||= new Map(), K = this.clip; if (!T && !K && !k.size) return 1;
-    let to = 1; if (K && !T && e.mode === 'rest' && e.kind === 'tree') { const dx = K.x - K.fx, dz = K.z - K.fz, D = dx * dx + dz * dz || 1, f = clamp(((e.x - K.fx) * dx + (e.z - K.fz) * dz) / D, 0, 1.25), r = 1.75 * e.size + 0.5; if (f > 0.25 && dist2(e.x, e.z, K.fx + dx * f, K.fz + dz * f) < r && K.fy + (K.y - K.fy) * f > e.y + 0.7 * e.size) to = 0.02; } // small, and leaves are in the way
+    let to = 1; if (K && !T && e.mode === 'rest' && e.kind === 'tree') { const dx = K.x - K.fx, dz = K.z - K.fz, D = dx * dx + dz * dz || 1, f = clamp(((e.x - K.fx) * dx + (e.z - K.fz) * dz) / D, 0, 1.25), r = 1.75 * e.size + 0.5; if (f > 0.1 && dist2(e.x, e.z, K.fx + dx * f, K.fz + dz * f) < r && K.fy + (K.y - K.fy) * f > e.y + 0.7 * e.size) to = 0.02; } // small, and leaves are in the way
      if (T && e.mode === 'rest') { const p = this.camera.position, dx = p.x - T.x, dz = p.z - T.z, D = Math.hypot(dx, dz) || 1, x = e.x - T.x, z = e.z - T.z, f = (x * dx + z * dz) / D; if (f > 3 && f < D + 4 && Math.abs(x * dz - z * dx) / D < 4 + f * 0.3) to = 0.02; }
     const v = damp(k.get(e.id) ?? 1, to, 7, this.dt || 0); if (to === 1 && v > 0.985) { k.delete(e.id); return 1; } k.set(e.id, v); return v;
   }

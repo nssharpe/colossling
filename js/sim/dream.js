@@ -26,7 +26,7 @@ export function makeDream(s, id = dreamOf(s), seed = (s.seed || 1) * 97 + Math.f
   plan.forEach((kind, n) => {
     way += span(-0.75, 0.75); const big = { rest: span(1.5, 2.3), slide: 1.7, spring: 1.5, crumb: 1.45, sweep: 4.1, draft: 1.9, end: 4.6 }[kind], sprung = prev.kind === 'spring', gap = span(2.1, 3.3 + bad * 0.5), reach = prev.r + big + gap, rise = sprung ? span(4.2, 5) : kind === 'draft' ? 9 : span(0.2, 1.25);
     if (kind === 'draft') { // a warm wind going up, and somewhere to step off at the top
-      const gx = prev.x + Math.sin(way) * (prev.r + 2.4), gz = prev.z + Math.cos(way) * (prev.r + 2.4); D.drafts.push({ x: gx, z: gz, r: 2, y0: prev.y - 3, y1: prev.y + rise + 2.2 }); x = gx + Math.sin(way) * (big + 2.3); z = gz + Math.cos(way) * (big + 2.3);
+      const gx = prev.x + Math.sin(way) * (prev.r + 2.4), gz = prev.z + Math.cos(way) * (prev.r + 2.4); D.drafts.push({ x: gx, z: gz, r: 2, y0: prev.y - 3, y1: prev.y + rise + 2.2, ledge: prev.y + rise }); x = gx + Math.sin(way) * (big + 2.3); z = gz + Math.cos(way) * (big + 2.3);
     } else { x = prev.x + Math.sin(way) * reach; z = prev.z + Math.cos(way) * reach; }
     y = prev.y + rise; const o = add({ x, y, z, r: big, kind: kind === 'draft' ? 'rest' : kind, main: true, way });
     if (kind === 'slide') { const w = way + Math.PI / 2, m = span(1.6, 2.6); Object.assign(o, { mx: Math.sin(w) * m, mz: Math.cos(w) * m, my: 0, w: span(0.7, 1) * (1 + bad * 0.3), ph: r() * 6.28 }); }
@@ -52,17 +52,19 @@ export function floorIn(D, x, z, y) { let best = null, f = -Infinity; for (const
 export function stepDream(D, s, dt, say = () => {}) {
   const m = D.me; D.t += dt; if (D.done) { m.move = 0; return; } const stood = !m.up && m.on !== null ? D.pieces[m.on] : null, bx = stood?.dx, by = stood?.dy, bz = stood?.dz; for (const o of D.pieces) { ease(o, D.t); if (o.kind === 'crumb') crumble(D, o, m, dt, say); }
   if (stood) { m.x += stood.dx - bx; m.y += stood.dy - by; m.z += stood.dz - bz; }
-  const g = m.go, n = Math.hypot(g.x, g.z), k = n > 1 ? 1 / n : 1, on = (id) => wears(s, id), v = (g.run ? AIR.run : AIR.walk) * (on('boots') ? 1.2 : 1) * Math.min(1, n);
+  const g = m.go, n = Math.hypot(g.x, g.z), k = n > 1 ? 1 / n : 1, on = (id) => wears(s, id), v = (g.run ? AIR.run : AIR.walk) * (on('boots') ? 1.2 : 1) * Math.min(1, n) * (m.wind ? 0.25 : 1);
   if (n > 0.05) { m.ry = dampAngle(m.ry, Math.atan2(g.x, g.z), 12, dt); m.x += g.x * k / Math.min(1, n) * v * dt * Math.min(1, n); m.z += g.z * k / Math.min(1, n) * v * dt * Math.min(1, n); m.move = v; } else m.move = 0;
   if (m.kick) { m.x += m.kick.x * dt; m.z += m.kick.z * dt; m.kick.t -= dt; m.kick.x *= Math.exp(-3 * dt); m.kick.z *= Math.exp(-3 * dt); if (m.kick.t < 0) m.kick = null; }
+  // The wind holds you in the middle until you're above the ledge. Without that, anybody running ran straight through and out under it.
+  if (m.wind) { const q = Math.min(1, dt * 3.5); m.x += (m.wind.x - m.x) * q; m.z += (m.wind.z - m.z) * q; }
   for (const o of D.pieces) if (o.kind === 'sweep' && !m.kick && !m.up && m.on === o.i) { const a = D.t * o.w + o.ph, x = m.x - o.x, z = m.z - o.z, along = x * Math.sin(a) + z * Math.cos(a), off = x * Math.cos(a) - z * Math.sin(a); if (along > 0.3 && along < o.arm && Math.abs(off) < 0.5) { const d = Math.sign(o.w); m.kick = { x: Math.cos(a) * 9 * d, z: -Math.sin(a) * 9 * d, t: 0.5 }; m.vy = 4; m.up = true; say('bump'); } }
   if (hopNow(m, dt)) { m.vy = on('springs') ? AIR.hop * 1.16 : AIR.hop; m.up = true; say('hop'); }
   const [floor, under] = floorIn(D, m.x, m.z, m.y); if (!m.up && m.y > floor + 0.3) { m.up = m.slip = true; m.off = 0; m.vy = Math.min(m.vy, 0); }
   if (m.up) {
-    const lift = D.drafts.find((d) => Math.hypot(d.x - m.x, d.z - m.z) < d.r && m.y > d.y0 && m.y < d.y1); m.lift = !!lift;
+    const lift = D.drafts.find((d) => Math.hypot(d.x - m.x, d.z - m.z) < d.r && m.y > d.y0 && m.y < d.y1); m.lift = !!lift; m.wind = lift && m.y < lift.ledge + 0.4 ? lift : null;
     if (lift) m.vy = Math.min(7.5, m.vy + 34 * dt); else m.vy -= AIR.fall * dt; m.glide = !!g.hold && m.vy < 0 && !lift; if (m.glide) m.vy = Math.max(m.vy, on('feathers') ? -1.5 : AIR.drift); // everybody can float a little, asleep
     m.y += m.vy * dt; if (m.vy <= 0 && m.y <= floor) { m.y = floor; m.up = false; m.glide = false; m.vy = 0; m.on = under.i; if (under.kind === 'spring') { m.vy = 13.4; m.up = true; under.hit = D.t; say('boing', under); } else { say('land', under); if (under.main && under.kind === 'rest') m.safe = under.i; } }
-  } else { m.y += (floor - m.y) * Math.min(1, dt * 18); m.on = under?.i ?? null; m.glide = false; m.lift = false; if (under?.main && (under.kind === 'rest' || under.kind === 'sweep')) m.safe = under.i; }
+  } else { m.y += (floor - m.y) * Math.min(1, dt * 18); m.on = under?.i ?? null; m.glide = false; m.lift = false; m.wind = null; if (under?.main && (under.kind === 'rest' || under.kind === 'sweep')) m.safe = under.i; }
   for (const w of D.winks) { if (w.got) continue; const o = w.on !== undefined ? D.pieces[w.on] : null, x = w.x + (o?.dx || 0), z = w.z + (o?.dz || 0); if (Math.hypot(x - m.x, z - m.z) < 1.15 && Math.abs(w.y - m.y - 0.8) < 1.7) { w.got = true; D.got++; const T = s.tiny, was = T.winks[D.id] || 0, fresh = !((was >> w.i) & 1); T.winks[D.id] = was | (1 << w.i); say('wink', { w, fresh }); } }
   for (const q of D.worries) worry(D, q, m, dt, say);
   if (m.y < D.low || (m.y < D.pieces[m.safe].y - 16)) { const p = D.pieces[m.safe]; D.falls++; Object.assign(m, { x: p.x, y: p.y + 5, z: p.z, vy: 0, up: true, kick: null, on: p.i }); say('fall'); }

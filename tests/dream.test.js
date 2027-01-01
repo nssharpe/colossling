@@ -53,3 +53,10 @@ test('a hop pressed a moment too early or a moment too late still counts, but ne
   { const [D, m] = set(); m.x = D.pieces[0].r + 0.05; m.go = { x: 1, z: 0, run: true }; let n = 0; while (!m.up && n++ < 60) stepDream(D, s, 1 / 60); assert.ok(m.up); stepDream(D, s, 1 / 60); m.hop = true; stepDream(D, s, 1 / 60); assert.ok(m.vy > 7, `late ${m.vy}`); for (let i = 0; i < 5; i++) stepDream(D, s, 1 / 60); const v = m.vy; m.hop = true; stepDream(D, s, 1 / 60); assert.ok(m.vy < v, 'twice'); }
   { const [D, m] = set(); m.hop = true; stepDream(D, s, 1 / 60); for (let i = 0; i < 3; i++) stepDream(D, s, 1 / 60); const v = m.vy; m.hop = true; stepDream(D, s, 1 / 60); assert.ok(m.vy < v, 'no second hop'); }
 });
+
+test('the wind carries you up even if all you do is hold forward', () => {
+  const w = open(), s = w.s; for (const align of [0.8, -0.8]) for (const id of DREAM_IDS) for (let seed = 1; seed <= 10; seed++) for (const run of [false, true]) for (const hold of [false, true]) {
+    s.creature.align = align; const D = makeDream(s, id, seed * 7919), m = D.me, W = D.drafts[0], M = D.pieces.filter((p) => p.main), to = M.find((p) => Math.abs(p.y - W.ledge) < 1e-6), from = M[M.indexOf(to) - 1]; D.worries = []; Object.assign(m, { x: from.x, z: from.z, y: from.y, up: false, vy: 0, on: from.i, safe: from.i }); let ok = false;
+    for (let t = 0; t < 14 && !ok; t += 1 / 60) { const dx = to.x - m.x, dz = to.z - m.z, d = Math.hypot(dx, dz); m.go = { x: dx / d, z: dz / d, run, hold }; if (!m.up && m.on === from.i && from.r - Math.hypot(m.x - from.x, m.z - from.z) < 0.5) m.hop = true; stepDream(D, s, 1 / 60); ok = !m.up && m.on === to.i; } assert.ok(ok, `${id} ${seed} ${align} ${run ? 'running' : 'walking'} ${hold}`);
+  }
+});

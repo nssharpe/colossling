@@ -22,12 +22,17 @@ const BUILT = {
   awning: [[-1.35, -0.9, 0.1, 2.4], [1.35, -0.9, 0.1, 2.4], [-1.35, 0.9, 0.1, 2], [1.35, 0.9, 0.1, 2]], archway: [[-1.2, 0, 0.42, 2.5], [1.2, 0, 0.42, 2.5]], swing: [[-1.1, 0, 0.3, 2.4], [1.1, 0, 0.3, 2.4]], rowboat: [[0, -0.7, 0.55, 0.3], [0, 0, 0.6, 0.3], [0, 0.7, 0.55, 0.3]],
   jetty: [-0.8, -0.1, 0.6, 1.3, 2, 2.6].map((a) => [0, a, 0.72, 0.68]), steps: [0, 1, 2, 3, 4].map((i) => [((i * 5) % 3 - 1) * 0.28, -1.9 + i * 0.95, 0.46, 0.14]), lilies: [[0, 0, 0.5, 0.08], [0.72, 0.3, 0.36, 0.08], [-0.5, 0.62, 0.4, 0.08], [-0.66, -0.4, 0.34, 0.08], [0.3, -0.72, 0.42, 0.08]],
 }, BOUNCY = { drum: 11, toadstool: 13.5 };
+// How wide the giants are at your height: once they're up, and while they're still pretending to be a hill, a boat or a bush.
+const SQUAT = { grumble: 4.6, nan: 4.2, lampeater: 4.6 }, LUMP = { grumble: 7, drumlin: 5.5, nan: 6.4, skitter: 4.4, lampeater: 5, hush: 9 }, girth = (T) => (T.st === 'sleep' ? LUMP : SQUAT)[T.id] || 0, petBulk = (w, R) => bulk(w.s.creature) * (0.92 + 0.06 * (R.skill || 1));
 export function solids(w, x, z, far = 36) {
   const out = []; for (const e of w.s.things) { const f = SHAPES[e.kind]; if (!f || e.gone || e.mode !== 'rest' || dist2(e.x, e.z, x, z) > far) continue; const [r, h, dome] = f(e); out.push({ x: e.x, z: e.z, y: e.y, r, h, dome: !!dome, e }); }
   for (const e of w.s.buildings) { if (e.gone || e.hp <= 0 || dist2(e.x, e.z, x, z) > far) continue; const [r, h] = (SHAPES[e.kind] || (() => [TOWN_R, 3.2]))(e); out.push({ x: e.x, z: e.z, y: e.y, r, h, e }); }
   for (const v of w.s.villages) if (v.statue && dist2(v.statue.x, v.statue.z, x, z) < far) out.push({ x: v.statue.x, z: v.statue.z, y: w.h(v.statue.x, v.statue.z), r: 1.2, h: 3.4, e: v.statue });
   if (w.s.isle === 'own') for (const o of w.s.own.deco) { if (!BUILT[o.k] || dist2(o.x, o.z, x, z) > far) continue; const c = Math.cos(o.ry), s = Math.sin(o.ry), y = footOf(w, o); for (const [a, b, r, h, under] of BUILT[o.k]) out.push({ x: o.x + a * c + b * s, z: o.z - a * s + b * c, y, r, h, under, e: o }); }
-  const S = w.isle.spire; if (S && dist2(S.x, S.z, x, z) < far) out.push({ x: S.x, z: S.z, y: w.h(S.x, S.z), r: 2.9, h: 40, e: S }); const D = w.s.spots.door; if (D && dist2(D.x, D.z, x, z) < far) out.push({ x: D.x, z: D.z, y: w.h(D.x, D.z), r: 1.3, h: 4, e: D }); return out;
+  const S = w.isle.spire; if (S && dist2(S.x, S.z, x, z) < far) out.push({ x: S.x, z: S.z, y: w.h(S.x, S.z), r: 4.35, h: 15, cone: true, e: S }); for (const g of w.s.glyphs || []) if (dist2(g.x, g.z, x, z) < far) out.push({ x: g.x, z: g.z, y: w.h(g.x, g.z), r: 0.95, h: 3.3, e: g });
+  // Giants that sit on the ground are in the way. The ones on legs, and the bell, you can walk about underneath.
+  const T = w.s.titan, R = w.s.rival; if (T && girth(T) && dist2(T.x, T.z, x, z) < far) out.push({ x: T.x, z: T.z, y: T.y, r: girth(T), h: 6, e: T }); if (R?.st === 'here' && !w.s.tussle && dist2(R.c.x, R.c.z, x, z) < far) { const b = petBulk(w, R); out.push({ x: R.c.x, z: R.c.z, y: w.h(R.c.x, R.c.z), r: b * 0.9, h: b * 2.8, e: R }); }
+  const D = w.s.spots.door; if (D && dist2(D.x, D.z, x, z) < far) out.push({ x: D.x, z: D.z, y: w.h(D.x, D.z), r: 1.3, h: 4, e: D }); return out;
 }
 const topOf = (o, d) => o.y + (o.dome ? o.h * Math.sqrt(Math.max(0, 1 - (d / (o.r + 0.12)) ** 2)) : o.h);
 // The highest thing to stand on here that you could reach from y.
@@ -49,7 +54,7 @@ export function growBack(w) { const m = w.small; if (!m) return; if (m.ride) get
 // ---- one step
 export function stepSmall(w, dt) {
   const m = w.small; if (!m) return; m.t += dt; if (w.s.tussle || w.s.trial || !w.s.creature) return growBack(w);
-  if ((m.look -= dt) < 0) { m.look = 0.4; m.solids = solids(w, m.x, m.z); }
+  if ((m.look -= dt) < 0) { m.look = 0.4; m.solids = solids(w, m.x, m.z); } for (const o of m.solids) { const p = o.e === w.s.titan ? o.e : o.e === w.s.rival ? o.e.c : null; if (p) { o.x = p.x; o.z = p.z; } } // these two walk about
   const g = m.go, n = Math.hypot(g.x, g.z), k = n > 1 ? 1 / n : 1;
   if (!m.ride) {
     const deep = w.h(m.x, m.z); m.wet = deep < -0.75 && m.y < 0.1; const on = (id) => wears(w.s, id), speed = (m.wet ? (on('flippers') ? 9.5 : 3) : (g.run ? GAIT.run : GAIT.walk) * (on('boots') ? 1.45 : on('flippers') ? 0.8 : 1)) * Math.min(1, n);
@@ -72,6 +77,8 @@ function stepWoolly(w, m, dt) { if (m.ride || !wears(w.s, 'slippers')) return; l
 export function whatsNear(w, m) {
   const c = w.s.creature, b = bulk(c), d = dist2(c.x, c.z, m.x, m.z); let best = d < 1.6 + b * 1.15 ? { k: c.anim === 'sleep' && !m.game ? 'dream' : 'ride', d: Math.max(0.2, d - b), x: c.x, z: c.z } : null;
   for (const f of w.s.folk) { if (f.mode !== 'walk' || f.trial) continue; const q = dist2(f.x, f.z, m.x, m.z); if (q < 2.3 && Math.abs(f.y - m.y) < 2 && (!best || q < best.d)) best = { k: 'talk', d: q, f, x: f.x, z: f.z }; }
+  if (best || m.game) return best; const T = w.s.titan, R = w.s.rival; if (R?.st === 'here' && !w.s.tussle) { const h = dist2(R.x, R.z, m.x, m.z), q = dist2(R.c.x, R.c.z, m.x, m.z); if (q < petBulk(w, R) + 2 && q < h + 1) return { k: 'pet', id: R.id, d: q, x: R.c.x, z: R.c.z }; if (h < 4.5) return { k: 'rival', id: R.id, d: h, x: R.x, z: R.z }; }
+  if (T && dist2(T.x, T.z, m.x, m.z) < Math.max(8.5, girth(T) + 2.5)) return { k: 'giant', id: T.id, d: 9, x: T.x, z: T.z, asleep: T.st === 'sleep' };
   return best;
 }
 
