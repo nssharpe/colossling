@@ -24,15 +24,19 @@ export function merge(parts) {
 }
 const at = (g, x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => { g.scale(sx, sy, sz); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); g.translate(x, y, z); return g; };
 const ball = (w = 10, h = 7) => new THREE.SphereGeometry(1, w, h);
-function lump(g, amount, seed) { const r = makeRng(seed), p = g.attributes.position, seen = {}; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join(); const m = (seen[k] ||= 1 + (r() - 0.5) * amount); p.setXYZ(i, p.getX(i) * m, p.getY(i) * m, p.getZ(i) * m); } g.computeVertexNormals(); return g; }
+// Points that sit in the same place move together and share one normal, so a round shape has no seam and no hole at its top.
+const spot = (p, i) => `${Math.round(p.getX(i) * 1e3)},${Math.round(p.getY(i) * 1e3)},${Math.round(p.getZ(i) * 1e3)}`;
+export function weld(g) { g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal, sum = {}; for (let i = 0; i < p.count; i++) { const a = (sum[spot(p, i)] ||= [0, 0, 0]); a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); } for (let i = 0; i < p.count; i++) { const [x, y, z] = sum[spot(p, i)], l = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / l, y / l, z / l); } return g; }
+export function lump(g, amount, seed) { const r = makeRng(seed), p = g.attributes.position, seen = {}, m = []; for (let i = 0; i < p.count; i++) m.push(seen[spot(p, i)] ||= 1 + (r() - 0.5) * amount); m.forEach((k, i) => p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k)); return weld(g); }
 const lathe = (pts, seg = 14) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
 
+const flame = (g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.13 * Math.sin(Math.atan2(z, x) * 5 + y * 1.9); p.setXYZ(i, x * k + 0.07 * Math.sin(y * 1.7), y, z * k); } return weld(g); };
 export const treeGeometries = () => [
-  // Cloudberry: round coral puffs
-  merge([[at(new THREE.CylinderGeometry(0.13, 0.24, 1.7, 7), 0, 0.85, 0), '#7a5a4c', '#9b7560'],
-    [at(lump(ball(), 0.18, 1), 0, 2.45, 0, 1.15, 0.95, 1.15), '#d9634e', '#ff9d7a'], [at(lump(ball(), 0.18, 2), 0.75, 1.95, 0.25, 0.7, 0.58, 0.7), '#c9543f', '#f58a68'], [at(lump(ball(), 0.18, 3), -0.65, 2.05, -0.35, 0.72, 0.6, 0.72), '#cf5945', '#f8906d']]),
-  // Candlewood: tall gold flame shapes
-  merge([[at(new THREE.CylinderGeometry(0.1, 0.18, 1.2, 7), 0, 0.6, 0), '#6d5a4e', '#8d7462'], [lathe([[0.02, 0.75], [0.62, 1.25], [0.78, 1.9], [0.55, 2.9], [0.2, 3.7], [0.01, 4.05]], 9), '#c98527', '#ffd873']]),
+  // Cloudberry: round coral puffs, darker where they hang in each other's shade
+  merge([[at(new THREE.CylinderGeometry(0.12, 0.25, 1.8, 7), 0, 0.9, 0), '#6b4d42', '#9b7560'], [at(new THREE.CylinderGeometry(0.06, 0.1, 1.1, 5), 0.34, 1.5, 0.1, 1, 1, 1, 0, 0, -0.75), '#7a5a4c', '#9b7560'],
+    ...[[0, 2.5, 0, 1.02, 0.9, 1, '#d9634e', '#ffab85'], [0.78, 2.05, 0.22, 0.68, 0.56, 2, '#c04c3a', '#f98f6c'], [-0.66, 2.12, -0.3, 0.72, 0.6, 3, '#c6503d', '#fb9672'], [-0.3, 2.2, 0.72, 0.6, 0.5, 4, '#c9543f', '#ff9d7a'], [0.28, 2.3, -0.74, 0.62, 0.54, 5, '#bd4a39', '#f58a68'], [0.36, 3.05, 0.2, 0.55, 0.46, 6, '#e8765c', '#ffbd96']].map(([x, y, z, r, h, n, c, c2]) => [at(lump(ball(8, 5), 0.2, n), x, y, z, r, h, r), c, c2])]),
+  // Candlewood: tall gold flames, with a twist in them
+  merge([[at(new THREE.CylinderGeometry(0.1, 0.18, 1.2, 7), 0, 0.6, 0), '#6d5a4e', '#8d7462'], [flame(lathe([[0.02, 0.72], [0.5, 1.0], [0.74, 1.5], [0.78, 2.0], [0.62, 2.75], [0.36, 3.4], [0.13, 3.9], [0.01, 4.2]], 15)), '#b9731f', '#ffe08a']]),
   // Tablewood: stacked blue-green plates
   merge([[at(new THREE.CylinderGeometry(0.1, 0.2, 2.6, 7), 0, 1.3, 0, 1, 1, 1, 0, 0, 0.05), '#5f5148', '#87705e'], [at(lump(ball(11, 5), 0.1, 5), 0.1, 1.75, 0, 1.2, 0.25, 1.2), '#2f8576', '#58bfa2'], [at(lump(ball(11, 5), 0.1, 6), -0.12, 2.35, 0.1, 0.95, 0.23, 0.95), '#38917f', '#6bcfb0'], [at(lump(ball(11, 5), 0.1, 7), 0.02, 2.9, 0, 0.62, 0.21, 0.62), '#43a08b', '#8ae0c2']]),
 ];

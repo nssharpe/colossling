@@ -46,7 +46,7 @@ export const ISLES = {
       return -9 + land * 12 + land * rolling(x, z, seed + 5, 8) + 27 * smoothstep(50, 9, d) ** 1.25 * (0.86 + 0.14 * rib) - 13 * smoothstep(12, 6, d);
     },
     scatter: { trees: 210, rocks: 70 }, trials: ['shapes', 'brigade'],
-    look: { moon: 1.7, land: ['#4b444c', '#8a8a5c', '#6c6a4a', '#a88a5a', '#584c50', '#7a5a50', '#2c4650', '#8c7460'], water: ['#6fc4b4', '#1d5f78'], sky: ['#c98a6a', 0.3], drift: 'ash', grass: 0.55, lushness: 0.5 },
+    look: { moon: 1.7, land: ['#4b444c', '#8a8a5c', '#6c6a4a', '#a88a5a', '#584c50', '#7a5a50', '#2c4650', '#8c7460'], water: ['#6fc4b4', '#1d5f78'], sky: ['#f0a374', 0.3], drift: 'ash', grass: 0.55, lushness: 0.5 },
     tales: ['kettle', 'hotstones', 'ashfall', 'cinderbaby', 'glassblower', 'smokesignal', 'warmbaths'],
   }),
 
@@ -64,7 +64,7 @@ export const ISLES = {
       const d = Math.hypot((x + 4) * 0.92, z - 4); h += (1.1 - h) * smoothstep(27, 20, d); return h;
     },
     scatter: { trees: 270, rocks: 40, woollops: 18 }, trials: ['dash', 'snowballs'],
-    look: { land: ['#dfe6ea', '#f3f6f8', '#dbe7ee', '#c6d6e2', '#8f97a8', '#ffffff', '#4a86a0', '#b9a994'], water: ['#a5dfe8', '#2c6d94'], sky: ['#cfe2f2', 0.35], drift: 'snow', grass: 0.18, lushness: 0.15, snowy: true },
+    look: { land: ['#dfe6ea', '#f3f6f8', '#dbe7ee', '#c6d6e2', '#8f97a8', '#ffffff', '#4a86a0', '#b9a994'], water: ['#a5dfe8', '#2c6d94'], sky: ['#a9d4f7', 0.3], drift: 'snow', grass: 0.18, lushness: 0.15, snowy: true },
     tales: ['soup', 'mittens', 'frozenbell', 'snowbound', 'sledrun', 'longnight', 'icefisher'],
   }),
 
@@ -82,7 +82,7 @@ export const ISLES = {
       return r < 64 ? Math.max(low, lagoon) : low;
     },
     scatter: { trees: 170, rocks: 34, woollops: 10 }, trials: ['haybed', 'pearls'],
-    look: { land: ['#f6e6bd', '#b8cf82', '#8bbf86', '#e0d493', '#b7a99a', '#fff7e4', '#4fa9a4', '#e8d3a4'], water: ['#9df0dc', '#1f8fa8'], sky: ['#bfeae6', 0.2], drift: 'spray', grass: 0.5, lushness: 0.9 },
+    look: { land: ['#f6e6bd', '#b8cf82', '#8bbf86', '#e0d493', '#b7a99a', '#fff7e4', '#4fa9a4', '#e8d3a4'], water: ['#58dccb', '#1584a6'], sky: ['#bfeae6', 0.2], drift: 'spray', grass: 0.5, lushness: 0.9 },
     tales: ['ferry', 'driftchest', 'eelsong', 'lowtide', 'whale', 'floodwatch', 'outoftune'],
   }),
 

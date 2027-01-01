@@ -127,3 +127,8 @@ test('nothing is ever built on an old door or its stones', () => {
   for (const v of w.s.villages) for (const kind of Object.keys(TOWN)) { v.wood = 200; if (build(w, v.id, kind)) w.s.buildings.at(-1).progress = 1; }
   const D = w.s.spots.door; for (const b of w.s.buildings) for (const p of [D, ...D.spots]) assert.ok(Math.hypot(b.x - p.x, b.z - p.z) > 4.4, `${b.kind} at ${b.vid}`);
 });
+
+test('no tree stands on the frozen lake, in a new game or an old one', () => {
+  const w = World.create({ seed: 4, species: 'owlmoth' }); w.s.won = { t: 1, seen: true }; const s = w.sail('snow'), L = s.isle.lake, out = (x) => x.s.things.every((e) => e.kind !== 'tree' || Math.hypot(e.x - L.x, e.z - L.z) > L.r);
+  assert.ok(out(s)); const e = s.s.things.find((q) => q.kind === 'tree'); Object.assign(e, { x: L.x + 3, z: L.z - 2 }); assert.ok(out(World.load(JSON.parse(JSON.stringify(s.save()))))); assert.ok(out(s.sail('home').sail('snow')));
+});

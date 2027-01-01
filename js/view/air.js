@@ -1,6 +1,7 @@
 // What ties the picture together: one small tiling noise picture shared by the sea, the wind, the clouds and the ground,
 // soft patches of shade and lamplight on the ground, and shadows that fade out instead of stopping at a line.
 import * as THREE from 'three';
+import { makeRng } from '../util.js';
 
 const chunk = THREE.ShaderChunk.shadowmap_pars_fragment, at = chunk.indexOf('return mix( 1.0, shadow, shadowIntensity );');
 if (at > 0 && !chunk.includes('edgeFade')) THREE.ShaderChunk.shadowmap_pars_fragment = chunk.replace('return mix( 1.0, shadow, shadowIntensity );', 'vec2 edgeFade = min( shadowCoord.xy, 1.0 - shadowCoord.xy ); return mix( 1.0, shadow, shadowIntensity * smoothstep( 0.0, 0.09, min( edgeFade.x, edgeFade.y ) ) );');
@@ -15,6 +16,16 @@ export function noiseTexture() {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { a[j * N + i] = fbm(i / N, j / N, 9, 3); d[(j * N + i) * 4 + 3] = fbm(i / N, j / N, 3, 11) * 255; }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const g = (x, y) => a[((y + N) % N) * N + ((x + N) % N)], n = (j * N + i) * 4; d[n] = Math.max(0, Math.min(255, ((g(i, j) - 0.5) * 1.7 + 0.5) * 255)); d[n + 1] = Math.max(0, Math.min(255, 127.5 + (g(i + 1, j) - g(i - 1, j)) * 1300)); d[n + 2] = Math.max(0, Math.min(255, 127.5 + (g(i, j + 1) - g(i, j - 1)) * 1300)); }
   noise = new THREE.DataTexture(d, N, N); noise.wrapS = noise.wrapT = THREE.RepeatWrapping; noise.magFilter = THREE.LinearFilter; noise.minFilter = THREE.LinearMipmapLinearFilter; noise.generateMipmaps = true; noise.anisotropy = 4; noise.needsUpdate = true; return noise;
+}
+
+// A cloud, painted: a heap of soft puffs with a flat bottom, bright on top and bluish underneath.
+export function cloudTexture(seed) {
+  const W = 512, H = 256, cv = document.createElement('canvas'), r = makeRng(seed); cv.width = W; cv.height = H; const g = cv.getContext('2d'), puffs = [];
+  for (let i = 0; i < 46; i++) { const u = r() * 2 - 1, top = (1 - u * u) * (0.55 + 0.45 * Math.sin(u * 5 + seed)), v = r() * Math.max(0.12, top); puffs.push([W / 2 + u * 190, H * 0.74 - v * 118, (18 + r() * 34) * (1.15 - Math.abs(u) * 0.55), v]); }
+  puffs.sort((a, b) => b[3] - a[3]).forEach(([x, y, R, v]) => { const q = g.createRadialGradient(x - R * 0.25, y - R * 0.35, R * 0.1, x, y, R), k = Math.round(214 + 41 * Math.min(1, v * 1.5)), c = `${k},${Math.min(255, k + 5)},255`; q.addColorStop(0, 'rgba(255,255,255,0.95)'); q.addColorStop(0.55, `rgba(${c},0.72)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); });
+  g.globalCompositeOperation = 'source-atop'; const s = g.createLinearGradient(0, H * 0.45, 0, H * 0.85); s.addColorStop(0, 'rgba(160,186,220,0)'); s.addColorStop(1, 'rgba(150,176,214,0.75)'); g.fillStyle = s; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'destination-in'; const f = g.createLinearGradient(0, H * 0.7, 0, H * 0.92); f.addColorStop(0, '#000'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(0, 0, W, H);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 // Soft round patches lying on the ground, all drawn at once: shade where things stand and footprints, or lamplight.

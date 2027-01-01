@@ -67,7 +67,7 @@ export class World {
 
   static load(json) {
     const s = typeof json === 'string' ? JSON.parse(json) : json;
-    return s && upgrade(s) ? new World(s) : null;
+    if (!s || !upgrade(s)) return null; const w = new World(s); w.thaw(); return w;
   }
   // People, houses, trees and rocks for an island nobody has visited yet.
   settle() { if (this.s.isle === 'own') return; for (const v of this.isle.villages) makeVillage(this, v.id, v.pop, v); this.scatter(); this.furnish(); }
@@ -79,8 +79,13 @@ export class World {
     if (!s.spots.door) placeDoor(this);
     if (!s.rival) s.rival = makeRival(this);
   }
+  // Older saves have trees standing on the frozen lake. They move to its shore.
+  thaw() {
+    const L = this.isle.lake; if (!L) return;
+    for (const e of this.s.things) if (e.kind === 'tree' && e.mode === 'rest' && dist2(e.x, e.z, L.x, L.z) < L.r + 1) { const a = Math.atan2(e.z - L.z, e.x - L.x), d = L.r + 2 + (e.id % 9); e.x = L.x + Math.cos(a) * d; e.z = L.z + Math.sin(a) * d; e.y = this.h(e.x, e.z); }
+  }
   // Off to another island. Returns the new World; this one is finished with.
-  sail(id) { const [s, isNew] = sail(this.save(), id), w = new World(s); if (isNew) { w.settle(); s.sun = (DAY - (s.t % DAY)) % DAY; } // nobody should meet a new island in the dark
+  sail(id) { const [s, isNew] = sail(this.save(), id), w = new World(s); w.thaw(); if (isNew) { w.settle(); s.sun = (DAY - (s.t % DAY)) % DAY; } // nobody should meet a new island in the dark
     w.arrived = isNew; return w; }
 
   save() {
@@ -186,6 +191,7 @@ export class World {
     const free = (x, z, pad) => {
       for (const v of this.s.villages) if (dist2(x, z, v.x, v.z) < 19 + pad) return false;
       if (dist2(x, z, this.isle.spire.x, this.isle.spire.z) < 13) return false;
+      if (this.isle.lake && dist2(x, z, this.isle.lake.x, this.isle.lake.z) < this.isle.lake.r + 1) return false; // nothing roots in ice
       return this.s.glyphs.every((g) => dist2(x, z, g.x, g.z) > 4);
     };
     let trees = 0;

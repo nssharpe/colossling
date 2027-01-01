@@ -2,7 +2,7 @@
 // each is one merged mesh with painted corners. The land material only draws
 // front faces and has no glow of its own, so thin leaves get two sides and lights use colors above 1.
 import * as THREE from 'three';
-import { merge } from './models.js';
+import { merge, lump } from './models.js';
 import { makeRng, lerp, clamp } from '../util.js';
 
 // ---- small shape kit, also used by titanView.js ------------------------------------------------
@@ -15,7 +15,7 @@ function smooth(g) {
   const n = g.attributes.normal, a = new THREE.Vector3(), join = (list) => { a.set(0, 0, 0); for (const i of list) { a.x += n.getX(i); a.y += n.getY(i); a.z += n.getZ(i); } a.normalize(); for (const i of list) n.setXYZ(i, a.x, a.y, a.z); };
   if (L) for (let j = 0; j < points.length; j++) join([j, segments * points.length + j]); else { for (let j = 0; j <= h; j++) join([j * (w + 1), j * (w + 1) + w]); for (const j of [0, h]) join(Array.from({ length: w }, (_, i) => j * (w + 1) + i)); } return g;
 }
-export function lump(g, amount, seed) { const r = makeRng(seed), p = g.attributes.position, seen = {}; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join(); const m = (seen[k] ||= 1 + (r() - 0.5) * amount); p.setXYZ(i, p.getX(i) * m, p.getY(i) * m, p.getZ(i) * m); } return smooth(g); }
+export { lump };
 // Hard edges: every face gets its own corners.
 export const flat = (g) => { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f; };
 // Move each point: fn(vector, i) changes it in place.

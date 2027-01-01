@@ -102,7 +102,7 @@ export class OwnView {
   }
 
   // Any of the seven islands' trees can grow here. Each kind is made when the first one is planted.
-  tree(type) { const look = TREE_LOOKS[Math.floor(type / 3)] || 'home', g = (look === 'home' ? M.treeGeometries() : S.treesFor(look))[type % 3]; return this.kit.inst(g.clone(), 420, this.kit.landMaterial({ sway: 0.008 })); }
+  tree(type) { const look = TREE_LOOKS[Math.floor(type / 3)] || 'home', g = (look === 'home' ? M.treeGeometries() : S.treesFor(look))[type % 3]; return this.kit.inst(g.clone(), 420, this.kit.landMaterial({ sway: 0.008, leaf: true })); }
 
   // ---- things that have been put down -----------------------------------------------------------------------------------
   height(o) {
