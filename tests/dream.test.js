@@ -74,8 +74,10 @@ test('a villager standing closer than its feet doesn’t stop you humming, ridin
   assert.equal(whatsNear(w, m).k, 'talk'); assert.equal(humTo(w), ''); c.anim = 'sleep'; assert.equal(whatsNear(w, m).k, 'dream'); c.anim = 'idle'; assert.ok(getOn(w));
 });
 
-test('missing a jump is over quickly, even with Space held down', () => {
-  const w = open(); for (const id of DREAM_IDS) { const D = makeDream(w.s, id, 77), m = D.me, P = D.pieces[0]; Object.assign(m, { x: P.x + 60, z: P.z, y: P.y + 1.5, up: true, vy: 0 }); m.go = { x: 0, z: 0, run: false, hold: true }; let t = 0; while (!D.falls && t < 20) { stepDream(D, w.s, 1 / 60); t += 1 / 60; } assert.ok(t < 3.6, `${id}: ${t.toFixed(1)} s`); }
+test('missing a jump is over quickly from anywhere, even with Space held down', () => {
+  const w = open(), slow = []; for (const id of DREAM_IDS) for (const hat of [false, true]) { w.s.tiny.hand = hat ? { cuff: 'feathers' } : {}; const n = route(makeDream(w.s, id, 77)).length; for (let i = 0; i < n; i++) { const D = makeDream(w.s, id, 77), m = D.me, P = D.pieces[route(D)[i]]; D.worries = []; m.safe = Math.max(0, ...D.pieces.filter((p) => p.main && p.kind === 'rest' && p.i < P.i).map((p) => p.i)); Object.assign(m, { x: P.x, z: P.z, y: P.y + 0.05, up: true, vy: 0 }); for (let k = 0; k < 20; k++) stepDream(D, w.s, 1 / 60);
+    Object.assign(m, { x: P.x + 90, z: P.z + 90, up: true, in: null }); m.go = { x: 0, z: 0, run: false, hold: true }; let t = 0; while (!D.falls && t < 20) { stepDream(D, w.s, 1 / 60); t += 1 / 60; } if (t > 3.6) slow.push(`${id} ${i} ${P.kind} ${t.toFixed(1)}`); } }
+  assert.deepEqual(slow, []);
 });
 test('the first time through a dream sets a time, and after that only a faster one beats it', () => {
   const w = open(), T = w.s.tiny; const go = (t) => { const D = makeDream(w.s, 'bath', 5); D.t = t; w.s.creature.anim = 'sleep'; wake(D, w); return D.best; }; delete T.woke.bath; assert.equal(go(50), null); assert.equal(go(70), false); assert.equal(T.woke.bath, 50); assert.equal(go(40), true); assert.equal(T.woke.bath, 40);

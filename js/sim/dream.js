@@ -57,6 +57,8 @@ export function makeDream(s, id = dreamOf(s), seed = (s.seed || 1) * 97 + Math.f
 }
 
 // ---- one step
+// Is there anything you could still float to from here? If not, there's no sense in floating.
+function inReach(D, m, quick, sink) { const go = AIR.run * quick / sink; return D.pieces.some((p) => { const h = m.y - p.y - p.dy; return h > -AIR.step && Math.hypot(p.x + p.dx - m.x, p.z + p.dz - m.z) < p.r + 1 + (h + 0.5) * go; }) || D.drafts.some((d) => m.y > d.y0 && Math.hypot(d.x - m.x, d.z - m.z) < d.r + 1 + (m.y - d.y0) * go) || D.bubbles.some((q) => Math.hypot(q.x - m.x, q.z - m.z) < 5 && m.y > q.y - 3); }
 const ease = (o, t) => { if (o.kind !== 'slide') return; const u = Math.sin(t * o.w + o.ph); o.dx = o.mx * u; o.dy = (o.my || 0) * u; o.dz = o.mz * u; };
 export const topAt = (o, x, z) => (Math.hypot(x - o.x - o.dx, z - o.z - o.dz) < o.r + 0.12 && !(o.gone > 0) ? o.y + o.dy - (o.sag || 0) : -Infinity);
 export function floorIn(D, x, z, y) { let best = null, f = -Infinity; for (const o of D.pieces) { const t = topAt(o, x, z); if (t > f && t <= y + AIR.step) { f = t; best = o; } } return [f, best]; }
@@ -81,12 +83,14 @@ export function stepDream(D, s, dt, say = () => {}) {
   if (m.in) { if (hopNowIn(m)) { m.in.st = 'gone'; m.in.t = 0; m.in = null; m.up = true; m.vy = AIR.hop * 0.9; say('pop'); } else Object.assign(m, { x: m.in.x, y: m.in.y - 0.75, z: m.in.z, vy: 0, up: true, glide: false, lift: false, wind: null, kick: null, on: null }); }
   else if (m.up) {
     const lift = D.drafts.find((d) => Math.hypot(d.x - m.x, d.z - m.z) < d.r && m.y > d.y0 && m.y < d.y1); m.lift = !!lift; m.wind = lift && m.y < lift.ledge + 0.4 ? lift : null;
-    if (lift) m.vy = Math.min(7.5, m.vy + 34 * dt); else m.vy -= AIR.fall * dt; const lost = floor === -Infinity && m.y < D.pieces[m.safe].y - 4; m.glide = !!g.hold && m.vy < 0 && !lift && !lost; /* nothing under you and nothing to float to: get it over with */ if (m.glide) m.vy = Math.max(m.vy, on('feathers') ? -1.5 : AIR.drift); // everybody can float a little, asleep
-    m.y += m.vy * dt; if (m.vy <= 0 && m.y <= floor) { m.y = floor; m.up = false; m.glide = false; m.vy = 0; m.on = under.i; if (under.kind === 'spring') { m.vy = 13.4; m.up = true; under.hit = D.t; say('boing', under); } else { say('land', under); if (under.main && (under.kind === 'rest' || under.kind === 'sweep')) m.safe = under.i; } }
+    if (lift) m.vy = Math.min(7.5, m.vy + 34 * dt); else m.vy -= AIR.fall * dt; if (lift) m.ref = Math.max(m.ref ?? m.y, m.y); const lost = floor === -Infinity && !lift && m.vy < 0 && !inReach(D, m, on('boots') ? 1.2 : 1, on('feathers') ? 1.5 : -AIR.drift); m.glide = !!g.hold && m.vy < 0 && !lift && !lost; /* nothing under you and nothing to float to: get it over with */ if (m.glide) m.vy = Math.max(m.vy, on('feathers') ? -1.5 : AIR.drift); // everybody can float a little, asleep
+    m.y += m.vy * dt; if (m.vy <= 0 && m.y <= floor) { m.y = floor; m.up = false; m.glide = false; m.vy = 0; m.on = under.i; m.ref = floor; if (under.kind === 'spring') { m.vy = 13.4; m.up = true; under.hit = D.t; say('boing', under); } else { say('land', under); if (under.main && (under.kind === 'rest' || under.kind === 'sweep')) m.safe = under.i; } }
   } else { m.y += (floor - m.y) * Math.min(1, dt * 18); m.on = under?.i ?? null; m.glide = false; m.lift = false; m.wind = null; if (under?.main && (under.kind === 'rest' || under.kind === 'sweep')) m.safe = under.i; if (under?.main && under.kind === 'palm' && m.safe < under.i) m.reached = under.i; }
   for (const w of D.winks) { if (w.got) continue; const o = w.on !== undefined ? D.pieces[w.on] : null, x = w.x + (o?.dx || 0), z = w.z + (o?.dz || 0); if (Math.hypot(x - m.x, z - m.z) < 1.15 && Math.abs(w.y - m.y - 0.8) < 1.7) { w.got = true; D.got++; const T = s.tiny, was = T.winks[D.id] || 0, fresh = !((was >> w.i) & 1); T.winks[D.id] = was | (1 << w.i); say('wink', { w, fresh }); } }
   for (const q of D.worries) worry(D, q, m, dt, say);
-  if (m.y < D.low || (m.y < D.pieces[m.safe].y - (floor === -Infinity ? 8 : 16))) { const p = D.pieces[m.safe], back = p.kind === 'sweep' ? D.t * p.w + p.ph + Math.PI - Math.sign(p.w) * 0.6 : 0, off = p.kind === 'sweep' ? 2.2 : 0; /* behind the arm, not under it */ D.falls++; Object.assign(m, { x: p.x + Math.sin(back) * off, y: p.y + 5, z: p.z + Math.cos(back) * off, vy: 0, up: true, kick: null, on: p.i, in: null }); say('fall'); }
+  // How far down counts as missed: from the last thing that held you up, which may be a long way above the last safe place.
+  if (!m.up || m.in) m.ref = m.y;
+  if (m.y < D.low || (floor === -Infinity && m.y < (m.ref ?? D.pieces[m.safe].y) - 6) || m.y < D.pieces[m.safe].y - 16) { const p = D.pieces[m.safe], back = p.kind === 'sweep' ? D.t * p.w + p.ph + Math.PI - Math.sign(p.w) * 0.6 : 0, off = p.kind === 'sweep' ? 2.2 : 0; /* behind the arm, not under it */ D.falls++; Object.assign(m, { x: p.x + Math.sin(back) * off, y: p.y + 5, z: p.z + Math.cos(back) * off, vy: 0, up: true, kick: null, on: p.i, in: null, ref: p.y }); say('fall'); }
   if (!m.up && m.on === D.end && Math.hypot(D.pet.x - m.x, D.pet.z - m.z) < 2.7) { D.near = true; } else D.near = false;
 }
 // A big open hand. Stand in it and it lifts you, holds you there, and goes back down when you've gone.
