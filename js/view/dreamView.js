@@ -107,7 +107,7 @@ export class DreamView {
     // As little as the day it hatched, but with the looks it has now.
     if (this.pet?.species !== c.species) { this.pet?.dispose(); this.pet = new CreatureView(c.species); this.scene.add(this.pet.group); } this.pet.a = c.align; this.c = { ...c, size: 0.62, big: 1, move: 0, hold: null, plan: null, glad: 0, sad: 0, anger: 0, wear: {}, y: 0 }; this.pet.group.position.set(D.pet.x, D.pet.y, D.pet.z); this.woke = 0; this.k = 0;
   }
-  bubble(r) { const m = new THREE.Mesh(ball(20, 14), this.film ||= new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.24, roughness: 0.05, metalness: 0.1, depthWrite: false, emissive: '#bfe8ff', emissiveIntensity: 0.25 })); void r; return m; }
+  bubble(r) { const m = new THREE.Mesh(this.round ||= ball(20, 14), this.film ||= new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.24, roughness: 0.05, metalness: 0.1, depthWrite: false, emissive: '#bfe8ff', emissiveIntensity: 0.25 })); void r; return m; }
   burst(x, y, z, n = 14, hue = ['#ffe59a', '#fffbe6', '#ffc857'], v = 4) { for (const s of this.sparks) { if (s.life > 0) continue; if (n-- <= 0) return; Object.assign(s, { life: 0.5 + Math.random() * 0.7, x, y, z, vx: (Math.random() - 0.5) * v * 2, vy: Math.random() * v * 1.4, vz: (Math.random() - 0.5) * v * 2, c: hue[Math.floor(Math.random() * hue.length)] }); } }
 
   // had: which winks you'd found before tonight, as bits.

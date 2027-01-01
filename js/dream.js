@@ -11,6 +11,7 @@ const $ = (s, r = document) => r.querySelector(s), esc = (s) => String(s).replac
 export const DREAM_HTML = `<div id="dream" hidden><div class="pad"></div><header class="panel"><b class="where"></b><span class="winks" role="img"></span></header><section class="chat panel" hidden></section>
 <footer><div class="keys panel"><button data-d="pet" hidden><kbd>E</kbd>Stroke its nose</button><button data-d="hop"><kbd>Space</kbd>Hop, and hold to float</button><span><kbd>Shift</kbd>Run</span></div><button class="big go" data-d="out">Climb out <kbd>X</kbd></button></footer><div class="lids"></div></div>`;
 
+const touch = () => matchMedia('(pointer: coarse)').matches;
 export class DreamRoom {
   constructor(ui, game) { this.ui = ui; this.g = game; this.on = false; this.view = null; this.keys = new Set(); this.ptr = null; this.cam = { yaw: 0, pitch: 0.36, dist: 8.5, x: 0, y: 0, z: 0 }; this.calm = matchMedia('(prefers-reduced-motion: reduce)'); }
   hook() {
@@ -25,20 +26,21 @@ export class DreamRoom {
   build() { if (!this.view) this.view = new DreamView(); this.view.resize(innerWidth, innerHeight); }
   // Made ready while you're walking up to it, so climbing in doesn't stop the game.
   prepare() { if (this.made || this.on || !this.ready) return; const w = this.g.world; this.build(); this.made = this.make(w); this.view.show(this.made, w.s.creature, this.minds(w)); this.look(0.016, true); this.view.update(0.016, { align: w.s.god.align, worn: w.s.tiny.hand }); this.g.renderer.compileAsync(this.view.scene, this.view.camera).catch(() => {}); }
-  make(w) { return Object.assign(makeDream(w.s), { of: w }); }
+  make(w) { return Object.assign(makeDream(w.s), { of: w, at: w.s.t }); }
   // What it feels most strongly about, for good or ill.
   minds(w) { const m = w.s.creature.mind; return Object.keys(ACTIONS).filter((id) => !ACTIONS[id].quiet && drawn(id)).map((id) => [id, opinion(m, id)]).filter(([, o]) => Math.abs(o) > 0.2).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3).map(([id, o]) => [id, o < 0]); }
 
   enter() {
-    const g = this.g, w = g.world; if (this.on || !this.ready || g.paused || g.sailing) return; const fresh = !this.made || this.made.of !== w || this.made.id !== makeDream(w.s).id; this.build(); if (fresh) { this.made = this.make(w); this.view.show(this.made, w.s.creature, this.minds(w)); }
+    const g = this.g, w = g.world; if (this.on || !this.ready || g.paused || g.sailing || (w.s.won && !w.s.won.seen)) return; const fresh = !this.made || this.made.of !== w || w.s.t - this.made.at > 60 || this.made.id !== makeDream(w.s).id; // not last night's this.build(); if (fresh) { this.made = this.make(w); this.view.show(this.made, w.s.creature, this.minds(w)); }
     this.D = this.made; this.made = null; this.had = w.s.tiny.winks[this.D.id] || 0; this.on = g.paused = true; this.keys.clear(); this.ptr = null; this.held = false; this.out = 0; this.free = 0; this.pad = 0; const m = this.D.me; Object.assign(this.cam, { yaw: m.ry + Math.PI, pitch: 0.36, x: m.x, y: m.y + 1, z: m.z });
     document.body.classList.add('dreaming'); const el = $('#dream'); el.hidden = false; el.classList.remove('in', 'over'); void el.offsetWidth; el.classList.add('in'); $('#dream .where').textContent = DREAMS[this.D.id].name; g.sound('whoosh', { rate: 0.7 }); this.draw(); document.activeElement?.blur?.();
-    const first = !w.s.tiny.slept && !winksAll(w.s), N = w.s.creature.name; this.say(DREAMS[this.D.id].name, `${DREAMS[this.D.id].text} ${first ? `Somewhere at the far end, ${N} is curled up asleep, as small as the day it hatched. Hop across and find it. You can float in here: hold Space.` : `${N} is at the far end.`}`, first ? 13 : 7);
+    const first = !w.s.tiny.slept && !winksAll(w.s), N = w.s.creature.name; this.say(DREAMS[this.D.id].name, `${DREAMS[this.D.id].text} ${first ? `Somewhere at the far end, ${N} is curled up asleep, as small as the day it hatched. Hop across and find it. You can float in here: ${touch() ? 'keep your finger on Hop' : 'hold Space'}.` : `${N} is at the far end.`}`, first ? 13 : 7);
   }
   say(who, text, sec) { const el = $('#dream .chat'); el.innerHTML = `<h2>${esc(who)}</h2><p>${esc(text)}</p>`; el.hidden = false; this.chatT = sec; }
   leave() {
     if (!this.on) return; const g = this.g, w = g.world, D = this.D, N = w.s.creature.name; this.on = false; document.body.classList.remove('dreaming'); $('#dream').hidden = true; g.paused = false; g.sound('whoosh'); g.save();
-    if (D.done) { const n = D.got - this.old; this.ui.toast(`${N} woke up rested, and looked round for somebody small.`, 'good'); if (n > 0) this.ui.toast(`${n === 1 ? 'One new wink' : `${n} new winks`}. That’s ${winksAll(w.s)} of 40.`, 'good'); this.ui.small.fresh(); this.ui.helpers.say('dreamBack'); } else this.ui.toast(`You climbed out. ${N} is still asleep, if you want another go.`, 'plain');
+    const n = D.got - this.old; this.ui.toast(D.done ? `${N} woke up rested, and looked round for somebody small.` : `You climbed out. ${N} is still asleep, if you want another go.`, D.done ? 'good' : 'plain');
+    if (n > 0) this.ui.toast(`${n === 1 ? 'One new wink' : `${n} new winks`}. That’s ${winksAll(w.s)} of 40.`, 'good'); this.ui.small.fresh(); if (D.done) this.ui.helpers.say('dreamBack'); // winks are yours however you left
   }
   reset() { this.on = false; this.made = null; this.D = null; document.body.classList.remove('dreaming'); const el = $('#dream'); if (el) el.hidden = true; }
   get old() { let n = 0; for (const w of this.D.winks) if (w.got && (this.had >> w.i) & 1) n++; return n; } // winks picked up again tonight
@@ -55,7 +57,7 @@ export class DreamRoom {
 
   news(k, o) {
     const g = this.g, V = this.view, m = this.D.me, s = (n, v) => g.sound(n, v); if (k === 'hop') s('hop'); else if (k === 'land') s('patter', { v: 1 }); else if (k === 'boing') s('boing', { v: 0.8 }); else if (k === 'crumb') s('heap', { v: 0.5 }); else if (k === 'bump') s('thud', { v: 0.4 }); else if (k === 'worry') { s('giggle', { v: 0.8, rate: 0.8 }); V.burst(o.x, o.y + 0.6, o.z, 16, ['#4a3a66', '#8a78b0', '#ffffff']); }
-    else if (k === 'fall') { s('whoosh'); const el = $('#dream'); el.classList.remove('fell'); void el.offsetWidth; el.classList.add('fell'); Object.assign(this.cam, { x: m.x, y: m.y, z: m.z }); if (this.D.falls === 3 && !this.keys.has('Space')) this.say('Falling', 'It’s only a dream, so you land where you last stood. Hold Space on the way down and you’ll float further.', 7); }
+    else if (k === 'fall') { s('whoosh'); const el = $('#dream'); el.classList.remove('fell'); void el.offsetWidth; el.classList.add('fell'); Object.assign(this.cam, { x: m.x, y: m.y, z: m.z }); if (this.D.falls === 3 && !this.keys.has('Space')) this.say('Falling', `It’s only a dream, so you land back on something solid. ${touch() ? 'Keep your finger on Hop' : 'Hold Space'} on the way down and you’ll float further.`, 7); }
     else if (k === 'wink') { s('ding', { rate: o.fresh ? 1 : 0.8 }); V.burst(m.x, m.y + 1, m.z); this.draw(); if (this.D.got === WINKS) { s('medal'); this.say('Eight winks', 'That’s every one in this dream.', 5); } }
   }
   spot(p) { const V = this.view.camera, r = (this.ray ||= new THREE.Raycaster()); r.setFromCamera((this.ndc ||= new THREE.Vector2()).set((p.x / innerWidth) * 2 - 1, 1 - (p.y / innerHeight) * 2), V); const d = r.ray.direction, o = r.ray.origin, t = (this.D.me.y - o.y) / (d.y || -1e-6); return t > 0 && t < 90 ? { x: o.x + d.x * t, z: o.z + d.z * t } : { x: o.x + d.x * 40, z: o.z + d.z * 40 }; }

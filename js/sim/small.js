@@ -74,8 +74,10 @@ export function stepSmall(w, dt) {
 function stepWoolly(w, m, dt) { if (m.ride || !wears(w.s, 'slippers')) return; let i = 0; for (const t of w.s.things) if (t.kind === 'woollop' && t.mode === 'rest' && !t.gone && !t.trial && !t.pen) { const d = dist2(t.x, t.z, m.x, m.z); if (d > 15) continue; t.think = 1; t.go = false; const near = 1.7 + (i++ % 4) * 0.8; if (d < near) continue; const a = angleTo(t.x, t.z, m.x, m.z), v = Math.min(5.2, 1 + (d - near) * 1.6) * dt, x = t.x + Math.sin(a) * v, z = t.z + Math.cos(a) * v; t.ry = dampAngle(t.ry, a, 8, dt); if (w.h(x, z) > 0.2) { t.x = x; t.z = z; t.y = w.h(x, z); } } }
 
 // What E would do here.
+// Near enough to climb on it or hum to it, whoever else is standing about.
+export const beside = (w, m) => dist2(w.s.creature.x, w.s.creature.z, m.x, m.z) < 1.6 + bulk(w.s.creature) * 1.15;
 export function whatsNear(w, m) {
-  const c = w.s.creature, b = bulk(c), d = dist2(c.x, c.z, m.x, m.z); let best = d < 1.6 + b * 1.15 ? { k: c.anim === 'sleep' && !m.game ? 'dream' : 'ride', d: Math.max(0.2, d - b), x: c.x, z: c.z } : null;
+  const c = w.s.creature, b = bulk(c), d = dist2(c.x, c.z, m.x, m.z); let best = beside(w, m) ? { k: c.anim === 'sleep' && !m.game ? 'dream' : 'ride', d: Math.max(0.2, d - b), x: c.x, z: c.z } : null; if (best?.k === 'dream') return best;
   for (const f of w.s.folk) { if (f.mode !== 'walk' || f.trial) continue; const q = dist2(f.x, f.z, m.x, m.z); if (q < 2.3 && Math.abs(f.y - m.y) < 2 && (!best || q < best.d)) best = { k: 'talk', d: q, f, x: f.x, z: f.z }; }
   if (best || m.game) return best; const T = w.s.titan, R = w.s.rival; if (R?.st === 'here' && !w.s.tussle) { const h = dist2(R.x, R.z, m.x, m.z), q = dist2(R.c.x, R.c.z, m.x, m.z); if (q < petBulk(w, R) + 2 && q < h + 1) return { k: 'pet', id: R.id, d: q, x: R.c.x, z: R.c.z }; if (h < 4.5) return { k: 'rival', id: R.id, d: h, x: R.x, z: R.z }; }
   if (T && dist2(T.x, T.z, m.x, m.z) < Math.max(8.5, girth(T) + 2.5)) return { k: 'giant', id: T.id, d: 9, x: T.x, z: T.z, asleep: T.st === 'sleep' };
@@ -83,7 +85,7 @@ export function whatsNear(w, m) {
 }
 
 // ---- riding
-export function getOn(w) { const m = w.small, c = w.s.creature; if (!m || m.ride || !['ride', 'dream'].includes(whatsNear(w, m)?.k)) return false; if (c.hold) dropHeld(w, c); Object.assign(c, { plan: null, order: null, ask: 0, sad: 0, anim: 'idle', animT: 0 }); m.ride = true; m.weary = null; m.up = false; m.leap = { y: 0, vy: 0 }; c.glad = 1.4; w.emit('small', { st: 'on' }); w.emit('sfx', { name: 'hello' }); return true; }
+export function getOn(w) { const m = w.small, c = w.s.creature; if (!m || m.ride || !beside(w, m)) return false; if (c.hold) dropHeld(w, c); Object.assign(c, { plan: null, order: null, ask: 0, sad: 0, anim: 'idle', animT: 0 }); m.ride = true; m.weary = null; m.up = false; m.leap = { y: 0, vy: 0 }; c.glad = 1.4; w.emit('small', { st: 'on' }); w.emit('sfx', { name: 'hello' }); return true; }
 export function getOff(w) { const m = w.small, c = w.s.creature; if (!m?.ride) return; m.ride = false; const b = bulk(c), p = roomAt(w, c.x + Math.cos(c.ry) * (b * 1.3 + 0.9), c.z - Math.sin(c.ry) * (b * 1.3 + 0.9)); Object.assign(m, { x: p.x, z: p.z, y: p.y + 0.6, vy: 2, up: true, ry: c.ry, trail: [] }); m.look = 0; w.emit('small', { st: 'off' }); }
 // The creature's own step, while you're steering it. It still gets hungry and tired.
 export function ridden(w, c, dt) {
@@ -99,8 +101,8 @@ export function ridden(w, c, dt) {
 }
 // Hum to it and it nods off, so you don't have to wait for bedtime to see what it dreams about. Returns why not, if it won't.
 export function humTo(w) {
-  const c = w.s.creature, m = w.small; if (!m || m.ride || m.game || whatsNear(w, m)?.k !== 'ride') return 'far'; if (c.hunger > 0.9) return 'hungry'; if (c.anger > 0.6) return 'cross'; if (awake(w.s.titan)) return 'busy';
-  c.order = null; c.plan = null; c.energy = Math.min(c.energy, 0.45); c.napNow = true; w.emit('small', { st: 'lull' }); return '';
+  const c = w.s.creature, m = w.small; if (!m || m.ride || m.game || c.anim === 'sleep' || !beside(w, m)) return 'far'; if (c.hunger > 0.9) return 'hungry'; if (c.anger > 0.6) return 'cross'; if (awake(w.s.titan)) return 'busy';
+  if (c.hold) dropHeld(w, c); c.order = null; c.plan = null; c.energy = Math.min(c.energy, 0.45); c.napNow = true; w.emit('small', { st: 'lull' }); return '';
 }
 export function bellow(w) { const c = w.s.creature; if (!w.small?.ride || c.anim === 'roar') return; c.anim = 'roar'; c.animT = 0; w.emit('sfx', { name: 'roar', x: c.x, z: c.z }); }
 

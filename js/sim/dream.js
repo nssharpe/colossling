@@ -3,6 +3,7 @@
 // here is saved except which winks you've found, and nothing in here moves anybody's alignment.
 import { clamp, dampAngle, hopNow, makeRng } from '../util.js';
 import { wears } from './handwear.js';
+import { dropHeld } from './creature.js';
 import { DREAMS, DREAM_IDS, WINKS, winksIn, winksAll } from './winks.js';
 
 export { DREAMS, DREAM_IDS, WINKS, winksIn, winksAll };
@@ -76,5 +77,5 @@ function worry(D, q, m, dt, say) {
   if (m.up && m.vy < 0 && m.y > q.y + 0.35) { q.gone = 0.001; m.vy = 9.5; say('worry', q); } else if (!m.kick && m.y < q.y + 0.9) { const dx = (m.x - q.x) / (d || 1), dz = (m.z - q.z) / (d || 1); m.kick = { x: dx * 6, z: dz * 6, t: 0.4 }; m.vy = 3.5; m.up = true; say('bump'); }
 }
 // You've found it. It wakes up rested and in a good mood, and remembers somebody small being there.
-export function wake(D, w) { if (D.done) return false; D.done = true; const s = w.s, T = s.tiny, c = s.creature; T.dreamt = D.id; T.slept = (T.slept || 0) + 1; T.woke[D.id] = Math.min(T.woke[D.id] || 1e6, Math.round(D.t * 10) / 10); c.energy = 1; c.glad = 4; c.sad = 0; if (c.plan?.id === 'sleep') c.plan = null; c.anim = 'idle'; c.animT = 0; return true; }
+export function wake(D, w) { if (D.done) return false; D.done = true; const s = w.s, T = s.tiny, c = s.creature; T.dreamt = D.id; T.slept = (T.slept || 0) + 1; T.woke[D.id] = Math.min(T.woke[D.id] || 1e6, Math.round(D.t * 10) / 10); c.energy = 1; c.glad = 4; c.sad = 0; if (c.hold) dropHeld(w, c); /* put to sleep with its hands full */ if (c.plan?.id === 'sleep') c.plan = null; c.anim = 'idle'; c.animT = 0; return true; }
 export const asleep = (w) => w.s.creature?.anim === 'sleep';

@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { World } from '../js/sim/world.js';
+import { bulk } from '../js/sim/creature.js';
+import { getOn, humTo, shrink, whatsNear } from '../js/sim/small.js';
 import { AIR, DREAMS, DREAM_IDS, WINKS, dreamOf, makeDream, stepDream, wake, winksAll, winksIn } from '../js/sim/dream.js';
 
 const open = () => World.load(JSON.parse(readFileSync(new URL('./saves/v4-snow.json', import.meta.url), 'utf8')));
@@ -59,4 +61,14 @@ test('the wind carries you up even if all you do is hold forward', () => {
     s.creature.align = align; const D = makeDream(s, id, seed * 7919), m = D.me, W = D.drafts[0], M = D.pieces.filter((p) => p.main), to = M.find((p) => Math.abs(p.y - W.ledge) < 1e-6), from = M[M.indexOf(to) - 1]; D.worries = []; Object.assign(m, { x: from.x, z: from.z, y: from.y, up: false, vy: 0, on: from.i, safe: from.i }); let ok = false;
     for (let t = 0; t < 14 && !ok; t += 1 / 60) { const dx = to.x - m.x, dz = to.z - m.z, d = Math.hypot(dx, dz); m.go = { x: dx / d, z: dz / d, run, hold }; if (!m.up && m.on === from.i && from.r - Math.hypot(m.x - from.x, m.z - from.z) < 0.5) m.hop = true; stepDream(D, s, 1 / 60); ok = !m.up && m.on === to.i; } assert.ok(ok, `${id} ${seed} ${align} ${run ? 'running' : 'walking'} ${hold}`);
   }
+});
+
+test('whatever it was carrying is put down when it’s hummed to sleep, and when it wakes', () => {
+  const w = open(), s = w.s, c = s.creature, grab = () => { const t = s.things.find((e) => e.kind === 'tree' && e.mode === 'rest' && !e.gone); t.mode = 'held'; c.hold = t.id; return t; }; c.hunger = 0.1; c.anger = 0; c.anim = 'idle';
+  shrink(w, { x: c.x + 3, z: c.z }); Object.assign(w.small, { x: c.x + 1.2 * bulk(c), z: c.z }); const a = grab(); assert.equal(humTo(w), ''); assert.ok(!c.hold); assert.notEqual(a.mode, 'held');
+  const D = makeDream(s), b = grab(); D.near = true; assert.ok(wake(D, w)); assert.ok(!c.hold); assert.notEqual(b.mode, 'held');
+});
+test('a villager standing closer than its feet doesn’t stop you humming, riding or climbing in', () => {
+  const w = open(), s = w.s, c = s.creature, f = s.folk[0]; c.hunger = 0.1; c.anger = 0; c.anim = 'idle'; c.size = 6.9; c.big = 1; shrink(w, { x: c.x + 9, z: c.z }); const m = w.small; Object.assign(m, { x: c.x + 8, z: c.z, y: w.h(c.x + 8, c.z) }); Object.assign(f, { mode: 'walk', trial: false, x: m.x + 0.5, z: m.z, y: m.y });
+  assert.equal(whatsNear(w, m).k, 'talk'); assert.equal(humTo(w), ''); c.anim = 'sleep'; assert.equal(whatsNear(w, m).k, 'dream'); c.anim = 'idle'; assert.ok(getOn(w));
 });
