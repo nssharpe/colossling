@@ -24,24 +24,27 @@ export const TUNES = {
 const FIGHT = { key: 45, mode: 'phryg', bad: 'phryg', pace: 0.165, beats: 8, arp: [0, 0, 3, 0, 0, 3, 0, 2], ca: [0, 0, 1, 0, 0, 0, 1, 6], hands: [{ stomp: '5..4..4.', palm: '4.64.646', clap: '....9...' }, { stomp: '6..4..5.', palm: '5.65.657', clap: '....9..7', knock: '..7...7.' }] };
 const DEEP = { key: 50, mode: 'dorian', bad: 'phryg', pace: 0.27, beats: 8, arp: [0, null, 3, null, 2, null, 3, 4], ca: [0, 0, 3, 3, 0, 0, 4, 3], a: read('4:3 r:5 | 2:1 3:1 2:2 r:4 | 5:3 r:5 | 4:1 3:1 1:2 r:4 | 4:3 6:3 r:2 | 7:2 4:2 r:4 | 3:1 2:1 1:2 r:4 | 0:4 r:4') };
 
+// Asleep, inside its head. The five notes again, only coming down instead of going up.
+const DREAM = { key: 50, mode: 'lydian', bad: 'dusk', pace: 0.37, beats: 6, arp: [0, null, 3, null, 2, 4], ca: [0, 1, 5, 0, 3, 4, 1, 0], a: read('5:2 4:2 2:2 | 1:4 r:2 | 0:2 1:2 4:2 | 2:6 | 5:2 4:2 7:2 | 6:4 r:2 | 4:2 2:2 1:2 | 0:6') };
+
 export const LEVEL = { thumb: 0.5, string: 0.42, bass: 0.5, wood: 0.42, glass: 0.2, flute: 0.3, hum: 0.2, oo: 0.2, ah: 0.2, growl: 0.26, mine: 0.3, minebad: 0.26, clap: 0.42, snap: 0.3, palm: 0.55, tap: 0.26, knock: 0.34, rub: 0.16, stomp: 0.6 };
 export const SIDE = { thumb: -0.12, string: 0.28, bass: 0, wood: -0.34, glass: 0.36, flute: 0.14, hum: -0.24, oo: 0.22, ah: 0, growl: 0, mine: 0.05, minebad: 0.05, clap: 0.42, snap: -0.46, palm: -0.08, tap: 0.5, knock: -0.4, rub: 0.55, stomp: 0 };
 // Evens the islands out, so sailing somewhere new never makes anybody reach for the volume.
-const TRIM = { home: 0.84, ember: 1.17, snow: 0.8, tide: 1.03, sand: 0.82, gloam: 1.3, crown: 0.94, own: 0.88, deep: 1.28, fight: 1, room: 1.3, title: 1.5 };
+const TRIM = { home: 0.84, ember: 1.17, snow: 0.8, tide: 1.03, sand: 0.82, gloam: 1.3, crown: 0.94, own: 0.88, deep: 1.28, dream: 1.2, fight: 1, room: 1.3, title: 1.5 };
 export const fresh = () => ({ n: 0, part: 0, bar: 0, round: 0, was: '', note: 0 });
 
 // What kind of music this moment wants. mood is filled in by the game, every frame.
 // Indoors comes first: the island is paused while you're in there, so a giant or a silence outside would never end.
-export const kindOf = (m) => (m.compose ? 'hush' : m.place === 'knots' ? 'deep' : m.place === 'room' || m.place === 'title' ? 'box' : m.quiet > 0.5 ? 'hush' : m.fight || m.giant ? 'fight' : 'isle');
+export const kindOf = (m) => (m.compose ? 'hush' : m.place === 'knots' ? 'deep' : m.place === 'dream' ? 'dream' : m.place === 'room' || m.place === 'title' ? 'box' : m.quiet > 0.5 ? 'hush' : m.fight || m.giant ? 'fight' : 'isle');
 // The key and scale you're hearing, for anything that plays along with it.
-export const keyOf = (m) => { const T = m.place === 'knots' ? DEEP : m.place ? TUNES.home : TUNES[m.isle] || TUNES.home; return { key: T.key, scale: MODES[m.align < -0.35 ? T.bad : T.mode] }; };
+export const keyOf = (m) => { const T = m.place === 'knots' ? DEEP : m.place === 'dream' ? DREAM : m.place ? TUNES.home : TUNES[m.isle] || TUNES.home; return { key: T.key, scale: MODES[m.align < -0.35 ? T.bad : T.mode] }; };
 // How one visit goes: a quiet opening, the tune, the tune with company, everybody, and then a good long rest so it never nags.
 const PARTS = [{ n: 4, play: 'open', hands: 0 }, { n: 8, play: 'a', hands: 1, lead: 0 }, { n: 8, play: 'b', hands: 2, lead: 1, pair: true }, { n: 8, play: 'a', hands: 3, lead: 2, pad: true, all: true }, { n: 4, play: 'open', hands: 1, pad: true }, { n: 6, play: 'rest' }];
 
 export function bar(st, mood = {}, r = Math.random) {
   const kind = kindOf(mood); if (kind !== st.was) { st.was = kind; st.part = kind === 'isle' ? 1 : 0; st.bar = 0; } // a new place starts its own music at once
   if (mood.premiere && kind === 'isle') { mood.premiere = false; st.round = 2; st.part = 2; st.bar = 0; } // you've just made up a tune, so that comes first
-  const T = kind === 'fight' ? FIGHT : kind === 'deep' ? DEEP : kind === 'box' ? TUNES.home : TUNES[mood.isle] || TUNES.home, align = mood.align || 0, grim = align < -0.35, sunny = align > 0.35, night = mood.night && kind === 'isle', out = [];
+  const T = kind === 'fight' ? FIGHT : kind === 'deep' ? DEEP : kind === 'dream' ? DREAM : kind === 'box' ? TUNES.home : TUNES[mood.isle] || TUNES.home, align = mood.align || 0, grim = align < -0.35, sunny = align > 0.35, night = mood.night && kind === 'isle', out = [];
   const scale = MODES[grim ? T.bad : T.mode], key = T.key, L = T.beats, pace = T.pace * (night ? 1.22 : 1) * (kind === 'box' ? 1.12 : 1) * (kind === 'fight' ? 1.1 - 0.18 * Math.min(1, mood.heat || 0) : 1);
   const trim = TRIM[kind === 'box' ? mood.place : kind === 'isle' ? mood.isle : kind] || 1, at = (d) => key + scale[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7), P = kind === 'isle' ? PARTS[st.part] : null, b = st.bar;
   const add = (t, i, m, len, v, o = {}) => out.push({ t: Math.max(0, t + (r() - 0.5) * 0.045), i, m, d: Math.max(0.15, len * pace * (o.hold ?? 0.94)), v: LEVEL[i] * v * trim * (0.9 + r() * 0.2), p: SIDE[i] + (o.p || 0) });
@@ -57,6 +60,7 @@ export function bar(st, mood = {}, r = Math.random) {
   if (kind === 'hush') { /* somebody has taken the sound away */ }
   else if (kind === 'fight') { const big = mood.heat > 0.5 || mood.giant; clap(T.hands[big ? 1 : 0], 0.9); T.arp.forEach((a, s) => { let m = at(tones(chordAt(s))[a]); while (m > 50) m -= 12; add(s, 'bass', m, 1, s % 3 === 0 ? 0.6 : 0.4); add(s, 'string', m + 12, 1, s % 3 === 0 ? 0.7 : 0.45); }); if (b % 4 === 3) [0, 1, 2, 4, 5].forEach((d, n) => add(n * 0.5 + 4, sunny ? 'string' : 'wood', at(d + 14), 1, 0.8)); if (b % 2 === 0) add(0, 'growl', at(chordAt(0)) + 12, L, grim || mood.giant ? 0.8 : 0.45); }
   else if (kind === 'deep') { const more = Math.min(4, mood.undone || 0); comp('string', 0.5); if (b % 2 === 0) add(0, 'bass', at(chordAt(0)) - 12, L, 0.7); clap({ tap: '2...2.2.' }, 0.8); if (b % 16 < 8 || more > 1) sing(b % 16 < 8 ? 'thumb' : 'glass', T.a[b % 8], 0.72); if (more > 0) clap({ snap: '....3...' }, 0.9); if (more > 2) pad('hum', 0.5); }
+  else if (kind === 'dream') { const B = b % 24; comp('glass', 0.5, 7); if (b % 2 === 0) add(0, 'bass', at(chordAt(0)) - 12, L * 2, 0.5); pad(grim ? 'growl' : B < 12 ? 'hum' : 'oo', 0.5); if (B >= 2 && B < 18) sing(B < 10 ? 'thumb' : 'flute', T.a[(B - 2) % 8], 0.72, { up: 7 }); if (B % 8 === 7) [5, 4, 2, 1, 0].forEach((d, n) => add(n * 0.5 + 3, 'glass', at(d + 21), 1, 0.34)); }
   else if (kind === 'box') { const B = b % 24; comp('thumb', 0.34); if (B < 16) sing('thumb', (B < 8 ? T.a : T.b)[B % 8], 0.8, { up: 14 }); if (B >= 8) pad(grim ? 'growl' : 'hum', 0.5); if (mood.place === 'title' && B < 8) low(0.5); }
   else if (P.play === 'rest') { if (r() < 0.3) add(Math.floor(r() * L), night ? 'glass' : T.lead[0], at([0, 2, 4, 7][Math.floor(r() * 4)] + 7), 3, 0.35); }
   else {

@@ -140,7 +140,7 @@ export class Controls {
 
   key(e) {
     if (e.target.matches?.('input, textarea') || !this.g.playing) return;
-    if (!this.g.ui.panels.open && (this.g.ui.home.key(e) || this.g.ui.knots.key(e) || this.g.ui.small.key(e))) return;
+    if (!this.g.ui.panels.open && (this.g.ui.home.key(e) || this.g.ui.knots.key(e) || this.g.ui.dream.key(e) || this.g.ui.small.key(e))) return;
     if (e.code === 'KeyP' && this.g.ui.panels.open && document.querySelector('.donecard')) return void this.g.ui.panels.close();
     if (e.code === 'KeyT' && this.g.ui.panels.open && this.g.ui.panels.charting) return void this.g.ui.panels.close();
     if (this.g.ui.shaper.key(e)) return;

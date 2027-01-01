@@ -53,7 +53,7 @@ class Game {
   hear(dt) {
     const w = this.world, S = w.s, c = S.creature, T = S.titan, F = S.tussle, M = audio.mood, C = this.controls.cam; if ((this.earIn = (this.earIn || 0) - dt) < 0) {
       this.earIn = 0.25; let sea = 0; for (let i = 0; i < 8; i++) if (w.h(C.focus.x + Math.sin(i * 0.785) * 22, C.focus.z + Math.cos(i * 0.785) * 22) < 0.2) sea++; const high = clamp((C.dist - 40) / 90), knots = this.ui.knots.on;
-      Object.assign(M, { align: S.god.align, night: w.night, size: c?.size, creature: c?.align, species: c?.species, isle: S.isle, tune: S.tune?.length ? (this.tuned === S.tune ? M.tune : ((this.tuned = S.tune), S.tune.map(([i, d]) => [i === null ? null : DEGREE[i], d]))) : null, storm: S.peril?.on ? 1 : 0, quiet: S.peril?.on && w.isle.hazard === 'silence' ? 1 : 0, giant: T && !T.done && T.st !== 'sleep' ? 1 : 0, place: knots ? 'knots' : this.ui.home.on ? 'room' : this.playing ? '' : 'title',
+      Object.assign(M, { align: S.god.align, night: w.night, size: c?.size, creature: c?.align, species: c?.species, isle: S.isle, tune: S.tune?.length ? (this.tuned === S.tune ? M.tune : ((this.tuned = S.tune), S.tune.map(([i, d]) => [i === null ? null : DEGREE[i], d]))) : null, storm: S.peril?.on ? 1 : 0, quiet: S.peril?.on && w.isle.hazard === 'silence' ? 1 : 0, giant: T && !T.done && T.st !== 'sleep' ? 1 : 0, place: knots ? 'knots' : this.ui.dream.on ? 'dream' : this.ui.home.on ? 'room' : this.playing ? '' : 'title',
         undone: knots ? knotsOn(S.isle).filter((id) => S.knots[id]).length : 0, fight: F && F.st !== 'down' && F.st !== 'after' ? 1 : 0, heat: F ? 1 - Math.min(F.me.puff / F.me.full, F.it.puff / F.it.full) : 0, sea: clamp(sea / 8 + high * 0.4) * (1 - high * 0.55), high, folk: C.dist < 46 ? S.folk.filter((f) => Math.hypot(f.x - C.focus.x, f.z - C.focus.z) < 13).length : 0 });
     }
     if (!c || this.paused || !this.playing) { this.foot = null; return; } const f = this.foot ||= { x: c.x, z: c.z, go: 0 }, d = Math.hypot(c.x - f.x, c.z - f.z); f.x = c.x; f.z = c.z; f.go = d > 3 ? 0 : f.go + d; const stride = 0.75 + c.size * 0.55;
@@ -192,7 +192,7 @@ class Game {
   tick(dt) {
     if (!this.world || this.still) return; this.hear(dt);
     if (this.ui.home.on) return this.ui.home.tick(dt); // indoors: the island waits
-    if (this.ui.knots.on) return this.ui.knots.tick(dt);
+    if (this.ui.knots.on) return this.ui.knots.tick(dt); if (this.ui.dream.on) return this.ui.dream.tick(dt);
     if (!this.playing) { this.controls.want.yaw += dt * 0.04; Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 }); }
     if (!this.paused) this.simulate(dt);
     const small = this.ui.small; if (small.on) { small.update(this.paused ? 0 : dt); this.hand.group.visible = false; } else { this.controls.update(dt); (this.wear ||= new Handwear(this.hand, true)).set(this.world.s.tiny?.hand); this.wear.update(performance.now() / 1000); this.hand.group.visible &&= this.playing && !this.paused; }

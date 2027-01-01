@@ -25,6 +25,7 @@ import { Bouts, HTML as BOUT } from './bouts.js';
 import { Home, HOME_HTML } from './home.js';
 import { KnotRoom, KNOT_HTML, knotsOn } from './knots.js';
 import { Small, SMALL_HTML } from './small.js';
+import { DreamRoom, DREAM_HTML } from './dream.js';
 import { Shaper, SHAPER_HTML } from './shaper.js';
 import { WILD_IDS } from './sim/unmade.js';
 import { tally } from './sim/tally.js';
@@ -42,7 +43,7 @@ export const TAKEN = 'A newer game turned up in that slot while you were choosin
 const doneIn = (s) => { try { return tally(s).pct; } catch { return 0; } };
 export class UI {
   constructor(game) {
-    this.g = game; this.glyph = glyph; this.panels = new Panels(this, game); this.account = new Account(this, game); this.helpers = new Helpers(this, game); this.bouts = new Bouts(this, game); this.home = new Home(this, game); this.knots = new KnotRoom(this, game); this.small = new Small(this, game); this.shaper = new Shaper(this, game); this.root = $('#ui'); this.lastHud = 0; this.toasts = [];
+    this.g = game; this.glyph = glyph; this.panels = new Panels(this, game); this.account = new Account(this, game); this.helpers = new Helpers(this, game); this.bouts = new Bouts(this, game); this.home = new Home(this, game); this.knots = new KnotRoom(this, game); this.small = new Small(this, game); this.dream = new DreamRoom(this, game); this.shaper = new Shaper(this, game); this.root = $('#ui'); this.lastHud = 0; this.toasts = [];
     this.root.innerHTML = `
 <div id="hud" hidden>
   <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div>
@@ -75,7 +76,7 @@ export class UI {
     $('#showme').onclick = () => { const p = this.goalSpot(); if (p) game.controls.flyTo(p.x, p.z, 30); };
     $('#chartbtn').onclick = () => this.panels.chart(); $('#donebtn').onclick = () => this.panels.sofar(); $('#knackbtn').onclick = () => this.panels.knacks(); $('#quittrial').onclick = () => this.panels.quitTrial(); $('#seegiant').onclick = () => { const T = game.world.s.titan; if (T) game.controls.frame([-6, 6].flatMap((o) => [0, 12].map((up) => ({ x: T.x + o * T.size, z: T.z, y: T.y + up * T.size }))), T.ry, 0.62, 34, 275, 225); };
     $('#villages').onclick = (e) => { const v = e.target.closest('[data-v]'); if (v) this.panels.village(v.dataset.v); else if (e.target.closest('[data-guide]')) this.shaper.guide(); };
-    this.helpers.hook(); this.bouts.hook(); this.home.hook(); this.knots.hook(); this.small.hook(); this.shaper.hook(); $('#skip').onclick = () => { game.world.s.wishes.quick = true; this.hud(true); };
+    this.helpers.hook(); this.bouts.hook(); this.home.hook(); this.knots.hook(); this.small.hook(); this.dream.hook(); this.shaper.hook(); $('#skip').onclick = () => { game.world.s.wishes.quick = true; this.hud(true); };
     $('#other').onclick = () => { this.pick = (this.pick || 0) + 1; this.hud(true); };
     $('#mindbtn').onclick = () => this.toggleMind(); $('#menubtn').onclick = () => this.toggleMenu(); $('#castbtn').onclick = () => game.controls.setCasting(!game.controls.casting);
     $('#good').onclick = () => game.controls.judge(1); $('#bad').onclick = () => game.controls.judge(-1);
@@ -90,7 +91,7 @@ export class UI {
   show(html) { const s = $('#screen'); s.innerHTML = html; s.hidden = false; return s; }
   hide() { $('#screen').hidden = true; $('#screen').innerHTML = ''; }
   title(problem = '') {
-    this.home?.reset(); this.knots?.reset(); this.small?.reset();
+    this.home?.reset(); this.knots?.reset(); this.small?.reset(); this.dream?.reset();
     document.body.classList.remove('finale'); $('#hud').hidden = true; const d = sync();
     const s = this.show(`<div class="card title"><h1>Colossling</h1><p class="lead">You are the hand over a scatter of small islands. Raise something enormous.</p>${problem ? `<p class="problem">${problem}</p>` : ''}
 <div class="slots">${d.slots.map((x, i) => x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${cloud.cloud.clash[i] ? 'Played on two computers. Choose which to keep' : `${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min${x.state?.creature ? ` · ${doneIn(x.state)}% done` : ''}`}</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Start over</button></span></div>` : !cloud.ready() ? `<div class="slot"><button class="big new" disabled><strong>Slot ${i + 1}</strong><span>Waiting for your games</span></button></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`).join('')}</div>
@@ -142,7 +143,7 @@ ${this.account.line()}
   }
 
   // ---- in play -----------------------------------------------------------------------------------
-  enter() { this.home.reset(); this.knots.reset(); this.small.reset(); this.panels.open = false; document.body.classList.remove('finale', 'trialing'); this.hide(); $('#hud').hidden = false; $('#toasts').innerHTML = ''; $('#mind').hidden = true; this.setCasting(false); this.shaper.enter(); this.hud(true); this.helpers.enter(); }
+  enter() { this.home.reset(); this.knots.reset(); this.small.reset(); this.dream.reset(); this.panels.open = false; document.body.classList.remove('finale', 'trialing'); this.hide(); $('#hud').hidden = false; $('#toasts').innerHTML = ''; $('#mind').hidden = true; this.setCasting(false); this.shaper.enter(); this.hud(true); this.helpers.enter(); }
   toast(text, tone = 'plain', html = false) {
     const st = this.g.world?.s.tussle?.st; if (st && st !== 'after' && this.g.playing) { this.held = [...(this.held || []), [text, tone, html]].slice(-3); return; } // news waits until the fight is over
     const box = $('#toasts'), t = document.createElement('div'); t.className = `toast ${tone}`; if (html) t.innerHTML = text; else t.textContent = text;

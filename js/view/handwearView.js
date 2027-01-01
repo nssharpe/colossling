@@ -6,7 +6,7 @@ import { glowTexture } from './creatureView.js';
 import { HANDWEAR } from '../sim/handwear.js';
 
 const cyl = (a, b, h, n = 14) => new THREE.CylinderGeometry(a, b, h, n), ring = (r, t, n = 26) => new THREE.TorusGeometry(r, t, 8, n), box = (w, h, d) => new THREE.BoxGeometry(w, h, d), PI = Math.PI;
-export const NAILS = { coral: '#ff6f5e', sky: '#4aa8e8', moss: '#6aa83e', plum: '#8a3f9e', gold: '#ffbe2e' };
+export const NAILS = { coral: '#ff6f5e', sky: '#4aa8e8', moss: '#6aa83e', plum: '#8a3f9e', midnight: '#2c2f7a', gold: '#ffbe2e' };
 // Shoes are made standing on the floor with the toes toward +z, and hats sitting on it. This turns them to fit a fingertip or the wrist.
 const fit = (parts) => merge(parts).rotateX(-PI / 2);
 const shoe = { // [parts, how thick the sole is]
@@ -19,6 +19,7 @@ const hat = {
   crown: [[at(cyl(0.2, 0.19, 0.11, 20), 0, 0.06, 0), '#e0a32c', '#ffe07a'], ...[...Array(6)].map((_, i) => [at(new THREE.ConeGeometry(0.055, 0.17, 6), Math.cos(i * PI / 3) * 0.17, 0.18, Math.sin(i * PI / 3) * 0.17), '#e0a32c', '#fff0a8']), ...[...Array(6)].map((_, i) => [at(ball(7, 5), Math.cos(i * PI / 3) * 0.17, 0.28, Math.sin(i * PI / 3) * 0.17, 0.03), i % 2 ? '#e2543f' : '#4aa8d8'])],
   party: [[at(new THREE.ConeGeometry(0.19, 0.46, 20), 0, 0.23, 0), '#e0567e', '#ffd15c'], ...[0.1, 0.2, 0.3].flatMap((y, j) => [...Array(5 - j)].map((_, i) => [at(ball(6, 5), Math.cos(i * 2.4 + j) * 0.19 * (1 - y / 0.46), y, Math.sin(i * 2.4 + j) * 0.19 * (1 - y / 0.46), 0.026), i % 2 ? '#5fd0e0' : '#fff4d8'])), [at(ball(9, 7), 0, 0.48, 0, 0.07), '#5fd0e0', '#e6fbff']],
   acorn: [[at(ball(18, 10), 0, 0.02, 0, 0.27, 0.17, 0.27), '#7a4f2c', '#b98549'], ...[...Array(26)].map((_, i) => { const a = i * 2.4, u = Math.sqrt(i / 26) * 0.95; return [at(ball(6, 4), Math.cos(a) * 0.27 * u, 0.02 + 0.165 * Math.sqrt(1 - u * u), Math.sin(a) * 0.27 * u, 0.042, 0.022, 0.042), '#8f5f35', '#cf9c5a']; }), [at(cyl(0.02, 0.03, 0.14, 7), 0, 0.23, 0, 1, 1, 1, 0, 0, 0.25), '#5a3a20']],
+  nightcap: [[at(lathe([[0.001, 0.0], [0.22, 0.0], [0.215, 0.08], [0.13, 0.26], [0.06, 0.4], [0.001, 0.44]], 20), 0, 0, 0), '#4a5aa8', '#8fa4e8'], [at(ring(0.215, 0.045), 0, 0.02, 0, 1, 1, 1, PI / 2), '#fff6e4', '#ffffff'], [tube([[0, 0.4, 0], [0.08, 0.46, 0.02], [0.2, 0.36, 0.03], [0.25, 0.2, 0.03]], [0.055, 0.03], 12, 7), '#8fa4e8'], [at(ball(9, 7), 0.255, 0.15, 0.03, 0.065), '#fff6e4', '#ffffff'], ...[0.12, 0.22].map((y) => [at(ring(0.19 - y * 0.35, 0.014), 0, y, 0, 1, 1, 1, PI / 2), '#ffd98a'])],
   straw: [[at(cyl(0.42, 0.45, 0.03, 26), 0, 0.02, 0), '#d8ab4a', '#f6dc8e'], [at(ball(16, 10), 0, 0.07, 0, 0.21, 0.19, 0.21), '#d8ab4a', '#f6dc8e'], [at(cyl(0.215, 0.215, 0.06, 20), 0, 0.07, 0), '#d8584a', '#f07a62']],
 };
 const gem = (parts) => [[ring(0.122, 0.021), '#d9a02c', '#ffe38a'], ...parts]; // round the finger, with the stone on the back of the hand (+y)
@@ -26,6 +27,7 @@ const rings = {
   daisy: gem([...[...Array(8)].map((_, i) => [at(ball(7, 5), Math.cos(i * PI / 4) * 0.07, 0.15, Math.sin(i * PI / 4) * 0.07, 0.042, 0.018, 0.042), '#ffffff']), [at(ball(8, 6), 0, 0.16, 0, 0.04), '#ffc42e']]),
   bell: gem([[at(lathe([[0.001, 0.13], [0.05, 0.12], [0.07, 0.05], [0.1, 0.0], [0.085, 0.0], [0.001, 0.03]], 16), 0, 0.13, 0), '#e0a32c', '#fff0a8'], [at(ball(7, 5), 0, 0.13, 0, 0.03), '#6a4a20']]),
   lamp: gem([[at(cyl(0.05, 0.065, 0.04, 10), 0, 0.14, 0), '#5a4a6a'], [at(ball(10, 8), 0, 0.22, 0, 0.065, 0.08, 0.065), '#fff3b0'], [at(new THREE.ConeGeometry(0.08, 0.06, 10), 0, 0.32, 0), '#5a4a6a']]),
+  wink: gem([[at(ball(14, 9), 0, 0.15, 0, 0.1, 0.05, 0.1), '#ffe59a', '#fffbe6'], [tube([[-0.06, 0.2, -0.02], [0, 0.205, 0.035], [0.06, 0.2, -0.02]], 0.011, 10, 5), '#5a3a6a'], ...[-0.045, 0, 0.045].map((x) => [at(box(0.012, 0.012, 0.035), x, 0.198, 0.045 - Math.abs(x) * 0.6, 1, 1, 1, 0, x * 8), '#5a3a6a'])]),
   pearl: gem([[at(cyl(0.05, 0.07, 0.04, 12), 0, 0.135, 0), '#d9a02c', '#ffe38a'], [at(ball(14, 10), 0, 0.21, 0, 0.085), '#f4e6ee', '#ffffff']]),
 };
 const wing = (k) => [...Array(6)].map((_, i) => { const len = 0.34 + i * 0.075; return [at(ball(8, 5), 0, -len * 0.9, 0, 0.06, len, 0.016).rotateZ(k * (0.5 + i * 0.25)).translate(k * 0.16, 0, i * 0.02), i % 2 ? '#8fd0dc' : '#fff3de', i % 2 ? '#d8f6f8' : '#ffffff']; });

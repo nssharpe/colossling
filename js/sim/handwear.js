@@ -2,11 +2,13 @@
 // slot: nail, ring and cuff show on the big hand too. Shoes and hats are only for when you're small.
 import { BEADS, beadCount } from './small.js';
 import { ISLES } from './isles.js';
+import { winksAll } from './winks.js';
 
 const isle = (id) => ({ got: (s) => beadCount(s, id) >= BEADS, how: (s) => `All seven beads on ${s.isle === id || s.atlas?.[id] ? ISLES[id].name : 'an island you haven’t been to'}` });
 const beads = (n) => ({ got: (s) => beadCount(s) >= n, how: () => `${n} beads, from anywhere` });
 const won = (n) => ({ got: (s) => Object.keys(s.tiny?.hide || {}).length >= n, how: () => (n === 1 ? 'Win a game of hide and seek' : `Win hide and seek on ${n} islands`) });
 const snaps = (n) => ({ got: (s) => Object.keys(s.tiny?.asks || {}).length >= n, how: () => `Take ${n} of the pictures on your list` });
+const winks = (n) => ({ got: (s) => winksAll(s) >= n, how: () => `${n} winks, out of your creature’s dreams` });
 export const HANDWEAR = {
   coral: { slot: 'nail', name: 'Coral nails', text: 'Very smart.', ...beads(3) },
   boots: { slot: 'shoe', name: 'Red boots', text: 'You run faster.', ...isle('home') },
@@ -25,6 +27,9 @@ export const HANDWEAR = {
   acorn: { slot: 'hat', name: 'Acorn cap', text: 'Snug.', ...snaps(4) },
   straw: { slot: 'hat', name: 'Straw hat', text: 'Strawbert had a spare.', ...snaps(8) },
   pearl: { slot: 'ring', name: 'Pearl ring', text: 'A whole moon, very small.', ...snaps(14) },
+  nightcap: { slot: 'hat', name: 'Nightcap', text: 'Still warm.', ...winks(8) },
+  wink: { slot: 'ring', name: 'Wink ring', text: 'It shuts its eye when you’re not looking.', ...winks(20) },
+  midnight: { slot: 'nail', name: 'Midnight nails', text: 'All forty winks, and you look very well for it.', ...winks(40) },
   gold: { slot: 'nail', name: 'Gold nails', text: 'Every bead there is.', ...beads(49) },
 };
 export const SLOTS = { shoe: 'Shoes', hat: 'Hats', cuff: 'Cuffs', ring: 'Rings', nail: 'Nails' };

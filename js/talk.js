@@ -78,6 +78,8 @@ export const TALK = {
   spire: ['p:Did you know you can go inside the Spire? Click it, or press H. It’s your house!', 'u:There’s a straw animal in there you’re allowed to hit. Best thing in it.'],
   small: ['p:Have you ever wanted to be our size? Press X. Your hand goes small, and you can walk about down here.', 'u:On two fingers. Bring {n}. You can ride it.'],
   smallBack: ['p:You’re back! You were so little. I could nearly have carried you.', 'u:There are beads lying about down there. Very small, and they hum. I’m not saying whose bracelet they fell off.'],
+  asleep: ['p:Shh. {n} is dreaming. If you went small and walked up very quietly, you could climb in by its ear.', 'u:I went once. There was a sandwich. I don’t want to talk about it.'],
+  dreamBack: ['p:What was it like in there? Was it nice? I hope it was nice.', 'u:Those are winks you’ve got stuck to you. It has forty. Everybody has forty.'],
   tune: ['p:There’s a thumb piano in the Spire now. Whatever you make up, the whole island will play.', 'u:Even if it’s bad. ESPECIALLY if it’s bad.'],
   home: ['p:It’s nice to have a home. Did you see the cushion? {n} picked the color.', 'u:I looked in the trunk. Don’t ask what I was after.'],
 

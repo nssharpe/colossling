@@ -79,6 +79,7 @@ export class Helpers {
     if (c?.hunger > 0.85) this.say('hungry', {}, undefined, { again });
     const thin = s.villages.find((v) => v.pop && v.food < 3 && v.faithful); if (thin) this.say('famine', { v: thin.name }, undefined, { again });
     const lit = s.buildings.find((b) => b.burn > 0); if (lit) { const v = s.villages.find((o) => o.id === lit.vid); if (v) this.say('fire', { v: v.name }, undefined, { again }); }
+    if (c?.anim === 'sleep' && s.tiny.been && !s.tiny.slept && h.smallBack !== undefined) this.say('asleep', {}, undefined, { again: 900 });
     if (!c) return; const g = s.god.align, a = c.align, D = s.spots.door, F = this.g.controls.cam.focus; if (D && !D.open && Math.hypot(F.x - D.x, F.z - D.z) < 16 && this.g.controls.cam.dist < 60) this.say(`door_${s.isle}`, {}, DOOR_TALK[s.isle]);
     if (D?.open && !Object.keys(s.knots).length && s.t - (D.at || 0) > 40) this.say('knots');
     if (c.anim === 'sleep' || c.plan?.id === 'sleep') this.say('sleep'); if (w.night > 0.5 && s.isle !== 'gloam') this.say('night');

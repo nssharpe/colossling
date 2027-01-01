@@ -69,13 +69,13 @@ function stepWoolly(w, m, dt) { if (m.ride || !wears(w.s, 'slippers')) return; l
 
 // What E would do here.
 export function whatsNear(w, m) {
-  const c = w.s.creature, b = bulk(c), d = dist2(c.x, c.z, m.x, m.z); let best = d < 1.6 + b * 1.15 ? { k: 'ride', d: Math.max(0.2, d - b), x: c.x, z: c.z } : null;
+  const c = w.s.creature, b = bulk(c), d = dist2(c.x, c.z, m.x, m.z); let best = d < 1.6 + b * 1.15 ? { k: c.anim === 'sleep' && !m.game ? 'dream' : 'ride', d: Math.max(0.2, d - b), x: c.x, z: c.z } : null;
   for (const f of w.s.folk) { if (f.mode !== 'walk' || f.trial) continue; const q = dist2(f.x, f.z, m.x, m.z); if (q < 2.3 && Math.abs(f.y - m.y) < 2 && (!best || q < best.d)) best = { k: 'talk', d: q, f, x: f.x, z: f.z }; }
   return best;
 }
 
 // ---- riding
-export function getOn(w) { const m = w.small, c = w.s.creature; if (!m || m.ride || whatsNear(w, m)?.k !== 'ride') return false; if (c.hold) dropHeld(w, c); Object.assign(c, { plan: null, order: null, ask: 0, sad: 0, anim: 'idle', animT: 0 }); m.ride = true; m.weary = null; m.up = false; m.leap = { y: 0, vy: 0 }; c.glad = 1.4; w.emit('small', { st: 'on' }); w.emit('sfx', { name: 'hello' }); return true; }
+export function getOn(w) { const m = w.small, c = w.s.creature; if (!m || m.ride || !['ride', 'dream'].includes(whatsNear(w, m)?.k)) return false; if (c.hold) dropHeld(w, c); Object.assign(c, { plan: null, order: null, ask: 0, sad: 0, anim: 'idle', animT: 0 }); m.ride = true; m.weary = null; m.up = false; m.leap = { y: 0, vy: 0 }; c.glad = 1.4; w.emit('small', { st: 'on' }); w.emit('sfx', { name: 'hello' }); return true; }
 export function getOff(w) { const m = w.small, c = w.s.creature; if (!m?.ride) return; m.ride = false; const b = bulk(c), p = roomAt(w, c.x + Math.cos(c.ry) * (b * 1.3 + 0.9), c.z - Math.sin(c.ry) * (b * 1.3 + 0.9)); Object.assign(m, { x: p.x, z: p.z, y: p.y + 0.6, vy: 2, up: true, ry: c.ry, trail: [] }); m.look = 0; w.emit('small', { st: 'off' }); }
 // The creature's own step, while you're steering it. It still gets hungry and tired.
 export function ridden(w, c, dt) {

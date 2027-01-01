@@ -47,6 +47,7 @@ export const picture = (name, size = 26) => (P[name] ? `<svg viewBox="0 0 24 24"
 // What a deed looks like as a thought: the thing, and what will be done with it.
 export function thought(id) { const [a, b] = SHOW[id] || []; return a ? `<span class="pic">${picture(a, 30)}</span>${b ? `<span class="how">${picture(b, 23)}</span>` : ''}` : ''; }
 export const drawn = (id) => !!SHOW[id];
+export const pictured = (id) => SHOW[id] || ['swirl'];
 // The same drawing on a canvas, for things in the world.
 export function paintPicture(x, name, size, color) {
   x.save(); x.scale(size / 24, size / 24); x.fillStyle = x.strokeStyle = color; x.lineWidth = 2.2; x.lineCap = x.lineJoin = 'round'; for (const [d, k] of P[name] || []) { const p = new Path2D(d); if (k === 'f') x.fill(p); else x.stroke(p); } x.restore();

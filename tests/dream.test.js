@@ -1,0 +1,48 @@
+// Dreams: every one of them can be got through, every wink can be reached, and nothing in there can trap you.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { World } from '../js/sim/world.js';
+import { AIR, DREAMS, DREAM_IDS, WINKS, dreamOf, makeDream, stepDream, wake, winksAll, winksIn } from '../js/sim/dream.js';
+
+const open = () => World.load(JSON.parse(readFileSync(new URL('./saves/v4-snow.json', import.meta.url), 'utf8')));
+// Somebody who plays fairly well: runs at the next thing, hops at the edge, holds on to float, and waits for what moves.
+function player(D, s, goal, { dt = 1 / 30, limit = 40 } = {}) {
+  const m = D.me, P = D.pieces; let heard = 0; const spot = () => (goal.piece !== undefined ? { x: P[goal.piece].x + P[goal.piece].dx, y: P[goal.piece].y, z: P[goal.piece].z + P[goal.piece].dz, r: P[goal.piece].r } : goal);
+  for (let t = 0; t < limit; t += dt) {
+    const g = spot(); if (goal.done?.()) return true; const d = Math.hypot(g.x - m.x, g.z - m.z), a = Math.atan2(g.x - m.x, g.z - m.z), on = !m.up && m.on !== null ? P[m.on] : null; if (goal.piece !== undefined && (on?.i === goal.piece || (m.on === goal.piece && P[goal.piece].kind === 'spring'))) return true;
+    let gx = Math.sin(a), gz = Math.cos(a), slow = d < 0.5; const draft = D.drafts.find((w) => goal.piece !== undefined && g.y - m.y > 3 && Math.hypot(w.x - m.x, w.z - m.z) < 9);
+    if (draft) { const q = Math.hypot(draft.x - m.x, draft.z - m.z); gx = (draft.x - m.x) / (q || 1); gz = (draft.z - m.z) / (q || 1); slow = q < 0.5; }
+    // Keep away from the arm, and off a slide that's too far away.
+    if (on) { const ox = on.x + on.dx, oz = on.z + on.dz, edge = on.r - Math.hypot(m.x - ox, m.z - oz); const out = (gx * (m.x - ox) + gz * (m.z - oz)) > 0; const tg = goal.piece !== undefined ? P[goal.piece] : null; const far = tg?.kind === 'slide' ? Math.hypot(tg.dx, tg.dz) > 1.9 : false; if (on.kind === 'sweep') { const arm = D.t * on.w + on.ph, me = Math.atan2(m.x - ox, m.z - oz), off = Math.atan2(Math.sin(arm - me), Math.cos(arm - me)) * -Math.sign(on.w); if (off > 0 && off < 0.9 && Math.hypot(m.x - ox, m.z - oz) > 0.3) m.hop = true; }
+      if (edge < 0.35 && out && !slow) { if (far && on.kind !== 'crumb') { gx = gz = 0; } else m.hop = true; } for (const q of D.worries) if (!q.gone && q.on === on.i && Math.hypot(q.x - m.x, q.z - m.z) < 1.7) m.hop = true; }
+    m.go = { x: slow ? 0 : gx, z: slow ? 0 : gz, run: d > 1.2, hold: m.vy < 0 && m.y > g.y + 0.1 && d > (g.r || 0.4) }; stepDream(D, s, dt, () => heard++); assert.ok([m.x, m.y, m.z, m.vy].every(Number.isFinite));
+  }
+  return false;
+}
+const route = (D) => D.pieces.filter((p) => p.main).map((p) => p.i);
+
+test('there are forty winks', () => { assert.equal(DREAM_IDS.length * WINKS, 40); for (const k of DREAM_IDS) assert.ok(DREAMS[k].name && DREAMS[k].text); });
+
+test('every dream, kind or wicked, can be got through on foot', () => {
+  const w = open(), s = w.s; let falls = 0, runs = 0, long = 0; for (const align of [0.9, 0, -0.95]) for (const id of DREAM_IDS) for (let seed = 1; seed <= 12; seed++) {
+    s.creature.align = align; const D = makeDream(s, id, seed * 7919 + 3); assert.equal(D.winks.length, WINKS, `${id} ${seed}`); for (const i of route(D).slice(1)) assert.ok(player(D, s, { piece: i }), `${id} ${seed} at ${align}: stuck going to ${i} (${D.pieces[i].kind}) after ${D.falls} falls, from ${D.me.on}`); falls += D.falls; runs++; long = Math.max(long, D.t);
+  }
+  assert.ok(falls / runs < 4, `${falls} falls in ${runs}`); assert.ok(long < 240, `${long}`);
+});
+
+test('every wink can be reached', () => {
+  const w = open(), s = w.s, miss = []; for (const id of DREAM_IDS) for (let seed = 1; seed <= 8; seed++) { s.creature.align = seed % 2 ? 0.7 : -0.8; const D = makeDream(s, id, seed * 104729); s.tiny.winks = {};
+    for (const i of route(D)) { if (i) player(D, s, { piece: i }); for (const k of D.winks.filter((q) => !q.got)) { const p = D.pieces.find((q) => Math.hypot(q.x - k.x, q.z - k.z) < 0.2); if (!p || (p.i !== i && p.from !== i)) continue; if (p.from === i) player(D, s, { piece: p.i }, { limit: 20 }); player(D, s, { x: 0, z: 0, get y() { return k.y; }, ...({}), r: 0.5, done: () => k.got, ...(k.on !== undefined ? {} : { x: k.x, z: k.z }) }, { limit: 12 }); if (D.me.on !== i) player(D, s, { piece: i }, { limit: 25 }); } }
+    if (D.got < WINKS) miss.push(`${id} ${seed}: ${D.winks.filter((k) => !k.got).map((k) => k.i)}`); }
+  assert.deepEqual(miss, []);
+});
+
+test('falling puts you back somewhere safe, and it goes on working however long you take', () => {
+  const w = open(), s = w.s, D = makeDream(s, 'lunch', 5), heard = []; for (let i = 0; i < 9000; i++) { const m = D.me; m.go = { x: Math.sin(i * 0.013), z: Math.cos(i * 0.017), run: i % 90 < 45, hold: i % 70 < 20 }; if (i % 37 === 0) m.hop = true; stepDream(D, s, 1 / 30, (k) => heard.push(k)); assert.ok(m.y > D.low - 3); } assert.ok(heard.includes('fall') && heard.includes('land'));
+});
+
+test('finding your creature wakes it, rested, and the next dream is a different one', () => {
+  const w = open(), s = w.s; s.creature.energy = 0.1; const id = dreamOf(s), D = makeDream(s, id), a = s.creature.align; for (const i of route(D).slice(1)) player(D, s, { piece: i }); player(D, s, { x: D.pet.x, y: D.pet.y, z: D.pet.z, r: 1, done: () => D.near }); assert.ok(D.near, 'close enough to stroke it'); assert.ok(wake(D, w)); assert.ok(!wake(D, w), 'only once'); assert.equal(s.creature.energy, 1); assert.equal(s.creature.align, a); assert.ok(s.tiny.woke[id] > 0); assert.notEqual(dreamOf(s), id);
+  s.tiny.winks = {}; for (const k of DREAM_IDS) if (k !== 'bath') s.tiny.winks[k] = 255; s.tiny.dreamt = 'sky'; assert.equal(dreamOf(s), 'bath'); assert.equal(winksAll(s), 32); assert.equal(winksIn(s, 'bath'), 0); void AIR;
+});

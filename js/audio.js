@@ -6,7 +6,7 @@ import { FX, TUNELETS, CREATURE } from './sound/effects.js';
 import { bar, fresh, kindOf, keyOf, LEVEL, SIDE } from './sound/score.js';
 import { make } from './sound/maker.js';
 
-// What's going on, filled in by the game. place: '', 'title', 'room' or 'knots'. sea, high: how near the shore and how far up you are. folk: villagers close by.
+// What's going on, filled in by the game. place: '', 'title', 'room', 'knots' or 'dream'. sea, high: how near the shore and how far up you are. folk: villagers close by.
 export const mood = { align: 0, creature: 0, size: 1, species: '', night: false, on: true, music: true, isle: 'home', place: 'title', storm: 0, giant: 0, quiet: 0, fight: 0, heat: 0, undone: 0, tune: null, sea: 0, high: 0, folk: 0 };
 let ctx = null, out = null, fxBus = null, musicBus = null, duckBus = null, echo = null, echoFx = null, surf = null, wind = null, spot = null; const sides = new Map(), LOUD = 0.9, TUNE = 0.44;
 
@@ -114,8 +114,8 @@ const AIR = {
 };
 let lastAir = 0;
 function air() {
-  const t = now(), dt = Math.min(0.5, t - lastAir), inside = mood.place === 'room' || mood.place === 'knots', still = mood.quiet > 0.5 ? 0 : 1; lastAir = t;
-  surf?.gain.setTargetAtTime(inside ? 0 : still * (0.03 + 0.13 * mood.sea), t, 0.5); echoFx.gain.setTargetAtTime(mood.place === 'knots' ? 0.7 : inside ? 0.35 : 0.14, t, 0.3);
+  const t = now(), dt = Math.min(0.5, t - lastAir), inside = mood.place === 'room' || mood.place === 'knots' || mood.place === 'dream', still = mood.quiet > 0.5 ? 0 : 1; lastAir = t;
+  surf?.gain.setTargetAtTime(inside ? 0 : still * (0.03 + 0.13 * mood.sea), t, 0.5); echoFx.gain.setTargetAtTime(mood.place === 'knots' || mood.place === 'dream' ? 0.7 : inside ? 0.35 : 0.14, t, 0.3);
   if (inside) { if (mood.place === 'knots' && Math.random() < dt * 0.12) play('drip', { v: 0.8 }); return; } if (!still) return; const near = 1 - 0.7 * mood.high, chance = (perMin) => Math.random() < dt * perMin / 60;
   for (const [n, k] of Object.entries((AIR[mood.isle] || AIR.home)[mood.night ? 1 : 0])) if (chance(k * (mood.storm ? 0.2 : 1))) breeze(n, near);
   if (mood.high > 0.45 && chance(7)) breeze('wind', 0.35 * mood.high); if (['snow', 'sand', 'crown'].includes(mood.isle) && chance(6)) breeze('wind', 0.28);
