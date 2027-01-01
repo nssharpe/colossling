@@ -1,34 +1,45 @@
 // You, shrunk until you're as tall as a villager, walking about on two fingers. Where you are is never saved: w.small lives on the
-// World, and only what you've found is kept, in s.tiny. Nothing you do down here moves anybody's alignment.
+// World, and only what you've found is kept, in s.tiny. Being small counts as being there: you can keep a lonely hand company, stand on a
+// door's stone, or lead lost woollops home, and it's as good as doing it from up above.
 import { clamp, dist2, angleTo, dampAngle, makeRng } from '../util.js';
 import { SPECIES } from './brain.js';
 import { bulk, dropHeld, goTo } from './creature.js';
 import { has } from './growth.js';
 import { HANDWEAR, wears } from './handwear.js';
+import { footOf } from './unmade.js';
 
 export const GAIT = { walk: 4.6, run: 8.6, hop: 7.6, fall: 20, r: 0.34, step: 0.6 };
-export const newTiny = () => ({ been: 0, beads: {}, hide: {}, won: 0, photos: 0, asks: {}, hand: {} });
+export const newTiny = () => ({ been: 0, beads: {}, hide: {}, won: 0, photos: 0, asks: {}, hand: {}, winks: {}, woke: {}, slept: 0, dreamt: null });
 export const canShrink = (w) => !!w.s.creature && !w.s.tussle && !w.s.trial && (w.s.wishes.lesson >= 7 || !!w.s.won || Object.keys(w.s.atlas).length > 0);
 
 // ---- what you can bump into: [x, z, radius, height, domed, entity]
 const TOWN_R = 2, SHAPES = { tree: (e) => [0.3 * e.size + 0.05, 9], rock: (e) => [0.85 * e.size, 0.8 * e.size, true], boulder: (e) => [1.45 * e.size, 1.35 * e.size, true], store: () => [2.5, 3.2], house: () => [1.95, 3.4] };
+// What you've built on the Unmade Isle: round pieces of [x, z, radius, top, underside], before it's turned. The rest you can walk through.
+const BUILT = {
+  hut: [[0, 0, 1.6, 2.8]], mittenhouse: [[0, 0, 1.4, 3]], fountain: [[0, 0, 1.75, 0.6]], lamp: [[0, 0, 0.3, 2.9]], windmill: [[0, 0, 1.1, 4]], snowfriend: [[0, 0, 0.55, 1.65]], nestbox: [[0, 0, 0.14, 1.8]], telescope: [[0, 0, 0.5, 1.3]], beehive: [[0, 0, 0.6, 1.45]], weathercock: [[0, 0, 0.25, 0.3]], likeness: [[0, 0, 1, 0.84]],
+  bench: [[-0.6, 0.1, 0.45, 0.62], [0, 0.1, 0.45, 0.62], [0.6, 0.1, 0.45, 0.62]], fence: [-0.9, -0.45, 0, 0.45, 0.9].map((a) => [a, 0, 0.14, 0.95]), campfire: [[0, 0, 0.85, 0.3]], drum: [[0, 0, 0.95, 1.46]], toadstool: [[0, 0, 0.3, 2.2], [0, 0, 1.25, 3.05, 2.1]],
+  awning: [[-1.35, -0.9, 0.1, 2.4], [1.35, -0.9, 0.1, 2.4], [-1.35, 0.9, 0.1, 2], [1.35, 0.9, 0.1, 2]], archway: [[-1.2, 0, 0.42, 2.5], [1.2, 0, 0.42, 2.5]], swing: [[-1.1, 0, 0.3, 2.4], [1.1, 0, 0.3, 2.4]], rowboat: [[0, -0.7, 0.55, 0.3], [0, 0, 0.6, 0.3], [0, 0.7, 0.55, 0.3]],
+  jetty: [-0.8, -0.1, 0.6, 1.3, 2, 2.6].map((a) => [0, a, 0.72, 0.68]), steps: [0, 1, 2, 3, 4].map((i) => [((i * 5) % 3 - 1) * 0.28, -1.9 + i * 0.95, 0.46, 0.14]), lilies: [[0, 0, 0.5, 0.08], [0.72, 0.3, 0.36, 0.08], [-0.5, 0.62, 0.4, 0.08], [-0.66, -0.4, 0.34, 0.08], [0.3, -0.72, 0.42, 0.08]],
+}, BOUNCY = { drum: 11, toadstool: 13.5 };
 export function solids(w, x, z, far = 36) {
   const out = []; for (const e of w.s.things) { const f = SHAPES[e.kind]; if (!f || e.gone || e.mode !== 'rest' || dist2(e.x, e.z, x, z) > far) continue; const [r, h, dome] = f(e); out.push({ x: e.x, z: e.z, y: e.y, r, h, dome: !!dome, e }); }
   for (const e of w.s.buildings) { if (e.gone || e.hp <= 0 || dist2(e.x, e.z, x, z) > far) continue; const [r, h] = (SHAPES[e.kind] || (() => [TOWN_R, 3.2]))(e); out.push({ x: e.x, z: e.z, y: e.y, r, h, e }); }
   for (const v of w.s.villages) if (v.statue && dist2(v.statue.x, v.statue.z, x, z) < far) out.push({ x: v.statue.x, z: v.statue.z, y: w.h(v.statue.x, v.statue.z), r: 1.2, h: 3.4, e: v.statue });
+  if (w.s.isle === 'own') for (const o of w.s.own.deco) { if (!BUILT[o.k] || dist2(o.x, o.z, x, z) > far) continue; const c = Math.cos(o.ry), s = Math.sin(o.ry), y = footOf(w, o); for (const [a, b, r, h, under] of BUILT[o.k]) out.push({ x: o.x + a * c + b * s, z: o.z - a * s + b * c, y, r, h, under, e: o }); }
   const S = w.isle.spire; if (S && dist2(S.x, S.z, x, z) < far) out.push({ x: S.x, z: S.z, y: w.h(S.x, S.z), r: 2.9, h: 40, e: S }); const D = w.s.spots.door; if (D && dist2(D.x, D.z, x, z) < far) out.push({ x: D.x, z: D.z, y: w.h(D.x, D.z), r: 1.3, h: 4, e: D }); return out;
 }
 const topOf = (o, d) => o.y + (o.dome ? o.h * Math.sqrt(Math.max(0, 1 - (d / (o.r + 0.12)) ** 2)) : o.h);
 // The highest thing to stand on here that you could reach from y.
 export function floorAt(w, list, x, z, y) { let f = w.h(x, z); for (const o of list) { const d = dist2(o.x, o.z, x, z); if (d < o.r + 0.12) { const t = topOf(o, d); if (t > f && t <= y + GAIT.step) f = t; } } return f; }
 // Push a round thing out of whatever it has walked into.
-export function unstick(list, p, r = GAIT.r) { for (const o of list) { const d = dist2(o.x, o.z, p.x, p.z) || 0.01, need = o.r + r; if (d >= need) continue; const top = o.dome ? topOf(o, Math.min(d, o.r)) : o.y + o.h; if (p.y >= top - GAIT.step) continue; if (o.dome && topOf(o, Math.max(0, d - r)) <= p.y + GAIT.step) continue; p.x = o.x + (p.x - o.x) / d * need; p.z = o.z + (p.z - o.z) / d * need; } return p; }
+export function unstick(list, p, r = GAIT.r) { for (const o of list) { const d = dist2(o.x, o.z, p.x, p.z) || 0.01, need = o.r + r; if (d >= need || (o.under && p.y + 1.7 < o.y + o.under)) continue; const top = o.dome ? topOf(o, Math.min(d, o.r)) : o.y + o.h; if (p.y >= top - GAIT.step) continue; if (o.dome && topOf(o, Math.max(0, d - r)) <= p.y + GAIT.step) continue; p.x = o.x + (p.x - o.x) / d * need; p.z = o.z + (p.z - o.z) / d * need; } return p; }
 // Dry ground near here with room to stand.
 export function roomAt(w, x, z) { for (let i = 0; i < 90; i++) { const a = i * 2.4, r = Math.sqrt(i) * 1.1, p = { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }, h = w.h(p.x, p.z); if (h < 0.35) continue; if (!solids(w, p.x, p.z, 8).some((o) => dist2(o.x, o.z, p.x, p.z) < o.r + 0.6)) return { ...p, y: h }; } const q = w.ashore(x, z); return { x: q.x, z: q.z, y: Math.max(0, w.h(q.x, q.z)) }; }
 
 // ---- getting small, and big again
 export function shrink(w, x, z) {
-  if (!canShrink(w)) return null; const p = roomAt(w, x, z), c = w.s.creature;
+  if (!canShrink(w)) return null; const c = w.s.creature, far = 4 + bulk(c) * 2.6, d = dist2(c.x, c.z, x, z); // never right under its feet, where all you'd see is leg
+  if (d < far) { const a = d > 0.5 ? angleTo(c.x, c.z, x, z) : c.ry; x = c.x + Math.sin(a) * far; z = c.z + Math.cos(a) * far; } const p = roomAt(w, x, z);
   w.small = { x: p.x, z: p.z, y: p.y, vy: 0, ry: angleTo(p.x, p.z, c.x, c.z), up: false, wet: false, move: 0, go: { x: 0, z: 0, run: false }, hop: false, ride: false, t: 0, near: null, game: null, solids: solids(w, p.x, p.z), look: 0, trail: [] };
   w.s.tiny.been++; w.hand.charge = w.hand.whelk = null; w.emit('small', { st: 'in' }); return w.small;
 }
@@ -41,10 +52,11 @@ export function stepSmall(w, dt) {
   const g = m.go, n = Math.hypot(g.x, g.z), k = n > 1 ? 1 / n : 1;
   if (!m.ride) {
     const deep = w.h(m.x, m.z); m.wet = deep < -0.75 && m.y < 0.1; const on = (id) => wears(w.s, id), speed = (m.wet ? (on('flippers') ? 9.5 : 3) : (g.run ? GAIT.run : GAIT.walk) * (on('boots') ? 1.45 : on('flippers') ? 0.8 : 1)) * Math.min(1, n);
-    if (n > 0.05) { const a = Math.atan2(g.x, g.z), nx = m.x + g.x * k * (speed / Math.max(1e-6, Math.min(1, n))) * Math.min(1, n) * dt, nz = m.z + g.z * k * (speed / Math.max(1e-6, Math.min(1, n))) * Math.min(1, n) * dt; m.ry = dampAngle(m.ry, a, 12, dt); if (w.h(nx, nz) > -7 || w.h(nx, nz) > w.h(m.x, m.z)) { m.x = clamp(nx, -116, 116); m.z = clamp(nz, -116, 116); } m.move = speed; } else m.move = 0;
-    unstick(m.solids, m); const floor = m.wet ? -0.42 : floorAt(w, m.solids, m.x, m.z, m.y);
+    if (n > 0.05) { const a = Math.atan2(g.x, g.z), nx = m.x + g.x * k * (speed / Math.max(1e-6, Math.min(1, n))) * Math.min(1, n) * dt, nz = m.z + g.z * k * (speed / Math.max(1e-6, Math.min(1, n))) * Math.min(1, n) * dt; m.ry = dampAngle(m.ry, a, 12, dt); if (w.h(nx, nz) > -7 || w.h(nx, nz) > w.h(m.x, m.z)) { m.x = clamp(nx, -116, 116); m.z = clamp(nz, -116, 116); m.edge = Math.abs(nx) > 116 || Math.abs(nz) > 116 ? (m.edge || 0) + dt : 0; } else m.edge = (m.edge || 0) + dt; m.move = speed; } else m.move = 0;
+    if (m.edge > 0.7 && !(m.toldEdge > m.t)) { m.toldEdge = m.t + 20; m.edge = 0; w.emit('small', { st: 'edge' }); }
+    unstick(m.solids, m); const floor = Math.max(m.wet ? -0.42 : -99, floorAt(w, m.solids, m.x, m.z, m.y));
     if (m.hop && !m.up) { m.vy = m.wet ? 5 : on('springs') ? 13.2 : GAIT.hop; m.up = true; m.wet = false; w.emit('sfx', { name: 'hop', x: m.x, z: m.z }); }
-    if (m.up || m.y > floor + 0.45) { m.up = true; m.vy -= GAIT.fall * dt; m.glide = !!g.hold && m.vy < 0 && on('feathers'); if (m.glide) m.vy = Math.max(m.vy, -1.9); m.y += m.vy * dt; if (m.y <= Math.max(floor, -0.42)) { const hard = m.vy < -6; m.y = Math.max(floor, -0.42); m.up = false; m.vy = 0; if (w.h(m.x, m.z) < -0.75) { w.fx('splash', m.x, m.z, { y: 0 }); w.emit('sfx', { name: 'plop', x: m.x, z: m.z }); } else if (hard) w.emit('small', { st: 'land' }); } }
+    if (m.up || m.y > floor + 0.45) { m.up = true; m.vy -= GAIT.fall * dt; m.glide = !!g.hold && m.vy < 0 && on('feathers'); if (m.glide) m.vy = Math.max(m.vy, -1.9); m.y += m.vy * dt; if (m.y <= Math.max(floor, -0.42)) { const hard = m.vy < -6; m.y = Math.max(floor, -0.42); m.up = false; m.vy = 0; const b = m.solids.find((o) => BOUNCY[o.e.k] && dist2(o.x, o.z, m.x, m.z) < o.r + 0.12 && Math.abs(o.y + o.h - m.y) < 0.1); if (b) { m.vy = BOUNCY[b.e.k]; m.up = true; w.emit('sfx', { name: b.e.k === 'drum' ? 'boom' : 'boing', x: b.x, z: b.z, v: 0.6 }); } else if (w.h(m.x, m.z) < -0.75 && m.y < 0) { w.fx('splash', m.x, m.z, { y: 0 }); w.emit('sfx', { name: 'plop', x: m.x, z: m.z }); } else if (hard) w.emit('small', { st: 'land' }); } }
     else m.y += (floor - m.y) * Math.min(1, dt * 16);
     if (!m.up) m.glide = false; m.hop = false; const T = m.trail, l = T[0]; if (!l || dist2(l.x, l.z, m.x, m.z) > 0.5) { T.unshift({ x: m.x, z: m.z, y: m.y }); if (T.length > 60) T.pop(); }
   }
@@ -63,15 +75,15 @@ export function whatsNear(w, m) {
 }
 
 // ---- riding
-export function getOn(w) { const m = w.small, c = w.s.creature; if (!m || m.ride || whatsNear(w, m)?.k !== 'ride') return false; if (c.hold) dropHeld(w, c); Object.assign(c, { plan: null, order: null, ask: 0, sad: 0, anim: 'idle', animT: 0 }); m.ride = true; m.up = false; m.leap = { y: 0, vy: 0 }; c.glad = 1.4; w.emit('small', { st: 'on' }); w.emit('sfx', { name: 'hello' }); return true; }
-export function getOff(w, why) { const m = w.small, c = w.s.creature; if (!m?.ride) return; m.ride = false; const b = bulk(c), p = roomAt(w, c.x + Math.cos(c.ry) * (b * 1.3 + 0.9), c.z - Math.sin(c.ry) * (b * 1.3 + 0.9)); Object.assign(m, { x: p.x, z: p.z, y: p.y + 0.6, vy: 2, up: true, ry: c.ry, trail: [] }); m.look = 0; w.emit('small', { st: 'off', why }); }
+export function getOn(w) { const m = w.small, c = w.s.creature; if (!m || m.ride || whatsNear(w, m)?.k !== 'ride') return false; if (c.hold) dropHeld(w, c); Object.assign(c, { plan: null, order: null, ask: 0, sad: 0, anim: 'idle', animT: 0 }); m.ride = true; m.weary = null; m.up = false; m.leap = { y: 0, vy: 0 }; c.glad = 1.4; w.emit('small', { st: 'on' }); w.emit('sfx', { name: 'hello' }); return true; }
+export function getOff(w) { const m = w.small, c = w.s.creature; if (!m?.ride) return; m.ride = false; const b = bulk(c), p = roomAt(w, c.x + Math.cos(c.ry) * (b * 1.3 + 0.9), c.z - Math.sin(c.ry) * (b * 1.3 + 0.9)); Object.assign(m, { x: p.x, z: p.z, y: p.y + 0.6, vy: 2, up: true, ry: c.ry, trail: [] }); m.look = 0; w.emit('small', { st: 'off' }); }
 // The creature's own step, while you're steering it. It still gets hungry and tired.
 export function ridden(w, c, dt) {
   const m = w.small, g = m.go, n = Math.hypot(g.x, g.z), b = bulk(c), L = (m.leap ||= { y: 0, vy: 0 });
-  if (c.hunger > 0.97 || c.energy < 0.04) { getOff(w, c.hunger > 0.97 ? 'hungry' : 'tired'); return; }
+  const weary = c.hunger > 0.95 ? 'hungry' : c.energy < 0.05 ? 'sleepy' : null; if (weary && !m.weary) w.emit('small', { st: 'weary', why: weary }); m.weary = weary; // it'll still carry you, but it won't rush
   if (n > 0.05) {
-    const a = Math.atan2(g.x, g.z), v = (3.6 + b * 1.35) * SPECIES[c.species].speed * (has(c, 'longlegs') ? 1.25 : 1) * (g.run ? 1.9 : 1.3) * Math.min(1, n); c.ry = dampAngle(c.ry, a, 4.5, dt);
-    const x = clamp(c.x + Math.sin(c.ry) * v * dt, -112, 112), z = clamp(c.z + Math.cos(c.ry) * v * dt, -112, 112), h = w.h(x, z); if (h > -1.1 * b || h > w.h(c.x, c.z)) { c.x = x; c.z = z; } c.move = v; if (c.anim !== 'walk') { c.anim = 'walk'; c.animT = 0; }
+    const a = Math.atan2(g.x, g.z), v = (3.6 + b * 1.35) * SPECIES[c.species].speed * (has(c, 'longlegs') ? 1.25 : 1) * (weary ? 0.75 : g.run ? 1.9 : 1.3) * Math.min(1, n); c.ry = dampAngle(c.ry, a, 4.5, dt);
+    const x = clamp(c.x + Math.sin(c.ry) * v * dt, -112, 112), z = clamp(c.z + Math.cos(c.ry) * v * dt, -112, 112), h = w.h(x, z); if (h > -1.1 * b || h > w.h(c.x, c.z)) { c.x = x; c.z = z; m.edge = 0; } else if ((m.edge = (m.edge || 0) + dt) > 0.7 && !(m.toldEdge > m.t)) { m.toldEdge = m.t + 20; w.emit('small', { st: 'edge', ride: true }); } c.move = v; if (c.anim !== 'walk') { c.anim = 'walk'; c.animT = 0; }
   } else if (c.anim !== 'idle' && !(c.anim === 'roar' && c.animT < 1.5)) { c.anim = 'idle'; c.animT = 0; }
   if (m.hop && L.y <= 0) { L.vy = 7.5 + b * 1.6; L.y = 0.01; w.emit('sfx', { name: 'grunt', x: c.x, z: c.z }); } m.hop = false;
   if (L.y > 0) { L.vy -= 20 * dt; L.y += L.vy * dt; if (L.y <= 0) { L.y = 0; w.fx('dust', c.x, c.z); w.emit('sfx', { name: 'thud', x: c.x, z: c.z }); m.thumped = w.s.t + 0.6; w.emit('small', { st: 'thump', x: c.x, z: c.z, b }); } }
@@ -122,10 +134,10 @@ function stepHide(w, m, dt) {
   const v = w.s.villages.find((o) => o.id === G.vid); if (!v || dist2(m.x, m.z, v.x, v.z) > 78) { m.game = null; w.emit('small', { st: 'left' }); return; }
   for (const k of G.kids) { k.t += dt; if (!k.found && dist2(k.x, k.z, m.x, m.z) < 1.75 && Math.abs(k.y - m.y) < 2.5) found(w, G, k); }
   const c = w.s.creature, p = G.pet; if (p && !p.found && dist2(c.x, c.z, m.x, m.z) < 2.2 + bulk(c)) { p.found = true; c.glad = 3; c.anim = 'dance'; c.animT = 0; c.plan = null; w.fx('hearts', c.x, c.z, { y: c.y + 2.6 * bulk(c) }); found(w, G, null); }
-  if ((G.giggle -= dt) < 0) { const left = G.kids.filter((k) => !k.found); G.giggle = 2.4 + w.rand() * 1.8; const k = left[Math.floor(w.rand() * left.length)]; if (k) { k.t = 0; w.emit('small', { st: 'giggle', x: k.x, z: k.z }); } }
+  if ((G.giggle -= dt) < 0) { const left = G.kids.filter((k) => !k.found); G.giggle = 2.4 + w.rand() * 1.8; const k = left[Math.floor(w.rand() * left.length)]; if (k) { k.t = 0; w.emit('small', { st: 'giggle', x: k.x, y: k.y, z: k.z, stuck: G.t - (G.last || 0) > 18 }); } }
 }
 function found(w, G, k) {
-  if (k) { k.found = true; k.at = G.t; w.fx('spark', k.x, k.z, { y: k.y + 1 }); } G.got++; w.emit('small', { st: 'found', n: G.got, of: G.pals, pet: !k }); if (G.got < G.pals) return;
+  G.last = G.t; if (k) { k.found = true; k.at = G.t; w.fx('spark', k.x, k.z, { y: k.y + 1 }); } G.got++; w.emit('small', { st: 'found', n: G.got, of: G.pals, pet: !k }); if (G.got < G.pals) return;
   G.done = true; G.end = G.t; const T = w.s.tiny, old = T.hide[w.s.isle], first = !old, best = first || G.t < old; if (best) T.hide[w.s.isle] = Math.round(G.t * 10) / 10; T.won++; w.emit('small', { st: 'won', t: G.t, best, first, isle: w.s.isle });
 }
 export const hiding = (w) => { const p = w.small?.game?.pet; return !!p && !p.found && !w.small.game.done && w.small.game.t > -COUNT; };
@@ -136,6 +148,7 @@ export function tidyTiny(s) {
   for (const [k, v] of Object.entries(o.beads || {})) if (ok(k) && Number.isInteger(v) && v > 0) T.beads[k] = v & ((1 << BEADS) - 1);
   for (const [k, v] of Object.entries(o.hide || {})) if (ok(k) && Number.isFinite(v) && v > 0) T.hide[k] = num(v, 0.1, 99999);
   T.been = Math.floor(num(o.been, 0, 1e6)); T.won = Math.floor(num(o.won, 0, 1e6)); T.photos = Math.floor(num(o.photos, 0, 1e6)); for (const [k, v] of Object.entries(o.asks || {})) if (/^[a-z_]{2,24}$/.test(k) && v) T.asks[k] = 1;
+  for (const [k, v] of Object.entries(o.winks || {})) if (ok(k) && Number.isInteger(v) && v > 0) T.winks[k] = v & 255; for (const [k, v] of Object.entries(o.woke || {})) if (ok(k) && Number.isFinite(v) && v > 0) T.woke[k] = num(v, 0.1, 99999); T.slept = Math.floor(num(o.slept, 0, 1e6)); T.dreamt = typeof o.dreamt === 'string' && ok(o.dreamt) ? o.dreamt : null;
   for (const [k, v] of Object.entries(o.hand || {})) if (typeof v === 'string' && Object.hasOwn(HANDWEAR, v) && HANDWEAR[v].slot === k) T.hand[k] = v; s.tiny = T;
 }
 

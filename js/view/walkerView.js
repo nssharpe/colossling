@@ -39,8 +39,10 @@ export class WalkerView {
     H.group.position.y = lerp(lerp(stand, sitting * s / SIZE, this.sit), float, this.wet) - 0.02 + (m.wet ? Math.sin(t * 2.4) * 0.07 : 0);
     g.scale.setScalar(m.ride && seat ? seat.k : 1); if (m.ride && seat) { g.position.copy(seat.p); g.quaternion.copy(seat.q); }
   }
-  showBeads(list, has, t, m) { this.beads.forEach((b, i) => { const o = list[i]; b.visible = !!o && !has(i); if (!b.visible) return; const d = Math.hypot(o.x - m.x, o.z - m.z), s = clamp(1.25 - d / 34); b.visible = s > 0.03; b.position.set(o.x, o.y + 0.6 + Math.sin(t * 2.1 + i) * 0.12, o.z); b.scale.setScalar(s); }); }
+  // Light doesn't show up against snow, but color does.
+  showBeads(list, has, t, m, snowy) { this.beads.forEach((b, i) => { const o = list[i]; b.visible = !!o && !has(i); if (!b.visible) return; const d = Math.hypot(o.x - m.x, o.z - m.z), s = clamp(1.25 - d / 34); b.visible = s > 0.03; b.position.set(o.x, o.y + 0.86 + Math.sin(t * 2.1 + i) * 0.1, o.z); b.scale.setScalar(s); b.children[1].material.blending = snowy ? THREE.NormalBlending : THREE.AdditiveBlending; }); }
   hide() { this.g.visible = false; for (const b of this.beads) b.visible = false; }
 }
 // The top of a creature's head, wherever its head has got to.
-export function crown(cv, out) { const k = cv.mesh.skeleton.bones.indexOf(cv.b.head); return out.set(...FIT[cv.species].hat).applyMatrix4(cv.mesh.skeleton.boneInverses[k]).applyMatrix4(cv.b.head.matrixWorld); }
+const TALL = { shellcrown: 0.5, sunhat: 0.75, bobble: 1.5, toadcap: 1.15, lamphat: 1.15 }; // how far up a hat lifts you, next to how wide it is
+export function crown(cv, out, hat) { const k = cv.mesh.skeleton.bones.indexOf(cv.b.head), F = FIT[cv.species]; out.set(...F.hat); out.y += F.r * (TALL[hat] || 0); return out.applyMatrix4(cv.mesh.skeleton.boneInverses[k]).applyMatrix4(cv.b.head.matrixWorld); }

@@ -2,7 +2,7 @@
 // pushing a hill up stays smooth. Also draws what you've put down and the wild things that live there.
 import * as THREE from 'three';
 import { HALF, N, CELL } from '../sim/terrain.js';
-import { GROUNDS, GROUND_IDS, TREE_LOOKS, DECO, SIDE, STEP, hutHue } from '../sim/unmade.js';
+import { GROUNDS, GROUND_IDS, TREE_LOOKS, DECO, SIDE, STEP, hutHue, footOf } from '../sim/unmade.js';
 import { ISLES } from '../sim/isles.js';
 import { clamp, smoothstep, fbm, noise2, makeRng, damp, dampAngle, dist2 } from '../util.js';
 import { glowTexture } from './creatureView.js';
@@ -105,10 +105,7 @@ export class OwnView {
   tree(type) { const look = TREE_LOOKS[Math.floor(type / 3)] || 'home', g = (look === 'home' ? M.treeGeometries() : S.treesFor(look))[type % 3]; return this.kit.inst(g.clone(), 420, this.kit.landMaterial({ sway: 0.008, leaf: true })); }
 
   // ---- things that have been put down -----------------------------------------------------------------------------------
-  height(o) {
-    const w = this.w, D = DECOS[o.k], h = w.h(o.x, o.z); if (D.bob) return 0; if (o.k === 'jetty') return Math.max(0, h - 0.45); if (o.k === 'steps') return Math.max(0, h);
-    let low = h; const r = DECO[o.k].r * 0.6; for (let a = 0; a < 4; a++) low = Math.min(low, w.h(o.x + Math.cos(a * 1.571) * r, o.z + Math.sin(a * 1.571) * r)); return (h + low) / 2 - 0.05;
-  }
+  height(o) { return footOf(this.w, o); }
   set(store, k, geo, n) {
     let m = store[k]; if (m && m.instanceMatrix.count >= n) return m; if (m) { m.removeFromParent(); m.dispose(); }
     m = store[k] = new THREE.InstancedMesh(geo, k === 'hut*' ? this.v.windowMat : this.stuff, Math.max(8, n * 2)); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, tmp.set('#fff')); m.castShadow = k !== 'hut*'; m.receiveShadow = true; m.frustumCulled = false; this.v.dyn.add(m); return m;

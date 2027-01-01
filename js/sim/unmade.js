@@ -145,6 +145,8 @@ export function stands(w, k, x, z) {
 }
 // A cottage's color comes from where it was first put, and it keeps it when it's moved.
 export const hutHue = (o) => o.hue ?? Math.abs(Math.round(o.x * 7 + o.z * 3)) % 60;
+// How high the foot of a piece sits. Floating things ride the water, and the rest settle into a slope a little.
+export function footOf(w, o) { const h = w.h(o.x, o.z); if (o.k === 'lilies' || o.k === 'rowboat') return 0; if (o.k === 'jetty') return Math.max(0, h - 0.45); if (o.k === 'steps') return Math.max(0, h); let low = h; const r = DECO[o.k].r * 0.6; for (let a = 0; a < 4; a++) low = Math.min(low, w.h(o.x + Math.cos(a * 1.571) * r, o.z + Math.sin(a * 1.571) * r)); return (h + low) / 2 - 0.05; }
 export function put(w, k, x, z, ry = 0) {
   const s = w.s; if (!hasDeco(s, k)) return 'locked'; if (s.own.deco.length >= MOST.deco) return 'full'; if (!stands(w, k, x, z)) return DECO[k].wet === 'pool' ? 'needs water' : DECO[k].wet === 'shore' ? 'needs a shore' : 'needs dry ground'; if (s.own.deco.some((o) => dist2(o.x, o.z, x, z) < (DECO[o.k].r + DECO[k].r) * 0.72)) return 'no room';
   for (const e of s.things) if ((e.kind === 'tree' || e.kind === 'rock') && !e.gone && dist2(e.x, e.z, x, z) < DECO[k].r + 0.3) { w.undo?.at(-1)?.lost.push({ ...e }); w.remove(e); }

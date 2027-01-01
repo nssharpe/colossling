@@ -15,7 +15,7 @@ import { HINTS } from './talk.js';
 import * as audio from './audio.js';
 
 const $ = (s) => document.querySelector(s), NAMES = { p: 'Posset', u: 'Urk' };
-const NEEDED = new Set(['hello', 'helloAgain', 'egg', 'feed', 'wood', 'cast', 'teach', 'call', 'lessonsDone', 'skipped', 'wonder', 'hungry', 'famine', 'fire', 'straw', 'tussle', 'whelk']), RINGSIDE = new Set(['straw', 'tussle', 'tricked', 'wonbout', 'lostbout']); // still said when they're set to talk less
+const NEEDED = new Set(['hello', 'helloAgain', 'egg', 'feed', 'wood', 'cast', 'teach', 'call', 'lessonsDone', 'skipped', 'wonder', 'hungry', 'famine', 'fire', 'straw', 'tussle', 'whelk', 'small']), RINGSIDE = new Set(['straw', 'tussle', 'tricked', 'wonbout', 'lostbout']); // still said when they're set to talk less
 const useful = (k) => NEEDED.has(k) || /^(stuck_|titan_|peril_|rival_)/.test(k);
 
 export class Helpers {
@@ -68,12 +68,13 @@ export class Helpers {
   notice() {
     const w = this.w, s = w.s, q = s.wishes, c = s.creature, n = this.count(), was = this.snap, h = this.heard; this.snap = n;
     for (const k of ['thrown', 'eaten', 'praise', 'scold']) if (n[k] > was[k]) this.say(k, {}, undefined, { soon: k === 'eaten' });
-    if (s.isle === 'own') { if (Object.keys(s.own.met).length) this.say('wildling'); if (s.own.deco.length > 2) this.say('puzzling'); return; }
+    const shrinkable = () => { if (this.ui.small.ready && !s.tiny.been && (s.won || h.spire !== undefined || s.isle === 'own')) this.say('small', {}, undefined, { soon: true }); };
+    if (s.isle === 'own') { shrinkable(); if (Object.keys(s.own.met).length) this.say('wildling'); if (s.own.deco.length > 2) this.say('puzzling'); return; }
     if (q.lesson < LESSONS.length && !s.won) {
       const id = LESSONS[q.lesson].id; if (q.quick && id !== 'egg') return; if (id !== 'look') this.say(id, {}, undefined, { soon: true });
       this.stuck += 0.5; if (this.stuck > 40) this.say(`stuck_${id}`); return;
     }
-    if (this.ui.home.ready && h.home === undefined && !s.tussle) this.say('spire'); if (this.ui.small.ready && !s.tiny.been && (s.won || h.spire !== undefined) && !s.tussle) this.say('small', {}, undefined, { soon: true }); const ball = theBall(w); if (ball?.mode === 'rest' && !record(w).thrown) this.say('ball'); const held = w.hand.hold && w.get(w.hand.hold); if (held?.kind === 'rock' && w.h(w.hand.x, w.hand.z) < 1.4 && !record(w).skips) this.say('skiphint', {}, undefined, { soon: true });
+    if (this.ui.home.ready && h.home === undefined && !s.tussle) this.say('spire'); shrinkable(); if (s.tiny.been && !s.tune.length && h.smallBack !== undefined && s.t - h.smallBack > 60) this.say('tune'); const ball = theBall(w); if (ball?.mode === 'rest' && !record(w).thrown) this.say('ball'); const held = w.hand.hold && w.get(w.hand.hold); if (held?.kind === 'rock' && w.h(w.hand.x, w.hand.z) < 1.4 && !record(w).skips) this.say('skiphint', {}, undefined, { soon: true });
     const again = 420; if (s.god.wonder < 14 && s.stats.casts > 2) this.say('wonder', {}, undefined, { again });
     if (c?.hunger > 0.85) this.say('hungry', {}, undefined, { again });
     const thin = s.villages.find((v) => v.pop && v.food < 3 && v.faithful); if (thin) this.say('famine', { v: thin.name }, undefined, { again });
@@ -96,7 +97,7 @@ export class Helpers {
   advice(who) {
     const w = this.w, s = w.s, c = s.creature, k = s.god.skills, p = who === 'p', out = [], q = s.wishes, N = c?.name || 'your creature', line = (l) => l.find((x) => x[0] === who)?.slice(2);
     const say = (t) => t && out.push(t.replaceAll('{n}', N));
-    if (s.isle === 'own') { const b = this.ui.shaper.nearest(); if (b) say(p ? `“${WILD[b.id].clue}” I think it wants ${WILD[b.id].like.find((_, i) => !w.best?.[b.id]?.ok?.[i]) || 'a little time'}.` : 'Stop fussing and dig a big hole. Something will like it. Something always likes a hole.'); say(p ? 'The field guide has everybody’s clue in it. If one is too hard, ask me about it there.' : 'Press X to put the tools away, and X to get them back. You can still set fire to things. I checked.'); return out; }
+    if (s.isle === 'own') { const b = this.ui.shaper.nearest(); if (b) say(p ? `“${WILD[b.id].clue}” I think it wants ${WILD[b.id].like.find((_, i) => !w.best?.[b.id]?.ok?.[i]) || 'a little time'}.` : 'Stop fussing and dig a big hole. Something will like it. Something always likes a hole.'); say(p ? 'The field guide has everybody’s clue in it. If one is too hard, ask me about it there.' : 'Press L to put the tools away, and L to get them back. You can still set fire to things. I checked.'); return out; }
     if (q.lesson < LESSONS.length && !s.won) { const id = LESSONS[q.lesson].id; say(line(TALK[`stuck_${id}`])); say(line(TALK[id] || TALK.hello)); return out; }
     const R = rivalHere(w); if (R && !R.done) say(line(RIVAL_TALK[R.id]));
     if (awake(s.titan)) { say(line(TITAN_TALK[s.titan.id])); say(p ? TITANS[s.titan.id].hint : `Throw things at ${TITANS[s.titan.id].name}. Rocks count. {n} can wrestle it too.`); }

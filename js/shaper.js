@@ -22,9 +22,9 @@ const TOOLS = {
 const IDS = Object.keys(TOOLS), SIZES = { S: 4, M: 8, L: 15 };
 const WHY = { full: 'That’s as much as this island can hold. Clear something first.', 'needs water': 'That one floats. Dig a pond for it, or put it by the sea.', 'needs a shore': 'That one needs the water’s edge.', 'needs dry ground': 'It needs dry ground to stand on.', 'no room': 'There’s something in the way.', locked: 'You don’t have that yet.' };
 
-export const SHAPER_HTML = `<button id="shapebtn" class="panel" title="Shape the island (X)" hidden>Shape the island <kbd>X</kbd></button>
+export const SHAPER_HTML = `<button id="shapebtn" class="panel" title="Shape the island (L)" hidden>Shape the island <kbd>L</kbd></button>
 <section id="shaper" class="panel" hidden><div id="picks" hidden></div><div class="tools">${IDS.map((k, i) => `<button data-t="${k}" title="${TOOLS[k].name}: ${TOOLS[k].tip}">${icon(TOOLS[k].icon)}<span>${TOOLS[k].name}</span><kbd>${(i + 1) % 10}</kbd></button>`).join('')}
-<div class="extra"><div class="sizes" role="group" aria-label="Brush size">${Object.keys(SIZES).map((k) => `<button data-z="${k}" title="Brush size ([ and ])">${{ S: 'Small', M: 'Medium', L: 'Large' }[k]}</button>`).join('')}</div><div class="row"><button data-a="undo" title="Take back the last thing you did (Z)">Undo <kbd>Z</kbd></button><button data-a="off" title="Use miracles instead (X)">Miracles <kbd>X</kbd></button></div></div></div></section>`;
+<div class="extra"><div class="sizes" role="group" aria-label="Brush size">${Object.keys(SIZES).map((k) => `<button data-z="${k}" title="Brush size ([ and ])">${{ S: 'Small', M: 'Medium', L: 'Large' }[k]}</button>`).join('')}</div><div class="row"><button data-a="undo" title="Take back the last thing you did (Z)">Undo <kbd>Z</kbd></button><button data-a="off" title="Use miracles instead (L)">Miracles <kbd>L</kbd></button></div></div></div></section>`;
 
 export class Shaper {
   constructor(ui, game) { this.ui = ui; this.g = game; this.tool = 'hand'; this.size = 'M'; this.what = { paint: 'meadow', plant: 'home', put: 'hut' }; this.ry = 0; this.on = false; }
@@ -101,8 +101,8 @@ export class Shaper {
   ring() { if (!this.working || this.g.controls.mouse.onLand === false) return null; const p = this.stroke ? this.lock : this.g.controls.ground; return p && { x: p.x, z: p.z, r: this.radius, kind: this.tool === 'put' ? (this.fits ? 'drop' : 'far') : this.tool === 'clear' ? 'far' : 'cast' }; }
   turn(a) { this.ry = (this.ry + a) % 6.2832; }
   key(e) {
-    if (!this.here || this.ui.panels.open || this.g.paused) return false; const z = e.code === 'KeyZ'; if (z && this.on) { e.preventDefault(); if (!e.repeat) this.back(); return true; } if (e.ctrlKey || e.metaKey || e.altKey) return false;
-    if (e.code === 'KeyX') { if (!e.repeat) this.toggle(); return true; } if (!this.on) return false;
+    if (!this.here || this.ui.panels.open || this.g.paused || this.ui.small.on) return false; const z = e.code === 'KeyZ'; if (z && this.on) { e.preventDefault(); if (!e.repeat) this.back(); return true; } if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.code === 'KeyL') { if (!e.repeat) this.toggle(); return true; } if (!this.on) return false;
     if (e.code === 'Comma' || e.code === 'Period') { this.turn(e.code === 'Comma' ? 0.2618 : -0.2618); return true; }
     if (e.code === 'BracketLeft' || e.code === 'BracketRight') { const K = Object.keys(SIZES), i = K.indexOf(this.size) + (e.code === 'BracketLeft' ? -1 : 1); if (K[i]) { this.size = K[i]; this.draw(); } return true; }
     const n = /^(?:Digit|Numpad)([0-9])$/.exec(e.code); if (n && !e.shiftKey) { if (!e.repeat) this.pick(IDS[(Number(n[1]) + 9) % 10]); return true; }
@@ -151,6 +151,6 @@ export class Shaper {
 const withA = (n) => (/(chimes|pads|stones)$/.test(n) ? n : /^[aeiou]/.test(n) ? `an ${n}` : `a ${n}`);
 const SWATCH = { meadow: 'linear-gradient(135deg,#a8cf6a,#6fa84c)', beach: '#f2dcae', ash: 'linear-gradient(135deg,#8a8a5c,#4b444c)', snow: '#f3f6f8', shell: 'linear-gradient(135deg,#fff0d4,#f3cdbc)', amber: 'linear-gradient(135deg,#f3d9a4,#e0b46c)', moss: 'linear-gradient(135deg,#4f7a72,#7a7296)', gold: 'linear-gradient(135deg,#f0d684,#c8993a)' };
 // What they say when you say hello.
-const HELLO = {
+export const HELLO = {
   mump: 'You’re tall. Can you see anybody coming?', saltpip: 'Left, left, left. Oh, hello. Left.', pebblehop: 'Don’t breathe on the top one.', reedwink: 'The other leg is fine, thank you. I’m saving it.', bunderling: 'Second floor, mind the leaves.', doorling: 'Knock first!', umph: 'I came here to be alone. You may stay.', cloudgoat: 'Is there any more up?', honeyhum: 'Can’t stop. Pudding.', glimmoth: 'It was a very good lamp. I told everybody.', chimefinch: 'And now, by popular demand, the same one again.', cinderpup: 'Warm. Warm. Warm.', steamtoad: 'Psssssssh.', snuffle: 'You smell like big.', hoarhoo: 'Who?', flumper: 'Bring it in.', porterback: 'Mind the step. I am the step.', blottle: 'I had a thought. It’s gone under the boat.', fanfox: 'Do you mind? You’re in my breeze.', breezel: 'Wheeeeeee. That way.', mosslump: '…', paleloper: 'You can see two moons from here. I checked.', dawnhorn: 'You’re early. Good.', overmorrow: 'Am I too soon? I can come back in a hundred years.',
 };

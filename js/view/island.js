@@ -114,6 +114,7 @@ export class IslandView {
     const mat = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, toneMapped: false, ...o });
     this.aimRing = new THREE.Mesh(g, mat({ polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); this.aimGhost = new THREE.Mesh(g, mat({ depthTest: false })); for (const m of [this.aimRing, this.aimGhost]) { m.frustumCulled = false; m.renderOrder = 4; m.visible = false; this.scene.add(m); } this.aimN = n; this.aimK = 0;
   }
+  noAim() { this.aimK = 0; this.aimP = null; this.aimRing.visible = this.aimGhost.visible = false; }
   aim(p, k = 1) {
     this.aimK = damp(this.aimK, p ? 1 : 0, 16, 1 / 60); const on = this.aimK > 0.02; this.aimRing.visible = this.aimGhost.visible = on; if (p) this.aimP = p; if (!on || !this.aimP) return;
     const { x, z, r, kind } = this.aimP, a = this.aimRing.geometry.attributes.position, wide = clamp(0.09 * k, 0.09, 0.3), R = r * (0.7 + 0.3 * this.aimK) * (kind === 'pick' ? 1 + Math.sin(this.t * 5) * 0.04 : 1), sea = this.extras.level || 0;
