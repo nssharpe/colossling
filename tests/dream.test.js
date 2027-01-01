@@ -15,6 +15,7 @@ function player(D, s, goal, { dt = 1 / 30, limit = 40 } = {}) {
     const g = spot(); if (goal.done?.()) return true; const d = Math.hypot(g.x - m.x, g.z - m.z), a = Math.atan2(g.x - m.x, g.z - m.z), on = !m.up && m.on !== null ? P[m.on] : null; if (goal.piece !== undefined && (on?.i === goal.piece || (m.on === goal.piece && P[goal.piece].kind === 'spring'))) return true;
     let gx = Math.sin(a), gz = Math.cos(a), slow = d < 0.5; const draft = D.drafts.find((w) => goal.piece !== undefined && g.y - m.y > 3 && Math.hypot(w.x - m.x, w.z - m.z) < 9);
     if (draft) { const q = Math.hypot(draft.x - m.x, draft.z - m.z); gx = (draft.x - m.x) / (q || 1); gz = (draft.z - m.z) / (q || 1); slow = q < 0.5; }
+    if (m.in || (on?.kind === 'palm' && g.y - m.y > 1.6)) { m.go = { x: 0, z: 0, run: false, hold: false }; stepDream(D, s, dt, () => heard++); continue; } // being carried
     // Keep away from the arm, and off a slide that's too far away.
     if (on) { const ox = on.x + on.dx, oz = on.z + on.dz, edge = on.r - Math.hypot(m.x - ox, m.z - oz); const out = (gx * (m.x - ox) + gz * (m.z - oz)) > 0; const tg = goal.piece !== undefined ? P[goal.piece] : null; const far = tg?.kind === 'slide' ? Math.hypot(tg.dx, tg.dz) > 1.9 : false; if (on.kind === 'sweep') { const arm = D.t * on.w + on.ph, me = Math.atan2(m.x - ox, m.z - oz), off = Math.atan2(Math.sin(arm - me), Math.cos(arm - me)) * -Math.sign(on.w); if (off > 0 && off < 0.9 && Math.hypot(m.x - ox, m.z - oz) > 0.3) m.hop = true; }
       if (edge < 0.35 && out && !slow) { if (far && on.kind !== 'crumb') { gx = gz = 0; } else m.hop = true; } for (const q of D.worries) if (!q.gone && q.on === on.i && Math.hypot(q.x - m.x, q.z - m.z) < 1.7) m.hop = true; }
@@ -57,7 +58,7 @@ test('a hop pressed a moment too early or a moment too late still counts, but ne
 });
 
 test('the wind carries you up even if all you do is hold forward', () => {
-  const w = open(), s = w.s; for (const align of [0.8, -0.8]) for (const id of DREAM_IDS) for (let seed = 1; seed <= 10; seed++) for (const run of [false, true]) for (const hold of [false, true]) {
+  const w = open(), s = w.s; for (const align of [0.8, -0.8]) for (const id of ['sky']) for (let seed = 1; seed <= 10; seed++) for (const run of [false, true]) for (const hold of [false, true]) {
     s.creature.align = align; const D = makeDream(s, id, seed * 7919), m = D.me, W = D.drafts[0], M = D.pieces.filter((p) => p.main), to = M.find((p) => Math.abs(p.y - W.ledge) < 1e-6), from = M[M.indexOf(to) - 1]; D.worries = []; Object.assign(m, { x: from.x, z: from.z, y: from.y, up: false, vy: 0, on: from.i, safe: from.i }); let ok = false;
     for (let t = 0; t < 14 && !ok; t += 1 / 60) { const dx = to.x - m.x, dz = to.z - m.z, d = Math.hypot(dx, dz); m.go = { x: dx / d, z: dz / d, run, hold }; if (!m.up && m.on === from.i && from.r - Math.hypot(m.x - from.x, m.z - from.z) < 0.5) m.hop = true; stepDream(D, s, 1 / 60); ok = !m.up && m.on === to.i; } assert.ok(ok, `${id} ${seed} ${align} ${run ? 'running' : 'walking'} ${hold}`);
   }
@@ -78,4 +79,23 @@ test('missing a jump is over quickly, even with Space held down', () => {
 });
 test('the first time through a dream sets a time, and after that only a faster one beats it', () => {
   const w = open(), T = w.s.tiny; const go = (t) => { const D = makeDream(w.s, 'bath', 5); D.t = t; w.s.creature.anim = 'sleep'; wake(D, w); return D.best; }; delete T.woke.bath; assert.equal(go(50), null); assert.equal(go(70), false); assert.equal(T.woke.bath, 50); assert.equal(go(40), true); assert.equal(T.woke.bath, 40);
+});
+
+test('each dream has something you only meet there', () => {
+  const w = open(), has = {}; for (const id of DREAM_IDS) for (let seed = 1; seed <= 6; seed++) { const D = makeDream(w.s, id, seed * 31), k = new Set(D.pieces.map((p) => p.kind)); if (D.drafts.length) k.add('draft'); if (D.bubbles.length) k.add('bubble'); (has[id] ||= new Set()); for (const q of k) has[id].add(q); }
+  for (const [id, own] of Object.entries({ lunch: 'spring', sky: 'draft', hands: 'palm', bath: 'bubble', indoors: 'sweep' })) for (const k of DREAM_IDS) assert.equal(has[k].has(own), k === id, `${own} in ${k}`);
+});
+test('a hand lifts you without dropping you, and comes back down when you have gone', () => {
+  const w = open(), D = makeDream(w.s, 'hands', 9), m = D.me, P = D.pieces.find((p) => p.kind === 'palm'); Object.assign(m, { x: P.x, z: P.z, y: P.y + 0.1, up: true, vy: 0 }); m.go = { x: 1, z: 0.3, run: true, hold: false };
+  for (let t = 0; t < 2.2; t += 1 / 60) { if (t > 0.5) m.hop = true; stepDream(D, w.s, 1 / 60); assert.ok(D.falls === 0 && m.y > P.y - 0.5); } assert.ok(P.dy > 4, `${P.dy}`);
+  m.go = { x: 0, z: 0, run: false, hold: false }; Object.assign(m, { x: D.pieces[0].x, z: D.pieces[0].z, y: 1, up: true, vy: 0 }); for (let t = 0; t < 6; t += 1 / 60) stepDream(D, w.s, 1 / 60); assert.ok(P.dy < 0.2, `${P.dy}`);
+});
+test('a bubble carries you over, lets you out early if you hop, and there is always another', () => {
+  const w = open(), D = makeDream(w.s, 'bath', 9), m = D.me, b = D.bubbles[0], get = () => { for (let t = 0; t < 4 && b.st !== 'wait'; t += 1 / 60) stepDream(D, w.s, 1 / 60); Object.assign(m, { x: b.x, z: b.z, y: b.y - 0.4, up: true, vy: 0, in: null }); stepDream(D, w.s, 1 / 60); assert.equal(m.in, b); };
+  get(); let t = 0; for (; t < 9 && (m.in || m.up); t += 1 / 60) stepDream(D, w.s, 1 / 60); assert.equal(D.pieces[m.on].i, D.pieces.find((p) => p.main && p.i > b.from).i); assert.equal(D.falls, 0);
+  get(); for (let i = 0; i < 90; i++) stepDream(D, w.s, 1 / 60); m.hop = true; stepDream(D, w.s, 1 / 60); assert.equal(m.in, null); assert.ok(m.vy > 3);
+  for (let i = 0; i < 400; i++) stepDream(D, w.s, 1 / 60); assert.equal(D.falls, 1); get();
+});
+test('nobody can stand where the clock arm would pass through them', () => {
+  const w = open(), D = makeDream(w.s, 'indoors', 4), m = D.me, P = D.pieces.find((p) => p.kind === 'sweep'); Object.assign(m, { x: P.x, z: P.z, y: P.y + 0.05, up: true, vy: 0 }); let hit = 0; for (let i = 0; i < 600; i++) { stepDream(D, w.s, 1 / 60, (k) => { if (k === 'bump') hit++; }); if (!m.up && m.on === P.i) assert.ok(Math.hypot(m.x - P.x, m.z - P.z) > 0.7); } assert.ok(hit > 0);
 });

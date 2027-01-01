@@ -63,6 +63,9 @@ export class DreamRoom {
 
   news(k, o) {
     const g = this.g, V = this.view, m = this.D.me, s = (n, v) => g.sound(n, v); if (k === 'hop') s('hop'); else if (k === 'land') s('patter', { v: 1 }); else if (k === 'boing') s('boing', { v: 0.8 }); else if (k === 'crumb') s('heap', { v: 0.5 }); else if (k === 'bump') s('thud', { v: 0.4 }); else if (k === 'worry') { s('giggle', { v: 0.8, rate: 0.8 }); V.burst(o.x, o.y + 0.6, o.z, 16, ['#4a3a66', '#8a78b0', '#ffffff']); }
+    else if (k === 'palm') s('heap', { v: 0.45, rate: 0.7 });
+    else if (k === 'bubble') { s('plink', { v: 0.6, rate: 0.6 }); if (!this.rode) { this.rode = true; this.say('In a bubble', `It knows where it’s going. ${touch() ? 'Press Hop' : 'Press Space'} if you want to get out early.`, 4.5); } }
+    else if (k === 'pop') { s('plink', { v: 0.7, rate: 1.5 }); V.burst(m.x, m.y + 0.7, m.z, 18, ['#ffffff', '#bfe8ff', '#ffd0e4'], 3); }
     else if (k === 'fall') { s('whoosh'); const el = $('#dream'); el.classList.remove('fell'); void el.offsetWidth; el.classList.add('fell'); Object.assign(this.cam, { x: m.x, y: m.y, z: m.z }); if (this.D.falls === 3 && !this.keys.has('Space')) this.say('Falling', `It’s only a dream, so you land back on something solid. ${touch() ? 'Keep your finger on Hop' : 'Hold Space'} on the way down and you’ll float further.`, 7); }
     else if (k === 'wink') { s('ding', { rate: o.fresh ? 1 : 0.8 }); V.burst(m.x, m.y + 1, m.z); this.draw(); if (this.D.got === WINKS) { s('medal'); this.say('Eight winks', 'That’s every one in this dream.', 5); } }
   }
