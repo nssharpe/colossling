@@ -44,7 +44,7 @@ export function roomAt(w, x, z) { for (let i = 0; i < 90; i++) { const a = i * 2
 
 // ---- getting small, and big again
 export function shrink(w, x, z) {
-  if (!canShrink(w)) return null; const c = w.s.creature, far = 4 + bulk(c) * 2.6, d = dist2(c.x, c.z, x, z); // never right under its feet, where all you'd see is leg
+  if (!canShrink(w)) return null; const c = w.s.creature, far = c.anim === 'sleep' ? 1 + bulk(c) : 4 + bulk(c) * 2.6, /* asleep, it can't tread on you */ d = dist2(c.x, c.z, x, z); // never right under its feet, where all you'd see is leg
   if (d < far) { const a = d > 0.5 ? angleTo(c.x, c.z, x, z) : c.ry; x = c.x + Math.sin(a) * far; z = c.z + Math.cos(a) * far; } const p = roomAt(w, x, z);
   w.small = { x: p.x, z: p.z, y: p.y, vy: 0, ry: angleTo(p.x, p.z, c.x, c.z), up: false, wet: false, move: 0, go: { x: 0, z: 0, run: false }, hop: false, ride: false, t: 0, near: null, game: null, solids: solids(w, p.x, p.z), look: 0, trail: [] };
   w.s.tiny.been++; w.hand.charge = w.hand.whelk = null; w.emit('small', { st: 'in' }); return w.small;

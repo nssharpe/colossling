@@ -37,7 +37,7 @@ export class Panels {
   // A card over the game. The clock stops while it's up.
   card(html, { wide = false, cls = '' } = {}) {
     const g = this.g; g.controls.cancel(); g.controls.setCasting(false); g.paused = true;
-    const s = this.ui.show(`<div class="card ${wide ? 'wide' : ''} ${cls}" role="dialog" aria-modal="true">${html}</div>`); s.onkeydown = null; this.open = true; this.charting = false;
+    const s = this.ui.show(`<div class="card ${wide ? 'wide' : ''} ${cls}" role="dialog" aria-modal="true">${html}</div>`); s.onkeydown = null; s.scrollTop = 0; /* not where the last one was left */ this.open = true; this.charting = false;
     s.onclick = (e) => { if (e.target.closest('[data-a="close"]')) this.close(); };
     (s.querySelector('.go') || s.querySelector('button'))?.focus({ preventScroll: true }); return s;
   }
@@ -66,7 +66,12 @@ ${all.map(([id, I]) => { const p = progress(s, id), can = canSail(s, id), here =
   // How much of everything there is has been done, and where the rest of it is.
   sofar() {
     if (!this.g.playing || this.g.sailing || this.g.paused || this.w.s.trial || this.w.s.tussle) return; const t = tally(this.w.s), bar = (n, of) => `<span class="bar"><i style="width:${(n / of) * 100}%"></i></span>`;
-    this.card(`<header class="bar-head"><h1>${t.pct}% done</h1><button data-a="close">Close</button></header>${bar(t.n, t.of)}<p class="lead">${t.n >= t.of ? 'That’s everything there is. All of it.' : `${t.n} of ${t.of} things. Here’s where the rest of them are.`}</p><div class="sofar">${[...t.parts.filter((p) => p.n < p.of), ...t.parts.filter((p) => p.n >= p.of)].map((p) => `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.hidden ? 'Something you haven’t found yet' : p.name}<b>${p.hidden ? '?' : `${p.n} of ${p.of}`}</b></h2>${bar(p.n, p.of)}<p>${p.hidden ? SECRET[p.id] : p.left || 'Every one of them.'}</p></div>`).join('')}</div>${this.w.s.tiny?.been ? `<h2 class="fun">Just for fun</h2><p>Things to do while you’re small. They don’t change the number at the top.</p><div class="sofar">${extras(this.w.s).map((p) => `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.name}<b>${p.n} of ${p.of}</b></h2>${bar(p.n, p.of)}</div>`).join('')}</div>` : ''}`, { wide: true, cls: 'donecard' }); this.charting = !!this.ui.home.back;
+    this.card(`<header class="bar-head"><h1>${t.pct}% done</h1><button data-a="close">Close</button></header>${bar(t.n, t.of)}<p class="lead">${t.n >= t.of ? 'That’s everything there is. All of it.' : `${t.n} of ${t.of} things. Here’s where the rest of them are.`}</p><div class="sofar">${[...t.parts.filter((p) => p.n < p.of), ...t.parts.filter((p) => p.n >= p.of)].map((p) => `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.hidden ? 'Something you haven’t found yet' : p.name}<b>${p.hidden ? '?' : `${p.n} of ${p.of}`}</b></h2>${bar(p.n, p.of)}<p>${p.hidden ? SECRET[p.id] : p.left || 'Every one of them.'}</p></div>`).join('')}</div>${this.w.s.tiny ? `<h2 class="fun">Just for fun</h2><p>${this.w.s.tiny.been ? 'Things to do while you’re small.' : 'Things to do once you’ve gone small. Press X on any island to try it.'} They don’t change the number at the top.</p><div class="sofar">${extras(this.w.s).map((p) => `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.name}<b>${p.n} of ${p.of}</b></h2>${bar(p.n, p.of)}</div>`).join('')}</div>` : ''}`, { wide: true, cls: 'donecard' }); this.charting = !!this.ui.home.back;
+  }
+  // All forty winks.
+  forty(w) {
+    if (this.g.world !== w || !this.g.playing) return; if (this.g.paused || w.s.trial || w.s.tussle) return void setTimeout(() => this.forty(w), 2000); const c = w.s.creature, N = esc(c.name); this.g.sound('medal');
+    this.card(`<h1>Forty winks</h1><div class="then one"><figure><img src="${this.g.picture(c, { px: 200, close: true })}" alt=""><figcaption>${N}, very well rested</figcaption></figure><div><p>You’ve found every wink in every one of ${N}’s dreams. Nobody has ever slept better.</p><p>From now on, gold drifts up out of its dreams whenever it naps. There’s something new for your nails, too.</p></div></div><button class="big go" data-a="close">Keep playing</button>`, { wide: true });
   }
   // The very last thing has been done.
   everything(w) {

@@ -1,6 +1,7 @@
 // Draws the world. Reads World.s every frame and never changes it.
 import * as THREE from 'three';
 import { clamp, lerp, damp, smoothstep, noise2, fbm, makeRng, dist2 } from '../util.js';
+import { winksAll } from '../sim/winks.js';
 import { HALF, N } from '../sim/terrain.js';
 import { VILLAGE } from '../sim/isles.js';
 import { MIRACLES } from '../sim/world.js';
@@ -446,9 +447,12 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     if (held) this.look.set(held.x, held.y, held.z); else if (c.plan && c.plan.steps[c.plan.i]?.tid && this.world.get(c.plan.steps[c.plan.i].tid)) { const o = this.world.get(c.plan.steps[c.plan.i].tid); this.look.set(o.x, o.y + 1, o.z); } else this.look.set(h.x, h.y, h.z);
     v.update({ ...c, size: c.size * (1 - (1 - this.pop) ** 3) }, dt, held || near || c.plan ? this.look : null);
     const was = this.clear ?? 1; this.clear = damp(was, this.veil ? 0.22 : 1, 9, dt); if (this.clear > 0.985) this.clear = 1; if (this.clear < 1 || was < 1) v.fade(this.clear);
+    // All forty winks found: gold drifts up out of its dreams.
+    if (c.anim === 'sleep' && Math.random() < dt * 11 && winksAll(this.world.s) >= 40) { const q = Math.random() * 6.283, d = Math.sqrt(Math.random()) * c.size * 1.1, big = 0.35 + c.size * 0.13, gold = Math.random() < 0.7, hard = Math.random() < 0.55; /* glow alone goes green over grass */ this.fx[hard ? 'solid' : 'glow'].add({ x: c.x + Math.cos(q) * d, y: c.y + (1.2 + Math.random() * 0.8) * c.size, z: c.z + Math.sin(q) * d, vx: Math.cos(q) * 0.25, vy: 1.1 + Math.random() * 0.9 + c.size * 0.16, vz: Math.sin(q) * 0.25, size: big * (hard ? 0.45 : 1) * (0.7 + Math.random() * 0.8), life: 3.4 + Math.random() * 2, c: gold ? GOLD : LILAC, a: 0.95 }); }
     if (c.anim === 'sleep' && Math.random() < 0.02) this.fx.play({ kind: 'spark', x: c.x, y: c.y + 2.2 * c.size, z: c.z, color: '#bcd4ff' });
     if (c.anim === 'cast' && Math.random() < 0.7) this.fx.play({ kind: 'spark', x: c.x + (Math.random() - 0.5) * c.size * 2, y: c.y + 2.9 * c.size, z: c.z + (Math.random() - 0.5) * c.size * 2 });
     if (c.align < -0.6 && Math.random() < 0.12) this.fx.solid.add({ x: c.x, y: c.y + 1.9 * c.size, z: c.z, vy: 1.2, vx: Math.random() - 0.5, vz: Math.random() - 0.5, size: 0.4 * c.size, grow: 0.7, life: 1.6, c: tmpDark, a: 0.3 });
   }
 }
+const GOLD = new THREE.Color('#ffc845'), LILAC = new THREE.Color('#cfa8ff');
 const tmpDark = C('#2a2226'), tmpWet = C('#6a4a34'), tmpGold = C('#f2c14e');

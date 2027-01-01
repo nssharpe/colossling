@@ -21,7 +21,7 @@ const won = (s, id) => { const p = part(s, id); return ISLES[id].villages.filter
 const built = (s) => Object.keys(TOWN).filter((k) => ever(s, 'b').includes(k) || IDS.some((id) => part(s, id)?.buildings?.some((b) => b.kind === k && b.progress >= 1)));
 const medal = (s, t) => clampMedal(s.medals?.[t]?.medal);
 const clampMedal = (m) => (Number.isFinite(m) ? Math.max(0, Math.min(3, Math.floor(m) + 1)) : 0);
-const list = (a) => (a.length > 6 ? `${a.slice(0, 5).join(', ')} and ${a.length - 5} more` : a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0]);
+const list = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0]);
 
 // The names of islands nobody has sailed to stay a secret.
 export const seen = (s, id) => !!part(s, id);

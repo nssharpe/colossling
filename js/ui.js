@@ -3,7 +3,7 @@ import { PERILS } from './sim/perils.js';
 import { MIRACLES, belief, needed as need } from './sim/world.js';
 import { SOLO } from './sim/miracles.js';
 import { ACTIONS, SPECIES, opinion, alignWord } from './sim/brain.js';
-import { feedbackTarget, creatureThought } from './sim/creature.js';
+import { bulk, feedbackTarget, creatureThought } from './sim/creature.js';
 import { folkThought } from './sim/village.js';
 import { LESSONS, wishInfo, isleEnding } from './sim/wishes.js';
 import { TITANS, awake } from './sim/titans.js';
@@ -59,6 +59,7 @@ export class UI {
     <div id="alignment"><div class="scale" role="img"><i></i></div><div class="ends"><span>← Crueler</span><b></b><span>Kinder →</span></div></div>
     <div class="needs"><label>Fed<span class="bar"><i id="nh"></i></span></label><label>Energy<span class="bar"><i id="ne"></i></span></label></div>
     <div id="judge" hidden><p></p><div class="row"><button id="good">Good! <kbd>G</kbd></button><button id="bad">Bad! <kbd>B</kbd></button></div></div>
+    <button id="dreambtn" hidden>Visit its dream</button>
     <div class="row"><button class="quiet" id="callbtn">Call <kbd>C</kbd></button><button class="quiet" id="findbtn">Follow <kbd>V</kbd></button></div>
     <button id="knackbtn" hidden>Pick a new knack</button>
   </section>
@@ -80,6 +81,8 @@ export class UI {
     $('#other').onclick = () => { this.pick = (this.pick || 0) + 1; this.hud(true); };
     $('#mindbtn').onclick = () => this.toggleMind(); $('#menubtn').onclick = () => this.toggleMenu(); $('#castbtn').onclick = () => game.controls.setCasting(!game.controls.casting);
     $('#good').onclick = () => game.controls.judge(1); $('#bad').onclick = () => game.controls.judge(-1);
+    // Small, and standing by its head. The rest is on the buttons down there.
+    $('#dreambtn').onclick = () => { const c = this.g.world?.s.creature; if (!c || c.anim !== 'sleep') return; const d = 1 + bulk(c) * 1.1; this.small.enter({ x: c.x + Math.sin(c.ry + 0.7) * d, z: c.z + Math.cos(c.ry + 0.7) * d }); };
     $('#findbtn').onclick = () => { game.controls.follow = !game.controls.follow; };
     $('#callbtn').onclick = () => { const c = game.controls.cam.focus; game.controls.ground = { x: c.x, y: c.y, z: c.z }; game.controls.call(); };
     $('#slots').innerHTML = Object.entries(MIRACLES).map(([k, m], i) => `<button data-m="${k}" title="${m.name}: ${m.text}. Costs ${m.cost} Wonder.">${glyph(m.shape)}<span>${m.name}</span><kbd${i < 9 ? '' : ' class="shift" title="Shift and this number"'}>${i < 9 ? i + 1 : i - 8}</kbd></button>`).join('');
@@ -197,6 +200,7 @@ ${this.account.line()}
       // Usually both buttons are about the same deed. When B would stop the next one instead, say so.
       const f = feedbackTarget(w), n = feedbackTarget(w, -1), soon = n?.soon; $('#judge').hidden = !f && !n; $('#good').hidden = !f;
       if (f || n) this.put('#judge p', [f && `${f.now ? 'Right now' : 'Just now'}: ${this.doing(f.id)}`, soon && `Next: ${this.doing(n.id)}. B stops it`].filter(Boolean).join('. '));
+      $('#dreambtn').hidden = c.anim !== 'sleep' || !this.small.ready;
       $('#findbtn').setAttribute('aria-pressed', !!this.g.controls.follow); if (!$('#mind').hidden) this.mind();
     }
     $('#wonder i').style.width = `${(s.god.wonder / (s.god.max || 100)) * 100}%`; this.put('#wonder b', Math.floor(s.god.wonder));

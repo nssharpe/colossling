@@ -33,7 +33,7 @@ export class DreamRoom {
   prepare() { if (this.made || this.on || !this.ready) return; const w = this.g.world; this.build(); this.made = this.make(w); this.view.show(this.made, w.s.creature, this.minds(w)); this.look(0.016, true); this.view.update(0.016, { align: w.s.god.align, worn: w.s.tiny.hand }); this.g.renderer.compileAsync(this.view.scene, this.view.camera).catch(() => {}); }
   make(w) { return Object.assign(makeDream(w.s), { of: w, at: w.s.t }); }
   // What it feels most strongly about, for good or ill.
-  minds(w) { const m = w.s.creature.mind; return Object.keys(ACTIONS).filter((id) => !ACTIONS[id].quiet && drawn(id)).map((id) => [id, opinion(m, id)]).filter(([, o]) => Math.abs(o) > 0.2).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3).map(([id, o]) => [id, o < 0]); }
+  minds(w) { const m = w.s.creature.mind; return Object.keys(ACTIONS).filter((id) => !ACTIONS[id].quiet && drawn(id)).map((id) => [id, opinion(m, id)]).filter(([, o]) => Math.abs(o) > 0.2).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 12).map(([id, o], i, all) => all[(i + (w.s.tiny.slept || 0) * 3) % all.length]).slice(0, 3).map(([id, o]) => [id, o < 0]); } // three different ones each night
 
   enter() {
     const g = this.g, w = g.world; if (this.on || !this.ready || g.paused || g.sailing || (w.s.won && !w.s.won.seen)) return; const fresh = !this.made || this.made.of !== w || w.s.t - this.made.at > 60 || this.made.id !== makeDream(w.s).id; // not last night's this.build(); if (fresh) { this.made = this.make(w); this.view.show(this.made, w.s.creature, this.minds(w)); }
@@ -44,9 +44,10 @@ export class DreamRoom {
   say(who, text, sec) { const el = $('#dream .chat'); el.innerHTML = `<h2>${esc(who)}</h2><p>${esc(text)}</p>`; el.hidden = false; this.chatT = sec; }
   leave() {
     if (!this.on) return; const g = this.g, w = g.world, D = this.D, N = w.s.creature.name; this.on = false; document.body.classList.remove('dreaming'); $('#dream').hidden = true; g.paused = false; g.sound('whoosh'); g.save();
-    const n = D.got - this.old; this.ui.toast(D.done ? `${N} woke up rested, and looked round for somebody small.` : `You climbed out. ${N} is still asleep, if you want another go.`, D.done ? 'good' : 'plain');
-    if (D.done) this.ui.toast(`${DREAMS[D.id].name}: you reached it in ${clock(D.t)}.${D.best ? ' That’s your fastest yet.' : D.best === false ? ` Your fastest is ${clock(w.s.tiny.woke[D.id])}.` : ''}`, 'plain');
-    if (n > 0) this.ui.toast(`${n === 1 ? 'One new wink' : `${n} new winks`}. That’s ${winksAll(w.s)} of 40.`, 'good'); this.ui.small.fresh(); if (D.done) this.ui.helpers.say('dreamBack'); // winks are yours however you left
+    if (!D.done && D.t > 6) w.s.tiny.dreamt = D.id; // next time it's a different one
+    const n = D.got - this.old; this.ui.toast(D.done ? `${N} woke up rested, and looked round for somebody small.` : `You climbed out. ${N} is still asleep, and dreaming about something else by now.`, D.done ? 'good' : 'plain');
+    if (D.done) this.ui.toast(`${DREAMS[D.id].name}: you reached it in ${clock(D.time)}.${D.best ? ' That’s your fastest yet.' : D.best === false ? ` Your fastest is ${clock(w.s.tiny.woke[D.id])}.` : ''}`, 'plain');
+    if (n > 0) this.ui.toast(`${n === 1 ? 'One new wink' : `${n} new winks`}. That’s ${winksAll(w.s)} of 40.`, 'good'); this.ui.small.fresh(); if (n > 0 && winksAll(w.s) === 40) setTimeout(() => this.ui.panels.forty(w), 1800); if (D.done) this.ui.helpers.say('dreamBack'); // winks are yours however you left
   }
   reset() { this.on = false; this.made = null; this.D = null; document.body.classList.remove('dreaming'); const el = $('#dream'); if (el) el.hidden = true; }
   get old() { let n = 0; for (const w of this.D.winks) if (w.got && (this.had >> w.i) & 1) n++; return n; } // winks picked up again tonight

@@ -101,3 +101,16 @@ test('a bubble carries you over, lets you out early if you hop, and there is alw
 test('nobody can stand where the clock arm would pass through them', () => {
   const w = open(), D = makeDream(w.s, 'indoors', 4), m = D.me, P = D.pieces.find((p) => p.kind === 'sweep'); Object.assign(m, { x: P.x, z: P.z, y: P.y + 0.05, up: true, vy: 0 }); let hit = 0; for (let i = 0; i < 600; i++) { stepDream(D, w.s, 1 / 60, (k) => { if (k === 'bump') hit++; }); if (!m.up && m.on === P.i) assert.ok(Math.hypot(m.x - P.x, m.z - P.z) > 0.7); } assert.ok(hit > 0);
 });
+
+test('a popped bubble never drags you back to where it started', () => {
+  const w = open(); for (let seed = 1; seed <= 12; seed++) { const D = makeDream(w.s, 'bath', seed * 17), m = D.me, b = D.bubbles[0]; D.worries = []; Object.assign(m, { x: b.x, z: b.z, y: b.y - 0.4, up: true, vy: 0 }); for (let i = 0; i < 110; i++) stepDream(D, w.s, 1 / 60); assert.equal(m.in, b); m.hop = true; m.go = { x: 0, z: 0, run: false, hold: true }; let x = m.x, z = m.z; for (let i = 0; i < 400 && !D.falls; i++) { stepDream(D, w.s, 1 / 60); assert.ok(Math.hypot(m.x - x, m.z - z) < 1.5 || D.falls, `jumped ${Math.hypot(m.x - x, m.z - z).toFixed(1)}`); x = m.x; z = m.z; } }
+});
+test('dreams you have never finished come first', () => {
+  const w = open(), T = w.s.tiny, seen = new Set(); T.woke = {}; T.winks = {}; for (let i = 0; i < 5; i++) { const id = dreamOf(w.s); assert.ok(!seen.has(id), `${id} again`); seen.add(id); T.woke[id] = 50; T.dreamt = id; T.slept = (T.slept || 0) + 1; w.s.t += 700; } assert.equal(seen.size, 5);
+});
+test('the second course of every dream can be got through too, winks and all', () => {
+  const w = open(), s = w.s, miss = []; for (const id of DREAM_IDS) s.tiny.woke[id] = 50; for (const align of [0.8, -0.8]) for (const id of DREAM_IDS) for (let seed = 1; seed <= 8; seed++) { s.creature.align = align; const D = makeDream(s, id, seed * 7919 + 3); assert.equal(D.winks.length, WINKS); for (const i of route(D).slice(1)) if (!player(D, s, { piece: i })) { miss.push(`${id} ${seed} at ${i} ${D.pieces[i].kind}`); break; } } assert.deepEqual(miss, []);
+});
+test('once you have been put back after a fall, holding forward does not run you straight off again', () => {
+  const w = open(); for (const id of DREAM_IDS) { const D = makeDream(w.s, id, 21), m = D.me; Object.assign(m, { x: 90, z: 90, y: 1, up: true, vy: 0 }); m.go = { x: 1, z: 0, run: true, hold: true }; for (let i = 0; i < 600 && !(D.falls && !m.up); i++) stepDream(D, w.s, 1 / 60); assert.equal(D.falls, 1, id); assert.ok(!m.up && m.on !== null, id); }
+});
