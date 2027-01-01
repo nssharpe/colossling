@@ -85,7 +85,7 @@ export const TUNELETS = {
   call: [[0, 'flute', 7, 0.18, 0.9], [0.2, 'flute', 11, 0.5, 1]], // through cupped hands
   no: [[0, 'knock', null, 0.2, 0.7]], nope: [[0, 'wood', 3, 0.3, 0.7], [0.13, 'wood', 0, 0.4, 0.8]],
   sprout: [[0, 'thumb', 'any', 0.6, 0.35]], solved: [...up('string', [0, 2, 4, 7, 9, 11], 0.09, 1.4, 0.7), ...up('thumb', [14, 16, 18, 21], 0.1, 1.2, 0.6, 0.5), [0.9, 'ah', 7, 1.4, 0.7], [0.9, 'ah', 11, 1.4, 0.6], [0.9, 'clap', null, 0.3, 0.8]],
-  ...Object.fromEntries([0, 1, 2, 4, 5].map((s, i) => [`note${i}`, [[0, 'thumb', s + 7, 1, 1]]])),
+  ...Object.fromEntries([0, 2, 4, 7, 9].map((s, i) => [`note${i}`, [[0, 'thumb', s + 7, 1, 1]]])),
 };
 // The sea, as a loop: two swells that overlap where the ends meet.
 export function surf() { const r = dice(7), N = 12 * SR, X = 2 * SR, o = new Float32Array(N + X); let l = 0, l2 = 0; for (let i = 0; i < o.length; i++) { const t = i / SR, u = (t % 6) / 6, e = 0.22 + 0.78 * (u < 0.35 ? (u / 0.35) ** 2 : (1 - (u - 0.35) / 0.65) ** 1.6), x = r() * 2 - 1; l += (x - l) * (0.03 + 0.16 * e); l2 += (l - l2) * 0.5; o[i] = (l2 * 1.2 + (x - l) * 0.035 * e) * e; } const out = new Float32Array(N); for (let i = 0; i < N; i++) out[i] = i < X ? o[i] * Math.sqrt(i / X) + o[N + i] * Math.sqrt(1 - i / X) : o[i]; let m = 0; for (const v of out) m = Math.max(m, Math.abs(v)); return out.map((v) => v / m * 0.8); }
