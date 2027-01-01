@@ -1,6 +1,6 @@
 // The bigger panels: sea chart, village building, challenges, the giant's gauge, and the creature's
 // wardrobe, knacks and journal. The everyday ones are in ui.js.
-import { tally } from './sim/tally.js';
+import { tally, extras } from './sim/tally.js';
 import { ownOpen, WILD_IDS } from './sim/unmade.js';
 import { KNOTS } from './sim/knots.js';
 import { MIRACLES } from './sim/world.js';
@@ -65,7 +65,7 @@ ${all.map(([id, I]) => { const p = progress(s, id), can = canSail(s, id), here =
   // How much of everything there is has been done, and where the rest of it is.
   sofar() {
     if (!this.g.playing || this.g.sailing || this.g.paused || this.w.s.trial || this.w.s.tussle) return; const t = tally(this.w.s), bar = (n, of) => `<span class="bar"><i style="width:${(n / of) * 100}%"></i></span>`;
-    this.card(`<header class="bar-head"><h1>${t.pct}% done</h1><button data-a="close">Close</button></header>${bar(t.n, t.of)}<p class="lead">${t.n >= t.of ? 'That’s everything there is. All of it.' : `${t.n} of ${t.of} things. Here’s where the rest of them are.`}</p><div class="sofar">${[...t.parts.filter((p) => p.n < p.of), ...t.parts.filter((p) => p.n >= p.of)].map((p) => `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.hidden ? 'Something you haven’t found yet' : p.name}<b>${p.hidden ? '?' : `${p.n} of ${p.of}`}</b></h2>${bar(p.n, p.of)}<p>${p.hidden ? SECRET[p.id] : p.left || 'Every one of them.'}</p></div>`).join('')}</div>`, { wide: true, cls: 'donecard' }); this.charting = !!this.ui.home.back;
+    this.card(`<header class="bar-head"><h1>${t.pct}% done</h1><button data-a="close">Close</button></header>${bar(t.n, t.of)}<p class="lead">${t.n >= t.of ? 'That’s everything there is. All of it.' : `${t.n} of ${t.of} things. Here’s where the rest of them are.`}</p><div class="sofar">${[...t.parts.filter((p) => p.n < p.of), ...t.parts.filter((p) => p.n >= p.of)].map((p) => `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.hidden ? 'Something you haven’t found yet' : p.name}<b>${p.hidden ? '?' : `${p.n} of ${p.of}`}</b></h2>${bar(p.n, p.of)}<p>${p.hidden ? SECRET[p.id] : p.left || 'Every one of them.'}</p></div>`).join('')}</div>${this.w.s.tiny?.been ? `<h2 class="fun">Just for fun</h2><p>Things to do while you’re small. They don’t change the number at the top.</p><div class="sofar">${extras(this.w.s).map((p) => `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.name}<b>${p.n} of ${p.of}</b></h2>${bar(p.n, p.of)}</div>`).join('')}</div>` : ''}`, { wide: true, cls: 'donecard' }); this.charting = !!this.ui.home.back;
   }
   // The very last thing has been done.
   everything(w) {

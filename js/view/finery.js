@@ -10,7 +10,7 @@ import { SPEC, dye, flower, fuse, limb, spike, twig } from './creatureView.js';
 // neck: middle of a collar, then its half-widths. fall: how far things hang from it. slope: how far it leans forward.
 // back: a cape's shoulder line [y, z at the spine, half-width, z at the shoulders], hem [y, z, half-width]. basket: its middle. rib: girth of the chest. kite: where it floats.
 // thick: how far fur stands off the limbs. sink: how a hat settles as wicked fur flattens.
-const FIT = {
+export const FIT = {
   brambuck: { hat: [0, 2.43, 0.03], r: 0.29, tip: 0.1, skull: [0.36, 0.37, 0.04], neck: [0, 1.77, 0.03], ring: [0.32, 0.31], back: [1.74, -0.47, 0.44, 0.0], hem: [0.56, -0.92, 0.62], basket: [0, 1.62, -0.66], rib: [0.42, 0.46, 1.5, 0.01], kite: [-1.0, 3.3, -0.5] },
   puddlefin: { hat: [0, 2.47, -0.03], r: 0.255, tip: 0.22, skull: [0.5, 0.42, 0.06], neck: [0, 1.76, 0.03], ring: [0.31, 0.3], back: [1.79, -0.55, 0.41, 0.02], hem: [0.62, -0.82, 0.56], basket: [0, 1.62, -0.66], rib: [0.4, 0.425, 1.5, 0.04], kite: [-1.0, 3.2, -0.5] },
   owlmoth: { hat: [0, 2.55, 0], r: 0.3, tip: 0.12, skull: [0.46, 0.41, 0.02], neck: [0, 1.74, 0.04], ring: [0.44, 0.39], back: [1.76, -0.46, 0.17, -0.38], hem: [0.6, -0.9, 0.4], basket: [0, 1.7, -0.7], rib: [0.42, 0.42, 1.5, 0.045], kite: [-1.05, 3.4, -0.5] },

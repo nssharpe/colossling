@@ -4,9 +4,10 @@ import { clamp, dist2, angleTo, dampAngle, makeRng } from '../util.js';
 import { SPECIES } from './brain.js';
 import { bulk, dropHeld, goTo } from './creature.js';
 import { has } from './growth.js';
+import { HANDWEAR, wears } from './handwear.js';
 
 export const GAIT = { walk: 4.6, run: 8.6, hop: 7.6, fall: 20, r: 0.34, step: 0.6 };
-export const newTiny = () => ({ beads: {}, hide: {}, won: 0, photos: 0, asks: {}, hand: {} });
+export const newTiny = () => ({ been: 0, beads: {}, hide: {}, won: 0, photos: 0, asks: {}, hand: {} });
 export const canShrink = (w) => !!w.s.creature && !w.s.tussle && !w.s.trial && (w.s.wishes.lesson >= 7 || !!w.s.won || Object.keys(w.s.atlas).length > 0);
 
 // ---- what you can bump into: [x, z, radius, height, domed, entity]
@@ -29,7 +30,7 @@ export function roomAt(w, x, z) { for (let i = 0; i < 90; i++) { const a = i * 2
 export function shrink(w, x, z) {
   if (!canShrink(w)) return null; const p = roomAt(w, x, z), c = w.s.creature;
   w.small = { x: p.x, z: p.z, y: p.y, vy: 0, ry: angleTo(p.x, p.z, c.x, c.z), up: false, wet: false, move: 0, go: { x: 0, z: 0, run: false }, hop: false, ride: false, t: 0, near: null, game: null, solids: solids(w, p.x, p.z), look: 0, trail: [] };
-  w.hand.charge = w.hand.whelk = null; w.emit('small', { st: 'in' }); return w.small;
+  w.s.tiny.been++; w.hand.charge = w.hand.whelk = null; w.emit('small', { st: 'in' }); return w.small;
 }
 export function growBack(w) { const m = w.small; if (!m) return; if (m.ride) getOff(w); w.small = null; w.emit('small', { st: 'out', x: m.x, z: m.z }); }
 
@@ -39,17 +40,20 @@ export function stepSmall(w, dt) {
   if ((m.look -= dt) < 0) { m.look = 0.4; m.solids = solids(w, m.x, m.z); }
   const g = m.go, n = Math.hypot(g.x, g.z), k = n > 1 ? 1 / n : 1;
   if (!m.ride) {
-    const deep = w.h(m.x, m.z); m.wet = deep < -0.75 && m.y < 0.1; const speed = (m.wet ? 2.8 : g.run ? GAIT.run : GAIT.walk) * Math.min(1, n);
+    const deep = w.h(m.x, m.z); m.wet = deep < -0.75 && m.y < 0.1; const on = (id) => wears(w.s, id), speed = (m.wet ? (on('flippers') ? 9.5 : 3) : (g.run ? GAIT.run : GAIT.walk) * (on('boots') ? 1.45 : on('flippers') ? 0.8 : 1)) * Math.min(1, n);
     if (n > 0.05) { const a = Math.atan2(g.x, g.z), nx = m.x + g.x * k * (speed / Math.max(1e-6, Math.min(1, n))) * Math.min(1, n) * dt, nz = m.z + g.z * k * (speed / Math.max(1e-6, Math.min(1, n))) * Math.min(1, n) * dt; m.ry = dampAngle(m.ry, a, 12, dt); if (w.h(nx, nz) > -7 || w.h(nx, nz) > w.h(m.x, m.z)) { m.x = clamp(nx, -116, 116); m.z = clamp(nz, -116, 116); } m.move = speed; } else m.move = 0;
     unstick(m.solids, m); const floor = m.wet ? -0.42 : floorAt(w, m.solids, m.x, m.z, m.y);
-    if (m.hop && !m.up) { m.vy = m.wet ? 5 : GAIT.hop; m.up = true; m.wet = false; w.emit('sfx', { name: 'hop', x: m.x, z: m.z }); }
-    if (m.up || m.y > floor + 0.45) { m.up = true; m.vy -= GAIT.fall * dt; m.y += m.vy * dt; if (m.y <= Math.max(floor, -0.42)) { const hard = m.vy < -6; m.y = Math.max(floor, -0.42); m.up = false; m.vy = 0; if (w.h(m.x, m.z) < -0.75) { w.fx('splash', m.x, m.z, { y: 0 }); w.emit('sfx', { name: 'plop', x: m.x, z: m.z }); } else if (hard) w.emit('small', { st: 'land' }); } }
+    if (m.hop && !m.up) { m.vy = m.wet ? 5 : on('springs') ? 13.2 : GAIT.hop; m.up = true; m.wet = false; w.emit('sfx', { name: 'hop', x: m.x, z: m.z }); }
+    if (m.up || m.y > floor + 0.45) { m.up = true; m.vy -= GAIT.fall * dt; m.glide = !!g.hold && m.vy < 0 && on('feathers'); if (m.glide) m.vy = Math.max(m.vy, -1.9); m.y += m.vy * dt; if (m.y <= Math.max(floor, -0.42)) { const hard = m.vy < -6; m.y = Math.max(floor, -0.42); m.up = false; m.vy = 0; if (w.h(m.x, m.z) < -0.75) { w.fx('splash', m.x, m.z, { y: 0 }); w.emit('sfx', { name: 'plop', x: m.x, z: m.z }); } else if (hard) w.emit('small', { st: 'land' }); } }
     else m.y += (floor - m.y) * Math.min(1, dt * 16);
-    m.hop = false; const T = m.trail, l = T[0]; if (!l || dist2(l.x, l.z, m.x, m.z) > 0.5) { T.unshift({ x: m.x, z: m.z, y: m.y }); if (T.length > 60) T.pop(); }
+    if (!m.up) m.glide = false; m.hop = false; const T = m.trail, l = T[0]; if (!l || dist2(l.x, l.z, m.x, m.z) > 0.5) { T.unshift({ x: m.x, z: m.z, y: m.y }); if (T.length > 60) T.pop(); }
   }
   Object.assign(w.hand, { x: m.x, y: m.y + 1, z: m.z, vx: 0, vy: 0, vz: 0 });
-  m.near = m.ride ? null : whatsNear(w, m); stepBeads(w, m, dt); stepHide(w, m, dt);
+  m.near = m.ride ? null : whatsNear(w, m); stepWoolly(w, m, dt); stepBeads(w, m, dt); stepHide(w, m, dt);
 }
+
+// Woollops follow anybody in woolly slippers.
+function stepWoolly(w, m, dt) { if (m.ride || !wears(w.s, 'slippers')) return; let i = 0; for (const t of w.s.things) if (t.kind === 'woollop' && t.mode === 'rest' && !t.gone && !t.trial && !t.pen) { const d = dist2(t.x, t.z, m.x, m.z); if (d > 15) continue; t.think = 1; t.go = false; const near = 1.7 + (i++ % 4) * 0.8; if (d < near) continue; const a = angleTo(t.x, t.z, m.x, m.z), v = Math.min(5.2, 1 + (d - near) * 1.6) * dt, x = t.x + Math.sin(a) * v, z = t.z + Math.cos(a) * v; t.ry = dampAngle(t.ry, a, 8, dt); if (w.h(x, z) > 0.2) { t.x = x; t.z = z; t.y = w.h(x, z); } } }
 
 // What E would do here.
 export function whatsNear(w, m) {
@@ -70,7 +74,7 @@ export function ridden(w, c, dt) {
     const x = clamp(c.x + Math.sin(c.ry) * v * dt, -112, 112), z = clamp(c.z + Math.cos(c.ry) * v * dt, -112, 112), h = w.h(x, z); if (h > -1.1 * b || h > w.h(c.x, c.z)) { c.x = x; c.z = z; } c.move = v; if (c.anim !== 'walk') { c.anim = 'walk'; c.animT = 0; }
   } else if (c.anim !== 'idle' && !(c.anim === 'roar' && c.animT < 1.5)) { c.anim = 'idle'; c.animT = 0; }
   if (m.hop && L.y <= 0) { L.vy = 7.5 + b * 1.6; L.y = 0.01; w.emit('sfx', { name: 'grunt', x: c.x, z: c.z }); } m.hop = false;
-  if (L.y > 0) { L.vy -= 20 * dt; L.y += L.vy * dt; if (L.y <= 0) { L.y = 0; w.fx('dust', c.x, c.z); w.emit('sfx', { name: 'thud', x: c.x, z: c.z }); w.emit('small', { st: 'thump', x: c.x, z: c.z, b }); } }
+  if (L.y > 0) { L.vy -= 20 * dt; L.y += L.vy * dt; if (L.y <= 0) { L.y = 0; w.fx('dust', c.x, c.z); w.emit('sfx', { name: 'thud', x: c.x, z: c.z }); m.thumped = w.s.t + 0.6; w.emit('small', { st: 'thump', x: c.x, z: c.z, b }); } }
   c.y += L.y; Object.assign(m, { x: c.x, z: c.z, y: c.y + b * 2.9, ry: c.ry, move: 0 });
 }
 export function bellow(w) { const c = w.s.creature; if (!w.small?.ride || c.anim === 'roar') return; c.anim = 'roar'; c.animT = 0; w.emit('sfx', { name: 'roar', x: c.x, z: c.z }); }
@@ -131,10 +135,15 @@ export function tidyTiny(s) {
   const o = s.tiny && typeof s.tiny === 'object' ? s.tiny : {}, T = newTiny(), num = (v, a, b) => (Number.isFinite(v) ? clamp(v, a, b) : a), ok = (k) => /^[a-z]{3,8}$/.test(k);
   for (const [k, v] of Object.entries(o.beads || {})) if (ok(k) && Number.isInteger(v) && v > 0) T.beads[k] = v & ((1 << BEADS) - 1);
   for (const [k, v] of Object.entries(o.hide || {})) if (ok(k) && Number.isFinite(v) && v > 0) T.hide[k] = num(v, 0.1, 99999);
-  T.won = Math.floor(num(o.won, 0, 1e6)); T.photos = Math.floor(num(o.photos, 0, 1e6)); for (const [k, v] of Object.entries(o.asks || {})) if (/^[a-z_]{2,24}$/.test(k) && v) T.asks[k] = 1;
-  for (const [k, v] of Object.entries(o.hand || {})) if (['nail', 'ring', 'shoe', 'cuff'].includes(k) && typeof v === 'string' && /^[a-z]{2,16}$/.test(v)) T.hand[k] = v; s.tiny = T;
+  T.been = Math.floor(num(o.been, 0, 1e6)); T.won = Math.floor(num(o.won, 0, 1e6)); T.photos = Math.floor(num(o.photos, 0, 1e6)); for (const [k, v] of Object.entries(o.asks || {})) if (/^[a-z_]{2,24}$/.test(k) && v) T.asks[k] = 1;
+  for (const [k, v] of Object.entries(o.hand || {})) if (typeof v === 'string' && Object.hasOwn(HANDWEAR, v) && HANDWEAR[v].slot === k) T.hand[k] = v; s.tiny = T;
 }
 
 // The tune you made up on the thumb piano: [which tongue, how many eighth notes], or null for a rest.
-export const TUNE_MOST = 48, TONGUES = 10;
+export const TUNE_MOST = 48, TONGUES = 10, STEPS = 24;
+// Which note of the scale each tongue is. They're picked so that any two of them get along.
+export const DEGREE = [-3, -2, 0, 1, 2, 4, 5, 7, 8, 9];
+// To and from the grid on the thumb piano: one tongue, or nothing, for every step. A note rings for up to half a bar.
+export function gridOf(tune) { const g = Array(STEPS).fill(null); let t = 0; for (const [i, d] of tune) { if (i !== null && t < STEPS) g[t] = i; t += d; } return g; }
+export function tuneOf(grid) { const out = []; let rest = 0; for (let t = 0; t < STEPS;) { if (grid[t] === null) { rest++; t++; continue; } if (rest) { out.push([null, rest]); rest = 0; } let d = 1; while (d < 4 && t + d < STEPS && grid[t + d] === null) d++; out.push([grid[t], d]); t += d; } if (!out.length) return []; if (rest) out.push([null, rest]); return out.flatMap(([i, d]) => (d > 12 ? [[i, 12], [i, d - 12]] : [[i, d]])); }
 export function tidyTune(s) { s.tune = (Array.isArray(s.tune) ? s.tune : []).filter((n) => Array.isArray(n) && (n[0] === null || (Number.isInteger(n[0]) && n[0] >= 0 && n[0] < TONGUES)) && Number.isInteger(n[1]) && n[1] >= 1 && n[1] <= 12).slice(0, TUNE_MOST).map((n) => [n[0], n[1]]); }

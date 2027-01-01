@@ -9,6 +9,7 @@ import { FINERY } from './growth.js';
 import { RIVALS } from './rivals.js';
 import { KNOTS } from './knots.js';
 import { WILD_IDS } from './unmade.js';
+import { ASK_IDS } from './snaps.js';
 
 const IDS = Object.keys(ISLES), MEDALS = ['bronze', 'silver', 'gold'];
 const on = (s) => s.isle || 'home', part = (s, id) => (on(s) === id ? s : s.atlas?.[id]); // the oldest saves knew of only one island
@@ -51,6 +52,9 @@ export function tally(s) {
   }
   for (const i of IDS) isles[i].pct = share(isles[i].n, isles[i].of); return { n, of, pct: share(n, of), parts, isles };
 }
+
+// For fun: these have a count of their own and never change the number at the top.
+export function extras(s) { const T = s.tiny, b = Object.values(T?.beads || {}).reduce((a, v) => { for (let i = 0; i < 7; i++) a += (v >> i) & 1; return a; }, 0), n = (o) => Object.keys(o || {}).length; return [{ id: 'beads', name: 'Lost beads', n: b, of: 49 }, { id: 'pics', name: 'Pictures on your list', n: n(T?.asks), of: ASK_IDS.length }, { id: 'hide', name: 'Islands you’ve won hide and seek on', n: n(T?.hide), of: 7 }]; }
 
 // Some things can be lost again, so the ones that count are written down the moment they happen.
 export function stepEver(w, dt) {

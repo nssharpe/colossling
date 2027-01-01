@@ -13,6 +13,8 @@ import { canSail } from './sim/voyage.js';
 import { warmTitan } from './view/titanView.js';
 import { IslandView } from './view/island.js';
 import { HandView } from './view/handView.js';
+import { Handwear } from './view/handwearView.js';
+import { DEGREE } from './sim/small.js';
 import { Controls } from './controls.js';
 import { UI, esc, TAKEN } from './ui.js';
 import * as audio from './audio.js';
@@ -51,7 +53,7 @@ class Game {
   hear(dt) {
     const w = this.world, S = w.s, c = S.creature, T = S.titan, F = S.tussle, M = audio.mood, C = this.controls.cam; if ((this.earIn = (this.earIn || 0) - dt) < 0) {
       this.earIn = 0.25; let sea = 0; for (let i = 0; i < 8; i++) if (w.h(C.focus.x + Math.sin(i * 0.785) * 22, C.focus.z + Math.cos(i * 0.785) * 22) < 0.2) sea++; const high = clamp((C.dist - 40) / 90), knots = this.ui.knots.on;
-      Object.assign(M, { align: S.god.align, night: w.night, size: c?.size, creature: c?.align, species: c?.species, isle: S.isle, storm: S.peril?.on ? 1 : 0, quiet: S.peril?.on && w.isle.hazard === 'silence' ? 1 : 0, giant: T && !T.done && T.st !== 'sleep' ? 1 : 0, place: knots ? 'knots' : this.ui.home.on ? 'room' : this.playing ? '' : 'title',
+      Object.assign(M, { align: S.god.align, night: w.night, size: c?.size, creature: c?.align, species: c?.species, isle: S.isle, tune: S.tune?.length ? (this.tuned === S.tune ? M.tune : ((this.tuned = S.tune), S.tune.map(([i, d]) => [i === null ? null : DEGREE[i], d]))) : null, storm: S.peril?.on ? 1 : 0, quiet: S.peril?.on && w.isle.hazard === 'silence' ? 1 : 0, giant: T && !T.done && T.st !== 'sleep' ? 1 : 0, place: knots ? 'knots' : this.ui.home.on ? 'room' : this.playing ? '' : 'title',
         undone: knots ? knotsOn(S.isle).filter((id) => S.knots[id]).length : 0, fight: F && F.st !== 'down' && F.st !== 'after' ? 1 : 0, heat: F ? 1 - Math.min(F.me.puff / F.me.full, F.it.puff / F.it.full) : 0, sea: clamp(sea / 8 + high * 0.4) * (1 - high * 0.55), high, folk: C.dist < 46 ? S.folk.filter((f) => Math.hypot(f.x - C.focus.x, f.z - C.focus.z) < 13).length : 0 });
     }
     if (!c || this.paused || !this.playing) { this.foot = null; return; } const f = this.foot ||= { x: c.x, z: c.z, go: 0 }, d = Math.hypot(c.x - f.x, c.z - f.z); f.x = c.x; f.z = c.z; f.go = d > 3 ? 0 : f.go + d; const stride = 0.75 + c.size * 0.55;
@@ -193,11 +195,11 @@ class Game {
     if (this.ui.knots.on) return this.ui.knots.tick(dt);
     if (!this.playing) { this.controls.want.yaw += dt * 0.04; Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 }); }
     if (!this.paused) this.simulate(dt);
-    const small = this.ui.small; if (small.on) { small.update(this.paused ? 0 : dt); this.hand.group.visible = false; } else { this.controls.update(dt); this.hand.group.visible &&= this.playing && !this.paused; }
+    const small = this.ui.small; if (small.on) { small.update(this.paused ? 0 : dt); this.hand.group.visible = false; } else { this.controls.update(dt); (this.wear ||= new Handwear(this.hand, true)).set(this.world.s.tiny?.hand); this.wear.update(performance.now() / 1000); this.hand.group.visible &&= this.playing && !this.paused; }
     const m = this.world.s.creature, S = this.world.s;
     if (this.playing && (this.tallyIn = (this.tallyIn ?? 0) - dt) < 0) this.reckon();
     if (this.playing) { const g = this.ui.goalNow().at; this.view.setMarker(g ? { x: g.x, z: g.z, lift: g === m ? 3.4 * m.size + 1 : g === S.titan ? 13 : g.kind === 'store' ? 7.5 : 5 } : null); this.ui.hud(); const c = this.controls; this.ui.label(small.on || c.mode === 'pan' || c.mode === 'orbit' || this.paused || c.mouse.onLand === false ? null : c.hit, c.mouse.x, c.mouse.y); if (!this.paused && (this.saveIn -= dt) < 0) { this.saveIn = 20; this.save(); } } else this.view.setMarker(null);
-    this.view.update(this.paused ? 0.0001 : dt, this.controls.cam); small.pose(this.paused ? 0 : dt); this.renderer.render(this.view.scene, this.view.camera); this.ui.bubble(); this.ui.names(); this.ui.helpers.update(dt); this.ui.helpers.draw(dt);
+    this.view.update(this.paused ? 0.0001 : dt, this.controls.cam); small.pose(this.paused ? 0 : dt); this.renderer.render(this.view.scene, this.view.camera); if (small.on) small.develop(this.renderer.domElement); this.ui.bubble(); this.ui.names(); this.ui.helpers.update(dt); this.ui.helpers.draw(dt);
   }
   // Sharpness follows what this computer can manage: down a step when frames run long, back up after a calm spell. If a step up
   // turns out to be too much, wait longer before trying it again. Shadows go last.

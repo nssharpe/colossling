@@ -4,6 +4,7 @@ import { clamp, lerp, damp, smoothstep, noise2, fbm, makeRng, dist2 } from '../u
 import { HALF, N } from '../sim/terrain.js';
 import { VILLAGE } from '../sim/isles.js';
 import { MIRACLES } from '../sim/world.js';
+import { wears } from '../sim/handwear.js';
 import * as M from './models.js';
 import { Particles } from './particles.js';
 import { CreatureView, glowTexture, fuse } from './creatureView.js';
@@ -346,8 +347,9 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
 
   // While two creatures tussle, whatever stands between them and the camera sinks out of the way.
   aside(e) {
-    const T = this.world.s.tussle, k = this.asides ||= new Map(); if (!T && !k.size) return 1;
-    let to = 1; if (T && e.mode === 'rest') { const p = this.camera.position, dx = p.x - T.x, dz = p.z - T.z, D = Math.hypot(dx, dz) || 1, x = e.x - T.x, z = e.z - T.z, f = (x * dx + z * dz) / D; if (f > 3 && f < D + 4 && Math.abs(x * dz - z * dx) / D < 4 + f * 0.3) to = 0.02; }
+    const T = this.world.s.tussle, k = this.asides ||= new Map(), K = this.clip; if (!T && !K && !k.size) return 1;
+    let to = 1; if (K && !T && e.mode === 'rest' && e.kind === 'tree') { const dx = K.x - K.fx, dz = K.z - K.fz, D = dx * dx + dz * dz || 1, f = clamp(((e.x - K.fx) * dx + (e.z - K.fz) * dz) / D, 0, 1.25), r = 1.75 * e.size + 0.5; if (f > 0.25 && dist2(e.x, e.z, K.fx + dx * f, K.fz + dz * f) < r && K.fy + (K.y - K.fy) * f > e.y + 0.7 * e.size) to = 0.02; } // small, and leaves are in the way
+     if (T && e.mode === 'rest') { const p = this.camera.position, dx = p.x - T.x, dz = p.z - T.z, D = Math.hypot(dx, dz) || 1, x = e.x - T.x, z = e.z - T.z, f = (x * dx + z * dz) / D; if (f > 3 && f < D + 4 && Math.abs(x * dz - z * dx) / D < 4 + f * 0.3) to = 0.02; }
     const v = damp(k.get(e.id) ?? 1, to, 7, this.dt || 0); if (to === 1 && v > 0.985) { k.delete(e.id); return 1; } k.set(e.id, v); return v;
   }
 
@@ -393,7 +395,8 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
 
   updateFolk() {
     const F = this.folk, t = this.t, T = this.tmp.c; let n = 0;
-    const kids = this.world.small?.game?.kids, J = this.thump; if (J && (J.t += this.dt) > 0.6) this.thump = null; // somebody very heavy has landed
+    const S = this.world.small; if (S && wears(this.world.s, 'lamp')) this.glows.add(this.world, S.x, S.z, 8, this.world.night);
+    const kids = S?.game?.kids, J = this.thump; if (J && (J.t += this.dt) > 0.6) this.thump = null; // somebody very heavy has landed
     for (const f of kids && this.world.small.game.t > 0 ? this.world.s.folk.concat(kids) : this.world.s.folk) {
       if (f.mode === 'hidden' || n >= 320) continue;
       const k = f.child ? 0.68 : 1, air = f.mode !== 'walk', ph = t * 11 + f.id, walking = f.move > 0 && !air, bob = walking ? Math.abs(Math.sin(ph)) * 0.09 : 0, cheer = f.st === 'gawk' && !f.scared, y = f.y + bob + (cheer ? Math.abs(Math.sin(t * 8 + f.id)) * 0.35 : 0) + (J && !air ? Math.max(0, 1 - dist2(f.x, f.z, J.x, J.z) / J.r) * Math.sin(Math.min(1, J.t / 0.6) * 3.14) * 1.7 : 0);

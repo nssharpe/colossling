@@ -73,7 +73,7 @@ export class Helpers {
       const id = LESSONS[q.lesson].id; if (q.quick && id !== 'egg') return; if (id !== 'look') this.say(id, {}, undefined, { soon: true });
       this.stuck += 0.5; if (this.stuck > 40) this.say(`stuck_${id}`); return;
     }
-    if (this.ui.home.ready && h.home === undefined && !s.tussle) this.say('spire'); const ball = theBall(w); if (ball?.mode === 'rest' && !record(w).thrown) this.say('ball'); const held = w.hand.hold && w.get(w.hand.hold); if (held?.kind === 'rock' && w.h(w.hand.x, w.hand.z) < 1.4 && !record(w).skips) this.say('skiphint', {}, undefined, { soon: true });
+    if (this.ui.home.ready && h.home === undefined && !s.tussle) this.say('spire'); if (this.ui.small.ready && !s.tiny.been && (s.won || h.spire !== undefined) && !s.tussle) this.say('small', {}, undefined, { soon: true }); const ball = theBall(w); if (ball?.mode === 'rest' && !record(w).thrown) this.say('ball'); const held = w.hand.hold && w.get(w.hand.hold); if (held?.kind === 'rock' && w.h(w.hand.x, w.hand.z) < 1.4 && !record(w).skips) this.say('skiphint', {}, undefined, { soon: true });
     const again = 420; if (s.god.wonder < 14 && s.stats.casts > 2) this.say('wonder', {}, undefined, { again });
     if (c?.hunger > 0.85) this.say('hungry', {}, undefined, { again });
     const thin = s.villages.find((v) => v.pop && v.food < 3 && v.faithful); if (thin) this.say('famine', { v: thin.name }, undefined, { again });
@@ -140,7 +140,7 @@ export class Helpers {
   fling(k) { const a = this.at[k], f = Math.min(1, 2600 / Math.hypot(a.vx, a.vy)); a.vx *= f; a.vy = a.vy * f + 260; a.spin = (a.vx < 0 ? 1 : -1) * 11; a.off = true; const lines = POKE.fling.filter((l) => l[0] === k); this.answer(k, lines[this.pokes++ % lines.length].slice(2)); this.now.left = 1.6; this.queue = this.queue.filter((q) => useful(q.key)); }
 
   update(dt) {
-    const w = this.w, shown = this.g.playing && !this.g.paused && !document.body.classList.contains('finale') && this.level !== 'off' && !!this.view, box = $('#helpers'); if (box) box.hidden = !shown; if (!shown) return;
+    const w = this.w, shown = this.g.playing && !this.g.paused && !this.ui.small.on && !document.body.classList.contains('finale') && this.level !== 'off' && !!this.view, box = $('#helpers'); if (box) box.hidden = !shown; if (!shown) return;
     const trial = !!w.s.trial; if ((this.look -= dt) < 0) { this.look = 0.5; if (!trial) this.notice(); }
     if (this.now) { if (trial && this.now.key !== 'trial') this.next(); else if ((this.now.left -= dt) < 0) this.line(); }
     else if ((this.rest -= dt) < 0 && !trial && !this.g.controls.casting) {

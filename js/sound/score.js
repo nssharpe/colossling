@@ -32,7 +32,7 @@ export const fresh = () => ({ n: 0, part: 0, bar: 0, round: 0, was: '', note: 0 
 
 // What kind of music this moment wants. mood is filled in by the game, every frame.
 // Indoors comes first: the island is paused while you're in there, so a giant or a silence outside would never end.
-export const kindOf = (m) => (m.place === 'knots' ? 'deep' : m.place === 'room' || m.place === 'title' ? 'box' : m.quiet > 0.5 ? 'hush' : m.fight || m.giant ? 'fight' : 'isle');
+export const kindOf = (m) => (m.compose ? 'hush' : m.place === 'knots' ? 'deep' : m.place === 'room' || m.place === 'title' ? 'box' : m.quiet > 0.5 ? 'hush' : m.fight || m.giant ? 'fight' : 'isle');
 // The key and scale you're hearing, for anything that plays along with it.
 export const keyOf = (m) => { const T = m.place === 'knots' ? DEEP : m.place ? TUNES.home : TUNES[m.isle] || TUNES.home; return { key: T.key, scale: MODES[m.align < -0.35 ? T.bad : T.mode] }; };
 // How one visit goes: a quiet opening, the tune, the tune with company, everybody, and then a good long rest so it never nags.
@@ -40,6 +40,7 @@ const PARTS = [{ n: 4, play: 'open', hands: 0 }, { n: 8, play: 'a', hands: 1, le
 
 export function bar(st, mood = {}, r = Math.random) {
   const kind = kindOf(mood); if (kind !== st.was) { st.was = kind; st.part = kind === 'isle' ? 1 : 0; st.bar = 0; } // a new place starts its own music at once
+  if (mood.premiere && kind === 'isle') { mood.premiere = false; st.round = 2; st.part = 2; st.bar = 0; } // you've just made up a tune, so that comes first
   const T = kind === 'fight' ? FIGHT : kind === 'deep' ? DEEP : kind === 'box' ? TUNES.home : TUNES[mood.isle] || TUNES.home, align = mood.align || 0, grim = align < -0.35, sunny = align > 0.35, night = mood.night && kind === 'isle', out = [];
   const scale = MODES[grim ? T.bad : T.mode], key = T.key, L = T.beats, pace = T.pace * (night ? 1.22 : 1) * (kind === 'box' ? 1.12 : 1) * (kind === 'fight' ? 1.1 - 0.18 * Math.min(1, mood.heat || 0) : 1);
   const trim = TRIM[kind === 'box' ? mood.place : kind === 'isle' ? mood.isle : kind] || 1, at = (d) => key + scale[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7), P = kind === 'isle' ? PARTS[st.part] : null, b = st.bar;
@@ -63,7 +64,7 @@ export function bar(st, mood = {}, r = Math.random) {
     comp(night && T.comp === 'string' ? 'thumb' : T.comp, (P.play === 'open' ? 0.62 : 0.36) * loud, lead === T.comp ? 0 : 7); if (!(night && P.play === 'open')) low((grim ? 0.95 : 0.8) * loud);
     if (hands) clap(T.hands[hands - 1], (sunny ? 0.95 : 0.8) * loud); if (grim) clap({ knock: L === 7 ? '5...4..' : '5.....4...'.slice(0, L) }, 0.8);
     if (P.pad) pad(grim ? 'growl' : P.all && sunny && !night ? 'ah' : 'hum', 0.42 * loud); if (mood.storm > 0.5) { clap({ stomp: '6.........'.slice(0, L), palm: '...3.3....'.slice(0, L) }, 0.9); if (b % 2 === 0) add(0, 'growl', at(0), L * 2, 0.5); }
-    if (P.play !== 'open') { const notes = mineT && P.play === 'b' ? yours(mood.tune, b % 8, L) : line[0][b % 8]; sing(voiceOf, notes, 1.25 * loud, { pair: P.pair || P.all ? (voiceOf === 'glass' ? 'thumb' : voiceOf === 'hum' ? 'oo' : voiceOf) : null, mine: P.all && mood.size > 0 }); }
+    if (P.play !== 'open') { const notes = mineT && P.play === 'b' ? yours(mood.tune, b % 8, L) : line[0][b % 8]; sing(voiceOf, notes, 1.25 * loud, { pair: P.pair || P.all ? (voiceOf === 'glass' ? 'thumb' : voiceOf === 'hum' ? 'oo' : voiceOf) : null, mine: (P.all || (mineT && P.play === 'b')) && mood.size > 0 }); }
   }
   const more = { notes: out, beats: L, pace, kind, key, scale }; st.bar++; st.n++;
   if (P && st.bar >= P.n) { st.bar = 0; st.part++; if (st.part >= PARTS.length) { st.part = 0; st.round++; } }

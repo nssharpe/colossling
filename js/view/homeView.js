@@ -41,7 +41,7 @@ const GIANTS = ['grumble', 'drumlin', 'nan', 'skitter', 'lampeater', 'hush'], HA
 // What you can click, as plain boxes: middle, size, turn.
 const PICK = {
   whelks: [[-4.35, 2.45, -3.95], [4, 4.9, 1.1], 0.78], prizes: [[4.35, 2.5, -3.95], [4.2, 5, 1.1], -0.78], clothes: [[-5.1, 1, -0.75], [2.1, 2, 1.5], 1.05], album: [[4.75, 1.05, 0.3], [1.9, 2.1, 1.5], -0.85],
-  chart: [[3.05, 0.6, 2.35], [2.1, 1.2, 2.1], 0], straw: [[-2.75, 1.1, 2.75], [0.95, 2.2, 0.6], 0.5], pet: [[0, 1.8, -0.75], [2.5, 3.3, 2.2], 0], tangle: [[1.25, 0.45, 2.75], [1.3, 0.95, 1], 0],
+  chart: [[3.05, 0.6, 2.35], [2.1, 1.2, 2.1], 0], straw: [[-2.75, 1.1, 2.75], [0.95, 2.2, 0.6], 0.5], pet: [[0, 1.8, -0.75], [2.5, 3.3, 2.2], 0], tangle: [[1.25, 0.45, 2.75], [1.3, 0.95, 1], 0], thumb: [[-0.85, 0.6, 2.95], [1.15, 1.2, 0.9], 0],
 };
 const REACH = 6; // how far in front of you your hand hovers
 
@@ -105,7 +105,9 @@ export class HomeView {
     const near = (x, z) => this.scene.children.filter((o) => o.isMesh && Math.hypot(o.position.x - x, o.position.z - z) < 0.05 && (x || z)); this.things = { whelks: this.shelf, prizes: this.wall };
     // A crate of rope: spare Knots, once you've undone a real one.
     { const P = [[at(box(1.2, 0.12, 0.86), 0, 0.06, 0), '#5a3b26', '#8a5f3c']]; for (const k of [-1, 1]) { P.push([at(box(1.24, 0.5, 0.08), 0, 0.32, k * 0.42), '#6a4630', '#b07d4c'], [at(box(0.08, 0.5, 0.84), k * 0.6, 0.32, 0), '#6a4630', '#b07d4c']); } for (let i = 0; i < 6; i++) { const a = i * 2.4, r = 0.2 + (i % 2) * 0.1, pts = []; for (let j = 0; j <= 20; j++) { const b = (j / 20) * 6.283; pts.push([Math.cos(a) * 0.24 + Math.cos(b) * r * 1.2, 0.48 + Math.sin(b * 2 + i) * 0.1 + i * 0.03, Math.sin(a) * 0.14 + Math.sin(b) * r]); } P.push([tube(pts, 0.055, 40, 7), ['#b9855a', '#c9584a', '#3f8f8a'][i % 3], ['#e8c490', '#ff8f7a', '#7fd0c4'][i % 3]]); } const o = new THREE.Mesh(merge(P), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })); o.position.set(PICK.tangle[0][0], 0, PICK.tangle[0][2]); o.castShadow = o.receiveShadow = true; this.scene.add(o); }
-    for (const k of ['clothes', 'album', 'chart', 'straw', 'tangle']) { const [x, , z] = PICK[k][0], g = (this.things[k] = new THREE.Group()), set = near(x, z); g.position.set(x, 0, z); this.scene.add(g); for (const o of set) g.attach(o); }
+    // The thumb piano: a fat gourd box with ten tongues, on a little stool.
+    { const P = [[at(cyl(0.5, 0.56, 0.1, 20), 0, 0.5, 0), '#8a5f3c', '#c08a56'], ...[0, 1, 2].map((i) => [at(cyl(0.05, 0.07, 0.5, 8), Math.cos(i * 2.094 + 0.5) * 0.36, 0.25, Math.sin(i * 2.094 + 0.5) * 0.36), '#6a4630']), [at(lump(box(0.92, 0.2, 0.7), 0.012, 5), 0, 0.68, 0, 1, 1, 1, 0.16), '#a8683a', '#e0a060'], [at(box(0.8, 0.05, 0.05), 0, 0.84, -0.17, 1, 1, 1, 0.16), '#5a3a24'], [at(cyl(0.11, 0.11, 0.02, 18), 0, 0.755, 0.2, 1, 1, 1, 0.16), '#3a2418']]; for (let i = 0; i < 10; i++) { const d = Math.abs(i - 4.5) / 4.5, l = 0.5 - d * 0.16; P.push([at(box(0.05, 0.02, l), (i - 4.5) * 0.078, 0.86 - l * 0.06, -0.24 + l / 2, 1, 1, 1, 0.24), '#b8c4cc', '#f4fbff']); } const o = new THREE.Mesh(merge(P), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 })); o.position.set(PICK.thumb[0][0], 0, PICK.thumb[0][2]); o.castShadow = o.receiveShadow = true; this.scene.add(o); }
+    for (const k of ['clothes', 'album', 'chart', 'straw', 'tangle', 'thumb']) { const [x, , z] = PICK[k][0], g = (this.things[k] = new THREE.Group()), set = near(x, z); g.position.set(x, 0, z); this.scene.add(g); for (const o of set) g.attach(o); }
     this.boxes = Object.entries(PICK).map(([k, [p, size, turn]]) => { const o = new THREE.Mesh(box(...size)); o.position.set(...p); o.rotation.y = turn; o.name = k; o.updateMatrixWorld(); return o; }); this.ray = new THREE.Raycaster(); this.ndc = new THREE.Vector2();
   }
   aim(x, y) { this.ray.setFromCamera(this.ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), this.camera); return this.ray; }

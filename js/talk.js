@@ -76,6 +76,9 @@ export const TALK = {
   whelk: ['p:A whelk has washed up! Somebody corked a miracle inside. Pick it up and throw it, and out it comes.', 'u:Or set it down by the Spire and keep it for an emergency. You only get one go.'],
   kept: ['p:You can see your whelks just above your miracles. Click one when you need it.', 'u:No Wonder needed, and it works anywhere. Even places you can’t reach.'],
   spire: ['p:Did you know you can go inside the Spire? Click it, or press H. It’s your house!', 'u:There’s a straw animal in there you’re allowed to hit. Best thing in it.'],
+  small: ['p:Have you ever wanted to be our size? Press X. Your hand goes small, and you can walk about down here.', 'u:On two fingers. Bring {n}. You can ride it.'],
+  smallBack: ['p:You’re back! You were so little. I could nearly have carried you.', 'u:There are beads lying about down there. Very small, and they hum. I’m not saying whose bracelet they fell off.'],
+  tune: ['p:There’s a thumb piano in the Spire now. Whatever you make up, the whole island will play.', 'u:Even if it’s bad. ESPECIALLY if it’s bad.'],
   home: ['p:It’s nice to have a home. Did you see the cushion? {n} picked the color.', 'u:I looked in the trunk. Don’t ask what I was after.'],
 
   // Tips. These can come up again, but not often.
