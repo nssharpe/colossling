@@ -133,4 +133,7 @@ export const ISLES = {
     tales: ['firstword', 'stonechoir', 'namesake', 'lullaby', 'colorthief', 'lastlamp', 'friends'],
   }),
 };
+// The island you make yourself. It's left out of every list and count of the seven (Object.keys doesn't see it), because it has
+// no villages, stories or giant, and its ground is in the save instead of here. See unmade.js.
+Object.defineProperty(ISLES, 'own', { enumerable: false, value: { name: 'The Unmade Isle', blurb: 'A sandbank with nothing on it. Yet.', spire: site(0, 0, 3.4, 7, 12), roam: { x: 0, z: 0, r: 104 }, villages: [], glyphs: [], trials: [], tales: [], scatter: { trees: 0, rocks: 0, woollops: 0 }, height: () => -7, look: ISLES.home.look } });
 export const VILLAGE = Object.fromEntries(Object.values(ISLES).flatMap((i) => i.villages).map((v) => [v.id, v]));

@@ -18,9 +18,10 @@ import { placeTrials, stepTrial, trialTake, trialFree } from './trials.js';
 import { townOf } from './town.js';
 import { stepTussle, tidyBouts } from './tussle.js';
 import { makeRival, stepRival, rivalGets, rivalHears, tidyRivals } from './rivals.js';
+import { ownLand, layLand, packLand, newOwn, stepOwn, tidyOwn } from './unmade.js';
 import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } from './whelks.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const DAY = 360; // seconds
 export const FAITH = 60; // belief needed for a village to be yours
 
@@ -36,6 +37,7 @@ export class World {
     this.rand.setState(state.rng);
     this.isle = ISLES[state.isle];
     this.terrain = makeTerrain(this.isle, state.seed);
+    if (state.isle === 'own') { state.own ||= newOwn(); this.isle = { ...this.isle, name: state.own.name }; this.terrain.land = ownLand(state.own, state.seed); layLand(this.terrain.grid, this.terrain.land); }
     this.listeners = {};
     this.hand = { x: 0, y: 6, z: 20, vx: 0, vy: 0, vz: 0, hold: null, charge: null };
     this.byId = new Map();
@@ -52,7 +54,7 @@ export class World {
     const s = {
       v: SAVE_VERSION, seed, rng: rand.getState(), t: 0, nextId: 1,
       god: { align: 0, wonder: 60, skills: { bounty: true, rain: true } },
-      isle: 'home', atlas: {}, ...fresh('home'), bag: [], medals: {}, verses: [],
+      isle: 'home', atlas: {}, ...fresh('home'), bag: [], medals: {}, verses: [], knots: {}, tangle: 0, own: null,
       egg: { species, name: name || SPECIES[species].name, warmth: 0, x: isle.spire.x + 9, z: isle.spire.z + 8 },
       creature: null, wishes: newWishes(),
       stats: { given: 0, saved: 0, thrown: 0, eaten: 0, burned: 0, casts: 0, born: 0, lost: 0, praise: 0, scold: 0 },
@@ -67,10 +69,10 @@ export class World {
     return s && upgrade(s) ? new World(s) : null;
   }
   // People, houses, trees and rocks for an island nobody has visited yet.
-  settle() { for (const v of this.isle.villages) makeVillage(this, v.id, v.pop, v); this.scatter(); this.furnish(); }
+  settle() { if (this.s.isle === 'own') return; for (const v of this.isle.villages) makeVillage(this, v.id, v.pop, v); this.scatter(); this.furnish(); }
   // Shells, standing stones and the giant. Older saves get theirs the first time they're opened.
   furnish() {
-    const s = this.s; if (!s.shells.length) hideShells(this);
+    const s = this.s; if (s.isle === 'own') return; if (!s.shells.length) hideShells(this);
     if (!s.spots.trials) placeTrials(this);
     if (!s.titan && this.isle.titan) s.titan = makeTitan(this);
     if (!s.spots.door) placeDoor(this);
@@ -85,6 +87,7 @@ export class World {
     // Half-finished errands aren't worth saving; it simply picks a new one.
     const held = new Set([this.hand.hold, c && c.hold].filter(Boolean));
     const copy = JSON.parse(JSON.stringify({ ...this.s, rng: this.rand.getState() }));
+    if (this.terrain.land) Object.assign(copy.own, packLand(this));
     if (copy.creature) Object.assign(copy.creature, { plan: null, hold: null, order: null, anim: 'idle' });
     for (const e of [...copy.things, ...copy.folk]) {
       if (held.has(e.id) || e.mode === 'held') { e.mode = e.kind === 'folk' ? 'walk' : 'rest'; e.y = Math.max(0, this.h(e.x, e.z)); if (e.kind === 'folk' && this.h(e.x, e.z) < 0) e.swim = true; }
@@ -208,7 +211,7 @@ export class World {
   // Places where the hand has power: around the Spire, around villages that believe, and around
   // the creature, who carries your light with it.
   reach() {
-    const out = [];
+    const out = []; if (this.s.isle === 'own') return [{ x: 0, z: 0, r: 150 }]; // all of it is yours
     const home = this.s.villages[0];
     out.push({ x: this.isle.spire.x, z: this.isle.spire.z, r: 40 + belief(home) * 0.12 });
     for (const v of this.s.villages) if (v.faithful) out.push({ x: v.x, z: v.z, r: 27 + belief(v) * 0.14 });
@@ -485,7 +488,7 @@ export class World {
     if (!s.tussle) { stepTitan(this, dt); stepPeril(this, dt); } stepTrial(this, dt); // giants and storms wait for a tussle to finish
     if (s.creature) { stepCreature(this, dt); if (s.t % 0.5 < dt) { noticeChanges(this); stepGrowth(this); } }
     stepTussle(this, dt); stepRival(this, dt);
-    stepWishes(this, dt);
+    stepWishes(this, dt); stepOwn(this, dt);
     if (this.dirty) { this.dirty = false; for (const key of ['things', 'folk', 'buildings']) s[key] = s[key].filter((e) => !e.gone); }
   }
 
@@ -632,7 +635,7 @@ export class World {
     if (sea && e.item) this.s.wishes.sunk = { look: e.look, t: this.s.t };
     if (sea && e.kind !== 'woollop') { this.remove(e); return; }
     if (e.kind === 'murk') { this.fx('poof', e.x, e.z); this.remove(e); return; }
-    if (sea) { const v = this.s.villages[0]; e.x = v.x + 10; e.z = v.z + 8; e.y = this.h(e.x, e.z); }
+    if (sea) { const v = this.s.villages[0] || this.isle.spire; e.x = v.x + 10; e.z = v.z + 8; e.y = this.h(e.x, e.z); }
     e.mode = 'rest';
     if (e.kind === 'snowball') { this.fx('poof', e.x, e.z); this.remove(e); return; }
     if (e.trial || e.item) return;
@@ -658,9 +661,10 @@ export class World {
 function upgrade(s) {
   if (s.v === 1) Object.assign(s, { v: 2, isle: 'home', atlas: {}, charms: [], shells: [], spots: {}, titan: null, peril: null, bag: [], medals: {}, verses: [] });
   if (s.v === 2) s.v = 3; // rivals, tussles and whelks: the tidying below fills in what's missing
+  if (s.v === 3) s.v = 4; // Knots and the Unmade Isle: tidyOwn fills those in
   if (s.v !== SAVE_VERSION || !Object.hasOwn(ISLES, s.isle) || !Object.keys(s.atlas).every((id) => Object.hasOwn(ISLES, id))) return false;
   const who = s.creature || s.egg; if (!who || !Object.hasOwn(SPECIES, who.species)) return false;
-  tidyPlay(s); tidyWhelks(s); tidyBouts(s); tidyRivals(s);
+  tidyPlay(s); tidyWhelks(s); tidyBouts(s); tidyRivals(s); tidyOwn(s); if (s.isle === 'own' && !s.own) s.own = newOwn();
   // Names of places come from the game, never from the file.
   for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas)]) for (const v of part.villages) { const own = ISLES[id].villages.find((o) => o.id === v.id); if (!own) return false; v.name = own.name; }
   return true;

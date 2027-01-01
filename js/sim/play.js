@@ -136,14 +136,14 @@ export function remember(w, key, text) {
   list.push({ key, text, day: dayOf(s), isle: s.isle, look: lookOf(s.creature) }); if (list.length > 40) list.splice(1, 1); w.emit('album', { key });
 }
 // Whatever an old or odd file says, only things this game knows about get through.
+const num = (v, d = 0) => (Number.isFinite(v) ? v : d), okPaint = (p) => (p && Object.hasOwn(PAINTS, p.p) ? { p: p.p, c: clamp(Math.round(num(p.c)), 0, TINTS.length - 1) } : null), list = (v) => (Array.isArray(v) ? v : []);
+export const okLook = (l) => ({ species: l.species, align: clamp(num(l.align), -1, 1), size: clamp(num(l.size, 1), 0.5, 12), fat: clamp(num(l.fat)), wear: Object.fromEntries(Object.entries(l.wear || {}).filter(([slot, id]) => Object.hasOwn(FINERY, id) && FINERY[id].slot === slot)), paint: okPaint(l.paint) });
 export function tidyPlay(s) {
-  const num = (v, d = 0) => (Number.isFinite(v) ? v : d), okPaint = (p) => (p && Object.hasOwn(PAINTS, p.p) ? { p: p.p, c: clamp(Math.round(num(p.c)), 0, TINTS.length - 1) } : null), list = (v) => (Array.isArray(v) ? v : []);
   if (s.paints) s.paints = [...new Set(list(s.paints).filter((p) => Object.hasOwn(PAINTS, p)))]; if (s.creature?.paint) s.creature.paint = okPaint(s.creature.paint);
-  const okLook = (l) => ({ species: l.species, align: clamp(num(l.align), -1, 1), size: clamp(num(l.size, 1), 0.5, 12), fat: clamp(num(l.fat)), wear: Object.fromEntries(Object.entries(l.wear || {}).filter(([slot, id]) => Object.hasOwn(FINERY, id) && FINERY[id].slot === slot)), paint: okPaint(l.paint) });
   for (const part of [s, ...Object.values(s.atlas || {})]) for (const v of list(part.villages)) if (v.statue) { const o = v.statue; v.statue = [o.x, o.z, o.ry].every(Number.isFinite) && o.look && Object.hasOwn(SPECIES, o.look.species) ? { x: o.x, z: o.z, ry: o.ry, at: num(o.at), day: num(o.day, 1), look: okLook(o.look) } : null; }
   if (s.album) s.album = list(s.album).filter((m) => m && typeof m.text === 'string' && m.look && Object.hasOwn(SPECIES, m.look.species)).slice(-40).map((m) => ({ key: String(m.key), text: m.text, day: num(m.day, 1), isle: String(m.isle), look: okLook(m.look) }));
   if (s.play) { const p = s.play; s.play = Object.fromEntries(['rally', 'best', 'caught', 'thrown', 'skips'].map((k) => [k, num(p?.[k])])); }
-  for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas || {})]) { const D = part.spots?.door; if (D && !(Array.isArray(D.spots) && D.spots.length === DOORS[id].wants.length && D.spots.every((p, i) => p?.want === DOORS[id].wants[i] && Number.isFinite(p.x) && Number.isFinite(p.z)) && [D.x, D.z, D.ry].every(Number.isFinite))) delete part.spots.door; }
+  for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas || {})]) { const D = part.spots?.door; if (D && !DOORS[id]) delete part.spots.door; else if (D && !(Array.isArray(D.spots) && D.spots.length === DOORS[id].wants.length && D.spots.every((p, i) => p?.want === DOORS[id].wants[i] && Number.isFinite(p.x) && Number.isFinite(p.z)) && [D.x, D.z, D.ry].every(Number.isFinite))) delete part.spots.door; }
 }
 
 // Which happenings are worth a page. World.emit asks here first.

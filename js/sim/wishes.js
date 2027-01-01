@@ -98,7 +98,7 @@ export function stepWishes(w, dt) {
     else { v.fear = Math.min(100, v.fear + (res === 'spoiled' ? 10 : 6)); v.love = Math.max(0, v.love - 10); }
     w.emit('wishDone', { id, res, title: WISHES[id].title, text: WISHES[id][res], good: res === 'won' ? 1 : -1, alone: id === 'festival' });
   }
-  if (!s.won && s.creature && s.villages.every((v) => v.faithful) && (!s.titan || s.titan.done)) {
+  if (!s.won && s.creature && s.villages.length && s.villages.every((v) => v.faithful) && (!s.titan || s.titan.done)) {
     s.won = { t: s.t, god: s.god.align, creature: s.creature.align };
     w.emit('won', { isle: s.isle, ...s.won });
   }

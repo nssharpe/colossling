@@ -1,5 +1,6 @@
 // Going from island to island. One island is awake; the rest are folded up small in s.atlas.
 import { ISLES } from './isles.js';
+import { ownOpen } from './unmade.js';
 
 // Everything that belongs to an island rather than to you or your creature.
 const HERE = ['villages', 'folk', 'things', 'buildings', 'fields', 'clouds', 'charms', 'glyphs', 'shells', 'won', 'titan', 'peril', 'spots', 'rival'];
@@ -36,7 +37,7 @@ export function progress(s, id) {
   return { visited: true, won, of: isle.villages.length, giant, done: !!here.won, shells: here.shells?.filter((g) => g.found).length || 0, stones: here.glyphs?.filter((g) => g.found).length || 0 };
 }
 export const finished = (s) => Object.keys(ISLES).filter((id) => progress(s, id).done).length;
-export const canSail = (s, id) => id !== s.isle && !!s.creature && finished(s) >= (ISLES[id].needs || 0);
+export const canSail = (s, id) => id !== s.isle && !!s.creature && (id === 'own' ? ownOpen(s) : finished(s) >= (ISLES[id].needs || 0));
 // Villages that believe, wherever they are.
 export const flock = (s) => Object.keys(ISLES).reduce((n, id) => n + progress(s, id).won, 0);
 

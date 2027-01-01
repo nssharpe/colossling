@@ -1,0 +1,59 @@
+// Knots and the Unmade Isle: every puzzle can be undone, every wild thing can be tempted in, and the save keeps all of it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { KNOTS, KINDS, newKnot } from '../js/sim/knots.js';
+import { World, SAVE_VERSION } from '../js/sim/world.js';
+import { ISLES } from '../js/sim/isles.js';
+import { canSail } from '../js/sim/voyage.js';
+import { WILD, WILD_IDS, DECO, GROUNDS, beginStroke, work, undo, put, cleanName, giftFrom, hasDeco, ownOpen } from '../js/sim/unmade.js';
+import { buildFor, missing } from './lib/builder.js';
+
+const clone = (o) => JSON.parse(JSON.stringify(o)), run = (w, secs) => { for (let t = 0; t < secs; t += 1 / 30) w.step(1 / 30); };
+const old = () => JSON.parse(readFileSync(new URL('./saves/v2-ember.json', import.meta.url), 'utf8')), state = (o) => o.slot?.state || o.state || o;
+const own = (all = true) => { let w = World.load(state(old())); for (const id of all ? Object.keys(KNOTS) : ['home1']) w.s.knots[id] = { n: 1 }; w = w.sail('own'); w.s.god.skills.bounty = true; return w; };
+
+test('there are three Knots on each of the seven islands, and every kind is used', () => {
+  for (const isle of Object.keys(ISLES)) assert.equal(Object.values(KNOTS).filter((k) => k.isle === isle).length, 3, isle);
+  assert.deepEqual([...new Set(Object.values(KNOTS).map((k) => k.def.f))].sort(), Object.keys(KINDS).sort());
+});
+test('every Knot starts tied, and the hints undo it from the start', () => {
+  for (const [id, k] of Object.entries(KNOTS)) { const F = KINDS[k.def.f], d = clone(k.def), s = F.start(d); assert.ok(!F.done(d, s), `${id} starts undone`); for (const m of F.solve(d, s)) assert.ok(F.play(d, s, m), `${id}: a hint that can't be done`); assert.ok(F.done(d, s), `${id} isn't undone by its own hints`); }
+});
+test('wherever somebody has got to, the hints still lead out or say to start over', () => {
+  let x = 5; const r = (n) => { x = (x * 1103515245 + 12345) & 0x7fffffff; return (x >> 16) % n; };
+  const any = { glimmer: (d) => r(d.w * d.h), runnel: (d) => r(d.w * d.h), bells: (d) => r(d.s.length), slide: () => r(4), stitch: (d) => r(d.w * d.h), shade: (d) => [r(d.n * d.n), r(3) ? 1 : -1], mobile: (d) => [r(d.w.length), r(d.w.length + 1) - 1] };
+  for (const [id, k] of Object.entries(KNOTS)) { const F = KINDS[k.def.f], d = clone(k.def), s = F.start(d); for (let i = 0; i < 25 && !F.done(d, s); i++) F.play(d, s, any[k.def.f](d)); if (F.done(d, s)) continue; const a = F.solve(d, s); if (!a) { assert.equal(k.def.f, 'slide', `${id} got stuck`); continue; } for (const m of a) assert.ok(F.play(d, s, m), `${id}: bad hint`); assert.ok(F.done(d, s), id); }
+});
+test('silly moves are refused and change nothing', () => {
+  for (const [id, k] of Object.entries(KNOTS)) { const F = KINDS[k.def.f], d = clone(k.def), s = F.start(d), was = JSON.stringify(s); for (const m of [-1, 9999, null, undefined, [-1, 1], [0, 99], [99, 0], 'x']) F.play(d, s, m); assert.equal(JSON.stringify(s), was, id); }
+});
+test('an endless supply of new Knots can all be undone, and the same seed gives the same one', () => {
+  for (const kind of Object.keys(KINDS)) for (let lv = 0; lv < 3; lv++) { const d = newKnot(kind, lv, 77), F = KINDS[kind]; assert.ok(d, `${kind} ${lv}`); assert.deepEqual(clone(d), clone(newKnot(kind, lv, 77))); const s = F.start(d); for (const m of F.solve(d, s)) F.play(d, s, m); assert.ok(F.done(d, s)); }
+});
+test('each thing to build with comes from exactly one place', () => {
+  const gifts = [...Object.values(KNOTS).map((k) => k.gift), ...WILD_IDS.map((id) => WILD[id].gift).filter(Boolean)]; assert.equal(new Set(gifts).size, gifts.length);
+  for (const g of gifts) { assert.ok(DECO[g] || GROUNDS[g], g); const f = giftFrom(g); assert.ok(f.knot || f.wild, g); } const s = { knots: {}, own: null }; for (const k of Object.keys(DECO)) assert.ok(hasDeco(s, k) || gifts.includes(k), `${k} can never be had`); for (const k of Object.keys(GROUNDS)) assert.ok(['meadow', 'beach'].includes(k) || gifts.includes(k), k);
+});
+test('old saves of every age open, gain an empty set of Knots, and lose nothing', () => {
+  for (const f of readdirSync(new URL('./saves/', import.meta.url))) { const raw = state(JSON.parse(readFileSync(new URL(`./saves/${f}`, import.meta.url), 'utf8'))), w = World.load(clone(raw)); assert.ok(w, f); assert.equal(w.s.v, SAVE_VERSION); assert.deepEqual(w.s.knots, {}); assert.equal(w.s.own, null); assert.ok(!ownOpen(w.s) && !canSail(w.s, 'own')); const again = World.load(w.save()); assert.ok(again, f); }
+});
+test('the first Knot opens the way, and the island is still there after going home and back', () => {
+  let w = own(false); assert.equal(w.s.isle, 'own'); assert.ok(w.arrived); assert.equal(w.s.things.length, 0); beginStroke(w, 'raise', 40, 0); for (let i = 0; i < 30; i++) work(w, 'raise', 40, 0, 12, 0.05); const high = w.h(40, 0); assert.ok(high > 3, `${high}`); assert.equal(put(w, 'hut', 40, 0), true); assert.equal(put(w, 'windmill', 50, 0), 'locked'); run(w, 30);
+  const json = JSON.stringify(w.save()); assert.ok(json.length < 600000); w = World.load(json); assert.ok(Math.abs(w.h(40, 0) - high) < 0.3); w = w.sail('home'); assert.equal(w.s.isle, 'home'); assert.ok(w.s.villages.length === 3 && w.s.own.deco.length === 1); w = w.sail('own'); assert.ok(!w.arrived && Math.abs(w.h(40, 0) - high) < 0.3 && w.s.own.deco[0].k === 'hut');
+});
+test('the Unmade Isle is never counted as one of the seven, and can’t be won', () => { const w = own(false); run(w, 40); assert.equal(Object.keys(ISLES).length, 7); assert.ok(!w.s.won && !w.s.rival && !w.s.titan && !w.s.spots.door && !w.s.shells.length); });
+test('undo puts back the ground, the trees and whatever stood there', () => {
+  const w = own(), at = () => [w.h(30, 10), w.s.things.filter((e) => !e.gone).length, w.s.own.deco.length]; beginStroke(w, 'raise', 30, 10); for (let i = 0; i < 20; i++) work(w, 'raise', 30, 10, 12, 0.05); beginStroke(w, 'plant', 30, 10); for (let i = 0; i < 60; i++) work(w, 'plant', 30, 10, 12, 0.05, 'home'); beginStroke(w, 'put', 30, 10); put(w, 'bench', 30, 10); const was = at(); assert.ok(was[1] > 3 && was[2] === 1);
+  beginStroke(w, 'dig', 30, 10); for (let i = 0; i < 60; i++) work(w, 'dig', 30, 10, 14, 0.05); w.step(1 / 30); const sunk = at(); assert.ok(sunk[0] < -1 && sunk[1] < was[1] && sunk[2] === 0, `${sunk}`); assert.ok(undo(w)); const now = at(); assert.ok(Math.abs(now[0] - was[0]) < 1e-3); assert.equal(now[1], was[1]); assert.equal(now[2], 1);
+});
+test('a pond can’t swallow the Spire, and nothing is built off the edge of the chart', () => { const w = own(); beginStroke(w, 'dig', 0, 0); for (let i = 0; i < 200; i++) work(w, 'dig', 0, 0, 16, 0.05); assert.ok(w.h(0, 0) > 3); beginStroke(w, 'raise', 111, 0); for (let i = 0; i < 200; i++) work(w, 'raise', 111, 0, 16, 0.05); assert.ok(w.h(118, 0) < 0); });
+test('all twenty-four wild things can be tempted in, in an order the gifts allow', () => {
+  const w = own(); let n = 0; for (let round = 0; round < 4 && Object.keys(w.s.own.met).length < 24; round++) { for (const id of WILD_IDS) { if (w.s.own.met[id] || missing(w, id).length) continue; const k = n++ % 24, a = k * 2.39996, r = 24 + Math.sqrt((k + 0.5) / 24) * 68; buildFor(w, id, Math.cos(a) * r, Math.sin(a) * r); } run(w, 380); }
+  assert.deepEqual(WILD_IDS.filter((id) => !w.s.own.met[id]), []); assert.ok(JSON.stringify(w.save().own).length < 90000);
+});
+test('a name typed for the island can’t carry anything into the page', () => {
+  assert.equal(cleanName('<img src=x onerror=alert(1)>'), 'img src=x onerror=alert('); assert.equal(cleanName("  Bo's   Rock "), 'Bo’s Rock'); assert.equal(cleanName('   '), 'The Unmade Isle'); assert.equal(cleanName(7), 'The Unmade Isle');
+  const w = own(false), s = w.save(); s.own.name = '<b>"hi"</b>'; s.own.deco = [{ k: 'hut', x: 1e9, z: 0 }, { k: 'nope', x: 1, z: 1 }, { k: 'likeness', x: 20, z: 20, look: { species: '__proto__' } }, null]; s.own.met = { nope: 1, mump: 'x' }; s.own.live = [{ id: 'mump', x: 20, z: 0 }, { id: 'mump', x: 22, z: 0 }]; s.own.h = 'garbage!!'; s.knots = { home1: {}, nope: { n: 2 }, __proto__: null };
+  const b = World.load(s); assert.ok(b); assert.equal(b.isle.name, 'bhi/b'); assert.equal(b.s.own.deco.length, 1); assert.equal(b.s.own.live.length, 1); assert.deepEqual(Object.keys(b.s.knots), ['home1']); assert.ok(b.h(0, 0) > 3); run(b, 5);
+});

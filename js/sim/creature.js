@@ -135,7 +135,7 @@ export function playBall(w, e, why) {
 }
 
 function context(w, c) {
-  const near = [...w.s.villages].sort((a, b) => dist2(a.x, a.z, c.x, c.z) - dist2(b.x, b.z, c.x, c.z))[0];
+  const near = [...w.s.villages].sort((a, b) => dist2(a.x, a.z, c.x, c.z) - dist2(b.x, b.z, c.x, c.z))[0] || { id: null, x: w.isle.spire.x, z: w.isle.spire.z, food: 0, wood: 99, pop: 0, want: null }; // nobody lives on the Unmade Isle
   const fields = w.s.fields.filter((f) => f.vid === near.id);
   const folk = w.s.folk.filter((f) => f.vid === near.id), p = w.s.peril, T = w.s.titan, wanted = [];
   // Anything a story here is hoping it will do.
@@ -146,7 +146,7 @@ function context(w, c) {
     handNear: dist2(w.hand.x, w.hand.z, c.x, c.z) < 26,
     trouble: trouble(w), wanted, party: !!w.s.wishes.open.festival && near.id === 'reedmere' && dist2(near.x, near.z, c.x, c.z) < 34,
     need: {
-      food: clamp(1.25 - near.food / (near.pop * 3 + 1)), wood: near.want === 'wood' ? 1 : clamp(0.5 - near.wood / 80),
+      food: near.id ? clamp(1.25 - near.food / (near.pop * 3 + 1)) : 0, wood: near.want === 'wood' ? 1 : clamp(0.5 - near.wood / 80),
       field: clamp(0.9 - fields.reduce((a, f) => a + f.wet, 0) / Math.max(1, fields.length)),
       hurt: clamp(folk.filter((f) => f.hp < 0.7).length / 2), trees: 0.15,
       shelter: p?.on || (awake(T) && T.goal === near.id) ? 0.9 : 0, storm: p?.on ? 0.9 : 0, dark: (w.night || w.isle.dusk ? 0.35 : 0) + (p?.on ? 0.5 : 0),
@@ -170,7 +170,7 @@ export function makePlan(w, c, id, v) {
   const s = w.s, r = w.rand, near = 0.7 + bulk(c) * 0.55, T = s.titan;
   const find = (list, ok, max = 60) => w.nearest(list, c.x, c.z, ok, max);
   const folk = () => find(s.folk, (f) => f.mode === 'walk' && !f.swim && !f.fan && !f.trial, 45);
-  const store = w.storeOf(v.id), close = dist2(c.x, c.z, v.x, v.z) < 62;
+  const store = w.storeOf(v.id), close = !!store && dist2(c.x, c.z, v.x, v.z) < 62;
   const spot = (x, z, spread) => { const a = r() * 6.28; return { x: x + Math.cos(a) * spread, z: z + Math.sin(a) * spread }; };
   const anim = (name, t) => ({ do: 'anim', name, t });
   switch (id) {
@@ -188,7 +188,7 @@ export function makePlan(w, c, id, v) {
     }
     case 'give_wood': { const t = close && find(s.things, (o) => o.kind === 'tree' && o.mode === 'rest' && o.size > 0.5 && !(dist2(o.x, o.z, v.x, v.z) < 9), 50); return t && plan(id, [{ do: 'goto', tid: t.id, near }, { do: 'grab', tid: t.id }, { do: 'goto', x: store.x, z: store.z + 2, near: near + 1.5 }, anim('give', 0.8), { do: 'give', vid: v.id }]); }
     case 'pat_folk': { const t = folk(); return t && plan(id, [{ do: 'goto', tid: t.id, near: near + 0.4 }, anim('pat', 2.2), { do: 'deed', type: 'pat_folk' }]); }
-    case 'dance': { if (!close) return null; const p = spot(v.x, v.z, 6); return plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('dance', 5), { do: 'deed', type: 'dance' }]); }
+    case 'dance': { if (!close && v.id) return null; const p = close ? spot(v.x, v.z, 6) : spot(c.x, c.z, 4); return plan(id, [{ do: 'goto', ...p, near: 1.5 }, anim('dance', 5), { do: 'deed', type: 'dance' }]); }
     case 'scare': { const t = folk(); return t && plan(id, [{ do: 'goto', tid: t.id, near: near + 1.4 }, anim('roar', 1.7), { do: 'deed', type: 'scare' }]); }
     case 'throw_rock': { const t = find(s.things, (o) => o.kind === 'rock' && o.mode === 'rest', 40); return t && plan(id, [{ do: 'goto', tid: t.id, near }, { do: 'grab', tid: t.id }, anim('throw', 0.8), { do: 'throw', deed: 'throw_rock' }]); }
     case 'throw_folk': { const t = folk(); return t && plan(id, [{ do: 'goto', tid: t.id, near }, { do: 'grab', tid: t.id }, anim('inspect', 1.6), anim('throw', 0.8), { do: 'throw', deed: 'throw_folk' }]); }
