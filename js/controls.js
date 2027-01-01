@@ -133,7 +133,7 @@ export class Controls {
 
   key(e) {
     if (e.target.matches?.('input, textarea') || !this.g.playing) return;
-    if (!this.g.ui.panels.open && this.g.ui.home.key(e)) return;
+    if (!this.g.ui.panels.open && (this.g.ui.home.key(e) || this.g.ui.knots.key(e))) return;
     if (e.code === 'KeyT' && this.g.ui.panels.open && this.g.ui.panels.charting) return void this.g.ui.panels.close();
     if (e.code === 'Escape') { if (this.g.paused) this.g.ui.toggleMenu(); else if (this.casting && !this.world.s.trial?.ask) this.setCasting(false); else if (this.world.hand.charge) this.world.hand.charge = this.world.hand.whelk = null; else if (this.g.ui.closeMind()) return; else this.g.ui.toggleMenu(); return; }
     if (this.g.paused || e.ctrlKey || e.metaKey || e.altKey) return;

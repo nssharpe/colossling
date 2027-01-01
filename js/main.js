@@ -78,7 +78,7 @@ class Game {
       catch (e) { console.warn(e); this.sailing = false; this.load(this.slot); }
     }, 500);
   }
-  begin() { this.warned = undefined; const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); warmPortrait(this.renderer, f.species); this.ui.home.prepare(); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
+  begin() { this.warned = undefined; const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); warmPortrait(this.renderer, f.species); this.ui.home.prepare(); this.ui.knots.prepare(); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
     this.playing = true; this.paused = this.sailing = false; this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); this.ui.enter(); this.save();
     if (this.world.s.won && !this.world.s.won.seen) this.finale(this.world, 1500); // closed the game before the ending came up
   }
@@ -155,7 +155,7 @@ class Game {
     w.on('noball', ({ st }) => { if (w.s.t - (told.noball ?? -99) < 12) return; told.noball = w.s.t; say({ asleep: `${me()} is asleep. It’ll want to play when it wakes up.`, tired: `${me()} is too tired to play just now.`, far: `${me()} is too far away to notice. Call it over with C.`, told: `${me()} thinks it isn’t allowed to play with the ball. You told it so.` }[st]); });
     w.on('skips', ({ n, best }) => { ui.helpers.say('skips'); if (n > 1) say(`${n} skips${best ? '. Your best yet!' : '.'}`, best ? 'good' : 'plain'); });
     w.on('statue', (e) => { this.sound(e.st === 'up' ? 'learned' : 'crash'); say(e.st === 'up' ? `${e.v} has carved a statue of ${me()}.` : `${e.v} has pulled down its statue of ${me()}.`, e.st === 'up' ? 'good' : 'bad'); ui.helpers.say(e.st === 'up' ? 'carved' : 'toppled'); });
-    w.on('door', (e) => { if (e.st === 'lit') say(e.n < e.of ? `A picture stone is glowing. ${e.n} of ${e.of}.` : 'Every stone is glowing.', 'good'); else { ui.freshPaint = e.paint; ui.helpers.say('dooropen'); fireworks(w.s.spots.door, 5); setTimeout(() => say(`The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under Mind, then Wardrobe.`, 'good'), 2600); } });
+    w.on('door', (e) => { if (e.st === 'lit') say(e.n < e.of ? `A picture stone is glowing. ${e.n} of ${e.of}.` : 'Every stone is glowing.', 'good'); else { ui.freshPaint = e.paint; ui.helpers.say('dooropen'); ui.knots.prepare(); fireworks(w.s.spots.door, 5); setTimeout(() => say(`The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under Mind, then Wardrobe.`, 'good'), 2600); } });
     w.on('marked', () => ui.helpers.say('marked'));
     w.on('knack', () => { this.sound('learned'); say(`${me()} is ready for a new knack. Pick one in its panel.`, 'good'); });
     w.on('knackChosen', ({ k }) => { this.sound('faithful'); say(`${me()} now has ${KNACKS[k].name}. ${KNACKS[k].text}`, 'good'); });
@@ -168,6 +168,7 @@ class Game {
   tick(dt) {
     if (!this.world || this.still) return;
     if (this.ui.home.on) return this.ui.home.tick(dt); // indoors: the island waits
+    if (this.ui.knots.on) return this.ui.knots.tick(dt);
     if (!this.playing) { this.controls.want.yaw += dt * 0.04; Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 }); }
     if (!this.paused) this.simulate(dt);
     this.controls.update(dt); this.hand.group.visible &&= this.playing && !this.paused;

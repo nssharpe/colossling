@@ -76,7 +76,7 @@ test('a Comets whelk thrown far out to sea still puts on a show', () => {
 // Inside the Spire there was no pointer at all: the page's own was hidden, and nobody had drawn the hand.
 test('wherever the pointer is hidden, there is a hand in its place', async () => {
   const { readFileSync } = await import('node:fs'), read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), css = read('css/game.css').replace(/\/\*[^]*?\*\//g, '');
-  const hidden = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /cursor:\s*none/.test(m[2])).map((m) => m[1].trim()), drawn = { '#scene': 'js/main.js', '#home': 'js/view/homeView.js' };
+  const hidden = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /cursor:\s*none/.test(m[2])).map((m) => m[1].trim()), drawn = { '#scene': 'js/main.js', '#home': 'js/view/homeView.js', '#knot': 'js/view/knotView.js' };
   assert.deepEqual(hidden.sort(), Object.keys(drawn).sort());
   for (const f of Object.values(drawn)) assert.match(read(f), /new HandView\(/);
   assert.match(css, /#home \{[^}]*pointer-events: auto/, 'the room itself has to feel the mouse, not the island behind it');

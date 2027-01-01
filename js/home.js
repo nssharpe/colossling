@@ -12,7 +12,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // Name, where its tag hangs in the room, and what it's for ({n} is your creature).
 export const SPOT_LIST = {
   whelks: ['Whelk shelf', [-4.3, 5.35, -3.7], 'Use a miracle you’ve saved'], prizes: ['Trophies', [4.3, 5.35, -3.7], 'See what you’ve won'], clothes: ['Wardrobe', [-5.1, 0.1, 0.3], 'Dress {n} up'], album: ['Scrapbook', [4.95, 2.6, 0.2], 'See how {n} has changed'],
-  chart: ['Sea chart', [3.05, 0.1, 3.2], 'Sail to another island'], straw: ['Practice', [-2.75, 0.1, 3.4], 'Try out a tussle'], pet: ['', [0, 0.05, 1.3], 'Give {n} a pat'],
+  chart: ['Sea chart', [3.05, 0.1, 3.2], 'Sail to another island'], straw: ['Practice', [-2.75, 0.1, 3.4], 'Try out a tussle'], pet: ['', [0, 0.05, 1.3], 'Give {n} a pat'], tangle: ['Box of tangles', [1.25, 0, 3.55], 'Spare Knots, as many as you like'],
 };
 export const HOME_HTML = `<div id="home" hidden><header class="panel"><div><h1>Inside the Spire</h1><p class="mood"></p><p>Click anything in the room to use it.</p></div><button class="big go" data-h="out">Back outside <kbd>H</kbd></button></header>${Object.keys(SPOT_LIST).map((k) => `<button class="tag" data-h="${k}"><b></b><small></small></button>`).join('')}<section id="homeinfo" class="panel" hidden></section></div>`;
 
@@ -30,7 +30,7 @@ export class Home {
   enter() {
     const g = this.g, w = g.world, s = w.s; if (this.on || !g.playing || g.paused || g.sailing || (s.won && !s.won.seen)) return; if (!this.ready) return this.ui.toast('Finish your first lessons, and the Spire will open.'); if (s.tussle) return; if (s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain');
     g.controls.cancel(); g.controls.setCasting(false); w.hand.charge = w.hand.whelk = null; this.ui.closeMind(); g.sound('door'); g.paused = this.on = true; document.body.classList.add('athome'); this.close();
-    this.prepare(); this.view.enter(w); this.size(); const el = $('#home'); el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); this.spot = 'room'; for (const b of el.querySelectorAll('.tag')) { const [name, , use] = SPOT_LIST[b.dataset.h]; b.firstChild.textContent = name || s.creature.name; b.lastChild.textContent = use.replace('{n}', s.creature.name); }
+    this.prepare(); this.view.enter(w); this.size(); const el = $('#home'); el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); this.spot = 'room'; for (const b of el.querySelectorAll('.tag')) { const [name, , use] = SPOT_LIST[b.dataset.h]; b.firstChild.textContent = name || s.creature.name; b.lastChild.textContent = use.replace('{n}', s.creature.name); if (b.dataset.h === 'tangle') b.hidden = !Object.keys(s.knots).length; }
     this.ui.put('#home header .mood', s.god.align < -0.25 ? 'It’s warm in here, in a way that isn’t altogether friendly.' : s.god.align > 0.25 ? 'Somebody has been leaving flowers.' : 'The more you do outside, the more it changes in here.'); $('#home [data-h="out"]').focus({ preventScroll: true }); this.ui.helpers.say('home');
   }
   // After a practice bout, or a look at the chart, you're back in the room you came from.
@@ -46,6 +46,7 @@ export class Home {
     const g = this.g, w = g.world; if (k === 'out') return this.leave();
     if (k === 'pet') { this.view.pat(); return g.sound('purr'); }
     if (k === 'chart') { if (!this.ui.panels.chartReady) return this.tell('<h2>Sea chart</h2><p>Mostly blank, so far. Win over all three villages here, and there’ll be more to draw.</p>'); this.leave(); this.back = w; return this.ui.panels.chart(); }
+    if (k === 'tangle') { this.leave(); return this.ui.knots.enter(true); }
     if (k === 'straw') { this.leave(); this.back = this.ui.bouts.practice() ? w : null; return; }
     if (k === 'clothes' || k === 'album') { this.close(); return this.ui.openMind(k === 'album' ? 'album' : 'wardrobe'); }
     this.ui.closeMind(); if (k === 'whelks') this.shelf(); else if (k === 'prizes') this.prizes();

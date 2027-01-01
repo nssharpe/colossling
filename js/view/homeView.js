@@ -41,7 +41,7 @@ const GIANTS = ['grumble', 'drumlin', 'nan', 'skitter', 'lampeater', 'hush'], HA
 // What you can click, as plain boxes: middle, size, turn.
 const PICK = {
   whelks: [[-4.35, 2.45, -3.95], [4, 4.9, 1.1], 0.78], prizes: [[4.35, 2.5, -3.95], [4.2, 5, 1.1], -0.78], clothes: [[-5.1, 1, -0.75], [2.1, 2, 1.5], 1.05], album: [[4.75, 1.05, 0.3], [1.9, 2.1, 1.5], -0.85],
-  chart: [[3.05, 0.6, 2.35], [2.1, 1.2, 2.1], 0], straw: [[-2.75, 1.1, 2.75], [0.95, 2.2, 0.6], 0.5], pet: [[0, 1.8, -0.75], [2.5, 3.3, 2.2], 0],
+  chart: [[3.05, 0.6, 2.35], [2.1, 1.2, 2.1], 0], straw: [[-2.75, 1.1, 2.75], [0.95, 2.2, 0.6], 0.5], pet: [[0, 1.8, -0.75], [2.5, 3.3, 2.2], 0], tangle: [[1.25, 0.45, 2.75], [1.3, 0.95, 1], 0],
 };
 const REACH = 6; // how far in front of you your hand hovers
 
@@ -103,17 +103,19 @@ export class HomeView {
     // A soft patch behind it, dark for a pale hand and glowing for a dark one, so it stands out against anything in here.
     this.shade = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), transparent: true, depthTest: false, depthWrite: false, opacity: 0.8 })); this.shade.renderOrder = 45; this.shade.scale.set(1.15, 1.35, 1); this.scene.add(this.shade); this.palm = new THREE.Vector3(); this.press = 0; this.over = null;
     const near = (x, z) => this.scene.children.filter((o) => o.isMesh && Math.hypot(o.position.x - x, o.position.z - z) < 0.05 && (x || z)); this.things = { whelks: this.shelf, prizes: this.wall };
-    for (const k of ['clothes', 'album', 'chart', 'straw']) { const [x, , z] = PICK[k][0], g = (this.things[k] = new THREE.Group()), set = near(x, z); g.position.set(x, 0, z); this.scene.add(g); for (const o of set) g.attach(o); }
+    // A crate of rope: spare Knots, once you've undone a real one.
+    { const P = [[at(box(1.2, 0.12, 0.86), 0, 0.06, 0), '#5a3b26', '#8a5f3c']]; for (const k of [-1, 1]) { P.push([at(box(1.24, 0.5, 0.08), 0, 0.32, k * 0.42), '#6a4630', '#b07d4c'], [at(box(0.08, 0.5, 0.84), k * 0.6, 0.32, 0), '#6a4630', '#b07d4c']); } for (let i = 0; i < 6; i++) { const a = i * 2.4, r = 0.2 + (i % 2) * 0.1, pts = []; for (let j = 0; j <= 20; j++) { const b = (j / 20) * 6.283; pts.push([Math.cos(a) * 0.24 + Math.cos(b) * r * 1.2, 0.48 + Math.sin(b * 2 + i) * 0.1 + i * 0.03, Math.sin(a) * 0.14 + Math.sin(b) * r]); } P.push([tube(pts, 0.055, 40, 7), ['#b9855a', '#c9584a', '#3f8f8a'][i % 3], ['#e8c490', '#ff8f7a', '#7fd0c4'][i % 3]]); } const o = new THREE.Mesh(merge(P), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })); o.position.set(PICK.tangle[0][0], 0, PICK.tangle[0][2]); o.castShadow = o.receiveShadow = true; this.scene.add(o); }
+    for (const k of ['clothes', 'album', 'chart', 'straw', 'tangle']) { const [x, , z] = PICK[k][0], g = (this.things[k] = new THREE.Group()), set = near(x, z); g.position.set(x, 0, z); this.scene.add(g); for (const o of set) g.attach(o); }
     this.boxes = Object.entries(PICK).map(([k, [p, size, turn]]) => { const o = new THREE.Mesh(box(...size)); o.position.set(...p); o.rotation.y = turn; o.name = k; o.updateMatrixWorld(); return o; }); this.ray = new THREE.Raycaster(); this.ndc = new THREE.Vector2();
   }
   aim(x, y) { this.ray.setFromCamera(this.ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), this.camera); return this.ray; }
   // What's under a spot on the page, if it's something you can use.
-  pick(x, y) { return this.aim(x, y).intersectObjects(this.boxes, false)[0]?.object.name || null; }
+  pick(x, y) { return this.aim(x, y).intersectObjects(this.boxes.filter((o) => this.things[o.name]?.visible !== false), false)[0]?.object.name || null; }
 
   // Set out what this game has won so far.
   enter(w) {
     const s = w.s, c = s.creature, M = new THREE.Matrix4(); this.w = w; if (this.pet?.species !== c.species) { this.pet?.dispose(); this.pet = new CreatureView(c.species); this.pet.group.position.set(0, 0.4, -0.75); this.scene.add(this.pet.group); } this.pet.a = c.align; this.a = s.god.align; this.glad = 0;
-    const list = s.shelf || []; for (let i = 0; i < 6; i++) { const on = i < list.length; M.makeRotationY((i * 0.37) % 0.6 - 0.3).scale(tmpV.setScalar(on ? 0.8 : 0.0001)); M.setPosition((i % 3 - 1) * 1.12, i < 3 ? 3.08 : 1.58, 0.05); this.whelks.setMatrixAt(i, M); this.whelks.setColorAt(i, C(CORK[list[i]] || '#fff')); } this.whelks.instanceMatrix.needsUpdate = this.whelks.instanceColor.needsUpdate = true;
+    this.things.tangle.visible = Object.keys(s.knots || {}).length > 0; const list = s.shelf || []; for (let i = 0; i < 6; i++) { const on = i < list.length; M.makeRotationY((i * 0.37) % 0.6 - 0.3).scale(tmpV.setScalar(on ? 0.8 : 0.0001)); M.setPosition((i % 3 - 1) * 1.12, i < 3 ? 3.08 : 1.58, 0.05); this.whelks.setMatrixAt(i, M); this.whelks.setColorAt(i, C(CORK[list[i]] || '#fff')); } this.whelks.instanceMatrix.needsUpdate = this.whelks.instanceColor.needsUpdate = true;
     const done = settled(s); for (const [k, o] of Object.entries(this.prizes)) o.material = done.has(k) ? this.lit : this.dim; for (const { id, o } of this.medals) { const m = s.medals?.[id]?.medal; o.visible = m >= 0; if (m >= 0) o.material.color.set(MEDAL[m]); }
     // The view: today's sky over this island's own hills.
     const L = w.isle.look, day = 1 - w.night, hill = L.land[1], sea = '#2f8a9a'; this.view.map?.dispose(); this.view.map = canvas(256, (x, n) => { const g = x.createLinearGradient(0, 0, 0, n * 0.7), k = (d, v) => `#${C(v).lerp(C(d), day).getHexString()}`; g.addColorStop(0, k('#6fb8d8', '#141a3a')); g.addColorStop(1, k('#fff0cf', '#4a4a7a')); x.fillStyle = g; x.fillRect(0, 0, n, n); if (day < 0.5) { x.fillStyle = '#fff'; for (let i = 0; i < 40; i++) x.fillRect((i * 83) % n, (i * 37) % (n * 0.55), 2, 2); } x.fillStyle = k('#fff6da', '#e6ebff'); x.beginPath(); x.arc(n * 0.7, n * 0.26, n * 0.07, 0, 6.3); x.fill(); x.fillStyle = k(sea, '#16304a'); x.fillRect(0, n * 0.66, n, n); x.fillStyle = k(hill, '#22303a'); x.beginPath(); x.moveTo(0, n * 0.72); x.quadraticCurveTo(n * 0.2, n * 0.42, n * 0.42, n * 0.66); x.quadraticCurveTo(n * 0.62, n * 0.5, n * 0.86, n * 0.7); x.lineTo(n, n); x.lineTo(0, n); x.fill(); }); this.view.needsUpdate = true;

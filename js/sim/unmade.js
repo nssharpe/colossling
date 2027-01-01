@@ -60,6 +60,11 @@ export const hasDeco = (s, k) => gifts(s).has(k);
 export const hasGround = (s, k) => k === 'meadow' || k === 'beach' || gifts(s).has(k);
 export const giftName = (k) => (GROUNDS[k] ? `${GROUNDS[k].name}, and ${GROUNDS[k].trees}` : DECO[k]?.name || k);
 export const giftFrom = (k) => { const id = Object.keys(KNOTS).find((i) => KNOTS[i].gift === k); return id ? { knot: id, isle: KNOTS[id].isle } : { wild: WILD_IDS.find((i) => WILD[i].gift === k) }; };
+// A Knot has come undone, in n moves. The first one of all brings the sandbank up.
+export function undoKnot(w, id, n) {
+  const s = w.s, was = s.knots[id], opened = !ownOpen(s); if (was) { was.n = Math.min(was.n || n, n); return { fresh: false, opened: false }; }
+  s.knots[id] = { n }; w.emit('knot', { id, gift: KNOTS[id].gift, opened }); const all = Object.keys(s.knots).length; if (opened) remember(w, 'knot1', 'The first Knot came undone'); else if (all === Object.keys(KNOTS).length) remember(w, 'knots', 'The last Knot came undone'); return { fresh: true, opened };
+}
 // The way there opens with the first Knot you undo, wherever you are in the game.
 export const ownOpen = (s) => Object.keys(s.knots || {}).length > 0;
 

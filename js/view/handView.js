@@ -52,6 +52,8 @@ export class HandView {
   }
   // Where the middle of the palm is, measured from the hand's own position. Call after update().
   palm(v) { return v.set(0.03, -0.04, 0.17).applyEuler(this.mesh.rotation).multiplyScalar(this.group.scale.x).applyEuler(this.group.rotation); }
+  // And where the tip of the pointing finger is, for small work.
+  tip(v) { this.group.updateMatrixWorld(true); return this.b.f0c.localToWorld(v.set(0, -0.02, 0.15)).sub(this.group.position); }
   // mode: 'open' | 'ready' | 'grip' | 'stroke' | 'point' | 'cast'
   update(dt, { align, mode, charge, tilt = 0, swing = 0 }) {
     this.t += dt; this.a = damp(this.a, align, 1.5, dt);
