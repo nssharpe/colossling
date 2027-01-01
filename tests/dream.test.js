@@ -72,3 +72,10 @@ test('a villager standing closer than its feet doesn’t stop you humming, ridin
   const w = open(), s = w.s, c = s.creature, f = s.folk[0]; c.hunger = 0.1; c.anger = 0; c.anim = 'idle'; c.size = 6.9; c.big = 1; shrink(w, { x: c.x + 9, z: c.z }); const m = w.small; Object.assign(m, { x: c.x + 8, z: c.z, y: w.h(c.x + 8, c.z) }); Object.assign(f, { mode: 'walk', trial: false, x: m.x + 0.5, z: m.z, y: m.y });
   assert.equal(whatsNear(w, m).k, 'talk'); assert.equal(humTo(w), ''); c.anim = 'sleep'; assert.equal(whatsNear(w, m).k, 'dream'); c.anim = 'idle'; assert.ok(getOn(w));
 });
+
+test('missing a jump is over quickly, even with Space held down', () => {
+  const w = open(); for (const id of DREAM_IDS) { const D = makeDream(w.s, id, 77), m = D.me, P = D.pieces[0]; Object.assign(m, { x: P.x + 60, z: P.z, y: P.y + 1.5, up: true, vy: 0 }); m.go = { x: 0, z: 0, run: false, hold: true }; let t = 0; while (!D.falls && t < 20) { stepDream(D, w.s, 1 / 60); t += 1 / 60; } assert.ok(t < 3.6, `${id}: ${t.toFixed(1)} s`); }
+});
+test('the first time through a dream sets a time, and after that only a faster one beats it', () => {
+  const w = open(), T = w.s.tiny; const go = (t) => { const D = makeDream(w.s, 'bath', 5); D.t = t; w.s.creature.anim = 'sleep'; wake(D, w); return D.best; }; delete T.woke.bath; assert.equal(go(50), null); assert.equal(go(70), false); assert.equal(T.woke.bath, 50); assert.equal(go(40), true); assert.equal(T.woke.bath, 40);
+});

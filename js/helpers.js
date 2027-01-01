@@ -46,7 +46,7 @@ export class Helpers {
   // Still worth saying? Not a lesson that's over, or a wish that has been settled.
   timely(q) {
     const s = this.w.s, L = LESSONS.findIndex((l) => l.id === q.key.replace('stuck_', '')), tale = q.key.startsWith('tale_') && q.key.slice(5);
-    return q.until > s.t && !(L >= 0 && (s.won || s.wishes.lesson !== L)) && !(tale && !s.wishes.open[tale]);
+    return q.until > s.t && !(L >= 0 && (s.won || s.wishes.lesson !== L)) && !(tale && !s.wishes.open[tale]) && !(q.key === 'small' && s.tiny.been) && !(['hum', 'asleep'].includes(q.key) && s.tiny.slept); // already found out
   }
   // Something said straight away, whatever else was going on: an answer to a click.
   answer(who, text) { this.now = { key: 'answer', lines: [{ who, text }], i: -1 }; this.line(); }
