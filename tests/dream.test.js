@@ -35,7 +35,7 @@ test('every dream, kind or wicked, can be got through on foot', () => {
 });
 
 test('every wink can be reached', () => {
-  const w = open(), s = w.s, miss = []; for (const id of DREAM_IDS) for (let seed = 1; seed <= 8; seed++) { s.creature.align = seed % 2 ? 0.7 : -0.8; const D = makeDream(s, id, seed * 104729); s.tiny.winks = {};
+  const w = open(), s = w.s, miss = []; for (const id of DREAM_IDS) for (let seed = 1; seed <= 20; seed++) { s.tiny.woke = seed > 8 ? { [id]: 50 } : {}; /* later visits may get the second course */ s.creature.align = seed % 2 ? 0.7 : -0.8; const D = makeDream(s, id, seed * 104729); s.tiny.winks = {};
     for (const i of route(D)) { if (i) player(D, s, { piece: i }); for (const k of D.winks.filter((q) => !q.got)) { const p = D.pieces.find((q) => Math.hypot(q.x - k.x, q.z - k.z) < 0.2); if (!p || (p.i !== i && p.from !== i)) continue; if (p.from === i) player(D, s, { piece: p.i }, { limit: 20 }); player(D, s, { x: 0, z: 0, get y() { return k.y; }, ...({}), r: 0.5, done: () => k.got, ...(k.on !== undefined ? {} : { x: k.x, z: k.z }) }, { limit: 12 }); if (D.me.on !== i) player(D, s, { piece: i }, { limit: 25 }); } }
     if (D.got < WINKS) miss.push(`${id} ${seed}: ${D.winks.filter((k) => !k.got).map((k) => k.i)}`); }
   assert.deepEqual(miss, []);
@@ -113,4 +113,8 @@ test('the second course of every dream can be got through too, winks and all', (
 });
 test('once you have been put back after a fall, holding forward does not run you straight off again', () => {
   const w = open(); for (const id of DREAM_IDS) { const D = makeDream(w.s, id, 21), m = D.me; Object.assign(m, { x: 90, z: 90, y: 1, up: true, vy: 0 }); m.go = { x: 1, z: 0, run: true, hold: true }; for (let i = 0; i < 600 && !(D.falls && !m.up); i++) stepDream(D, w.s, 1 / 60); assert.equal(D.falls, 1, id); assert.ok(!m.up && m.on !== null, id); }
+});
+
+test('a bubble sets you down on the other side even if you never stop pushing forward', () => {
+  const w = open(); for (const again of [false, true]) for (const hold of [false, true]) for (let seed = 1; seed <= 15; seed++) { w.s.tiny.woke = again ? { bath: 50 } : {}; for (let k = 0; k < 3; k++) { const D = makeDream(w.s, 'bath', seed * 7919), m = D.me, b = D.bubbles[k], to = D.pieces.find((p) => p.main && p.i > b.from); D.worries = []; m.safe = b.from; Object.assign(m, { x: b.x, z: b.z, y: b.y - 0.4, up: true, vy: 0 }); m.go = { x: Math.sin(b.way), z: Math.cos(b.way), run: true, hold }; let ok = false; for (let i = 0; i < 700 && !ok && !D.falls; i++) { stepDream(D, w.s, 1 / 60); ok = !m.in && !m.up && m.on === to.i; } assert.ok(ok, `${seed} bubble ${k}`); } }
 });

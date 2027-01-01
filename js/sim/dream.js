@@ -59,7 +59,8 @@ export function makeDream(s, id = dreamOf(s), seed = (s.seed || 1) * 97 + Math.f
 }
 
 // ---- one step
-// Is there anything you could still float to from here? If not, there's no sense in floating.
+// Is there anything you could still float to from here, not counting what's a long way below where you last stood? If not,
+// there's no sense in floating.
 function inReach(D, m, quick, sink) { const go = AIR.run * quick / sink; return D.pieces.some((p) => { const h = m.y - p.y - p.dy; return h > -AIR.step && p.y + p.dy > (m.ref ?? -1e9) - 3.5 && Math.hypot(p.x + p.dx - m.x, p.z + p.dz - m.z) < p.r + 1 + (h + 0.5) * go; }) || D.drafts.some((d) => m.y > d.y0 && d.y1 > (m.ref ?? -1e9) && Math.hypot(d.x - m.x, d.z - m.z) < d.r + 1 + (m.y - d.y0) * go) || D.bubbles.some((q) => Math.hypot(q.x - m.x, q.z - m.z) < 5 && m.y > q.y - 3); }
 const ease = (o, t) => { if (o.kind !== 'slide') return; const u = Math.sin(t * o.w + o.ph); o.dx = o.mx * u; o.dy = (o.my || 0) * u; o.dz = o.mz * u; };
 export const topAt = (o, x, z) => (Math.hypot(x - o.x - o.dx, z - o.z - o.dz) < o.r + 0.12 && !(o.gone > 0) ? o.y + o.dy - (o.sag || 0) : -Infinity);
@@ -105,7 +106,7 @@ const hopNowIn = (m) => { const h = m.hop; m.hop = false; return h && m.in.u > 0
 function drift(q, m, dt, say) {
   q.t += dt; if (q.st === 'gone') { if (q.t <= 1.6) return; Object.assign(q, { st: 'wait', t: 0, u: 0, x: q.x0, y: q.y0, z: q.z0 }); /* back at its start before anybody can get in */ }
   if (q.st === 'wait' && !m.in && m.up && Math.hypot(q.x - m.x, q.z - m.z) < 1.7 && Math.abs(q.y - m.y - 0.75) < 1.9) { q.st = 'carry'; q.u = 0; m.in = q; m.hop = false; say('bubble', q); }
-  if (q.st === 'carry') { q.u += dt / 4.4; if (q.u >= 1) { q.u = 1; q.st = 'gone'; q.t = 0; m.in = null; m.vy = 0; m.up = true; say('pop', q); } }
+  if (q.st === 'carry') { q.u += dt / 4.4; if (q.u >= 1) { q.u = 1; q.st = 'gone'; q.t = 0; m.in = null; m.vy = 0; m.up = m.back = true; /* set down, even if you never let go of forward */ say('pop', q); } }
   const e = q.u * q.u * (3 - 2 * q.u), b = Math.sin(e * Math.PI) * q.bend, w = q.way + Math.PI / 2; q.x = q.x0 + (q.x1 - q.x0) * e + Math.sin(w) * b; q.z = q.z0 + (q.z1 - q.z0) * e + Math.cos(w) * b; q.y = q.y0 + (q.y1 - q.y0) * e + Math.sin(e * Math.PI) * 1.4 + Math.sin(q.t * 1.8) * 0.12 * (1 - Math.min(1, q.u * 12));
 }
 function crumble(D, o, m, dt, say) { const on = !m.up && m.on === o.i; if (o.gone > 0) { o.gone -= dt; if (o.gone <= 0) { o.gone = 0; o.give = 0; o.sag = 0; } return; } if (on || o.give > 0) { if (!o.give) say('crumb', o); o.give = (o.give || 0) + dt; o.sag = o.give * 0.12; if (o.give > 1.25) { o.gone = 2.6; if (on) { m.up = true; m.vy = 0; } } } }
