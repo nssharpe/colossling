@@ -475,8 +475,10 @@ export class CreatureView {
     this.buildFace(); this.buildParts(); if (this.grafted) this.buildSprouts(); else this.buildCommonParts();
   }
   // Attach to a bone using body-space coordinates.
-  hang(bone, obj, at) { const w = this.where[bone]; obj.position.set(at[0] - w[0], at[1] - w[1], at[2] - w[2]); this.b[bone].add(obj); obj.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingSphere(); o.castShadow = o.geometry.boundingSphere.radius > 0.2; } }); return obj; }
-  sprout(side, bone, obj, at, under) { this.hang(bone, obj, at); this.grow.push({ obj, side, s: obj.scale.x, under }); return obj; } // under: the clothes it makes way for
+  hang(bone, obj, at) { this.mine(obj); const w = this.where[bone]; obj.position.set(at[0] - w[0], at[1] - w[1], at[2] - w[2]); this.b[bone].add(obj); obj.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingSphere(); o.castShadow = o.geometry.boundingSphere.radius > 0.2; } }); return obj; }
+  // Flowers share one material everywhere else, but fading this creature mustn't fade anybody else's.
+  mine(g) { g.traverse((o) => { if (o.material && o.material === paintMat) o.material = (this.petal ||= paintMat.clone()); }); }
+  sprout(side, bone, obj, at, under) { this.mine(obj); this.hang(bone, obj, at); this.grow.push({ obj, side, s: obj.scale.x, under }); return obj; } // under: the clothes it makes way for
 
   // Baked pieces ride on the same bones as the body.
   // One material per kind of piece: sharing one between meshes with different shape counts makes three.js re-pick its program every draw.

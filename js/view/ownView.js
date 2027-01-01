@@ -2,7 +2,7 @@
 // pushing a hill up stays smooth. Also draws what you've put down and the wild things that live there.
 import * as THREE from 'three';
 import { HALF, N, CELL } from '../sim/terrain.js';
-import { GROUNDS, GROUND_IDS, TREE_LOOKS, DECO, SIDE, STEP } from '../sim/unmade.js';
+import { GROUNDS, GROUND_IDS, TREE_LOOKS, DECO, SIDE, STEP, hutHue } from '../sim/unmade.js';
 import { ISLES } from '../sim/isles.js';
 import { clamp, smoothstep, fbm, noise2, makeRng, damp, dampAngle, dist2 } from '../util.js';
 import { glowTexture } from './creatureView.js';
@@ -121,7 +121,7 @@ export class OwnView {
     const keep = new Set(); for (const o of by.likeness || []) { const key = [o.x, o.z, o.look?.species, o.look?.align].join(); keep.add(key); let m = this.statues.get(key); if (!m) { m = this.v.statue(o.look); if (!m) continue; this.statues.set(key, m); this.v.dyn.add(m); } m.position.set(o.x, this.y.get(o) + DECOS.likeness.statue, o.z); m.rotation.y = o.ry; } for (const [key, m] of this.statues) if (!keep.has(key)) { m.removeFromParent(); m.geometry.dispose(); this.statues.delete(key); }
   }
   put(m, k, list) {
-    const bob = DECOS[k].bob, t = this.t, hut = k === 'hut' && m.material === this.stuff; list.forEach((o, i) => { const f = this.fresh?.o === o ? this.fresh.t : 1, g = f < 1 ? 1 - Math.cos(f * 9) * (1 - f) ** 2 * 0.9 : 1, y = this.y.get(o) + (bob ? Math.sin(t * 1.3 + o.x) * 0.05 + 0.02 : 0); this.v.put(m, i, o.x, y, o.z, o.ry, Math.max(0.01, 2 - g), Math.max(0.01, g), Math.max(0.01, 2 - g), bob ? Math.sin(t * 0.9 + o.z) * 0.04 : 0, bob ? Math.cos(t * 1.1 + o.x) * 0.05 : 0); m.setColorAt(i, hut ? tmp.set(HUTS[Math.abs(Math.round(o.x * 7 + o.z * 3)) % HUTS.length]) : tmp.set('#fff')); });
+    const bob = DECOS[k].bob, t = this.t, hut = k === 'hut' && m.material === this.stuff; list.forEach((o, i) => { const f = this.fresh?.o === o ? this.fresh.t : 1, g = f < 1 ? 1 - Math.cos(f * 9) * (1 - f) ** 2 * 0.9 : 1, y = this.y.get(o) + (bob ? Math.sin(t * 1.3 + o.x) * 0.05 + 0.02 : 0); this.v.put(m, i, o.x, y, o.z, o.ry, Math.max(0.01, 2 - g), Math.max(0.01, g), Math.max(0.01, 2 - g), bob ? Math.sin(t * 0.9 + o.z) * 0.04 : 0, bob ? Math.cos(t * 1.1 + o.x) * 0.05 : 0); m.setColorAt(i, hut ? tmp.set(HUTS[hutHue(o) % HUTS.length]) : tmp.set('#fff')); });
     m.count = list.length; m.visible = list.length > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
   }
   // A see-through copy of whatever is about to be put down. ok: whether it may stand there.

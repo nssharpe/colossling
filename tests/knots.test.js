@@ -6,7 +6,7 @@ import { KNOTS, KINDS, newKnot } from '../js/sim/knots.js';
 import { World, SAVE_VERSION } from '../js/sim/world.js';
 import { ISLES } from '../js/sim/isles.js';
 import { canSail } from '../js/sim/voyage.js';
-import { WILD, WILD_IDS, DECO, GROUNDS, beginStroke, work, undo, put, cleanName, giftFrom, hasDeco, ownOpen, groundAt, moveIn, GROUND_IDS, askAbout, told, lacks } from '../js/sim/unmade.js';
+import { WILD, WILD_IDS, DECO, GROUNDS, beginStroke, work, undo, put, cleanName, giftFrom, hasDeco, ownOpen, groundAt, moveIn, GROUND_IDS, askAbout, told, lacks, hutHue } from '../js/sim/unmade.js';
 import { MIRACLES, castMiracle } from '../js/sim/miracles.js';
 import { makePlan } from '../js/sim/creature.js';
 import { buildFor, missing } from './lib/builder.js';
@@ -91,3 +91,4 @@ test('an open door can be clicked through a creature standing in front of it', (
   const w = World.load(state(old())), D = w.s.spots.door, c = w.s.creature, y = w.h(D.x, D.z) + 2.4, a = D.ry, o = { x: D.x + Math.sin(a) * 30, y: y + 6, z: D.z + Math.cos(a) * 30 }, L = Math.hypot(30, 6), d = [(D.x - o.x) / L, -6 / L, (D.z - o.z) / L]; Object.assign(c, { x: D.x + Math.sin(a) * 4, z: D.z + Math.cos(a) * 4 }); c.y = w.h(c.x, c.z);
   D.open = true; assert.equal(w.pick(o.x, o.y, o.z, ...d).hit.type, 'door'); D.open = false; assert.equal(w.pick(o.x, o.y, o.z, ...d).hit.type, 'creature');
 });
+test('a cottage keeps its color when it is moved, saved and opened', () => { const w = own(); w.s.own.deco = [{ k: 'hut', x: 30, z: 4, ry: 0, hue: 17 }, { k: 'hut', x: 40, z: 4, ry: 0, hue: 'x' }]; const d = World.load(clone(w.save())).s.own.deco; assert.equal(hutHue(d[0]), 17); assert.equal(d[1].hue, undefined); });

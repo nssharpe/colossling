@@ -143,6 +143,8 @@ export function undo(w) {
 export function stands(w, k, x, z) {
   const D = DECO[k], h = w.h(x, z); if (!D || Math.hypot(x, z) > 112) return false; if (D.wet === 'pool') return h < -0.35; if (D.wet === 'any') return h > -2.5; if (D.wet === 'shore') { let lo = 9, hi = -9; for (let a = 0; a < 8; a++) { const q = w.h(x + Math.cos(a * 0.785) * 4, z + Math.sin(a * 0.785) * 4); lo = Math.min(lo, q); hi = Math.max(hi, q); } return lo < -0.3 && hi > 0.3; } return h > 0.35 && Math.hypot(x, z) > SPIRE.r - 1;
 }
+// A cottage's color comes from where it was first put, and it keeps it when it's moved.
+export const hutHue = (o) => o.hue ?? Math.abs(Math.round(o.x * 7 + o.z * 3)) % 60;
 export function put(w, k, x, z, ry = 0) {
   const s = w.s; if (!hasDeco(s, k)) return 'locked'; if (s.own.deco.length >= MOST.deco) return 'full'; if (!stands(w, k, x, z)) return DECO[k].wet === 'pool' ? 'needs water' : DECO[k].wet === 'shore' ? 'needs a shore' : 'needs dry ground'; if (s.own.deco.some((o) => dist2(o.x, o.z, x, z) < (DECO[o.k].r + DECO[k].r) * 0.72)) return 'no room';
   for (const e of s.things) if ((e.kind === 'tree' || e.kind === 'rock') && !e.gone && dist2(e.x, e.z, x, z) < DECO[k].r + 0.3) { w.undo?.at(-1)?.lost.push({ ...e }); w.remove(e); }
@@ -204,6 +206,6 @@ export const newOwn = () => ({ name: 'The Unmade Isle', h: null, g: null, deco: 
 export function tidyOwn(s) {
   const num = Number.isFinite, obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}); s.knots = Object.fromEntries(Object.entries(obj(s.knots)).filter(([id]) => Object.hasOwn(KNOTS, id)).map(([id, v]) => [id, { n: clamp(Math.round(num(v?.n) ? v.n : 0), 0, 9999) }])); s.tangle = clamp(Math.round(num(s.tangle) ? s.tangle : 0), 0, 99999);
   if (!s.own) { s.own = null; return; } const o = s.own, list = (v) => (Array.isArray(v) ? v : []), spot = (p) => p && num(p.x) && num(p.z) && Math.hypot(p.x, p.z) < 125;
-  s.own = { name: cleanName(o.name), h: unpack(o.h) ? o.h : null, g: unpack(o.g) ? o.g : null, deco: list(o.deco).filter((p) => spot(p) && Object.hasOwn(DECO, p.k)).slice(0, MOST.deco).map((p) => ({ k: p.k, x: p.x, z: p.z, ry: num(p.ry) ? p.ry : 0, ...(p.k === 'likeness' ? { look: okLook(p.look && Object.hasOwn(SPECIES, p.look.species) ? p.look : { species: (s.creature || s.egg).species }) } : {}) })),
+  s.own = { name: cleanName(o.name), h: unpack(o.h) ? o.h : null, g: unpack(o.g) ? o.g : null, deco: list(o.deco).filter((p) => spot(p) && Object.hasOwn(DECO, p.k)).slice(0, MOST.deco).map((p) => ({ k: p.k, x: p.x, z: p.z, ry: num(p.ry) ? p.ry : 0, ...(p.k === 'hut' && Number.isInteger(p.hue) ? { hue: clamp(p.hue, 0, 59) } : {}), ...(p.k === 'likeness' ? { look: okLook(p.look && Object.hasOwn(SPECIES, p.look.species) ? p.look : { species: (s.creature || s.egg).species }) } : {}) })),
     met: Object.fromEntries(Object.entries(obj(o.met)).filter(([id]) => Object.hasOwn(WILD, id)).map(([id, v]) => [id, num(v) ? v : 1])), live: list(o.live).filter((p) => spot(p) && Object.hasOwn(WILD, p.id)).filter((p, i, a) => a.findIndex((q) => q.id === p.id) === i).map((p) => ({ id: p.id, x: p.x, z: p.z })), asked: Object.fromEntries(Object.entries(obj(o.asked)).filter(([id, v]) => Object.hasOwn(WILD, id) && Array.isArray(v)).map(([id, v]) => [id, [...new Set(v)].filter((i) => Number.isInteger(i) && i >= 0 && i < WILD[id].wants.length)])) };
 }

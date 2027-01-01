@@ -248,13 +248,16 @@ export class Controls {
     // The middle of the palm sits exactly on the pointer. Only how far away it hovers is smoothed, so it never lags.
     // With something in it, the hand goes where the thing is: over the spot it will land on.
     this.reach = damp(this.reach ?? reach, clamp(reach, 2, Math.max(2, far - 0.3)), 20, dt); this.full = damp(this.full || 0, held ? 1 : 0, 18, dt);
-    const V = this.g.hand, S = k * 1.65, tilt = (mode === 'stroke' ? -0.25 : held ? 0.25 : 0) - clamp(1.05 - c.pitch, 0, 0.85) * (held ? 0.25 : 1); // seen from low down, the hand lifts its fingers so it still looks like a hand
+    // Building something, it's smaller and sits below the piece, so you can see what you're putting down.
+    const piece = sh.working && sh.tool === 'put' ? sh.radius : 0; this.lay = damp(this.lay || 0, piece ? 1 : 0, 14, dt); if (piece) this.room = piece;
+    const V = this.g.hand, S = k * 1.65 * (1 - 0.42 * this.lay), tilt = (mode === 'stroke' ? -0.25 : held ? 0.25 : 0) - clamp(1.05 - c.pitch, 0, 0.85) * (held ? 0.25 : 1); // seen from low down, the hand lifts its fingers so it still looks like a hand
     V.group.visible = m.inside; V.group.rotation.y = c.yaw + Math.PI; V.group.scale.setScalar(S);
     V.update(dt, { align: w.s.god.align, mode, charge: this.casting ? 'any' : w.hand.charge, tilt, swing: this.swing });
     V.palm(this.palm ||= new THREE.Vector3()); V.group.position.copy(o).addScaledVector(d, this.reach).lerp(h, this.full).sub(this.palm);
     // Carrying something, the fingertips hold it, so the hand sits just below it on the screen. It keeps out of the way while a creature hatches, too.
     if (this.shy > 0) this.shy = grabbable ? 0 : this.shy - dt; this.aside = damp(this.aside || 0, this.shy > 0 ? 1 : 0, 9, dt);
     const off = Math.max(this.full * 0.8, this.aside); if (off > 0.001) { const g = V.group.position, y = c.yaw; g.x += Math.sin(y) * S * off * 0.85; g.z += Math.cos(y) * S * off * 0.85; g.addScaledVector(up3.setFromMatrixColumn(this.g.view.camera.matrixWorld, 1), -0.3 * S * off); }
+    if (this.lay > 0.001) { const g = V.group.position, y = c.yaw, out = (this.room * 0.75 + S * 0.7) * this.lay; g.x += Math.sin(y) * out; g.z += Math.cos(y) * out; }
     this.g.view.aim(held || (grabbable && this.active) || w.hand.charge ? this.aimAt(held, hit, w, h, tx, tz) : sh.ring(), k);
     if (w.hand.charge && Math.random() < 0.5) { const g = V.group.position; w.fx('spark', g.x + this.palm.x, g.z + this.palm.z, { y: g.y + this.palm.y - 0.3 * k }); }
   }

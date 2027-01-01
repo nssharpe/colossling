@@ -23,7 +23,7 @@ export class KnotRoom {
   }
   get open() { const s = this.g.world?.s; return !!s?.creature && !!s.spots.door?.open && knotsOn(s.isle).length > 0; }
   // Made ready while the island settles in, if there's an open door on it.
-  prepare() { clearTimeout(this.soon); if (!this.open) return; this.soon = setTimeout(() => { if (this.on || !this.g.playing) return; this.build(); this.pick(this.first(), true); this.view.update(0.016, this.mouse, null, 0); this.g.renderer.compileAsync(this.view.scene, this.view.camera).catch(() => {}); }, 8000); }
+  prepare() { clearTimeout(this.soon); if (!this.open) return; this.soon = setTimeout(() => { if (this.on || !this.g.playing || this.g.sailing || !this.open) return; this.build(); this.pick(this.first(), true); this.view.update(0.016, this.mouse, null, 0); this.g.renderer.compileAsync(this.view.scene, this.view.camera).catch(() => {}); }, 8000); }
   build() { if (!this.view) { this.view = new KnotView(); this.view.resize(innerWidth, innerHeight, 0, 0); } }
   first() { const s = this.g.world.s, L = knotsOn(s.isle); return L.find((id) => !s.knots[id]) || L[0]; }
 
@@ -41,7 +41,7 @@ export class KnotRoom {
   // The hard ones take a second to make, so it says so first.
   spare(kind, lv, seed) {
     clearTimeout(this.tying); const p = $('#knot section'); if (lv < 3 || !this.run || !p) return this.tie(kind, lv, seed);
-    this.last = [kind, lv]; p.innerHTML = '<h1>The box of tangles</h1><p class="soft">Tying a good one…</p>'; this.run.done = true; this.tying = setTimeout(() => { if (this.on && this.box) this.tie(kind, lv, seed); }, 60);
+    this.last = [kind, lv]; p.innerHTML = '<h1>The box of tangles</h1><p class="soft">Tying a good one…</p>'; this.run = { ...this.run, done: true }; this.tying = setTimeout(() => { if (this.on && this.box) this.tie(kind, lv, seed); }, 60);
   }
   tie(kind, lv, seed = Math.floor(Math.random() * 1e6)) { let d = null; lv = Math.min(lv, kind === 'shade' ? 3 : 4); for (let i = 0; i < 6 && !d; i++) d = newKnot(kind, lv, seed + i); this.last = [kind, lv]; this.id = null; this.begin(d, this.blank(d)); }
   blank(d) { return { s: KINDS[d.f].start(d), past: [], n: 0, done: false }; }

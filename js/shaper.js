@@ -1,5 +1,5 @@
 // Shaping the Unmade Isle: the tool bar, what each tool does under the pointer, the field guide, and naming the place.
-import { GROUNDS, GROUND_IDS, TREE_LOOKS, DECO, WILD, WILD_IDS, MOST, hasDeco, hasGround, giftFrom, beginStroke, work, undo, put, stands, askAbout, cleanName, suits, lacks, told } from './sim/unmade.js';
+import { GROUNDS, GROUND_IDS, TREE_LOOKS, DECO, WILD, WILD_IDS, MOST, hasDeco, hasGround, giftFrom, beginStroke, work, undo, put, stands, askAbout, cleanName, suits, lacks, told, hutHue } from './sim/unmade.js';
 import { KNOTS } from './sim/knots.js';
 import { ISLES } from './sim/isles.js';
 import { dist2 } from './util.js';
@@ -80,7 +80,7 @@ export class Shaper {
   place(p) {
     const w = this.w, k = this.what.put, m = this.moving; if (!m) beginStroke(w, 'put', p.x, p.z); const ok = put(w, k, p.x, p.z, this.ry);
     if (ok !== true) { if (!m) w.undo.pop(); this.g.sound('no'); this.ui.toast(WHY[ok] || WHY['no room'], 'plain'); return; }
-    if (m?.look) w.s.own.deco.at(-1).look = m.look; this.g.sound('store'); if (m) { this.moving = null; this.tool = 'hand'; this.draw(); }
+    if (m?.look) w.s.own.deco.at(-1).look = m.look; if (m?.k === 'hut') w.s.own.deco.at(-1).hue = hutHue(m); this.g.sound('store'); if (m) { this.moving = null; this.tool = 'hand'; this.draw(); }
   }
   // Dragging a building and letting go puts it down. Clicking it picks it up until the next click.
   release() { const d = this.drag, m = this.g.controls.mouse; this.drag = null; if (!d || !this.moving || Math.hypot(m.x - d.x, m.y - d.y) < 14) return; const p = this.spot(); if (p && m.onLand !== false) this.place(p); }
