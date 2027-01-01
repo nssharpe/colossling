@@ -6,6 +6,7 @@ import { has, offerKnack } from './growth.js';
 import { dropHeld } from './creature.js';
 import { giveWhelk } from './whelks.js';
 
+const HUGE = { species: 'kettleback', size: 9 }; // for the ears: a giant doesn't roar in your creature's voice
 export const TITANS = {
   grumble: {
     name: 'Old Grumble', at: [-34, -58], aspect: 'ember', title: 'Woken too early, every time',
@@ -76,7 +77,7 @@ export const awake = (T) => T && !T.done && T.st !== 'sleep';
 
 export function wakeTitan(w) {
   const T = w.s.titan; if (!T || T.done || T.st !== 'sleep') return;
-  set(T, 'rise'); T.age = w.s.t; w.fx('dust', T.x, T.z, { big: true }); w.emit('sfx', { name: 'roar', x: T.x, z: T.z }); w.emit('titan', { id: T.id, st: 'wake' });
+  set(T, 'rise'); T.age = w.s.t; w.fx('dust', T.x, T.z, { big: true }); w.emit('sfx', { name: 'roar', x: T.x, z: T.z, as: HUGE }); w.emit('titan', { id: T.id, st: 'wake' });
 }
 
 function walkTo(w, T, x, z, near, dt, speed = 5.2) {
@@ -107,7 +108,7 @@ export function stepTitan(w, dt) {
     case 'walk': {
       if (T.goal === 'home') { if (walkTo(w, T, T.hx0 ?? TITANS[T.id].at[0], T.hz0 ?? TITANS[T.id].at[1], 3, dt) || T.animT > 60) { T.strikes = 0; T.nap = 34; set(T, 'idle'); } return; }
       const v = s.villages.find((o) => o.id === T.goal); if (!v) return set(T, 'idle');
-      if (walkTo(w, T, v.x, v.z, 15, dt) || T.animT > 60) { T.hx = T.x + Math.sin(T.ry) * 9; T.hz = T.z + Math.cos(T.ry) * 9; set(T, 'wind'); w.emit('sfx', { name: 'roar', x: T.x, z: T.z }); w.dangerZone = { x: T.hx, z: T.hz, r: 11, t: s.t + 2.5 }; }
+      if (walkTo(w, T, v.x, v.z, 15, dt) || T.animT > 60) { T.hx = T.x + Math.sin(T.ry) * 9; T.hz = T.z + Math.cos(T.ry) * 9; set(T, 'wind'); w.emit('sfx', { name: 'roar', x: T.x, z: T.z, as: HUGE }); w.dangerZone = { x: T.hx, z: T.hz, r: 11, t: s.t + 2.5 }; }
       return;
     }
     case 'wind': if (T.animT > 1.8) slam(w, T); return;

@@ -31,7 +31,10 @@ const TRIM = { home: 0.84, ember: 1.17, snow: 0.8, tide: 1.03, sand: 0.82, gloam
 export const fresh = () => ({ n: 0, part: 0, bar: 0, round: 0, was: '', note: 0 });
 
 // What kind of music this moment wants. mood is filled in by the game, every frame.
-export const kindOf = (m) => (m.quiet > 0.5 ? 'hush' : m.fight || m.giant ? 'fight' : m.place === 'knots' ? 'deep' : m.place === 'room' || m.place === 'title' ? 'box' : 'isle');
+// Indoors comes first: the island is paused while you're in there, so a giant or a silence outside would never end.
+export const kindOf = (m) => (m.place === 'knots' ? 'deep' : m.place === 'room' || m.place === 'title' ? 'box' : m.quiet > 0.5 ? 'hush' : m.fight || m.giant ? 'fight' : 'isle');
+// The key and scale you're hearing, for anything that plays along with it.
+export const keyOf = (m) => { const T = m.place === 'knots' ? DEEP : m.place ? TUNES.home : TUNES[m.isle] || TUNES.home; return { key: T.key, scale: MODES[m.align < -0.35 ? T.bad : T.mode] }; };
 // How one visit goes: a quiet opening, the tune, the tune with company, everybody, and then a good long rest so it never nags.
 const PARTS = [{ n: 4, play: 'open', hands: 0 }, { n: 8, play: 'a', hands: 1, lead: 0 }, { n: 8, play: 'b', hands: 2, lead: 1, pair: true }, { n: 8, play: 'a', hands: 3, lead: 2, pad: true, all: true }, { n: 4, play: 'open', hands: 1, pad: true }, { n: 6, play: 'rest' }];
 

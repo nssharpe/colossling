@@ -96,11 +96,11 @@ ${R.done ? `<p>${R.done === 'friend' ? `${D.name} is a friend, and helps out aro
 
   listen(w) {
     this.told = this.madeUp = undefined; this.hintT = 0;
-    const ui = this.ui, H = ui.helpers, on = (e, f) => w.on(e, (d) => { if (this.g.playing && this.w === w) f(d); }), me = () => w.s.creature?.name || 'Your creature', say = (t, k) => ui.toast(t, k), snd = (n) => this.g.sound(n);
+    const ui = this.ui, H = ui.helpers, on = (e, f) => w.on(e, (d) => { if (this.g.playing && this.w === w) f(d); }), me = () => w.s.creature?.name || 'Your creature', say = (t, k) => ui.toast(t, k), snd = (n, o) => this.g.sound(n, o);
     on('tussle', (e) => {
       const T = w.s.tussle;
       if (e.st === 'start') { this.hintT = 0; w.hand.charge = w.hand.whelk = null; this.film(T); snd('call'); H.say(e.by === 'straw' ? 'straw' : 'tussle', {}, undefined, { soon: true, now: true }); }
-      else if (e.st === 'ready') snd('medal'); else if (e.st === 'tell') { snd(e.trick ? 'giggle' : { rush: 'grunt', swing: 'whoosh', strut: 'cheer', special: 'charge' }[e.tell]); if (e.trick) { this.hint = 'It was a trick!'; this.hintT = 0.5; H.say('tricked'); } }
+      else if (e.st === 'ready') snd('medal'); else if (e.st === 'tell') { snd(e.trick ? 'giggle' : { rush: 'grunt', swing: 'whoosh', strut: 'cheer', special: 'charge' }[e.tell], { as: { species: T.foe.species, size: T.foe.size, creature: T.foe.align } }); if (e.trick) { this.hint = 'It was a trick!'; this.hintT = 0.5; H.say('tricked'); } }
       else if (e.st === 'hit' && e.best) snd('store'); else if (e.st === 'down') { snd(e.won ? 'faithful' : 'sigh'); if (e.won) w.fx('party', T.x, T.z, { y: w.h(T.x, T.z) + 4 }); }
       else if (e.st === 'over') { this.ended = performance.now(); this.leave(); if (e.by === 'straw') setTimeout(() => ui.home.again(), 1600); if (e.won === null) say('Called off. Nobody minds.'); else if (e.by === 'straw') say(e.won ? `${me()} beat Strawbert, who has been put back together.` : `Strawbert won. Strawbert is made of straw. We won’t tell anyone.`, e.won ? 'good' : 'plain'); H.say(e.won ? 'wonbout' : e.won === false ? 'lostbout' : ''); }
     });

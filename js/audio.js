@@ -3,7 +3,7 @@
 import { clamp } from './util.js';
 import { SR, HELD, HANDS, pick } from './sound/band.js';
 import { FX, TUNELETS, CREATURE } from './sound/effects.js';
-import { bar, fresh, kindOf, TUNES, MODES, LEVEL, SIDE } from './sound/score.js';
+import { bar, fresh, kindOf, keyOf, LEVEL, SIDE } from './sound/score.js';
 import { make } from './sound/maker.js';
 
 // What's going on, filled in by the game. place: '', 'title', 'room' or 'knots'. sea, high: how near the shore and how far up you are. folk: villagers close by.
@@ -11,19 +11,19 @@ export const mood = { align: 0, creature: 0, size: 1, species: '', night: false,
 let ctx = null, out = null, fxBus = null, musicBus = null, duckBus = null, echo = null, echoFx = null, surf = null, wind = null, spot = null; const sides = new Map(), LOUD = 0.9, TUNE = 0.44;
 
 // ---- asking for sounds
-const kept = new Map(), asked = new Map(); let worker = null, busy = 0, broken = false;
+const kept = new Map(), asked = new Map(); let worker = null, busy = 0, broken = false, idle = 0;
 const key = (j) => j.join(',');
 /* global __SOUNDS__ */
 function start() { // the packed game carries the worker inside itself; otherwise it's a file like any other
-  if (worker || broken || typeof Worker === 'undefined') return; const sad = () => { broken = true; worker = null; busy = 0; for (const a of asked.values()) a.sent = false; next(); };
-  try { worker = typeof __SOUNDS__ === 'string' ? new Worker(URL.createObjectURL(new Blob([__SOUNDS__], { type: 'text/javascript' }))) : new Worker(new URL('./sound/worker.js', import.meta.url), { type: 'module' }); worker.onmessage = ({ data }) => { busy--; got(data.key, data.parts); }; worker.onerror = sad; } catch { sad(); }
+  if (worker || broken || typeof Worker === 'undefined') return; const sad = () => { broken = true; worker?.terminate?.(); worker = null; busy = 0; for (const a of asked.values()) a.sent = false; next(); };
+  try { worker = typeof __SOUNDS__ === 'string' ? new Worker(URL.createObjectURL(new Blob([__SOUNDS__], { type: 'text/javascript' }))) : new Worker(new URL('./sound/worker.js', import.meta.url), { type: 'module' }); worker.onmessage = ({ data }) => { idle = 0; busy--; got(data.key, data.parts); }; worker.onerror = worker.giveUp = sad; } catch { sad(); }
 }
-function got(k, parts) { const b = ctx.createBuffer(parts.length, parts[0].length, SR); parts.forEach((p, i) => b.copyToChannel(p, i)); kept.set(k, b); const a = asked.get(k); asked.delete(k); a?.then.forEach((f) => f(b)); next(); }
+function got(k, parts) { if (!parts) return next(); /* that one can't be made, and it stays marked as asked, so nobody asks again */ const b = ctx.createBuffer(parts.length, parts[0].length, SR); parts.forEach((p, i) => b.copyToChannel(p, i)); kept.set(k, b); const a = asked.get(k); asked.delete(k); a?.then.forEach((f) => f(b)); next(); }
 // hurry: how many seconds until it's needed. then: what to do once it's here.
 function want(job, hurry = 99, then) { const k = key(job), b = kept.get(k); if (b) { then?.(b); return b; } let a = asked.get(k); if (!a) asked.set(k, a = { job, by: Infinity, then: [], sent: false }); a.by = Math.min(a.by, now() + hurry); if (then) a.then.push(then); next(); return null; }
 function next() {
-  if (!ctx || busy >= (worker ? 2 : 1)) return; let best = null; for (const [k, a] of asked) if (!a.sent && (!best || a.by < best[1].by)) best = [k, a]; if (!best) return; best[1].sent = true; busy++;
-  if (worker) { worker.postMessage({ key: best[0], job: best[1].job }); next(); } else setTimeout(() => { const parts = make(best[1].job); busy--; got(best[0], parts); }, 25); // no worker here: one at a time, between frames
+  if (!ctx || busy >= (worker ? 2 : 1)) return; let best = null; for (const [k, a] of asked) if (!a.sent && (!best || a.by < best[1].by)) best = [k, a]; if (!best) return; best[1].sent = true; if (!busy) idle = 0; busy++;
+  if (worker) { worker.postMessage({ key: best[0], job: best[1].job }); next(); } else setTimeout(() => { let parts = null; try { parts = make(best[1].job); } catch { /* one sound less */ } busy--; got(best[0], parts); }, 25); // no worker here: one at a time, between frames
 }
 const now = () => (ctx ? ctx.currentTime : 0), ready = () => ctx && mood.on && ctx.state === 'running';
 
@@ -48,7 +48,8 @@ export function hush(quiet) { if (ctx) quiet ? ctx.suspend() : ctx.resume(); }
 export function setEar(f) { spot = f; }
 function side(p) { const k = Math.round(clamp(p, -0.9, 0.9) * 5); if (!sides.has(k)) { const a = ctx.createStereoPanner(), b = ctx.createStereoPanner(); a.pan.value = b.pan.value = k / 5; a.connect(musicBus); b.connect(fxBus); sides.set(k, [a, b]); } return sides.get(k); }
 // The music steps back while somebody is talking, or something big is happening.
-function duck(to, sec) { const t = now(), p = duckBus.gain; p.cancelScheduledValues(t); p.setTargetAtTime(to, t, 0.08); p.setTargetAtTime(1, t + sec, 0.5); }
+let dip = { to: 1, end: 0 };
+function duck(to, sec) { const t = now(), p = duckBus.gain, on = t < dip.end; dip = { to: on ? Math.min(dip.to, to) : to, end: Math.max(on ? dip.end : 0, t + sec) }; p.cancelScheduledValues(t); p.setTargetAtTime(dip.to, t, 0.08); p.setTargetAtTime(1, dip.end, 0.5); } // a short one never cuts a long one off
 
 // ---- notes
 const jobOf = (n) => { const q = pick(n.i, n.m, n.d); return ['n', n.i, q.m0, q.d0]; };
@@ -58,11 +59,12 @@ function sound(n, t, tune) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = n.v; if (HELD.has(n.i)) { g.gain.setValueAtTime(n.v, t + n.d); g.gain.setTargetAtTime(0, t + n.d, 0.12); }
   s.connect(g); g.connect(side(n.p)[tune ? 0 : 1]); s.start(t); if (HELD.has(n.i)) s.stop(t + n.d + 0.9); return g;
 }
-const plan = []; let st = fresh(), at = 0, held = 0, was = '', home = TUNES.home, live = [];
-const scaleNow = () => { const T = TUNES[mood.isle] || TUNES.home; home = { key: T.key, scale: MODES[mood.align < -0.35 ? T.bad : T.mode] }; return home; };
+const plan = []; let st = fresh(), at = 0, held = 0, was = '', live = [], beat = 0;
+const scaleNow = () => keyOf(mood);
 function conduct() {
+  const real = performance.now(); if (worker && busy) { idle += Math.min(250, real - beat); if (idle > 10000) worker.giveUp(); } beat = real; // the worker has gone quiet, so do without it
   if (!ready()) return; air(); if (!mood.music) return; const t = now(), kind = kindOf(mood) + (kindOf(mood) === 'isle' ? mood.isle : '');
-  if (kind !== was) { was = kind; plan.length = 0; for (const g of live) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.15); } live = []; at = t + 0.25; held = 0; }
+  if (kind !== was) { was = kind; st.was = ''; plan.length = 0; for (const g of live) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.15); } live = []; at = t + 0.25; held = 0; }
   while (plan.length < 2) { const b = bar(st, mood); plan.push(b); for (const n of b.notes) want(jobOf(n), Math.max(0, at - t) + (plan.length - 1) * b.beats * b.pace + n.t * b.pace); }
   if (t < at - 0.3) return; const b = plan[0]; if (at < t) at = t + 0.06;
   if (held < 30 && b.notes.some((n) => !kept.has(key(jobOf(n))))) { held++; if (held < 30) { at = t + 0.2; return; } } // the first bar waits for its notes, but not for long
@@ -72,24 +74,26 @@ function conduct() {
 // ---- effects
 const THROAT = { brambuck: 0.9, puddlefin: 1.16, owlmoth: 1.3, kettleback: 0.78, drowsel: 0.84, gloamhare: 1.42 }, last = {}; let going = 0;
 // Big creatures have deep voices.
-const throat = () => clamp((THROAT[mood.species] || 1) * 1.35 / (mood.size || 1) ** 0.45, 0.42, 1.8);
-// o: { x, z } somewhere in the world, v louder or softer, rate higher or lower, when to start.
+const throat = (c) => clamp((THROAT[c.species] || 1) * 1.35 / (c.size || 1) ** 0.45, 0.42, 1.8);
+// o: { x, z } somewhere in the world, v louder or softer, rate higher or lower, when to start. as: whose voice it is, if it isn't your creature's.
+const falloff = (d) => Math.min(1, (34 / Math.max(1, d)) ** 0.9);
 export function play(name, o = {}) {
-  if (!ready()) return; const t = now(); if (!o.when && t - (last[name] ?? -1) < 0.07) return; last[name] = t;
-  if (TUNELETS[name]) return reward(name, o); const F = FX[name]; if (!F || going > 26) return;
-  const bad = CREATURE.has(name) && mood.creature < -0.35 ? 1 : 0, set = []; for (let i = 0; i < F[1]; i++) { const b = kept.get(key(['f', name, i, bad])); if (b) set.push(b); }
-  const go = (b) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = (o.rate || 1) * (CREATURE.has(name) ? throat() : 1) * (0.95 + Math.random() * 0.1); let v = F[0] * (o.v ?? 1) * (0.9 + Math.random() * 0.2), end = g; s.connect(g);
-    if (o.x !== undefined && spot) { const { pan, d } = spot(o.x, o.z), p = ctx.createStereoPanner(); v *= Math.min(1, (34 / Math.max(1, d)) ** 0.9); p.pan.value = clamp(pan, -0.85, 0.85); if (d > 45) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = clamp(16000 * (45 / d) ** 2, 700, 16000); g.connect(f); end = f; } end.connect(p); end = p; }
+  if (!ready()) return; const t = now(), here = o.x !== undefined && spot ? spot(o.x, o.z) : null, loud = (o.v ?? 1) * (here ? falloff(here.d) : 1), L = last[name];
+  if (!o.when && L && t - L.t < 0.07 && loud < L.loud * 1.6) return; last[name] = { t, loud }; // one at a time, unless this one is a good deal closer
+  if (TUNELETS[name]) return reward(name, o, loud, here ? clamp(here.pan, -0.85, 0.85) * 0.7 : 0); const F = FX[name]; if (!F || going > 26) return;
+  const who = CREATURE.has(name) ? o.as || mood : null, bad = who?.creature < -0.35 ? 1 : 0, set = []; for (let i = 0; i < F[1]; i++) { const b = kept.get(key(['f', name, i, bad])); if (b) set.push(b); }
+  const go = (b) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = (o.rate || 1) * (who ? throat(who) : 1) * (0.95 + Math.random() * 0.1); let v = F[0] * loud * (0.9 + Math.random() * 0.2), end = g; s.connect(g);
+    if (here) { const { pan, d } = here, p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -0.85, 0.85); if (d > 45) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = clamp(16000 * (45 / d) ** 2, 700, 16000); g.connect(f); end = f; } end.connect(p); end = p; }
     if (v < 0.004) return; g.gain.value = v; end.connect(fxBus); going++; s.onended = () => { going--; end.disconnect(); }; s.start(Math.max(now(), o.when || 0)); };
   for (let i = 0; i < F[1]; i++) if (bad) want(['f', name, i, 1], 5 + i);
   if (set.length) go(set[Math.floor(Math.random() * set.length)]); else want(['f', name, 0, bad], 0, (b) => { if (now() - t < 0.3) go(b); });
 }
 const BIG = { faithful: 2.6, medal: 1.8, solved: 2.4, learned: 1 };
-function reward(name, o = {}) {
+function reward(name, o, loud, pan) {
   const H = scaleNow(), t = Math.max(now() + 0.01, o.when || 0), any = [7, 9, 11, 12, 14, 16]; if (BIG[name]) duck(0.35, BIG[name]);
-  for (const [dt, i, s, d, v] of TUNELETS[name]) { const k = s === 'any' ? any[Math.floor(Math.random() * 6)] + 7 * (Math.random() < 0.4) : s; note(i, k, t + dt, d, v * (o.v ?? 1) * (name.startsWith('note') ? 1.3 : 0.95), H); }
+  for (const [dt, i, s, d, v] of TUNELETS[name]) { const k = s === 'any' ? any[Math.floor(Math.random() * 6)] + 7 * (Math.random() < 0.4) : s; note(i, k, t + dt, d, v * loud * (name.startsWith('note') ? 1.3 : 0.95), H, pan); }
 }
-function note(i, step, t, d, v, H = scaleNow()) { const m = step === null ? Math.floor(Math.random() * 4) : H.key + H.scale[((step % 7) + 7) % 7] + 12 * Math.floor(step / 7), n = { i, m, d, v: LEVEL[i] * v * 1.25, p: SIDE[i] * 0.6 }; if (kept.has(key(jobOf(n)))) return sound(n, t); const late = now(); want(jobOf(n), 0, () => { const q = now(); if (q < t + 0.12 || q - late < 0.25) sound(n, Math.max(q, t)); }); return null; }
+function note(i, step, t, d, v, H = scaleNow(), pan = 0) { const m = step === null ? Math.floor(Math.random() * 4) : H.key + H.scale[((step % 7) + 7) % 7] + 12 * Math.floor(step / 7), n = { i, m, d, v: LEVEL[i] * v * 1.25, p: SIDE[i] * 0.6 + pan }; if (kept.has(key(jobOf(n)))) return sound(n, t); const late = now(); want(jobOf(n), 0, () => { const q = now(); if (q < t + 0.12 || q - late < 0.25) sound(n, Math.max(q, t)); }); return null; }
 // A finger on the thumb piano, or a friend joining in. step: which note of the island's scale.
 export function pluck(step, { i = 'thumb', d = 1, v = 1, when = 0 } = {}) { if (ready()) note(i, step, Math.max(now(), when), d, v); }
 export const clock = () => now();
@@ -100,7 +104,7 @@ export function sing(lines) { if (!ready()) return; const H = scaleNow(); duck(0
 // Posset burbles in quick, high glides. Urk grumbles low. The longer the line, the more of it.
 export function babble(who, length) {
   if (!ready()) return; const n = clamp(Math.round(length / 13), 2, 7); let t = now() + 0.02; duck(0.5, n * 0.14 + 0.5);
-  for (let i = 0; i < n; i++) { last[who === 'p' ? 'posset' : 'urk'] = -1; play(who === 'p' ? 'posset' : 'urk', { when: t, rate: (i === n - 1 ? (who === 'p' ? 1.22 : 0.84) : 0.92 + Math.random() * 0.22), v: 0.8 + Math.random() * 0.3 }); t += who === 'p' ? 0.1 + Math.random() * 0.05 : 0.14 + Math.random() * 0.06; }
+  for (let i = 0; i < n; i++) { play(who === 'p' ? 'posset' : 'urk', { when: t, rate: (i === n - 1 ? (who === 'p' ? 1.22 : 0.84) : 0.92 + Math.random() * 0.22), v: 0.8 + Math.random() * 0.3 }); t += who === 'p' ? 0.1 + Math.random() * 0.05 : 0.14 + Math.random() * 0.06; }
 }
 
 // ---- the island when nothing is happening: how many of each a minute, by day and by night
