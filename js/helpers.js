@@ -150,7 +150,8 @@ export class Helpers {
       this.queue = this.queue.filter((q) => this.timely(q)); const ring = w.s.tussle && this.queue.findIndex((q) => RINGSIDE.has(q.key)), q = w.s.tussle ? (ring < 0 ? undefined : this.queue.splice(ring, 1)[0]) : this.queue.shift(); // ringside, only the fight matters
       if (q) { this.heard[q.key] = Math.round(w.s.t); this.now = { ...q, i: -1 }; const tale = q.key.startsWith('tale_') ? Object.keys(w.s.wishes.open).indexOf(q.key.slice(5)) : -1; if (tale >= 0) this.ui.pick = tale; this.line(); } // the wish they're talking about comes up on the panel
     }
-    const low = innerWidth < 1340 ? 128 : 26, size = innerHeight < 720 ? 58 : 66;
+    const ring = innerWidth < 1100 && document.body.classList.contains('tussling') ? innerHeight - $('#tussle').getBoundingClientRect().top : 0, low = ring ? ring + 6 : innerWidth < 1340 ? 128 : 26, // clear of the fight bar
+       size = innerHeight < 720 ? 58 : 66;
     for (const [i, k] of ['p', 'u'].entries()) {
       const a = this.at[k], hx = 58 + i * size * 1.62, hy = low; a.size = size; a.talk = this.now?.lines[this.now.i]?.who === k; a.home = [hx, hy];
       if (a.gone > 0) { if ((a.gone -= dt) <= 0) { Object.assign(a, { gone: 0, x: -size * 2, y: hy, vx: 0, vy: 0, spin: 0, roll: 0, fly: false, off: false }); const l = POKE.back.filter((x) => x[0] === k); if (this.level === 'all' && !this.now) this.answer(k, l[this.pokes % l.length].slice(2)); } continue; }
@@ -159,7 +160,7 @@ export class Helpers {
       else { const d = hx - a.x; a.x += clamp(d * 4, -260, 260) * dt; a.y += (hy + (Math.abs(d) > 4 ? Math.abs(Math.sin(performance.now() / 90)) * 5 : 0) - a.y) * Math.min(1, dt * 12); a.roll = (a.roll || 0) * Math.exp(-dt * 8); }
       const el = $(`#h${k}`); el.style.transform = `translate(${a.x - size * 0.62}px, ${innerHeight - a.y - size * 1.42}px)`; el.style.width = `${size * 1.24}px`; el.style.height = `${size * 1.5}px`;
     }
-    const b = $('#says'); if (!b.hidden) { b.style.bottom = `${low + size * 1.62}px`; b.style.setProperty('--tail', `${clamp((this.at[this.now?.lines[this.now.i]?.who || 'p'].x) - 14, 22, 260)}px`); }
+    const b = $('#says'); if (!b.hidden) { const up = ring && innerWidth < 800; b.style.top = up ? '64px' : ''; b.style.bottom = up ? 'auto' : `${low + size * 1.62}px`; b.classList.toggle('loose', !!up); b.style.setProperty('--tail', `${clamp((this.at[this.now?.lines[this.now.i]?.who || 'p'].x) - 14, 22, 260)}px`); }
   }
   draw(dt) { if ($('#helpers')?.hidden !== false || !this.view) return; const w = this.w, m = this.g.controls.mouse; this.view.render(this.g.renderer, dt, this.at, { x: m?.x ?? innerWidth / 2, y: m?.y ?? innerHeight / 2 }, { align: w.s.god.align, night: w.night || 0 }); }
 }
