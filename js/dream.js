@@ -14,12 +14,12 @@ export const DREAM_HTML = `<div id="dream" hidden><div class="pad"></div><header
 export class DreamRoom {
   constructor(ui, game) { this.ui = ui; this.g = game; this.on = false; this.view = null; this.keys = new Set(); this.ptr = null; this.cam = { yaw: 0, pitch: 0.36, dist: 8.5, x: 0, y: 0, z: 0 }; this.calm = matchMedia('(prefers-reduced-motion: reduce)'); }
   hook() {
-    const el = $('#dream'), pad = $('#dream .pad'); el.onclick = (e) => { const b = e.target.closest('[data-d]'); if (b && b.dataset.d !== 'hop') this.act(b.dataset.d); }; el.oncontextmenu = (e) => e.preventDefault();
+    const el = $('#dream'), pad = $('#dream .pad'); el.onclick = (e) => { if (e.target.closest('.chat')) { this.chatT = 0; return; } const b = e.target.closest('[data-d]'); if (b && b.dataset.d !== 'hop') this.act(b.dataset.d); }; el.oncontextmenu = (e) => e.preventDefault();
     const hop = $('#dream [data-d=hop]'); hop.onpointerdown = (e) => { e.preventDefault(); hop.setPointerCapture?.(e.pointerId); this.held = true; this.hop(); }; hop.onpointerup = hop.onpointercancel = () => { this.held = false; }; // held down, it's the float button on a touchscreen
     pad.onpointerdown = (e) => { if (!this.on || this.ptr) return; this.g.wake(); pad.setPointerCapture?.(e.pointerId); this.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: 0, look: e.button !== 0, go: false }; };
     pad.onpointermove = (e) => { const p = this.ptr; if (!p || e.pointerId !== p.id) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (!p.go && Math.hypot(p.x - p.x0, p.y - p.y0) > 7) p.look = true; if (p.look) { this.cam.yaw -= dx * 0.0062; this.cam.pitch = clamp(this.cam.pitch + dy * 0.0045, -0.25, 1.3); this.free = 2; } };
     pad.onpointerup = pad.onpointercancel = (e) => { const p = this.ptr; if (!p || e.pointerId !== p.id) return; if (!p.look && !p.go && p.t < 0.25) this.hop(); this.ptr = null; }; pad.addEventListener('wheel', (e) => { this.cam.dist = clamp(this.cam.dist * Math.exp(clamp(e.deltaY, -120, 120) * 0.0016), 4, 16); }, { passive: true });
-    addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.ptr = null; this.held = false; });
+    addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('resize', () => { if (this.on) this.foot(); }); addEventListener('blur', () => { this.keys.clear(); this.ptr = null; this.held = false; });
   }
   get ready() { const w = this.g.world; return !!w?.small && !w.small.ride && !w.small.game && asleep(w); }
   build() { if (!this.view) this.view = new DreamView(); this.view.resize(innerWidth, innerHeight); }
@@ -64,9 +64,13 @@ export class DreamRoom {
     const K = this.keys, q = this.cam, m = this.D.me, P = this.ptr, has = (...a) => a.some((c) => K.has(c)); const f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'), s = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft'); let x = -(Math.sin(q.yaw) * f - Math.cos(q.yaw) * s), z = -(Math.cos(q.yaw) * f + Math.sin(q.yaw) * s), run = has('ShiftLeft', 'ShiftRight');
     if (P && !P.look) { P.t += dt; if (P.t > 0.22) P.go = true; if (P.go) { const a = this.spot(P), dx = a.x - m.x, dz = a.z - m.z, d = Math.hypot(dx, dz); if (d > 0.5) { x = dx / d; z = dz / d; run = d > 5; } } } const n = Math.hypot(x, z); m.go = { x: n > 1 ? x / n : x, z: n > 1 ? z / n : z, run, hold: K.has('Space') || !!this.held }; return n;
   }
+  // How far back the camera can go before something in the dream gets between it and you.
+  room(q, c, far) {
+    const D = this.D || this.made, x = Math.sin(q.yaw) * c, y = Math.sin(q.pitch), z = Math.cos(q.yaw) * c; for (let d = 1; d < far; d += 0.5) for (const p of D.pieces) { if (p.gone > 0) continue; const h = q.y + y * d + 0.4, top = p.y + p.dy; if (h < top + 0.35 && h > top - 1.2 - p.r * 0.45 && Math.hypot(q.x + x * d - p.x - p.dx, q.z + z * d - p.z - p.dz) < p.r + 0.3) return Math.max(2.4, d - 0.5); } return far;
+  }
   look(dt, now) {
     const q = this.cam, D = this.D || this.made, m = D.me, v = this.view.camera, go = Math.hypot(m.go.x, m.go.z); this.free = Math.max(0, (this.free || 0) - dt); if (go > 0.01 && !this.free && !this.ptr?.go) { const back = m.ry + Math.PI, off = Math.atan2(Math.sin(back - q.yaw), Math.cos(back - q.yaw)); if (Math.abs(off) < 2.4) q.yaw += off * Math.min(1, dt * 1.1); }
-    if (D.done) { q.yaw = dampAngle(q.yaw, Math.atan2(m.x - D.pet.x, m.z - D.pet.z) + 0.9, 2, dt); q.pitch = damp(q.pitch, 0.2, 2, dt); } const k = D.done ? 0.62 : 1, tx = D.done ? (m.x + D.pet.x) / 2 : m.x, tz = D.done ? (m.z + D.pet.z) / 2 : m.z; q.x = now ? tx : damp(q.x, tx, 12, dt); q.z = now ? tz : damp(q.z, tz, 12, dt); q.y = now ? m.y + 1 : damp(q.y, m.y + 1, m.up ? 4 : 8, dt); const c = Math.cos(q.pitch), d = q.dist * k; v.position.set(q.x + Math.sin(q.yaw) * c * d, q.y + Math.sin(q.pitch) * d + 0.4, q.z + Math.cos(q.yaw) * c * d); v.lookAt(q.x, q.y + 0.5, q.z); v.updateMatrixWorld();
+    if (D.done) { q.yaw = dampAngle(q.yaw, Math.atan2(m.x - D.pet.x, m.z - D.pet.z) + 0.9, 2, dt); q.pitch = damp(q.pitch, 0.2, 2, dt); } const k = D.done ? 0.62 : 1, tx = D.done ? (m.x + D.pet.x) / 2 : m.x, tz = D.done ? (m.z + D.pet.z) / 2 : m.z; q.x = now ? tx : damp(q.x, tx, 12, dt); q.z = now ? tz : damp(q.z, tz, 12, dt); q.y = now ? m.y + 1 : damp(q.y, m.y + 1, m.up ? 4 : 8, dt); const c = Math.cos(q.pitch), far = q.dist * k, clear = this.room(q, c, far); this.in = now ? clear : damp(this.in ?? clear, clear, clear < (this.in ?? clear) ? 14 : 2.5, dt); const d = Math.min(far, this.in); v.position.set(q.x + Math.sin(q.yaw) * c * d, q.y + Math.sin(q.pitch) * d + 0.4, q.z + Math.cos(q.yaw) * c * d); v.lookAt(q.x, q.y + 0.5, q.z); v.updateMatrixWorld();
   }
   tick(dt) {
     const g = this.g, D = this.D, w = g.world, V = this.view, m = D.me; V.resize(innerWidth, innerHeight); this.steer(dt); let left = Math.min(dt, 0.1); while (left > 1e-5) { const h = Math.min(left, 1 / 60); stepDream(D, w.s, h, (k, o) => this.news(k, o)); left -= h; }
@@ -74,5 +78,7 @@ export class DreamRoom {
     this.look(dt); if (D.near !== this.close) { this.close = D.near; this.draw(); } if ((this.chatT -= dt) < 0) $('#dream .chat').hidden = true; if (D.done && (this.out -= dt) < 0.9) $('#dream').classList.add('over');
     V.update(dt, { align: w.s.god.align, worn: w.s.tiny.hand, had: this.had, plain: !g.renderer.shadowMap.autoUpdate, calm: this.calm.matches }); g.renderer.render(V.scene, V.camera); if (D.done && this.out < 0) this.leave();
   }
-  draw() { const D = this.D; if (!D) return; $('#dream [data-d=pet]').hidden = !D.near || D.done; $('#dream [data-d=out]').hidden = D.done; const el = $('#dream .winks'); el.innerHTML = D.winks.map((w) => `<i class="${w.got ? 'got' : (this.had >> w.i) & 1 ? 'old' : ''}"></i>`).join(''); el.setAttribute('aria-label', `${winksIn(this.g.world.s, D.id)} of ${WINKS} winks found in this dream`); }
+  // The message sits on top of the buttons, however many rows they take.
+  foot() { $('#dream').style.setProperty('--foot', `${$('#dream footer').offsetHeight + 24}px`); }
+  draw() { const D = this.D; if (!D) return; $('#dream [data-d=pet]').hidden = !D.near || D.done; $('#dream [data-d=out]').hidden = D.done; const el = $('#dream .winks'); el.innerHTML = D.winks.map((w) => `<i class="${w.got ? 'got' : (this.had >> w.i) & 1 ? 'old' : ''}"></i>`).join(''); el.setAttribute('aria-label', `${winksIn(this.g.world.s, D.id)} of ${WINKS} winks found in this dream`); this.foot(); }
 }

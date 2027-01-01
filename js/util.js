@@ -53,3 +53,10 @@ export function fbm(x, z, seed = 0, oct = 4) {
   }
   return s / n;
 }
+// Should a hop start now? Nobody presses at exactly the right moment, so a press counts just before you land and just after you've
+// walked off an edge. m: { hop, up }, and slip, which whoever lets you walk off an edge sets to true.
+const SLACK = 0.15;
+export function hopNow(m, dt) {
+  m.ask = m.hop ? SLACK : Math.max(0, (m.ask || 0) - dt); m.hop = false; if (m.up) m.off = (m.off || 0) + dt; else { m.off = 0; m.slip = false; }
+  if (!m.ask || (m.up && !(m.slip && m.off < SLACK))) return false; m.ask = 0; m.slip = false; return true;
+}

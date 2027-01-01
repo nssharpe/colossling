@@ -1,11 +1,14 @@
 // Being small: walking about, riding, beads, hide and seek, things to wear, pictures and the thumb piano.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { DREAM_IDS } from '../js/sim/winks.js';
+import { asleep } from '../js/sim/dream.js';
 import { readFileSync } from 'node:fs';
 import { World, SAVE_VERSION } from '../js/sim/world.js';
 import { dist2 } from '../js/util.js';
 import { bulk } from '../js/sim/creature.js';
 import { BEADS, GAIT, STEPS, TONGUES, beadCount, beadsOf, canShrink, floorAt, getOff, getOn, gridOf, growBack, hasBead, hiding, shrink, solids, startHide, tidyTiny, tidyTune, tuneOf, newTiny } from '../js/sim/small.js';
+import { humTo } from '../js/sim/small.js';
 import { HANDWEAR, SLOTS, earned, putOn, wears } from '../js/sim/handwear.js';
 import { ASKS, ASK_IDS, snap } from '../js/sim/snaps.js';
 import { ISLES } from '../js/sim/isles.js';
@@ -76,7 +79,7 @@ test('riding: on, off, over the ground, and never any business of its alignment'
 
 test('everything for your hand can be earned, only then put on, and is taken off by putting it on again', () => {
   const w = open(), s = w.s; assert.deepEqual(earned(s), []); assert.ok(!putOn(s, 'boots')); for (const id of Object.keys(HANDWEAR)) { assert.ok(SLOTS[HANDWEAR[id].slot], id); assert.ok(HANDWEAR[id].how(s).length > 5); if (HANDWEAR[id].slot === 'nail') assert.ok(NAILS.includes(`${id}: '#`), `${id} has no color`); }
-  for (const id of IDS) { s.tiny.beads[id] = 127; s.tiny.hide[id] = 30; } for (const k of ASK_IDS) s.tiny.asks[k] = 1; assert.equal(earned(s).length, Object.keys(HANDWEAR).length); assert.ok(putOn(s, 'boots') && wears(s, 'boots')); putOn(s, 'springs'); assert.ok(!wears(s, 'boots') && wears(s, 'springs')); putOn(s, 'springs'); assert.ok(!wears(s, 'springs')); putOn(s, 'pearl');
+  for (const id of IDS) { s.tiny.beads[id] = 127; s.tiny.hide[id] = 30; } for (const k of ASK_IDS) s.tiny.asks[k] = 1; for (const k of DREAM_IDS) s.tiny.winks[k] = 255; assert.equal(earned(s).length, Object.keys(HANDWEAR).length); assert.ok(putOn(s, 'boots') && wears(s, 'boots')); putOn(s, 'springs'); assert.ok(!wears(s, 'boots') && wears(s, 'springs')); putOn(s, 'springs'); assert.ok(!wears(s, 'springs')); putOn(s, 'pearl');
   assert.ok(wears(World.load(clone(clean(w.save()))).s, 'pearl'));
 });
 
@@ -101,7 +104,7 @@ test('nonsense in a save file is thrown out', () => {
 });
 
 test('the fun extras are counted apart, so the number at the top stays where it was', () => {
-  const w = open(), before = tally(w.s), E = extras(w.s); assert.ok(E.every((e) => e.n === 0 && e.of > 0)); for (const id of IDS) { w.s.tiny.beads[id] = 127; w.s.tiny.hide[id] = 9; } for (const k of ASK_IDS) w.s.tiny.asks[k] = 1; assert.ok(extras(w.s).every((e) => e.n === e.of)); assert.equal(tally(w.s).pct, before.pct); assert.equal(tally(w.s).of, before.of);
+  const w = open(), before = tally(w.s), E = extras(w.s); assert.ok(E.every((e) => e.n === 0 && e.of > 0)); for (const id of IDS) { w.s.tiny.beads[id] = 127; w.s.tiny.hide[id] = 9; } for (const k of ASK_IDS) w.s.tiny.asks[k] = 1; for (const k of DREAM_IDS) w.s.tiny.winks[k] = 255; assert.ok(extras(w.s).every((e) => e.n === e.of)); assert.equal(tally(w.s).pct, before.pct); assert.equal(tally(w.s).of, before.of);
 });
 void floorAt; void solids;
 
@@ -111,4 +114,9 @@ test('when nobody has been found for a while, the giggles say so', () => {
 });
 test('swimming out to sea ends in words, not in a wall you can’t see', () => {
   const w = open('home'), heard = []; shrink(w, 0, 0); w.on('small', (e) => heard.push(e.st)); const m = w.small; for (let i = 0; i < 30 * 60; i++) { m.go = { x: 1, z: 0, run: true }; w.step(1 / 30); } assert.ok(heard.includes('edge')); assert.ok(heard.filter((s) => s === 'edge').length <= 4);
+});
+
+test('humming sends it to sleep if you’re beside it, and it says so when it won’t go', () => {
+  const w = open(), c = w.s.creature; c.hunger = 0.2; c.energy = 1; c.anger = 0; shrink(w, c.x + 9, c.z); const m = w.small; m.x = c.x + 40; assert.equal(humTo(w), 'far'); const by = () => { m.x = c.x + 2 + c.size * 0.9; m.z = c.z; }; by(); c.hunger = 0.95; assert.equal(humTo(w), 'hungry'); c.hunger = 0.2; by(); assert.equal(humTo(w), ''); for (let i = 0; i < 30; i++) w.step(1 / 30); assert.ok(asleep(w));
+  let t = 0; while (asleep(w) && t < 90) { w.step(1 / 30); t += 1 / 30; } assert.ok(t > 15, `long enough to climb in: ${t}`); assert.ok(t < 89, 'and not for ever');
 });

@@ -83,6 +83,7 @@ export const TUNELETS = {
   born: [...up('thumb', [14, 16, 21], 0.12, 1, 0.6), [0.36, 'oo', 14, 0.8, 0.5]],
   ding: [[0, 'thumb', 14, 1, 0.7], [0.07, 'thumb', 18, 1, 0.6]],
   call: [[0, 'flute', 7, 0.18, 0.9], [0.2, 'flute', 11, 0.5, 1]], // through cupped hands
+  lullaby: [[0, 'hum', 11, 0.7, 0.75], [0.62, 'hum', 9, 0.7, 0.7], [1.24, 'hum', 8, 0.7, 0.66], [1.86, 'hum', 7, 1.5, 0.7]], // the tune, coming down
   no: [[0, 'knock', null, 0.2, 0.7]], nope: [[0, 'wood', 3, 0.3, 0.7], [0.13, 'wood', 0, 0.4, 0.8]],
   sprout: [[0, 'thumb', 'any', 0.6, 0.35]], solved: [...up('string', [0, 2, 4, 7, 9, 11], 0.09, 1.4, 0.7), ...up('thumb', [14, 16, 18, 21], 0.1, 1.2, 0.6, 0.5), [0.9, 'ah', 7, 1.4, 0.7], [0.9, 'ah', 11, 1.4, 0.6], [0.9, 'clap', null, 0.3, 0.8]],
   ...Object.fromEntries([0, 2, 4, 7, 9].map((s, i) => [`note${i}`, [[0, 'thumb', s + 7, 1, 1]]])),

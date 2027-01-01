@@ -10,6 +10,7 @@ import { RIVALS } from './rivals.js';
 import { KNOTS } from './knots.js';
 import { WILD_IDS } from './unmade.js';
 import { ASK_IDS } from './snaps.js';
+import { winksAll } from './winks.js';
 
 const IDS = Object.keys(ISLES), MEDALS = ['bronze', 'silver', 'gold'];
 const on = (s) => s.isle || 'home', part = (s, id) => (on(s) === id ? s : s.atlas?.[id]); // the oldest saves knew of only one island

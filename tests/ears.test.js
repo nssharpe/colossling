@@ -9,7 +9,7 @@ const heard = async (f) => { const back = { ...M }; Object.assign(M, { music: fa
 const duckOf = () => L.params.find((n) => n.kind === 'Gain' && n.gain.ev.some((e) => e[2] === 0.08)).gain;
 
 test('indoors and on the title, the music is theirs, whatever is going on outside', () => {
-  for (const o of [{ giant: 1 }, { quiet: 1 }, { fight: 1 }]) { assert.equal(kindOf({ ...o, place: 'knots' }), 'deep'); assert.equal(kindOf({ ...o, place: 'room' }), 'box'); assert.equal(kindOf({ ...o, place: 'title' }), 'box'); } assert.equal(kindOf({ giant: 1, place: '' }), 'fight'); assert.equal(kindOf({ giant: 1, quiet: 1, place: '' }), 'hush');
+  for (const o of [{ giant: 1 }, { quiet: 1 }, { fight: 1 }]) { assert.equal(kindOf({ ...o, place: 'knots' }), 'deep'); assert.equal(kindOf({ ...o, place: 'room' }), 'box'); assert.equal(kindOf({ ...o, place: 'dream' }), 'dream'); assert.equal(kindOf({ ...o, place: 'title' }), 'box'); } assert.equal(kindOf({ giant: 1, place: '' }), 'fight'); assert.equal(kindOf({ giant: 1, quiet: 1, place: '' }), 'hush');
 });
 test('jingles are in the key of the music around them', () => { assert.notDeepEqual(keyOf({ place: 'knots', isle: 'gloam', align: 0 }), keyOf({ place: '', isle: 'gloam', align: 0 })); assert.equal(keyOf({ place: 'knots', isle: 'gloam', align: 0 }).key, keyOf({ place: 'knots', isle: 'home', align: 0 }).key); assert.equal(keyOf({ place: 'room', isle: 'sand', align: 0 }).key, TUNES.home.key); });
 test('a new island starts its tune at the beginning, wherever the last one had got to', async () => {

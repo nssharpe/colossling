@@ -46,3 +46,10 @@ test('finding your creature wakes it, rested, and the next dream is a different 
   const w = open(), s = w.s; s.creature.energy = 0.1; const id = dreamOf(s), D = makeDream(s, id), a = s.creature.align; for (const i of route(D).slice(1)) player(D, s, { piece: i }); player(D, s, { x: D.pet.x, y: D.pet.y, z: D.pet.z, r: 1, done: () => D.near }); assert.ok(D.near, 'close enough to stroke it'); assert.ok(wake(D, w)); assert.ok(!wake(D, w), 'only once'); assert.equal(s.creature.energy, 1); assert.equal(s.creature.align, a); assert.ok(s.tiny.woke[id] > 0); assert.notEqual(dreamOf(s), id);
   s.tiny.winks = {}; for (const k of DREAM_IDS) if (k !== 'bath') s.tiny.winks[k] = 255; s.tiny.dreamt = 'sky'; assert.equal(dreamOf(s), 'bath'); assert.equal(winksAll(s), 32); assert.equal(winksIn(s, 'bath'), 0); void AIR;
 });
+
+test('a hop pressed a moment too early or a moment too late still counts, but never in mid-air', async () => {
+  const w = open(), s = w.s, still = { x: 0, z: 0, run: false, hold: false }, set = () => { const D = makeDream(s, 'lunch', 5), m = D.me; Object.assign(m, { x: 0, z: 0, y: D.pieces[0].y, up: false, vy: 0, go: { ...still } }); return [D, m]; };
+  { const [D, m] = set(); Object.assign(m, { up: true, y: D.pieces[0].y + 0.5, vy: -5 }); m.hop = true; for (let i = 0; i < 12; i++) stepDream(D, s, 1 / 60); assert.ok(m.up && m.vy > 4, 'early'); }
+  { const [D, m] = set(); m.x = D.pieces[0].r + 0.05; m.go = { x: 1, z: 0, run: true }; let n = 0; while (!m.up && n++ < 60) stepDream(D, s, 1 / 60); assert.ok(m.up); stepDream(D, s, 1 / 60); m.hop = true; stepDream(D, s, 1 / 60); assert.ok(m.vy > 7, `late ${m.vy}`); for (let i = 0; i < 5; i++) stepDream(D, s, 1 / 60); const v = m.vy; m.hop = true; stepDream(D, s, 1 / 60); assert.ok(m.vy < v, 'twice'); }
+  { const [D, m] = set(); m.hop = true; stepDream(D, s, 1 / 60); for (let i = 0; i < 3; i++) stepDream(D, s, 1 / 60); const v = m.vy; m.hop = true; stepDream(D, s, 1 / 60); assert.ok(m.vy < v, 'no second hop'); }
+});

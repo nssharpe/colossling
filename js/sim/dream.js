@@ -1,7 +1,7 @@
 // Your creature's dreams. While it's asleep you can climb in by its ear, small, and hop across whatever it's thinking about until
 // you find it: curled up at the far end, as little as the day it hatched. The dream is made from the life it has had. Nothing in
 // here is saved except which winks you've found, and nothing in here moves anybody's alignment.
-import { clamp, dampAngle, makeRng } from '../util.js';
+import { clamp, dampAngle, hopNow, makeRng } from '../util.js';
 import { wears } from './handwear.js';
 import { DREAMS, DREAM_IDS, WINKS, winksIn, winksAll } from './winks.js';
 
@@ -56,8 +56,8 @@ export function stepDream(D, s, dt, say = () => {}) {
   if (n > 0.05) { m.ry = dampAngle(m.ry, Math.atan2(g.x, g.z), 12, dt); m.x += g.x * k / Math.min(1, n) * v * dt * Math.min(1, n); m.z += g.z * k / Math.min(1, n) * v * dt * Math.min(1, n); m.move = v; } else m.move = 0;
   if (m.kick) { m.x += m.kick.x * dt; m.z += m.kick.z * dt; m.kick.t -= dt; m.kick.x *= Math.exp(-3 * dt); m.kick.z *= Math.exp(-3 * dt); if (m.kick.t < 0) m.kick = null; }
   for (const o of D.pieces) if (o.kind === 'sweep' && !m.kick && !m.up && m.on === o.i) { const a = D.t * o.w + o.ph, x = m.x - o.x, z = m.z - o.z, along = x * Math.sin(a) + z * Math.cos(a), off = x * Math.cos(a) - z * Math.sin(a); if (along > 0.3 && along < o.arm && Math.abs(off) < 0.5) { const d = Math.sign(o.w); m.kick = { x: Math.cos(a) * 9 * d, z: -Math.sin(a) * 9 * d, t: 0.5 }; m.vy = 4; m.up = true; say('bump'); } }
-  if (m.hop && !m.up) { m.vy = on('springs') ? AIR.hop * 1.16 : AIR.hop; m.up = true; say('hop'); } m.hop = false;
-  const [floor, under] = floorIn(D, m.x, m.z, m.y); if (!m.up && m.y > floor + 0.3) { m.up = true; m.vy = Math.min(m.vy, 0); }
+  if (hopNow(m, dt)) { m.vy = on('springs') ? AIR.hop * 1.16 : AIR.hop; m.up = true; say('hop'); }
+  const [floor, under] = floorIn(D, m.x, m.z, m.y); if (!m.up && m.y > floor + 0.3) { m.up = m.slip = true; m.off = 0; m.vy = Math.min(m.vy, 0); }
   if (m.up) {
     const lift = D.drafts.find((d) => Math.hypot(d.x - m.x, d.z - m.z) < d.r && m.y > d.y0 && m.y < d.y1); m.lift = !!lift;
     if (lift) m.vy = Math.min(7.5, m.vy + 34 * dt); else m.vy -= AIR.fall * dt; m.glide = !!g.hold && m.vy < 0 && !lift; if (m.glide) m.vy = Math.max(m.vy, on('feathers') ? -1.5 : AIR.drift); // everybody can float a little, asleep
@@ -66,7 +66,7 @@ export function stepDream(D, s, dt, say = () => {}) {
   for (const w of D.winks) { if (w.got) continue; const o = w.on !== undefined ? D.pieces[w.on] : null, x = w.x + (o?.dx || 0), z = w.z + (o?.dz || 0); if (Math.hypot(x - m.x, z - m.z) < 1.15 && Math.abs(w.y - m.y - 0.8) < 1.7) { w.got = true; D.got++; const T = s.tiny, was = T.winks[D.id] || 0, fresh = !((was >> w.i) & 1); T.winks[D.id] = was | (1 << w.i); say('wink', { w, fresh }); } }
   for (const q of D.worries) worry(D, q, m, dt, say);
   if (m.y < D.low || (m.y < D.pieces[m.safe].y - 16)) { const p = D.pieces[m.safe]; D.falls++; Object.assign(m, { x: p.x, y: p.y + 5, z: p.z, vy: 0, up: true, kick: null, on: p.i }); say('fall'); }
-  if (!m.up && m.on === D.end && Math.hypot(D.pet.x - m.x, D.pet.z - m.z) < 2) { D.near = true; } else D.near = false;
+  if (!m.up && m.on === D.end && Math.hypot(D.pet.x - m.x, D.pet.z - m.z) < 2.7) { D.near = true; } else D.near = false;
 }
 function crumble(D, o, m, dt, say) { const on = !m.up && m.on === o.i; if (o.gone > 0) { o.gone -= dt; if (o.gone <= 0) { o.gone = 0; o.give = 0; o.sag = 0; } return; } if (on || o.give > 0) { if (!o.give) say('crumb', o); o.give = (o.give || 0) + dt; o.sag = o.give * 0.12; if (o.give > 1.25) { o.gone = 2.6; if (on) { m.up = true; m.vy = 0; } } } }
 function worry(D, q, m, dt, say) {

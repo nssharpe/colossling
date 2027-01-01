@@ -1,7 +1,8 @@
 // You, shrunk until you're as tall as a villager, walking about on two fingers. Where you are is never saved: w.small lives on the
 // World, and only what you've found is kept, in s.tiny. Being small counts as being there: you can keep a lonely hand company, stand on a
 // door's stone, or lead lost woollops home, and it's as good as doing it from up above.
-import { clamp, dist2, angleTo, dampAngle, makeRng } from '../util.js';
+import { awake } from './titans.js';
+import { clamp, dist2, angleTo, dampAngle, makeRng, hopNow } from '../util.js';
 import { SPECIES } from './brain.js';
 import { bulk, dropHeld, goTo } from './creature.js';
 import { has } from './growth.js';
@@ -55,8 +56,8 @@ export function stepSmall(w, dt) {
     if (n > 0.05) { const a = Math.atan2(g.x, g.z), nx = m.x + g.x * k * (speed / Math.max(1e-6, Math.min(1, n))) * Math.min(1, n) * dt, nz = m.z + g.z * k * (speed / Math.max(1e-6, Math.min(1, n))) * Math.min(1, n) * dt; m.ry = dampAngle(m.ry, a, 12, dt); if (w.h(nx, nz) > -7 || w.h(nx, nz) > w.h(m.x, m.z)) { m.x = clamp(nx, -116, 116); m.z = clamp(nz, -116, 116); m.edge = Math.abs(nx) > 116 || Math.abs(nz) > 116 ? (m.edge || 0) + dt : 0; } else m.edge = (m.edge || 0) + dt; m.move = speed; } else m.move = 0;
     if (m.edge > 0.7 && !(m.toldEdge > m.t)) { m.toldEdge = m.t + 20; m.edge = 0; w.emit('small', { st: 'edge' }); }
     unstick(m.solids, m); const floor = Math.max(m.wet ? -0.42 : -99, floorAt(w, m.solids, m.x, m.z, m.y));
-    if (m.hop && !m.up) { m.vy = m.wet ? 5 : on('springs') ? 13.2 : GAIT.hop; m.up = true; m.wet = false; w.emit('sfx', { name: 'hop', x: m.x, z: m.z }); }
-    if (m.up || m.y > floor + 0.45) { m.up = true; m.vy -= GAIT.fall * dt; m.glide = !!g.hold && m.vy < 0 && on('feathers'); if (m.glide) m.vy = Math.max(m.vy, -1.9); m.y += m.vy * dt; if (m.y <= Math.max(floor, -0.42)) { const hard = m.vy < -6; m.y = Math.max(floor, -0.42); m.up = false; m.vy = 0; const b = m.solids.find((o) => BOUNCY[o.e.k] && dist2(o.x, o.z, m.x, m.z) < o.r + 0.12 && Math.abs(o.y + o.h - m.y) < 0.1); if (b) { m.vy = BOUNCY[b.e.k]; m.up = true; w.emit('sfx', { name: b.e.k === 'drum' ? 'boom' : 'boing', x: b.x, z: b.z, v: 0.6 }); } else if (w.h(m.x, m.z) < -0.75 && m.y < 0) { w.fx('splash', m.x, m.z, { y: 0 }); w.emit('sfx', { name: 'plop', x: m.x, z: m.z }); } else if (hard) w.emit('small', { st: 'land' }); } }
+    if (hopNow(m, dt)) { m.vy = m.wet ? 5 : on('springs') ? 13.2 : GAIT.hop; m.up = true; m.wet = false; w.emit('sfx', { name: 'hop', x: m.x, z: m.z }); }
+    if (m.up || m.y > floor + 0.45) { if (!m.up) { m.up = m.slip = true; m.off = 0; } m.vy -= GAIT.fall * dt; m.glide = !!g.hold && m.vy < 0 && on('feathers'); if (m.glide) m.vy = Math.max(m.vy, -1.9); m.y += m.vy * dt; if (m.y <= Math.max(floor, -0.42)) { const hard = m.vy < -6; m.y = Math.max(floor, -0.42); m.up = false; m.vy = 0; const b = m.solids.find((o) => BOUNCY[o.e.k] && dist2(o.x, o.z, m.x, m.z) < o.r + 0.12 && Math.abs(o.y + o.h - m.y) < 0.1); if (b) { m.vy = BOUNCY[b.e.k]; m.up = true; w.emit('sfx', { name: b.e.k === 'drum' ? 'boom' : 'boing', x: b.x, z: b.z, v: 0.6 }); } else if (w.h(m.x, m.z) < -0.75 && m.y < 0) { w.fx('splash', m.x, m.z, { y: 0 }); w.emit('sfx', { name: 'plop', x: m.x, z: m.z }); } else if (hard) w.emit('small', { st: 'land' }); } }
     else m.y += (floor - m.y) * Math.min(1, dt * 16);
     if (!m.up) m.glide = false; m.hop = false; const T = m.trail, l = T[0]; if (!l || dist2(l.x, l.z, m.x, m.z) > 0.5) { T.unshift({ x: m.x, z: m.z, y: m.y }); if (T.length > 60) T.pop(); }
   }
@@ -88,6 +89,11 @@ export function ridden(w, c, dt) {
   if (m.hop && L.y <= 0) { L.vy = 7.5 + b * 1.6; L.y = 0.01; w.emit('sfx', { name: 'grunt', x: c.x, z: c.z }); } m.hop = false;
   if (L.y > 0) { L.vy -= 20 * dt; L.y += L.vy * dt; if (L.y <= 0) { L.y = 0; w.fx('dust', c.x, c.z); w.emit('sfx', { name: 'thud', x: c.x, z: c.z }); m.thumped = w.s.t + 0.6; w.emit('small', { st: 'thump', x: c.x, z: c.z, b }); } }
   c.y += L.y; Object.assign(m, { x: c.x, z: c.z, y: c.y + b * 2.9, ry: c.ry, move: 0 });
+}
+// Hum to it and it nods off, so you don't have to wait for bedtime to see what it dreams about. Returns why not, if it won't.
+export function humTo(w) {
+  const c = w.s.creature, m = w.small; if (!m || m.ride || m.game || whatsNear(w, m)?.k !== 'ride') return 'far'; if (c.hunger > 0.9) return 'hungry'; if (c.anger > 0.6) return 'cross'; if (awake(w.s.titan)) return 'busy';
+  c.order = null; c.plan = null; c.energy = Math.min(c.energy, 0.45); c.napNow = true; w.emit('small', { st: 'lull' }); return '';
 }
 export function bellow(w) { const c = w.s.creature; if (!w.small?.ride || c.anim === 'roar') return; c.anim = 'roar'; c.animT = 0; w.emit('sfx', { name: 'roar', x: c.x, z: c.z }); }
 
