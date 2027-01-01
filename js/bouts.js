@@ -45,7 +45,7 @@ export class Bouts {
     if (!call(this.w, id)) { this.g.sound('no'); if (T.st !== 'tell') { this.hint = 'Wait until you see what’s coming.'; this.hintT = 1.2; } }
   }
   // The nearest one lying about.
-  find() { const c = this.w.s.creature, e = looseWhelks(this.w).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0], C = this.g.controls; if (!e) return; C.follow = false; C.flyTo(e.x, e.z, 20); if (!this.w.canTouch(e.x, e.z)) this.ui.toast(`Out of reach from here. Point beside it and press C, and ${c.name} will bring your power along.`); }
+  find() { const c = this.w.s.creature, e = looseWhelks(this.w).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0], C = this.g.controls; if (!e) return; C.seeTo(e.x, e.z, 20); if (!this.w.canTouch(e.x, e.z)) this.ui.toast(`Out of reach from here. Point beside it and press C, and ${c.name} will bring your power along.`); }
   take(i) {
     const w = this.w; if (!this.g.playing || this.g.paused || w.s.tussle) return; if (usingWhelk(w) && w.hand.whelk === i) { w.hand.charge = w.hand.whelk = null; return; } if (w.s.trial) return this.ui.toast('Not during a challenge. That would be cheating.', 'plain');
     this.g.controls.setCasting(false); const m = w.s.shelf[i]; if (this.asked) this.ui.unsay(this.asked); if (fromShelf(w, i)) this.ui.toast(this.asked = `${MIRACLES[m].name}, just the once. Click anywhere, however far away.`, 'good');

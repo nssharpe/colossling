@@ -136,6 +136,12 @@ export class Controls {
     const o = this.ray.ray.origin, d = this.ray.ray.direction, far = Math.hypot(x - o.x, w.h(x, z) - o.y, z - o.z);
     for (const up of [0.4, 1.3, 2.2, 3.1]) { const px = c.x - o.x, py = c.y + up * k - o.y, pz = c.z - o.z, t = px * d.x + py * d.y + pz * d.z; if (t > 1 && t < far && Math.hypot(px - d.x * t, py - d.y * t, pz - d.z * t) < k * 1.25 + r * 0.3) return true; } return false;
   }
+  // Go and look at something small, from whichever side no tree or house is in front of it.
+  seeTo(x, z, dist) {
+    const w = this.world, p = Math.max(0.5, this.want.pitch), y = w.h(x, z) + 0.5, L = [...w.s.things.filter((e) => e.kind === 'tree' && !e.gone).map((e) => [e, 1.6 * e.size, 5 * e.size]), ...w.s.buildings.filter((b) => !b.gone).map((b) => [b, 2.4, 3.6])];
+    const hides = (yaw) => { const a = Math.sin(yaw) * Math.cos(p), b = Math.cos(yaw) * Math.cos(p), c = Math.sin(p); return L.some(([e, r, h]) => { for (let d = 1; d < dist; d += 1) if (Math.hypot(x + a * d - e.x, z + b * d - e.z) < r && y + c * d < w.h(e.x, e.z) + h) return true; return false; }); };
+    this.flyTo(x, z, dist); this.want.pitch = p; for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) if (!hides(this.want.yaw + t)) { this.want.yaw += t; return true; } this.want.pitch = 1.05; return false;
+  }
   flyTo(x, z, dist) { this.follow = false; this.want.x = x; this.want.z = z; if (dist) this.want.dist = dist; }
 
   key(e) {
