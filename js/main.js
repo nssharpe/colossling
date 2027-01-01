@@ -66,7 +66,7 @@ class Game {
   onScreen(x, y, z) { const v = spotV.set(x, y, z).project(this.view.camera); return v.z > 1 ? null : { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
   picture(creature, opts) { return creature.wild || creature.deco || creature.tree ? snapshot(this.renderer, creature, opts) : portrait(this.renderer, creature, opts); }
 
-  attach(world) { this.world = world; this.view.setWorld(world); this.shadows(this.quality < 4); this.listen(world); }
+  attach(world) { if (this.ui.small.on) this.ui.small.reset(); this.world = world; this.view.setWorld(world); this.shadows(this.quality < 4); this.listen(world); }
   // Gets an island ready to draw while a card is up. Until then the picture stands still.
   async settle() {
     const f = this.world.s.egg || this.world.s.creature; this.still = true;
@@ -119,7 +119,7 @@ class Game {
 
   listen(w) {
     const fireworks = (at, n) => { for (let i = 0; i < n; i++) setTimeout(() => { if (this.world === w && !this.paused) w.fx('party', at.x + Math.cos(i * 2.4) * 8, at.z + Math.sin(i * 2.4) * 8, { y: w.h(at.x, at.z) + 6 + (i % 3) * 2, dark: at.fear === undefined ? w.s.god.align < -0.1 : at.fear > at.love }); }, i * 350); };
-    this.ui.helpers.listen(w); this.ui.bouts.listen(w); this.ui.shaper.listen(w);
+    this.ui.helpers.listen(w); this.ui.bouts.listen(w); this.ui.shaper.listen(w); this.ui.small.listen(w);
     const ui = this.ui, say = (t, k) => { if (this.playing) ui.toast(t, k); }, rich = (t, k) => { if (this.playing) ui.toast(t, k, true); }, me = () => w.s.creature?.name || 'Your creature', told = {};
     w.on('sfx', (e) => { if (e.x === undefined || Math.hypot(e.x - this.controls.cam.focus.x, e.z - this.controls.cam.focus.z) < 55 + this.controls.cam.dist) this.sound(e.name, e); });
     w.on('toast', (e) => say(e.text, e.tone));
@@ -193,11 +193,11 @@ class Game {
     if (this.ui.knots.on) return this.ui.knots.tick(dt);
     if (!this.playing) { this.controls.want.yaw += dt * 0.04; Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 }); }
     if (!this.paused) this.simulate(dt);
-    this.controls.update(dt); this.hand.group.visible &&= this.playing && !this.paused;
+    const small = this.ui.small; if (small.on) { small.update(this.paused ? 0 : dt); this.hand.group.visible = false; } else { this.controls.update(dt); this.hand.group.visible &&= this.playing && !this.paused; }
     const m = this.world.s.creature, S = this.world.s;
     if (this.playing && (this.tallyIn = (this.tallyIn ?? 0) - dt) < 0) this.reckon();
-    if (this.playing) { const g = this.ui.goalNow().at; this.view.setMarker(g ? { x: g.x, z: g.z, lift: g === m ? 3.4 * m.size + 1 : g === S.titan ? 13 : g.kind === 'store' ? 7.5 : 5 } : null); this.ui.hud(); const c = this.controls; this.ui.label(c.mode === 'pan' || c.mode === 'orbit' || this.paused || c.mouse.onLand === false ? null : c.hit, c.mouse.x, c.mouse.y); if (!this.paused && (this.saveIn -= dt) < 0) { this.saveIn = 20; this.save(); } } else this.view.setMarker(null);
-    this.view.update(this.paused ? 0.0001 : dt, this.controls.cam); this.renderer.render(this.view.scene, this.view.camera); this.ui.bubble(); this.ui.names(); this.ui.helpers.update(dt); this.ui.helpers.draw(dt);
+    if (this.playing) { const g = this.ui.goalNow().at; this.view.setMarker(g ? { x: g.x, z: g.z, lift: g === m ? 3.4 * m.size + 1 : g === S.titan ? 13 : g.kind === 'store' ? 7.5 : 5 } : null); this.ui.hud(); const c = this.controls; this.ui.label(small.on || c.mode === 'pan' || c.mode === 'orbit' || this.paused || c.mouse.onLand === false ? null : c.hit, c.mouse.x, c.mouse.y); if (!this.paused && (this.saveIn -= dt) < 0) { this.saveIn = 20; this.save(); } } else this.view.setMarker(null);
+    this.view.update(this.paused ? 0.0001 : dt, this.controls.cam); small.pose(this.paused ? 0 : dt); this.renderer.render(this.view.scene, this.view.camera); this.ui.bubble(); this.ui.names(); this.ui.helpers.update(dt); this.ui.helpers.draw(dt);
   }
   // Sharpness follows what this computer can manage: down a step when frames run long, back up after a calm spell. If a step up
   // turns out to be too much, wait longer before trying it again. Shadows go last.

@@ -10,6 +10,7 @@ import { finished } from './voyage.js';
 import { TALES, stepOf } from './tales.js';
 import { ballCaught, ballBack, nearDoor } from './play.js';
 import { tussling } from './tussle.js';
+import { ridden, hiding, hideSelf } from './small.js';
 
 // How big it is right now, counting the Mighty miracle.
 export const bulk = (c) => c.size * (c.big || 1);
@@ -47,6 +48,8 @@ export function stepCreature(w, dt) {
   const held = c.hold && w.get(c.hold);
   if (held) { const a = c.ry; held.x = c.x + Math.sin(a) * 0.75 * big; held.z = c.z + Math.cos(a) * 0.75 * big; held.y = c.y + 1.25 * big; }
   if (tussling(w)) return; // tussle.js has it
+  if (w.small?.ride) return ridden(w, c, dt); // and now you have
+  if (w.small?.game && hiding(w)) return hideSelf(w, c, dt);
   if (c.sad > 0 && !c.plan) { setAnim(c, 'cower'); return; }
   // Food on its way over? It stops what it was about to do and waits for it.
   const treat = !asleep && c.hunger > 0.2 && !c.hold && !c.plan?.started && w.hand.hold && w.get(w.hand.hold);

@@ -1,0 +1,140 @@
+// You, shrunk until you're as tall as a villager, walking about on two fingers. Where you are is never saved: w.small lives on the
+// World, and only what you've found is kept, in s.tiny. Nothing you do down here moves anybody's alignment.
+import { clamp, dist2, angleTo, dampAngle, makeRng } from '../util.js';
+import { SPECIES } from './brain.js';
+import { bulk, dropHeld, goTo } from './creature.js';
+import { has } from './growth.js';
+
+export const GAIT = { walk: 4.6, run: 8.6, hop: 7.6, fall: 20, r: 0.34, step: 0.6 };
+export const newTiny = () => ({ beads: {}, hide: {}, won: 0, photos: 0, asks: {}, hand: {} });
+export const canShrink = (w) => !!w.s.creature && !w.s.tussle && !w.s.trial && (w.s.wishes.lesson >= 7 || !!w.s.won || Object.keys(w.s.atlas).length > 0);
+
+// ---- what you can bump into: [x, z, radius, height, domed, entity]
+const TOWN_R = 2, SHAPES = { tree: (e) => [0.3 * e.size + 0.05, 9], rock: (e) => [0.85 * e.size, 0.8 * e.size, true], boulder: (e) => [1.45 * e.size, 1.35 * e.size, true], store: () => [2.5, 3.2], house: () => [1.95, 3.4] };
+export function solids(w, x, z, far = 36) {
+  const out = []; for (const e of w.s.things) { const f = SHAPES[e.kind]; if (!f || e.gone || e.mode !== 'rest' || dist2(e.x, e.z, x, z) > far) continue; const [r, h, dome] = f(e); out.push({ x: e.x, z: e.z, y: e.y, r, h, dome: !!dome, e }); }
+  for (const e of w.s.buildings) { if (e.gone || e.hp <= 0 || dist2(e.x, e.z, x, z) > far) continue; const [r, h] = (SHAPES[e.kind] || (() => [TOWN_R, 3.2]))(e); out.push({ x: e.x, z: e.z, y: e.y, r, h, e }); }
+  for (const v of w.s.villages) if (v.statue && dist2(v.statue.x, v.statue.z, x, z) < far) out.push({ x: v.statue.x, z: v.statue.z, y: w.h(v.statue.x, v.statue.z), r: 1.2, h: 3.4, e: v.statue });
+  const S = w.isle.spire; if (S && dist2(S.x, S.z, x, z) < far) out.push({ x: S.x, z: S.z, y: w.h(S.x, S.z), r: 2.9, h: 40, e: S }); const D = w.s.spots.door; if (D && dist2(D.x, D.z, x, z) < far) out.push({ x: D.x, z: D.z, y: w.h(D.x, D.z), r: 1.3, h: 4, e: D }); return out;
+}
+const topOf = (o, d) => o.y + (o.dome ? o.h * Math.sqrt(Math.max(0, 1 - (d / (o.r + 0.12)) ** 2)) : o.h);
+// The highest thing to stand on here that you could reach from y.
+export function floorAt(w, list, x, z, y) { let f = w.h(x, z); for (const o of list) { const d = dist2(o.x, o.z, x, z); if (d < o.r + 0.12) { const t = topOf(o, d); if (t > f && t <= y + GAIT.step) f = t; } } return f; }
+// Push a round thing out of whatever it has walked into.
+export function unstick(list, p, r = GAIT.r) { for (const o of list) { const d = dist2(o.x, o.z, p.x, p.z) || 0.01, need = o.r + r; if (d >= need) continue; const top = o.dome ? topOf(o, Math.min(d, o.r)) : o.y + o.h; if (p.y >= top - GAIT.step) continue; if (o.dome && topOf(o, Math.max(0, d - r)) <= p.y + GAIT.step) continue; p.x = o.x + (p.x - o.x) / d * need; p.z = o.z + (p.z - o.z) / d * need; } return p; }
+// Dry ground near here with room to stand.
+export function roomAt(w, x, z) { for (let i = 0; i < 90; i++) { const a = i * 2.4, r = Math.sqrt(i) * 1.1, p = { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }, h = w.h(p.x, p.z); if (h < 0.35) continue; if (!solids(w, p.x, p.z, 8).some((o) => dist2(o.x, o.z, p.x, p.z) < o.r + 0.6)) return { ...p, y: h }; } const q = w.ashore(x, z); return { x: q.x, z: q.z, y: Math.max(0, w.h(q.x, q.z)) }; }
+
+// ---- getting small, and big again
+export function shrink(w, x, z) {
+  if (!canShrink(w)) return null; const p = roomAt(w, x, z), c = w.s.creature;
+  w.small = { x: p.x, z: p.z, y: p.y, vy: 0, ry: angleTo(p.x, p.z, c.x, c.z), up: false, wet: false, move: 0, go: { x: 0, z: 0, run: false }, hop: false, ride: false, t: 0, near: null, game: null, solids: solids(w, p.x, p.z), look: 0, trail: [] };
+  w.hand.charge = w.hand.whelk = null; w.emit('small', { st: 'in' }); return w.small;
+}
+export function growBack(w) { const m = w.small; if (!m) return; if (m.ride) getOff(w); w.small = null; w.emit('small', { st: 'out', x: m.x, z: m.z }); }
+
+// ---- one step
+export function stepSmall(w, dt) {
+  const m = w.small; if (!m) return; m.t += dt; if (w.s.tussle || w.s.trial || !w.s.creature) return growBack(w);
+  if ((m.look -= dt) < 0) { m.look = 0.4; m.solids = solids(w, m.x, m.z); }
+  const g = m.go, n = Math.hypot(g.x, g.z), k = n > 1 ? 1 / n : 1;
+  if (!m.ride) {
+    const deep = w.h(m.x, m.z); m.wet = deep < -0.75 && m.y < 0.1; const speed = (m.wet ? 2.8 : g.run ? GAIT.run : GAIT.walk) * Math.min(1, n);
+    if (n > 0.05) { const a = Math.atan2(g.x, g.z), nx = m.x + g.x * k * (speed / Math.max(1e-6, Math.min(1, n))) * Math.min(1, n) * dt, nz = m.z + g.z * k * (speed / Math.max(1e-6, Math.min(1, n))) * Math.min(1, n) * dt; m.ry = dampAngle(m.ry, a, 12, dt); if (w.h(nx, nz) > -7 || w.h(nx, nz) > w.h(m.x, m.z)) { m.x = clamp(nx, -116, 116); m.z = clamp(nz, -116, 116); } m.move = speed; } else m.move = 0;
+    unstick(m.solids, m); const floor = m.wet ? -0.42 : floorAt(w, m.solids, m.x, m.z, m.y);
+    if (m.hop && !m.up) { m.vy = m.wet ? 5 : GAIT.hop; m.up = true; m.wet = false; w.emit('sfx', { name: 'hop', x: m.x, z: m.z }); }
+    if (m.up || m.y > floor + 0.45) { m.up = true; m.vy -= GAIT.fall * dt; m.y += m.vy * dt; if (m.y <= Math.max(floor, -0.42)) { const hard = m.vy < -6; m.y = Math.max(floor, -0.42); m.up = false; m.vy = 0; if (w.h(m.x, m.z) < -0.75) { w.fx('splash', m.x, m.z, { y: 0 }); w.emit('sfx', { name: 'plop', x: m.x, z: m.z }); } else if (hard) w.emit('small', { st: 'land' }); } }
+    else m.y += (floor - m.y) * Math.min(1, dt * 16);
+    m.hop = false; const T = m.trail, l = T[0]; if (!l || dist2(l.x, l.z, m.x, m.z) > 0.5) { T.unshift({ x: m.x, z: m.z, y: m.y }); if (T.length > 60) T.pop(); }
+  }
+  Object.assign(w.hand, { x: m.x, y: m.y + 1, z: m.z, vx: 0, vy: 0, vz: 0 });
+  m.near = m.ride ? null : whatsNear(w, m); stepBeads(w, m, dt); stepHide(w, m, dt);
+}
+
+// What E would do here.
+export function whatsNear(w, m) {
+  const c = w.s.creature, b = bulk(c), d = dist2(c.x, c.z, m.x, m.z); let best = d < 1.6 + b * 1.15 ? { k: 'ride', d: Math.max(0.2, d - b), x: c.x, z: c.z } : null;
+  for (const f of w.s.folk) { if (f.mode !== 'walk' || f.trial) continue; const q = dist2(f.x, f.z, m.x, m.z); if (q < 2.3 && Math.abs(f.y - m.y) < 2 && (!best || q < best.d)) best = { k: 'talk', d: q, f, x: f.x, z: f.z }; }
+  return best;
+}
+
+// ---- riding
+export function getOn(w) { const m = w.small, c = w.s.creature; if (!m || m.ride || whatsNear(w, m)?.k !== 'ride') return false; if (c.hold) dropHeld(w, c); Object.assign(c, { plan: null, order: null, ask: 0, sad: 0, anim: 'idle', animT: 0 }); m.ride = true; m.up = false; m.leap = { y: 0, vy: 0 }; c.glad = 1.4; w.emit('small', { st: 'on' }); w.emit('sfx', { name: 'hello' }); return true; }
+export function getOff(w, why) { const m = w.small, c = w.s.creature; if (!m?.ride) return; m.ride = false; const b = bulk(c), p = roomAt(w, c.x + Math.cos(c.ry) * (b * 1.3 + 0.9), c.z - Math.sin(c.ry) * (b * 1.3 + 0.9)); Object.assign(m, { x: p.x, z: p.z, y: p.y + 0.6, vy: 2, up: true, ry: c.ry, trail: [] }); m.look = 0; w.emit('small', { st: 'off', why }); }
+// The creature's own step, while you're steering it. It still gets hungry and tired.
+export function ridden(w, c, dt) {
+  const m = w.small, g = m.go, n = Math.hypot(g.x, g.z), b = bulk(c), L = (m.leap ||= { y: 0, vy: 0 });
+  if (c.hunger > 0.97 || c.energy < 0.04) { getOff(w, c.hunger > 0.97 ? 'hungry' : 'tired'); return; }
+  if (n > 0.05) {
+    const a = Math.atan2(g.x, g.z), v = (3.6 + b * 1.35) * SPECIES[c.species].speed * (has(c, 'longlegs') ? 1.25 : 1) * (g.run ? 1.9 : 1.3) * Math.min(1, n); c.ry = dampAngle(c.ry, a, 4.5, dt);
+    const x = clamp(c.x + Math.sin(c.ry) * v * dt, -112, 112), z = clamp(c.z + Math.cos(c.ry) * v * dt, -112, 112), h = w.h(x, z); if (h > -1.1 * b || h > w.h(c.x, c.z)) { c.x = x; c.z = z; } c.move = v; if (c.anim !== 'walk') { c.anim = 'walk'; c.animT = 0; }
+  } else if (c.anim !== 'idle' && !(c.anim === 'roar' && c.animT < 1.5)) { c.anim = 'idle'; c.animT = 0; }
+  if (m.hop && L.y <= 0) { L.vy = 7.5 + b * 1.6; L.y = 0.01; w.emit('sfx', { name: 'grunt', x: c.x, z: c.z }); } m.hop = false;
+  if (L.y > 0) { L.vy -= 20 * dt; L.y += L.vy * dt; if (L.y <= 0) { L.y = 0; w.fx('dust', c.x, c.z); w.emit('sfx', { name: 'thud', x: c.x, z: c.z }); w.emit('small', { st: 'thump', x: c.x, z: c.z, b }); } }
+  c.y += L.y; Object.assign(m, { x: c.x, z: c.z, y: c.y + b * 2.9, ry: c.ry, move: 0 });
+}
+export function bellow(w) { const c = w.s.creature; if (!w.small?.ride || c.anim === 'roar') return; c.anim = 'roar'; c.animT = 0; w.emit('sfx', { name: 'roar', x: c.x, z: c.z }); }
+
+// ---- beads: seven on every island, too small to see from up there. They hum, so you can find them by ear.
+export const BEADS = 7, HEARD = 24;
+export function beadsOf(w) {
+  if (w.s.isle === 'own') return []; if (w.beadsAt?.isle === w.s.isle) return w.beadsAt; const r = makeRng(`bead${w.s.isle}`.split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)), out = []; out.isle = w.s.isle;
+  for (let tries = 0; out.length < BEADS && tries < 6000; tries++) {
+    const x = (r() - 0.5) * 170, z = (r() - 0.5) * 170, h = w.h(x, z), i = out.length, loose = tries > 3000; if (h < 0.5 || h > 30) continue; const beach = h < 1.5, near = Math.min(...w.s.villages.map((v) => dist2(v.x, v.z, x, z)));
+    if (!loose && ((i < 2 && !beach) || (i >= 2 && i < 4 && (near < 9 || near > 21)) || (i >= 4 && (near < 26 || beach)))) continue;
+    if (out.some((o) => dist2(o.x, o.z, x, z) < (loose ? 10 : 20)) || dist2(w.isle.spire.x, w.isle.spire.z, x, z) < 6 || Math.abs(w.h(x + 1, z) - h) > 1.1 || Math.abs(w.h(x, z + 1) - h) > 1.1) continue; out.push({ i, x, z, y: h });
+  }
+  w.beadsAt = out; return out;
+}
+export const hasBead = (s, isle, i) => !!((s.tiny?.beads?.[isle] || 0) >> i & 1);
+export const beadCount = (s, isle) => { let n = 0; for (const [k, v] of Object.entries(s.tiny?.beads || {})) if (!isle || k === isle) for (let i = 0; i < BEADS; i++) n += (v >> i) & 1; return n; };
+function stepBeads(w, m, dt) {
+  m.hum = (m.hum ?? 1) - dt; if (m.ride) return; let best = null; for (const b of beadsOf(w)) { if (hasBead(w.s, w.s.isle, b.i)) continue; const d = dist2(b.x, b.z, m.x, m.z); if (d < 1.1 && Math.abs(m.y - b.y) < 2) { const T = w.s.tiny; T.beads[w.s.isle] = (T.beads[w.s.isle] || 0) | (1 << b.i); w.fx('party', b.x, b.z, { y: b.y + 1 }); w.emit('small', { st: 'bead', n: beadCount(w.s, w.s.isle), all: beadCount(w.s) }); return; } if (!best || d < best.d) best = { d, b }; }
+  if (best && best.d < HEARD && m.hum <= 0 && !m.game) { m.hum = 0.7 + best.d * 0.09; w.emit('small', { st: 'hum', x: best.b.x, z: best.b.z, near: 1 - best.d / HEARD }); }
+}
+
+// ---- hide and seek. The children hide behind whatever is there, so it's a different game every time.
+export const COUNT = 4.2;
+export function startHide(w, vid) {
+  const m = w.small, v = w.s.villages.find((o) => o.id === vid); if (!m || m.game || !v || m.ride) return null;
+  const spots = hidingPlaces(w, v, m, 5); if (spots.length < 3) { w.emit('small', { st: 'nowhere' }); return null; }
+  const c = w.s.creature, keen = c.anim !== 'sleep' && !c.order && !w.s.titan?.awake && dist2(c.x, c.z, v.x, v.z) < 70 && c.hunger < 0.85, pet = keen ? petSpot(w, v, c) : null;
+  m.game = { vid, v: v.name, kids: spots.map((p, i) => ({ ...p, kind: 'folk', child: true, mode: 'walk', st: 'hide', move: 0, vid, id: -1 - i, look: Math.floor(w.rand() * 600), found: false, t: w.rand() * 4 })), t: -COUNT, pet, pals: spots.length + (pet ? 1 : 0), got: 0, done: false, giggle: 2.5 }; w.emit('small', { st: 'count', n: m.game.pals, pet: !!pet }); return m.game;
+}
+export function hidingPlaces(w, v, from, n) {
+  const all = solids(w, v.x, v.z, 34).filter((o) => o.e.kind === 'house' || o.e.kind === 'store' || o.e.kind === 'boulder' || (o.e.kind === 'rock' && o.r > 0.75) || (o.e.kind === 'tree' && o.e.size > 0.9) || (o.r >= 1.2 && o.r < 2.6)), near = solids(w, v.x, v.z, 40), out = [];
+  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(w.rand() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+  for (const o of all) { if (out.length >= n) break; if (dist2(o.x, o.z, from.x, from.z) < 7) continue; const a = angleTo(from.x, from.z, o.x, o.z) + (w.rand() - 0.5) * 0.9, x = o.x + Math.sin(a) * (o.r + 0.5), z = o.z + Math.cos(a) * (o.r + 0.5), h = w.h(x, z); if (h < 0.3 || Math.abs(h - w.h(o.x, o.z)) > 2 || out.some((p) => dist2(p.x, p.z, x, z) < 6) || near.some((q) => q !== o && dist2(q.x, q.z, x, z) < q.r + 0.35)) continue; out.push({ x, z, y: h, ry: a + Math.PI, behind: o.e.kind || 'statue' }); }
+  return out;
+}
+// The creature hides too. It's very sure that nobody can see it.
+function petSpot(w, v, c) { const t = solids(w, v.x, v.z, 40).filter((o) => o.e.kind === 'tree' && dist2(o.x, o.z, v.x, v.z) > 14).sort((a, b) => dist2(a.x, a.z, c.x, c.z) - dist2(b.x, b.z, c.x, c.z))[0]; if (!t) return null; const a = angleTo(v.x, v.z, t.x, t.z), b = bulk(c), x = t.x + Math.sin(a) * (0.9 + b * 0.8), z = t.z + Math.cos(a) * (0.9 + b * 0.8); return w.h(x, z) < 0 ? null : { x, z, tx: t.x, tz: t.z, found: false, there: false }; }
+export function hideSelf(w, c, dt) { const p = w.small.game.pet; if (!p.there) { if (c.plan || c.order) { if (c.hold) dropHeld(w, c); c.plan = c.order = null; } if (goTo(w, c, p.x, p.z, 0.7, dt)) { p.there = true; c.anim = 'cower'; c.animT = 0; } return; } c.ry = dampAngle(c.ry, angleTo(c.x, c.z, p.tx, p.tz), 5, dt); if (c.anim !== 'cower') { c.anim = 'cower'; c.animT = 0; } }
+function stepHide(w, m, dt) {
+  const G = m.game; if (!G) return; const was = G.t; G.t += dt; if (was < 0 && G.t >= 0) w.emit('small', { st: 'seek' }); if (G.t < 0) return;
+  // Anybody you've found comes along behind you.
+  let n = 0; for (const k of G.kids.filter((o) => o.found).sort((a, b) => a.at - b.at)) { const T = m.trail[Math.min(m.trail.length - 1, 2 + n++ * 2)] || m, d = dist2(k.x, k.z, T.x, T.z); k.move = d > 0.25 ? Math.min(9.5, d * 3) : 0; if (k.move) { k.ry = dampAngle(k.ry, angleTo(k.x, k.z, T.x, T.z), 9, dt); k.x += (T.x - k.x) / d * k.move * dt; k.z += (T.z - k.z) / d * k.move * dt; } k.y = Math.max(0, w.h(k.x, k.z)); k.st = G.done ? 'gawk' : 'loiter'; }
+  if (G.done) { if (G.t > G.end + 4.5) { m.game = null; w.emit('small', { st: 'over' }); } return; }
+  const v = w.s.villages.find((o) => o.id === G.vid); if (!v || dist2(m.x, m.z, v.x, v.z) > 78) { m.game = null; w.emit('small', { st: 'left' }); return; }
+  for (const k of G.kids) { k.t += dt; if (!k.found && dist2(k.x, k.z, m.x, m.z) < 1.75 && Math.abs(k.y - m.y) < 2.5) found(w, G, k); }
+  const c = w.s.creature, p = G.pet; if (p && !p.found && dist2(c.x, c.z, m.x, m.z) < 2.2 + bulk(c)) { p.found = true; c.glad = 3; c.anim = 'dance'; c.animT = 0; c.plan = null; w.fx('hearts', c.x, c.z, { y: c.y + 2.6 * bulk(c) }); found(w, G, null); }
+  if ((G.giggle -= dt) < 0) { const left = G.kids.filter((k) => !k.found); G.giggle = 2.4 + w.rand() * 1.8; const k = left[Math.floor(w.rand() * left.length)]; if (k) { k.t = 0; w.emit('small', { st: 'giggle', x: k.x, z: k.z }); } }
+}
+function found(w, G, k) {
+  if (k) { k.found = true; k.at = G.t; w.fx('spark', k.x, k.z, { y: k.y + 1 }); } G.got++; w.emit('small', { st: 'found', n: G.got, of: G.pals, pet: !k }); if (G.got < G.pals) return;
+  G.done = true; G.end = G.t; const T = w.s.tiny, old = T.hide[w.s.isle], first = !old, best = first || G.t < old; if (best) T.hide[w.s.isle] = Math.round(G.t * 10) / 10; T.won++; w.emit('small', { st: 'won', t: G.t, best, first, isle: w.s.isle });
+}
+export const hiding = (w) => { const p = w.small?.game?.pet; return !!p && !p.found && !w.small.game.done && w.small.game.t > -COUNT; };
+
+// ---- keeping it
+export function tidyTiny(s) {
+  const o = s.tiny && typeof s.tiny === 'object' ? s.tiny : {}, T = newTiny(), num = (v, a, b) => (Number.isFinite(v) ? clamp(v, a, b) : a), ok = (k) => /^[a-z]{3,8}$/.test(k);
+  for (const [k, v] of Object.entries(o.beads || {})) if (ok(k) && Number.isInteger(v) && v > 0) T.beads[k] = v & ((1 << BEADS) - 1);
+  for (const [k, v] of Object.entries(o.hide || {})) if (ok(k) && Number.isFinite(v) && v > 0) T.hide[k] = num(v, 0.1, 99999);
+  T.won = Math.floor(num(o.won, 0, 1e6)); T.photos = Math.floor(num(o.photos, 0, 1e6)); for (const [k, v] of Object.entries(o.asks || {})) if (/^[a-z_]{2,24}$/.test(k) && v) T.asks[k] = 1;
+  for (const [k, v] of Object.entries(o.hand || {})) if (['nail', 'ring', 'shoe', 'cuff'].includes(k) && typeof v === 'string' && /^[a-z]{2,16}$/.test(v)) T.hand[k] = v; s.tiny = T;
+}
+
+// The tune you made up on the thumb piano: [which tongue, how many eighth notes], or null for a rest.
+export const TUNE_MOST = 48, TONGUES = 10;
+export function tidyTune(s) { s.tune = (Array.isArray(s.tune) ? s.tune : []).filter((n) => Array.isArray(n) && (n[0] === null || (Number.isInteger(n[0]) && n[0] >= 0 && n[0] < TONGUES)) && Number.isInteger(n[1]) && n[1] >= 1 && n[1] <= 12).slice(0, TUNE_MOST).map((n) => [n[0], n[1]]); }

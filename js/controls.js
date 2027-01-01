@@ -23,7 +23,7 @@ export class Controls {
     on(window, 'keydown', (e) => this.key(e)); on(window, 'keyup', (e) => this.keys.delete(e.code)); on(window, 'blur', () => { this.keys.clear(); this.cancel(); });
   }
   get world() { return this.g.world; }
-  get active() { return this.g.playing && !this.g.paused; }
+  get active() { return this.g.playing && !this.g.paused && !this.g.ui.small?.on; }
 
   zoom(k) { this.want.dist = clamp(this.want.dist * k, 9, 150); this.bump('zoom', 0.2); }
   // Counts what the player has tried, for the first lesson.
@@ -140,7 +140,7 @@ export class Controls {
 
   key(e) {
     if (e.target.matches?.('input, textarea') || !this.g.playing) return;
-    if (!this.g.ui.panels.open && (this.g.ui.home.key(e) || this.g.ui.knots.key(e))) return;
+    if (!this.g.ui.panels.open && (this.g.ui.home.key(e) || this.g.ui.knots.key(e) || this.g.ui.small.key(e))) return;
     if (e.code === 'KeyP' && this.g.ui.panels.open && document.querySelector('.donecard')) return void this.g.ui.panels.close();
     if (e.code === 'KeyT' && this.g.ui.panels.open && this.g.ui.panels.charting) return void this.g.ui.panels.close();
     if (this.g.ui.shaper.key(e)) return;

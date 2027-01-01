@@ -24,6 +24,7 @@ import { DOORS, WANTS, paint } from './sim/play.js';
 import { Bouts, HTML as BOUT } from './bouts.js';
 import { Home, HOME_HTML } from './home.js';
 import { KnotRoom, KNOT_HTML, knotsOn } from './knots.js';
+import { Small, SMALL_HTML } from './small.js';
 import { Shaper, SHAPER_HTML } from './shaper.js';
 import { WILD_IDS } from './sim/unmade.js';
 import { tally } from './sim/tally.js';
@@ -41,7 +42,7 @@ export const TAKEN = 'A newer game turned up in that slot while you were choosin
 const doneIn = (s) => { try { return tally(s).pct; } catch { return 0; } };
 export class UI {
   constructor(game) {
-    this.g = game; this.glyph = glyph; this.panels = new Panels(this, game); this.account = new Account(this, game); this.helpers = new Helpers(this, game); this.bouts = new Bouts(this, game); this.home = new Home(this, game); this.knots = new KnotRoom(this, game); this.shaper = new Shaper(this, game); this.root = $('#ui'); this.lastHud = 0; this.toasts = [];
+    this.g = game; this.glyph = glyph; this.panels = new Panels(this, game); this.account = new Account(this, game); this.helpers = new Helpers(this, game); this.bouts = new Bouts(this, game); this.home = new Home(this, game); this.knots = new KnotRoom(this, game); this.small = new Small(this, game); this.shaper = new Shaper(this, game); this.root = $('#ui'); this.lastHud = 0; this.toasts = [];
     this.root.innerHTML = `
 <div id="hud" hidden>
   <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div>
@@ -63,10 +64,10 @@ export class UI {
   <section id="mind" class="panel" hidden></section>
   <div id="bottom"><div id="toasts" aria-live="polite"></div><div id="drawhint" class="panel" hidden></div>${BOUT.bar}${BOUT.shelf}${SHAPER_HTML}
     <section id="miracles" class="panel"><button id="castbtn" title="Draw a miracle (Space)">Draw<kbd>Space</kbd></button><div id="slots"></div><div id="wonder" title="Wonder powers miracles. More believers, more Wonder."><span>Wonder</span><span class="bar"><i></i></span><b></b></div></section></div>
-  <nav id="nav"><button id="donebtn" class="panel" title="How much you’ve done (P)" hidden></button><button id="homebtn" class="panel" title="Inside the Spire (H)" hidden>Spire <kbd>H</kbd></button><button id="chartbtn" class="panel" title="Sea chart (T)" hidden>Sea chart <kbd>T</kbd></button><button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button></nav>
+  <nav id="nav"><button id="donebtn" class="panel" title="How much you’ve done (P)" hidden></button><button id="homebtn" class="panel" title="Inside the Spire (H)" hidden>Spire <kbd>H</kbd></button><button id="smallbtn" class="panel" title="Go small and walk about (X)" hidden>Go small <kbd>X</kbd></button><button id="chartbtn" class="panel" title="Sea chart (T)" hidden>Sea chart <kbd>T</kbd></button><button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button></nav>
   <div id="label" class="panel" hidden></div>
   <section id="helpers" hidden><button id="hp" aria-label="Ask Posset for a gentle idea" title="Posset: click for an idea, or fling"></button><button id="hu" aria-label="Ask Urk for a quick idea" title="Urk: click for an idea, or fling"></button><div id="says" class="panel" role="status" hidden><b></b><p></p></div></section>
-  <canvas id="trail"></canvas>${HOME_HTML}${KNOT_HTML}
+  <canvas id="trail"></canvas>${HOME_HTML}${KNOT_HTML}${SMALL_HTML}
   <svg id="demo" viewBox="0 0 200 200" hidden aria-hidden="true"><circle cx="100" cy="100" r="78"/><circle class="go" cx="100" cy="100" r="78"/><g><circle class="tip" cx="100" cy="22" r="11"/></g></svg>
 </div>
 <div id="screen" hidden></div>`;
@@ -74,7 +75,7 @@ export class UI {
     $('#showme').onclick = () => { const p = this.goalSpot(); if (p) game.controls.flyTo(p.x, p.z, 30); };
     $('#chartbtn').onclick = () => this.panels.chart(); $('#donebtn').onclick = () => this.panels.sofar(); $('#knackbtn').onclick = () => this.panels.knacks(); $('#quittrial').onclick = () => this.panels.quitTrial(); $('#seegiant').onclick = () => { const T = game.world.s.titan; if (T) game.controls.frame([-6, 6].flatMap((o) => [0, 12].map((up) => ({ x: T.x + o * T.size, z: T.z, y: T.y + up * T.size }))), T.ry, 0.62, 34, 275, 225); };
     $('#villages').onclick = (e) => { const v = e.target.closest('[data-v]'); if (v) this.panels.village(v.dataset.v); else if (e.target.closest('[data-guide]')) this.shaper.guide(); };
-    this.helpers.hook(); this.bouts.hook(); this.home.hook(); this.knots.hook(); this.shaper.hook(); $('#skip').onclick = () => { game.world.s.wishes.quick = true; this.hud(true); };
+    this.helpers.hook(); this.bouts.hook(); this.home.hook(); this.knots.hook(); this.small.hook(); this.shaper.hook(); $('#skip').onclick = () => { game.world.s.wishes.quick = true; this.hud(true); };
     $('#other').onclick = () => { this.pick = (this.pick || 0) + 1; this.hud(true); };
     $('#mindbtn').onclick = () => this.toggleMind(); $('#menubtn').onclick = () => this.toggleMenu(); $('#castbtn').onclick = () => game.controls.setCasting(!game.controls.casting);
     $('#good').onclick = () => game.controls.judge(1); $('#bad').onclick = () => game.controls.judge(-1);
@@ -89,7 +90,7 @@ export class UI {
   show(html) { const s = $('#screen'); s.innerHTML = html; s.hidden = false; return s; }
   hide() { $('#screen').hidden = true; $('#screen').innerHTML = ''; }
   title(problem = '') {
-    this.home?.reset(); this.knots?.reset();
+    this.home?.reset(); this.knots?.reset(); this.small?.reset();
     document.body.classList.remove('finale'); $('#hud').hidden = true; const d = sync();
     const s = this.show(`<div class="card title"><h1>Colossling</h1><p class="lead">You are the hand over a scatter of small islands. Raise something enormous.</p>${problem ? `<p class="problem">${problem}</p>` : ''}
 <div class="slots">${d.slots.map((x, i) => x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${cloud.cloud.clash[i] ? 'Played on two computers. Choose which to keep' : `${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min${x.state?.creature ? ` · ${doneIn(x.state)}% done` : ''}`}</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Start over</button></span></div>` : !cloud.ready() ? `<div class="slot"><button class="big new" disabled><strong>Slot ${i + 1}</strong><span>Waiting for your games</span></button></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`).join('')}</div>
@@ -141,7 +142,7 @@ ${this.account.line()}
   }
 
   // ---- in play -----------------------------------------------------------------------------------
-  enter() { this.home.reset(); this.knots.reset(); this.panels.open = false; document.body.classList.remove('finale', 'trialing'); this.hide(); $('#hud').hidden = false; $('#toasts').innerHTML = ''; $('#mind').hidden = true; this.setCasting(false); this.shaper.enter(); this.hud(true); this.helpers.enter(); }
+  enter() { this.home.reset(); this.knots.reset(); this.small.reset(); this.panels.open = false; document.body.classList.remove('finale', 'trialing'); this.hide(); $('#hud').hidden = false; $('#toasts').innerHTML = ''; $('#mind').hidden = true; this.setCasting(false); this.shaper.enter(); this.hud(true); this.helpers.enter(); }
   toast(text, tone = 'plain', html = false) {
     const st = this.g.world?.s.tussle?.st; if (st && st !== 'after' && this.g.playing) { this.held = [...(this.held || []), [text, tone, html]].slice(-3); return; } // news waits until the fight is over
     const box = $('#toasts'), t = document.createElement('div'); t.className = `toast ${tone}`; if (html) t.innerHTML = text; else t.textContent = text;
@@ -187,7 +188,7 @@ ${this.account.line()}
     this.put('#goal h2', goal.title); this.put('#goal p', goal.text); $('#showme').hidden = !goal.at; $('#main').hidden = !goal.main; if (goal.main) this.put('#main', goal.main); $('#skip').hidden = s.isle === 'own' || s.wishes.quick || !!s.won || s.wishes.lesson >= LESSONS.length; $('#other').hidden = !goal.more; if (goal.more) this.put('#other', goal.more === 1 ? 'See the other wish' : `See ${goal.more} other wishes`);
     const html = s.isle === 'own' ? `<button class="village panel" data-guide title="Who lives here, and who might"><b>Field guide</b><span>${Object.keys(s.own.met).length} of ${WILD_IDS.length} moved in</span></button>` : s.villages.map((v) => { const b = belief(v), want = { food: 'wants food', wood: 'wants wood', rain: 'wants rain', wonder: 'wants a miracle' }[v.want]; return `<button class="village panel ${v.faithful ? 'ours' : ''}" data-v="${esc(v.id)}" title="${esc(v.name)}: stores and buildings"><b>${esc(v.name)}</b><span class="bar two" title="Love ${Math.round(v.love)}, fear ${Math.round(v.fear)}"><i class="love" style="width:${Number(v.love)}%"></i><i class="fear" style="width:${Number(v.fear)}%"></i>${v.faithful ? '' : `<u style="left:${need(v)}%"></u>${v.rival ? `<u class="theirs" style="left:${Math.round(v.rival)}%"></u>` : ''}`}</span><span class="small">${!v.pop ? 'Empty. A boat is on its way' : v.faithful ? `Believes · ${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}` : `Belief ${Math.round(b)} of ${need(v)}`}${want && v.pop ? ` · ${want}` : ''}</span></button>`; }).join('');
     if (html !== this.vh) { this.vh = html; $('#villages').innerHTML = html; }
-    this.panels.hud(); this.bouts.hud(); $('#donebtn').hidden = $('#homebtn').hidden; this.put('#donebtn', `${this.g.done?.pct ?? 0}%`); if (this.held?.length && !s.tussle) { const h = this.held; this.held = null; setTimeout(() => { if (this.g.world === w) h.forEach((a) => this.toast(...a)); }, 2600); } $('#homebtn').hidden = !this.home.ready || !!s.trial || !!s.tussle;
+    this.panels.hud(); this.bouts.hud(); $('#donebtn').hidden = $('#homebtn').hidden; this.put('#donebtn', `${this.g.done?.pct ?? 0}%`); if (this.held?.length && !s.tussle) { const h = this.held; this.held = null; setTimeout(() => { if (this.g.world === w) h.forEach((a) => this.toast(...a)); }, 2600); } $('#homebtn').hidden = !this.home.ready || !!s.trial || !!s.tussle; $('#smallbtn').hidden = !this.small.ready || $('#homebtn').hidden;
     const c = s.creature; $('#beast').hidden = !c;
     if (c) {
       this.put('#beast h2', c.name); this.put('#thought', `${cap(creatureThought(c).replace(/^is /, ''))}${c.plan?.why && !c.order ? ` (${c.plan.why})` : ''}`);
