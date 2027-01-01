@@ -42,6 +42,7 @@ export const DEEDS = {
   rescue:       { moral: 0.6, awe: 12, sees: 'pat_folk' },
   wish:         { moral: 0.5, awe: 22 },
   dance:        { moral: 0.3, awe: 8 },
+  visit_wild:   { moral: 0.15, awe: 0 },
   pat_folk:     { moral: 0.35, awe: 5 },
   throw_rock:   { moral: 0, awe: 4, sees: 'throw_rock' },
   light_show:   { moral: 0, awe: 7 },

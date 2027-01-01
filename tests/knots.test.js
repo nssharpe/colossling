@@ -6,7 +6,8 @@ import { KNOTS, KINDS, newKnot } from '../js/sim/knots.js';
 import { World, SAVE_VERSION } from '../js/sim/world.js';
 import { ISLES } from '../js/sim/isles.js';
 import { canSail } from '../js/sim/voyage.js';
-import { WILD, WILD_IDS, DECO, GROUNDS, beginStroke, work, undo, put, cleanName, giftFrom, hasDeco, ownOpen } from '../js/sim/unmade.js';
+import { WILD, WILD_IDS, DECO, GROUNDS, beginStroke, work, undo, put, cleanName, giftFrom, hasDeco, ownOpen, groundAt, moveIn, GROUND_IDS } from '../js/sim/unmade.js';
+import { makePlan } from '../js/sim/creature.js';
 import { buildFor, missing } from './lib/builder.js';
 
 const clone = (o) => JSON.parse(JSON.stringify(o)), run = (w, secs) => { for (let t = 0; t < secs; t += 1 / 30) w.step(1 / 30); };
@@ -56,4 +57,13 @@ test('a name typed for the island can’t carry anything into the page', () => {
   assert.equal(cleanName('<img src=x onerror=alert(1)>'), 'img src=x onerror=alert('); assert.equal(cleanName("  Bo's   Rock "), 'Bo’s Rock'); assert.equal(cleanName('   '), 'The Unmade Isle'); assert.equal(cleanName(7), 'The Unmade Isle');
   const w = own(false), s = w.save(); s.own.name = '<b>"hi"</b>'; s.own.deco = [{ k: 'hut', x: 1e9, z: 0 }, { k: 'nope', x: 1, z: 1 }, { k: 'likeness', x: 20, z: 20, look: { species: '__proto__' } }, null]; s.own.met = { nope: 1, mump: 'x' }; s.own.live = [{ id: 'mump', x: 20, z: 0 }, { id: 'mump', x: 22, z: 0 }]; s.own.h = 'garbage!!'; s.knots = { home1: {}, nope: { n: 2 }, __proto__: null };
   const b = World.load(s); assert.ok(b); assert.equal(b.isle.name, 'bhi/b'); assert.equal(b.s.own.deco.length, 1); assert.equal(b.s.own.live.length, 1); assert.deepEqual(Object.keys(b.s.knots), ['home1']); assert.ok(b.h(0, 0) > 3); run(b, 5);
+});
+
+test('the Unmade Isle starts as sand, and trees bring their ground with them', () => {
+  const w = own(), L = w.terrain.land, sandy = L.G.filter((g) => GROUND_IDS[g] === 'beach').length / L.G.length; assert.ok(sandy > 0.95);
+  beginStroke(w, 'plant', 18, 0); for (let t = 0; t < 1; t += 0.05) work(w, 'plant', 18, 0, 8, 0.05, 'home'); const tree = w.s.things.find((e) => e.kind === 'tree'); assert.ok(tree); assert.equal(groundAt(w, tree.x, tree.z), 'meadow'); while (undo(w)); assert.equal(groundAt(w, tree.x, tree.z), 'beach');
+});
+test('a creature leaves what has been built alone, and calls on the neighbors', () => {
+  const w = own(), c = w.s.creature; moveIn(w, 'mump', 15, 6); w.addThing('rock', c.x + 4, c.z); w.addThing('tree', c.x - 4, c.z, { size: 1, type: 0, hp: 1 }); const v = { id: null, x: 0, z: 0, food: 0 };
+  for (const id of ['eat_tree', 'throw_rock', 'cast_grove']) assert.equal(makePlan(w, c, id, v), null, id); const p = makePlan(w, c, 'visit_wild', v); assert.ok(p); c.plan = p; let seen = 0; w.on('visit', () => seen++); for (let t = 0; t < 40 && !seen; t += 1 / 30) w.step(1 / 30); assert.equal(seen, 1);
 });

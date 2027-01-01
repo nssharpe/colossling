@@ -43,6 +43,7 @@ export const ACTIONS = {
   poop_wild:   { verb: 'poop', target: 'wild', moral: 0, say: 'pooping out in the wild', doing: 'looking for a private bush' },
   help_up:     { verb: 'cuddle', target: 'rival', moral: 0.5, after: true, say: 'helping a beaten rival up', doing: 'helping the other one up' },
   gloat:       { verb: 'show', target: 'rival', moral: -0.45, after: true, say: 'gloating over a beaten rival', doing: 'gloating' },
+  visit_wild:  { verb: 'cuddle', target: 'wildling', moral: 0.15, say: 'visiting wild things', doing: 'off to see a wild neighbor' },
   play_ball:   { verb: 'play', target: 'toy', moral: 0, say: 'playing ball', doing: 'after the ball' },
   watch:       { verb: 'watch', target: 'hand', moral: 0, quiet: true, say: 'watching you', doing: 'watching you closely' },
   explore:     { verb: 'explore', target: 'wild', moral: 0, quiet: true, say: 'exploring', doing: 'exploring' },

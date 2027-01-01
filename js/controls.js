@@ -46,6 +46,7 @@ export class Controls {
     if (w.s.tussle && !(w.s.tussle.st === 'after' && hit?.type === 'creature')) { this.mode = 'orbit'; return; } // during a tussle you can only look, and call the moves
     this.press = { t: 0, x: e.clientX, y: e.clientY, far: 0, home: hit?.type === 'spire' };
     if (this.casting) { this.mode = 'draw'; this.trail = [[e.clientX, e.clientY]]; return; }
+    if (this.g.ui.shaper.down()) { this.mode = this.g.ui.shaper.stroke ? 'shape' : 'none'; return; }
     if (w.hand.charge && hit?.type === 'egg') w.hand.charge = null; // the egg wants rubbing, not a miracle
     if (w.hand.charge) { this.mode = 'cast'; return; }
     // During a challenge its own pieces come first.
@@ -76,7 +77,7 @@ export class Controls {
     const mode = this.mode, w = this.world; if (!mode) return;
     if (mode === 'pinch') { if (this.fingers.size < 2) this.mode = null; return; }
     if ((mode === 'orbit') !== (e.button === 2 || e.button === 1) && mode === 'orbit' && e.button !== 0 && e.type !== 'pointercancel') return;
-    this.mode = null; if (!w || !this.active) return;
+    this.mode = null; if (mode === 'shape') this.g.ui.shaper.up(); if (!w || !this.active) return;
     if (mode === 'pan' && this.press?.home && this.press.far < 7 && this.press.t < 0.45) { this.press = null; return this.g.ui.home.enter(); }
     if (mode === 'hold') {
       // Only a real flick of the wrist throws, however far out you are. The view sliding along under
@@ -103,8 +104,8 @@ export class Controls {
     }
     this.press = null;
   }
-  cancel() { if (this.world && this.mode === 'hold') this.dropHeld(); this.mode = null; this.trail = []; this.g.ui?.drawTrail([]); }
-  dbl() { if (this.active && this.hit?.type !== 'creature' && this.ground && !this.casting) { this.follow = false; this.want.x = this.ground.x; this.want.z = this.ground.z; this.want.dist = Math.min(this.want.dist, 32); } }
+  cancel() { this.g.ui?.shaper.up(); if (this.world && this.mode === 'hold') this.dropHeld(); this.mode = null; this.trail = []; this.g.ui?.drawTrail([]); }
+  dbl() { if (this.active && !this.g.ui.shaper.working && this.hit?.type !== 'creature' && this.ground && !this.casting) { this.follow = false; this.want.x = this.ground.x; this.want.z = this.ground.z; this.want.dist = Math.min(this.want.dist, 32); } }
   // A close look at the creature, then back to a comfortable height unless the player has taken over.
   closeUp(c, dist, secs) {
     this.flyTo(c.x, c.z, dist); this.want.pitch = 0.3; const low = this.want.pitch;
@@ -135,6 +136,7 @@ export class Controls {
     if (e.target.matches?.('input, textarea') || !this.g.playing) return;
     if (!this.g.ui.panels.open && (this.g.ui.home.key(e) || this.g.ui.knots.key(e))) return;
     if (e.code === 'KeyT' && this.g.ui.panels.open && this.g.ui.panels.charting) return void this.g.ui.panels.close();
+    if (this.g.ui.shaper.key(e)) return;
     if (e.code === 'Escape') { if (this.g.paused) this.g.ui.toggleMenu(); else if (this.casting && !this.world.s.trial?.ask) this.setCasting(false); else if (this.world.hand.charge) this.world.hand.charge = this.world.hand.whelk = null; else if (this.g.ui.closeMind()) return; else this.g.ui.toggleMenu(); return; }
     if (this.g.paused || e.ctrlKey || e.metaKey || e.altKey) return;
     this.keys.add(e.code); this.g.wake(); if (e.repeat) return; if (this.g.ui.bouts.key(e)) return;
@@ -212,7 +214,7 @@ export class Controls {
     m.speed = damp(m.speed, Math.hypot(m.x - m.px, m.y - m.py) / Math.max(dt, 1e-3), 26, dt); const sx = (m.x - m.px) / Math.max(dt, 1e-3); m.px = m.x; m.py = m.y; this.swing = damp(this.swing, -sx * 0.0005, 10, dt);
 
     if (this.press) this.press.t += dt;
-    this.look();
+    this.look(); const sh = this.g.ui.shaper; sh.tick(dt); if (sh.working) this.hit = null; else if (sh.hover) this.hit = sh.hover;
     const h = this.handPos, hit = this.hit, k = this.scale = clamp(c.dist * 0.05, 0.75, 5), held = w.hand.hold, o = this.ray.ray.origin, d = this.ray.ray.direction; let tx, ty, tz, mode = 'open', reach;
     const grabbable = hit && ['thing', 'folk', 'store', 'glyph', 'shell', 'trial'].includes(hit.type), far = this.ground?.t ?? (d.y < 0 ? -o.y / d.y : 120);
     if (!held && (hit?.type === 'creature' || hit?.type === 'egg') && !this.casting && !w.hand.charge) {
@@ -222,7 +224,7 @@ export class Controls {
       let p = this.ground || this.onPlane(m.x, m.y, 0) || h, up = 0;
       // Holding something over the creature or a building means there, not the ground behind it. A flick is left alone.
       if (held && hit && m.speed < 350 && (hit.type === 'creature' || hit.type === 'store' || hit.type === 'house')) { const e = hit.e, n = Math.hypot(o.x - e.x, o.z - e.z) || 1, r = hit.type === 'creature' ? 1.5 * e.size * (e.big || 1) : 3.2; const x = e.x + ((o.x - e.x) / n) * r, z = e.z + ((o.z - e.z) / n) * r; p = { x, y: w.h(x, z), z }; up = 0.5; }
-      tx = p.x; tz = p.z; ty = Math.max(0, p.y) + (held ? 1.9 + up : 0.7 * k + (grabbable ? 1.3 : 0.5)); mode = held ? 'grip' : this.casting || w.hand.charge ? 'cast' : grabbable ? 'ready' : this.mode === 'pan' ? 'grip' : 'open';
+      tx = p.x; tz = p.z; ty = Math.max(0, p.y) + (held ? 1.9 + up : 0.7 * k + (grabbable ? 1.3 : 0.5)); mode = held ? 'grip' : this.casting || w.hand.charge ? 'cast' : grabbable ? 'ready' : this.mode === 'pan' || this.mode === 'shape' ? 'grip' : sh.working ? 'ready' : 'open';
       // Hover in front of whatever is being pointed at, or just above the ground.
       const big = hit && !grabbable ? 2.4 : hit?.type === 'store' ? 2.6 : 0.8; reach = far - (0.55 * k + 0.4) / Math.max(0.35, -d.y);
       if (hit && !held) reach = Math.min(reach, (hit.e.x - o.x) * d.x + ((hit.e.y ?? w.h(hit.e.x, hit.e.z)) + (big > 1 ? 1.6 : 0.6) - o.y) * d.y + (hit.e.z - o.z) * d.z - big - 0.35 * k);
@@ -245,7 +247,7 @@ export class Controls {
     // Carrying something, the fingertips hold it, so the hand sits just below it on the screen. It keeps out of the way while a creature hatches, too.
     if (this.shy > 0) this.shy = grabbable ? 0 : this.shy - dt; this.aside = damp(this.aside || 0, this.shy > 0 ? 1 : 0, 9, dt);
     const off = Math.max(this.full * 0.8, this.aside); if (off > 0.001) { const g = V.group.position, y = c.yaw; g.x += Math.sin(y) * S * off * 0.85; g.z += Math.cos(y) * S * off * 0.85; g.addScaledVector(up3.setFromMatrixColumn(this.g.view.camera.matrixWorld, 1), -0.3 * S * off); }
-    this.g.view.aim(held || (grabbable && this.active) || w.hand.charge ? this.aimAt(held, hit, w, h, tx, tz) : null, k);
+    this.g.view.aim(held || (grabbable && this.active) || w.hand.charge ? this.aimAt(held, hit, w, h, tx, tz) : sh.ring(), k);
     if (w.hand.charge && Math.random() < 0.5) { const g = V.group.position; w.fx('spark', g.x + this.palm.x, g.z + this.palm.z, { y: g.y + this.palm.y - 0.3 * k }); }
   }
 }

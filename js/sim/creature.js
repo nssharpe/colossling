@@ -173,7 +173,9 @@ export function makePlan(w, c, id, v) {
   const store = w.storeOf(v.id), close = !!store && dist2(c.x, c.z, v.x, v.z) < 62;
   const spot = (x, z, spread) => { const a = r() * 6.28; return { x: x + Math.cos(a) * spread, z: z + Math.sin(a) * spread }; };
   const anim = (name, t) => ({ do: 'anim', name, t });
+  if (s.isle === 'own' && ['eat_tree', 'throw_rock', 'cast_grove'].includes(id)) return null; // somebody has put those where they want them
   switch (id) {
+    case 'visit_wild': { const L = s.isle === 'own' ? s.own.live.filter((e) => w.h(e.x, e.z) > 0.3) : []; if (!L.length) return null; const e = L[Math.floor(r() * L.length)]; return plan(id, [{ do: 'goto', x: e.x, z: e.z, near: near + 1.6 }, anim('pat', 2), { do: 'visit', id: e.id }]); }
     case 'eat_food': { const t = find(s.things, (o) => (o.kind === 'food' || (o.edible && dist2(o.x, o.z, c.x, c.z) < 16)) && o.mode === 'rest' && !o.trial); return t && plan(id, [{ do: 'goto', tid: t.id, near }, { do: 'grab', tid: t.id }, anim('eat', 1.6), { do: 'eat', fill: 0.5 }]); }
     case 'eat_tree': { const t = find(s.things, (o) => o.kind === 'tree' && o.mode === 'rest' && o.size > 0.5, 45); return t && plan(id, [{ do: 'goto', tid: t.id, near }, { do: 'grab', tid: t.id }, anim('eat', 2.2), { do: 'eat', fill: 0.3 }]); }
     case 'eat_woollop': { const t = find(s.things, (o) => o.kind === 'woollop' && o.mode === 'rest' && !o.trial, 45); return t && plan(id, [{ do: 'goto', tid: t.id, near }, { do: 'grab', tid: t.id }, anim('inspect', 1.6), anim('eat', 1.4), { do: 'eat', fill: 0.45, deed: 'eat_woollop' }]); }
@@ -308,6 +310,7 @@ function runPlan(w, c, dt) {
       const f = st.field && w.get(st.field); if (f) { f.growth = Math.min(1, f.growth + 0.45); f.wet = 1; if (has(c, 'greenpaws')) for (const o of w.s.fields) if (o.vid === f.vid) o.growth = Math.min(1, o.growth + 0.3); }
       done(w, c, st.deed); return next();
     }
+    case 'visit': w.emit('visit', { id: st.id }); c.playful *= 0.6; done(w, c, 'visit_wild'); return next();
     case 'deed': c.playful *= 0.45; if (st.type === 'scare') c.anger *= 0.5; done(w, c, st.type); return next();
     case 'follow': {
       const h = w.hand, d = dist2(c.x, c.z, h.x, h.z);

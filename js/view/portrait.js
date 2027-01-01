@@ -3,6 +3,10 @@
 import * as THREE from 'three';
 import { CreatureView, SPEC } from './creatureView.js';
 import { clamp } from '../util.js';
+import { treeGeometries } from './models.js';
+import { treesFor } from './scenery.js';
+import { DECOS, decoGeometry, spinGeometry } from './decos.js';
+import { wildGeometry } from './wildlings.js';
 
 const kept = new Map(), port = new THREE.Vector4(), face = new THREE.Vector3();
 const OWN = { kettleback: [5.6, 9.4, 1.45], drowsel: [5.7, 9.4, 1.55, 1.9], gloamhare: [5.7, 11.2, 1.85] }; // [close distance, whole distance, height, room for a hat] for shapes unlike the first three
@@ -22,6 +26,15 @@ function sit(species) {
 // Gets that work out of the way quietly, so the first picture doesn't stop the game.
 export function warmPortrait(renderer, species) { if (sitter?.species === species) return; const { scene, cam } = studio(), v = sit(species); v.update({ size: 1, fat: 0.2, str: 0.1, align: 0.5, anim: 'idle', animT: 0, move: 0, sad: 0, glad: 0, energy: 1, hunger: 0.2, wear: { head: 'sunhat', face: 'goggles' } }, 1 / 20); scene.background.set('#a9d5cf'); renderer.compileAsync?.(scene, cam).catch(() => {}); }
 
+// Borrows the corner of the canvas, and hands it back.
+function take(renderer, scene, cam, side) {
+  const pr = renderer.getPixelRatio(), el = renderer.domElement, out = document.createElement('canvas'); out.width = out.height = Math.round(side * pr);
+  renderer.getViewport(port); renderer.setViewport(0, 0, side, side); renderer.setScissor(0, 0, side, side); renderer.setScissorTest(true);
+  renderer.render(scene, cam);
+  out.getContext('2d').drawImage(el, 0, el.height - out.height, out.width, out.height, 0, 0, out.width, out.height);
+  renderer.setScissorTest(false); renderer.setViewport(port); return out.toDataURL('image/jpeg', 0.9);
+}
+
 // c: { species, align, size, fat, str, wear, aspect }. close: head and shoulders. room: the size the picture must fit,
 // so that two pictures can share one scale.
 export function portrait(renderer, c, { px = 160, close = false, room = c.size } = {}) {
@@ -38,10 +51,15 @@ export function portrait(renderer, c, { px = 160, close = false, room = c.size }
   else if (own) { cam.position.set(0, own[2] + 0.48, own[1]); cam.lookAt(0, own[2], 0); }
   if (tall) { cam.position.y += 0.16 * tall; cam.position.z *= 1 + 0.12 * tall; }
   cam.updateMatrixWorld();
-  const pr = renderer.getPixelRatio(), el = renderer.domElement, out = document.createElement('canvas'); out.width = out.height = Math.round(side * pr);
-  renderer.getViewport(port); renderer.setViewport(0, 0, side, side); renderer.setScissor(0, 0, side, side); renderer.setScissorTest(true);
-  renderer.render(scene, cam);
-  out.getContext('2d').drawImage(el, 0, el.height - out.height, out.width, out.height, 0, 0, out.width, out.height);
-  renderer.setScissorTest(false); renderer.setViewport(port); v.group.removeFromParent();
-  const url = out.toDataURL('image/jpeg', 0.9); kept.set(key, url); return url;
+  const url = take(renderer, scene, cam, side); v.group.removeFromParent(); kept.set(key, url); return url;
+}
+
+// A little picture of something from the Unmade Isle: { wild, deco or tree: which one, dark: only its outline }.
+const stuff = new THREE.MeshLambertMaterial({ vertexColors: true }), shadowy = new THREE.MeshBasicMaterial({ color: '#16323a' }), sphere = new THREE.Sphere();
+const shape = (o) => (o.wild ? wildGeometry(o.wild) : o.deco ? decoGeometry(o.deco) : (o.tree === 'home' ? treeGeometries() : treesFor(o.tree))[1]);
+export function snapshot(renderer, o, { px = 64 } = {}) {
+  const key = ['thing', o.wild || o.deco || o.tree, o.dark ? 'dark' : '', px].join(); if (kept.has(key)) return kept.get(key); const { scene, cam } = studio(), group = new THREE.Group(), g = shape(o), m = new THREE.Mesh(g, o.dark ? shadowy : stuff); group.add(m);
+  const spin = o.deco && spinGeometry(o.deco); if (spin) { const q = new THREE.Mesh(spin, m.material); q.position.set(...DECOS[o.deco].spin.at); group.add(q); } group.rotation.y = 0.5; scene.add(group); new THREE.Box3().setFromObject(group).getBoundingSphere(sphere);
+  scene.background.set(o.dark ? '#4f8592' : '#a9d5cf'); const far = sphere.radius / Math.sin((12 * Math.PI) / 180) * (o.tree || o.deco ? 0.92 : 0.86); cam.position.set(sphere.center.x, sphere.center.y + far * 0.3, sphere.center.z + far * 0.95); cam.lookAt(sphere.center); cam.updateMatrixWorld();
+  const url = take(renderer, scene, cam, Math.min(px, innerWidth, innerHeight)); group.removeFromParent(); kept.set(key, url); return url;
 }

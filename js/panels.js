@@ -1,5 +1,7 @@
 // The bigger panels: sea chart, village building, challenges, the giant's gauge, and the creature's
 // wardrobe, knacks and journal. The everyday ones are in ui.js.
+import { ownOpen, WILD_IDS } from './sim/unmade.js';
+import { KNOTS } from './sim/knots.js';
 import { MIRACLES } from './sim/world.js';
 import { ISLES } from './sim/isles.js';
 import { TITANS, awake } from './sim/titans.js';
@@ -12,6 +14,7 @@ import { talesTold, talesIn } from './sim/wishes.js';
 import { belief, needed } from './sim/world.js';
 import { PAINTS, TINTS, paints, lookOf } from './sim/play.js';
 
+const OWN_LOOK = { land: ['#f6e6bd', '#ead09a'] }; // how the Unmade Isle is drawn on the chart
 const TINT_NAMES = ['Red', 'Yellow', 'Cream', 'Teal', 'Blue', 'Violet', 'Ink', 'Pink'];
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -20,9 +23,9 @@ const TROUBLE = { eruption: 'hot cinders from the mountain', blizzard: 'blizzard
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const score = (T, n) => (T.timed ? `${(Number(n) || 0).toFixed(1)} s` : `${Number(n) || 0}`);
 // Where each island sits on the chart, as percentages.
-const SPOTS = { home: [17, 62], ember: [37, 27], snow: [41, 78], tide: [61, 52], sand: [66, 17], gloam: [74, 82], crown: [88, 47] };
-const ROADS = [['home', 'ember'], ['home', 'snow'], ['ember', 'sand'], ['snow', 'tide'], ['ember', 'tide'], ['tide', 'gloam'], ['sand', 'crown'], ['gloam', 'crown']];
-const BLOBS = { home: 'M8 34C4 18 20 6 38 8s34 6 36 24-14 30-34 30S12 50 8 34z', ember: 'M10 44 28 20 40 8 52 22 74 42 60 60 26 62z', snow: 'M6 36C10 16 26 14 34 8s34 8 40 24-12 30-34 30S2 52 6 36z', tide: 'M40 6a30 28 0 1 1-.1 0M40 22a13 12 0 1 0 .1 0', sand: 'M4 42C14 20 26 30 36 16S66 12 76 38 50 62 34 58 0 58 4 42z', gloam: 'M12 26C16 6 32 14 42 8s36 14 32 32-18 14-28 22S8 46 12 26z', crown: 'M14 40 20 16 32 28 40 6 48 28 62 16 68 40 58 60 24 60z' };
+const SPOTS = { home: [17, 62], ember: [37, 27], snow: [41, 78], tide: [61, 52], sand: [66, 17], gloam: [74, 82], crown: [88, 47], own: [15, 20] };
+const ROADS = [['home', 'own'], ['home', 'ember'], ['home', 'snow'], ['ember', 'sand'], ['snow', 'tide'], ['ember', 'tide'], ['tide', 'gloam'], ['sand', 'crown'], ['gloam', 'crown']];
+const BLOBS = { own: 'M10 40C12 28 26 30 34 22S58 16 68 28 70 48 56 52 20 58 10 40z', home: 'M8 34C4 18 20 6 38 8s34 6 36 24-14 30-34 30S12 50 8 34z', ember: 'M10 44 28 20 40 8 52 22 74 42 60 60 26 62z', snow: 'M6 36C10 16 26 14 34 8s34 8 40 24-12 30-34 30S2 52 6 36z', tide: 'M40 6a30 28 0 1 1-.1 0M40 22a13 12 0 1 0 .1 0', sand: 'M4 42C14 20 26 30 36 16S66 12 76 38 50 62 34 58 0 58 4 42z', gloam: 'M12 26C16 6 32 14 42 8s36 14 32 32-18 14-28 22S8 46 12 26z', crown: 'M14 40 20 16 32 28 40 6 48 28 62 16 68 40 58 60 24 60z' };
 
 export class Panels {
   constructor(ui, game) { this.ui = ui; this.g = game; this.tab = 'learned'; }
@@ -38,18 +41,19 @@ export class Panels {
   close() { if (!this.open) return false; const chart = this.charting; this.open = this.charting = false; this.ui.hide(); this.g.paused = false; if (chart) this.ui.home.again(); return true; }
 
   // ---- the sea chart ---------------------------------------------------------------------------
-  get chartReady() { const s = this.w.s; return finished(s) > 0 || Object.keys(s.atlas).length > 0; }
+  get chartReady() { const s = this.w.s; return finished(s) > 0 || Object.keys(s.atlas).length > 0 || ownOpen(s); }
   // Somewhere to go that nobody has been yet.
-  get unsailed() { const s = this.w.s; return !Object.keys(s.atlas).length && Object.keys(ISLES).some((id) => canSail(s, id)); }
+  get unsailed() { const s = this.w.s; return !Object.keys(s.atlas).some((id) => id !== 'own') && Object.keys(ISLES).some((id) => canSail(s, id)); }
   chart() {
     if (!this.g.playing || this.g.sailing) return; if (this.w.s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain'); if (this.open) return void this.close(); if (this.g.paused) return;
     if (!this.chartReady) return this.ui.toast('Win over all three villages here, and the sea chart will have more on it.');
-    const s = this.w.s, n = finished(s); let pick = s.isle;
+    const s = this.w.s, n = finished(s), all = [...Object.entries(ISLES), ...(ownOpen(s) ? [['own', { ...ISLES.own, name: s.own?.name || ISLES.own.name, look: OWN_LOOK }]] : [])]; let pick = s.isle;
     const el = this.card(`<header class="bar-head"><h1>Sea chart</h1><button data-a="close">Close</button></header>
-<div class="chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ROADS.map(([a, b]) => { const [x, y] = SPOTS[a], [u, v] = SPOTS[b], open = progress(s, a).done && (progress(s, b).visited || canSail(s, b)); return `<path d="M${x} ${y}Q${(x + u) / 2 + (v - y) / 6} ${(y + v) / 2 - (u - x) / 6} ${u} ${v}" class="${open ? 'open' : ''}"/>`; }).join('')}</svg>
-${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canSail(s, id), here = id === s.isle, known = here || can || p.visited; return `<button class="isle ${here ? 'here' : ''} ${p.done ? 'done' : ''} ${known ? '' : 'far'}" data-i="${id}" style="left:${SPOTS[id][0]}%;top:${SPOTS[id][1]}%"><svg viewBox="0 0 80 70" width="74" height="65" aria-hidden="true"><path d="${BLOBS[id]}" fill="${known ? I.look.land[1] : '#3d6670'}" fill-rule="evenodd" stroke="${known ? I.look.land[0] : '#54808a'}" stroke-width="5"/></svg><b>${known ? I.name : '?'}</b></button>`; }).join('')}</div><div id="isleinfo"></div>`, { wide: true, cls: 'sea' }); this.charting = true;
+<div class="chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ROADS.filter(([, b]) => b !== 'own' || ownOpen(s)).map(([a, b]) => { const [x, y] = SPOTS[a], [u, v] = SPOTS[b], open = b === 'own' || (progress(s, a).done && (progress(s, b).visited || canSail(s, b))); return `<path d="M${x} ${y}Q${(x + u) / 2 + (v - y) / 6} ${(y + v) / 2 - (u - x) / 6} ${u} ${v}" class="${open ? 'open' : ''}"/>`; }).join('')}</svg>
+${all.map(([id, I]) => { const p = progress(s, id), can = canSail(s, id), here = id === s.isle, known = here || can || p.visited; return `<button class="isle ${here ? 'here' : ''} ${p.done ? 'done' : ''} ${known ? '' : 'far'}" data-i="${id}" style="left:${SPOTS[id][0]}%;top:${SPOTS[id][1]}%"><svg viewBox="0 0 80 70" width="74" height="65" aria-hidden="true"><path d="${BLOBS[id]}" fill="${known ? I.look.land[1] : '#3d6670'}" fill-rule="evenodd" stroke="${known ? I.look.land[0] : '#54808a'}" stroke-width="5"/></svg><b>${known ? I.name : '?'}</b></button>`; }).join('')}</div><div id="isleinfo"></div>`, { wide: true, cls: 'sea' }); this.charting = true;
     const info = () => {
       const id = pick, I = ISLES[id], p = progress(s, id), here = id === s.isle, can = canSail(s, id), known = here || can || p.visited; el.querySelectorAll('.isle').forEach((b) => b.setAttribute('aria-pressed', b.dataset.i === id));
+      if (id === 'own') { const met = Object.keys(s.own?.met || {}).length; $('#isleinfo').innerHTML = `<div><h2>${esc(s.own?.name || I.name)}</h2><p>${p.visited ? 'The one nobody finished. It’s yours to shape.' : 'This wasn’t here before. It’s a bare sandbank, and it’s yours to shape however you like.'}</p>${p.visited ? `<ul class="facts"><li>${met} of ${WILD_IDS.length} wild things have moved in</li><li>${Object.keys(s.knots).length} of ${Object.keys(KNOTS).length} Knots undone, each one something new to build with</li></ul>` : ''}</div>${here ? '<p class="soft">You are here.</p>' : `<button class="big go" data-go="own">${p.visited ? 'Go back there' : 'Set off'}</button>`}`; return; }
       const T = I.titan && TITANS[I.titan], medals = I.trials.map((t) => `${TRIALS[t].name}: ${s.medals?.[t]?.medal >= 0 ? MEDALS[s.medals[t].medal].toLowerCase() : 'no medal yet'}`);
       $('#isleinfo').innerHTML = known ? `<div><h2>${I.name}</h2><p>${I.blurb}</p>${p.visited ? `<ul class="facts"><li>${p.won} of ${p.of} villages believe</li>${T ? `<li>${p.giant === 'open' ? 'A giant is still unsettled here' : `${T.name} is ${p.giant === 'happy' ? 'a friend' : 'beaten'}`}</li>` : ''}<li>${p.stones} of ${I.glyphs.length} carved stones</li><li>${p.shells} of 5 singing shells</li><li>${medals.join('. ')}</li></ul>` : ''}</div>${here ? '<p class="soft">You are here.</p>' : `<button class="big go" data-go="${id}">${p.visited ? 'Go back there' : 'Set off'}</button>`}`
         : `<div><h2>Somewhere past the fog</h2><p>${I.needs - n === 1 ? 'Finish one more island' : `Finish ${I.needs - n} more islands`} and your creature will be big enough to wade out there.</p></div>`;
@@ -58,11 +62,12 @@ ${Object.entries(ISLES).map(([id, I]) => { const p = progress(s, id), can = canS
   }
   // On the way: its picture wades along the shell road. Only a transform moves, so it keeps going while the next island is being made.
   voyage(from, to) {
-    const s = this.w.s, c = s.creature, A = ISLES[from], B = ISLES[to], flip = SPOTS[to][0] < SPOTS[from][0], land = (id, I, side) => `<div class="port ${side}"><svg viewBox="0 0 80 70" width="190" height="166" aria-hidden="true"><path d="${BLOBS[id]}" fill="${I.look.land[1]}" fill-rule="evenodd" stroke="${I.look.land[0]}" stroke-width="5"/></svg><b>${I.name}</b></div>`;
+    const s = this.w.s, c = s.creature, as = (id) => (id === 'own' ? { ...ISLES.own, name: esc(s.own?.name || ISLES.own.name), look: OWN_LOOK } : ISLES[id]), A = as(from), B = as(to), flip = SPOTS[to][0] < SPOTS[from][0], land = (id, I, side) => `<div class="port ${side}"><svg viewBox="0 0 80 70" width="190" height="166" aria-hidden="true"><path d="${BLOBS[id]}" fill="${I.look.land[1]}" fill-rule="evenodd" stroke="${I.look.land[0]}" stroke-width="5"/></svg><b>${I.name}</b></div>`;
     const waves = Array.from({ length: 11 }, (_, i) => `<i style="left:${(i * 37 + 9) % 94}%;top:${(i * 23 + 11) % 84}%;animation-delay:${-i * 0.37}s"></i>`).join(''), steps = Array.from({ length: 9 }, (_, i) => `<circle cx="${8 + i * 10.5}" cy="${20 + Math.sin(i * 0.9) * 6}" r="2.1"/>`).join('');
     this.ui.show(`<div class="card wide voyage"><p class="lead">${esc(c.name)} wades ${progress(s, to).visited ? 'back' : 'out'} along the shell road to ${B.name}…</p><div class="sea-scene ${flip ? 'flip' : ''}">${waves}<svg class="road" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">${steps}</svg>${land(from, A, 'a')}${land(to, B, 'b')}<div class="wader"><img src="${this.g.picture(c, { px: 150, close: true })}" alt="" width="104" height="104"></div></div></div>`);
   }
   arrive(w) {
+    if (w.s.isle === 'own') return this.ui.shaper.arrive(w);
     const I = w.isle, T = I.titan && TITANS[I.titan]; if (!w.arrived) return this.ui.toast(`Back on ${I.name}.`, 'good');
     this.card(`<h1>${I.name}</h1><p class="lead">${I.blurb}</p><ul class="facts"><li><b>${I.villages.length} villages</b> that have never heard of you: ${I.villages.map((v) => v.name).join(', ')}.</li>${T ? '<li><b>Something very large is asleep here.</b> It will wake before long, and sooner if a village believes in you. You can make friends with it, or fight it. Both work.</li>' : ''}<li><b>Trouble to watch for:</b> ${TROUBLE[I.hazard]}. The right miracle stops it.</li><li><b>${I.glyphs.length} carved stones</b> with new miracles, five singing shells, and ${I.trials.length > 1 ? 'two rings' : 'a ring'} of standing stones to try your luck at.</li></ul><button class="big go" data-a="close">Let’s go</button>`, { wide: true });
   }

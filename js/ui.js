@@ -24,6 +24,8 @@ import { DOORS, WANTS, paint } from './sim/play.js';
 import { Bouts, HTML as BOUT } from './bouts.js';
 import { Home, HOME_HTML } from './home.js';
 import { KnotRoom, KNOT_HTML, knotsOn } from './knots.js';
+import { Shaper, SHAPER_HTML } from './shaper.js';
+import { WILD_IDS } from './sim/unmade.js';
 import { RIVALS, rivalHere } from './sim/rivals.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -36,7 +38,7 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 export const TAKEN = 'A newer game turned up in that slot while you were choosing, so nothing was changed.';
 export class UI {
   constructor(game) {
-    this.g = game; this.glyph = glyph; this.panels = new Panels(this, game); this.account = new Account(this, game); this.helpers = new Helpers(this, game); this.bouts = new Bouts(this, game); this.home = new Home(this, game); this.knots = new KnotRoom(this, game); this.root = $('#ui'); this.lastHud = 0; this.toasts = [];
+    this.g = game; this.glyph = glyph; this.panels = new Panels(this, game); this.account = new Account(this, game); this.helpers = new Helpers(this, game); this.bouts = new Bouts(this, game); this.home = new Home(this, game); this.knots = new KnotRoom(this, game); this.shaper = new Shaper(this, game); this.root = $('#ui'); this.lastHud = 0; this.toasts = [];
     this.root.innerHTML = `
 <div id="hud" hidden>
   <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div>
@@ -56,7 +58,7 @@ export class UI {
     <button id="knackbtn" hidden>Pick a new knack</button>
   </section>
   <section id="mind" class="panel" hidden></section>
-  <div id="bottom"><div id="toasts" aria-live="polite"></div><div id="drawhint" class="panel" hidden></div>${BOUT.bar}${BOUT.shelf}
+  <div id="bottom"><div id="toasts" aria-live="polite"></div><div id="drawhint" class="panel" hidden></div>${BOUT.bar}${BOUT.shelf}${SHAPER_HTML}
     <section id="miracles" class="panel"><button id="castbtn" title="Draw a miracle (Space)">Draw<kbd>Space</kbd></button><div id="slots"></div><div id="wonder" title="Wonder powers miracles. More believers, more Wonder."><span>Wonder</span><span class="bar"><i></i></span><b></b></div></section></div>
   <nav id="nav"><button id="homebtn" class="panel" title="Inside the Spire (H)" hidden>Spire <kbd>H</kbd></button><button id="chartbtn" class="panel" title="Sea chart (T)" hidden>Sea chart <kbd>T</kbd></button><button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button></nav>
   <div id="label" class="panel" hidden></div>
@@ -68,8 +70,8 @@ export class UI {
     $('#seestorm').onclick = () => { const p = PERILS[game.world.isle.hazard]?.at?.(game.world); if (p) game.controls.flyTo(p.x, p.z, 46); };
     $('#showme').onclick = () => { const p = this.goalSpot(); if (p) game.controls.flyTo(p.x, p.z, 30); };
     $('#chartbtn').onclick = () => this.panels.chart(); $('#knackbtn').onclick = () => this.panels.knacks(); $('#quittrial').onclick = () => this.panels.quitTrial(); $('#seegiant').onclick = () => { const T = game.world.s.titan; if (T) game.controls.frame([-6, 6].flatMap((o) => [0, 12].map((up) => ({ x: T.x + o * T.size, z: T.z, y: T.y + up * T.size }))), T.ry, 0.62, 34, 275, 225); };
-    $('#villages').onclick = (e) => { const v = e.target.closest('[data-v]'); if (v) this.panels.village(v.dataset.v); };
-    this.helpers.hook(); this.bouts.hook(); this.home.hook(); this.knots.hook(); $('#skip').onclick = () => { game.world.s.wishes.quick = true; this.hud(true); };
+    $('#villages').onclick = (e) => { const v = e.target.closest('[data-v]'); if (v) this.panels.village(v.dataset.v); else if (e.target.closest('[data-guide]')) this.shaper.guide(); };
+    this.helpers.hook(); this.bouts.hook(); this.home.hook(); this.knots.hook(); this.shaper.hook(); $('#skip').onclick = () => { game.world.s.wishes.quick = true; this.hud(true); };
     $('#other').onclick = () => { this.pick = (this.pick || 0) + 1; this.hud(true); };
     $('#mindbtn').onclick = () => this.toggleMind(); $('#menubtn').onclick = () => this.toggleMenu(); $('#castbtn').onclick = () => game.controls.setCasting(!game.controls.casting);
     $('#good').onclick = () => game.controls.judge(1); $('#bad').onclick = () => game.controls.judge(-1);
@@ -136,7 +138,7 @@ ${this.account.line()}
   }
 
   // ---- in play -----------------------------------------------------------------------------------
-  enter() { this.home.reset(); this.knots.reset(); this.panels.open = false; document.body.classList.remove('finale', 'trialing'); this.hide(); $('#hud').hidden = false; $('#toasts').innerHTML = ''; $('#mind').hidden = true; this.setCasting(false); this.hud(true); this.helpers.enter(); }
+  enter() { this.home.reset(); this.knots.reset(); this.panels.open = false; document.body.classList.remove('finale', 'trialing'); this.hide(); $('#hud').hidden = false; $('#toasts').innerHTML = ''; $('#mind').hidden = true; this.setCasting(false); this.shaper.enter(); this.hud(true); this.helpers.enter(); }
   toast(text, tone = 'plain', html = false) {
     const st = this.g.world?.s.tussle?.st; if (st && st !== 'after' && this.g.playing) { this.held = [...(this.held || []), [text, tone, html]].slice(-3); return; } // news waits until the fight is over
     const box = $('#toasts'), t = document.createElement('div'); t.className = `toast ${tone}`; if (html) t.innerHTML = text; else t.textContent = text;
@@ -157,6 +159,7 @@ ${this.account.line()}
   }
 
   goalNow() {
+    if (this.shaper.here) return this.shaper.goal();
     const w = this.g.world, q = w.s.wishes, T = w.s.titan;
     if (!w.s.won && q.lesson < LESSONS.length) { const l = LESSONS[q.lesson]; return { title: `First steps, ${q.lesson + 1} of ${LESSONS.length}`, text: typeof l.text === 'function' ? l.text(w) : l.text, at: l.at && l.at(w) }; }
     const left = w.s.villages.filter((v) => !v.faithful), ids = Object.keys(q.open), id = ids[(this.pick || 0) % (ids.length || 1)];
@@ -175,8 +178,8 @@ ${this.account.line()}
     const now = performance.now(); if (!force && now - this.lastHud < 150) return; this.lastHud = now;
     const w = this.g.world, s = w.s, goal = this.goalNow();
     this.nudge(w);
-    this.put('#goal h2', goal.title); this.put('#goal p', goal.text); $('#showme').hidden = !goal.at; $('#main').hidden = !goal.main; if (goal.main) this.put('#main', goal.main); $('#skip').hidden = s.wishes.quick || !!s.won || s.wishes.lesson >= LESSONS.length; $('#other').hidden = !goal.more; if (goal.more) this.put('#other', goal.more === 1 ? 'See the other wish' : `See ${goal.more} other wishes`);
-    const html = s.villages.map((v) => { const b = belief(v), want = { food: 'wants food', wood: 'wants wood', rain: 'wants rain', wonder: 'wants a miracle' }[v.want]; return `<button class="village panel ${v.faithful ? 'ours' : ''}" data-v="${esc(v.id)}" title="${esc(v.name)}: stores and buildings"><b>${esc(v.name)}</b><span class="bar two" title="Love ${Math.round(v.love)}, fear ${Math.round(v.fear)}"><i class="love" style="width:${Number(v.love)}%"></i><i class="fear" style="width:${Number(v.fear)}%"></i>${v.faithful ? '' : `<u style="left:${need(v)}%"></u>${v.rival ? `<u class="theirs" style="left:${Math.round(v.rival)}%"></u>` : ''}`}</span><span class="small">${!v.pop ? 'Empty. A boat is on its way' : v.faithful ? `Believes · ${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}` : `Belief ${Math.round(b)} of ${need(v)}`}${want && v.pop ? ` · ${want}` : ''}</span></button>`; }).join('');
+    this.put('#goal h2', goal.title); this.put('#goal p', goal.text); $('#showme').hidden = !goal.at; $('#main').hidden = !goal.main; if (goal.main) this.put('#main', goal.main); $('#skip').hidden = s.isle === 'own' || s.wishes.quick || !!s.won || s.wishes.lesson >= LESSONS.length; $('#other').hidden = !goal.more; if (goal.more) this.put('#other', goal.more === 1 ? 'See the other wish' : `See ${goal.more} other wishes`);
+    const html = s.isle === 'own' ? `<button class="village panel" data-guide title="Who lives here, and who might"><b>Field guide</b><span>${Object.keys(s.own.met).length} of ${WILD_IDS.length} moved in</span></button>` : s.villages.map((v) => { const b = belief(v), want = { food: 'wants food', wood: 'wants wood', rain: 'wants rain', wonder: 'wants a miracle' }[v.want]; return `<button class="village panel ${v.faithful ? 'ours' : ''}" data-v="${esc(v.id)}" title="${esc(v.name)}: stores and buildings"><b>${esc(v.name)}</b><span class="bar two" title="Love ${Math.round(v.love)}, fear ${Math.round(v.fear)}"><i class="love" style="width:${Number(v.love)}%"></i><i class="fear" style="width:${Number(v.fear)}%"></i>${v.faithful ? '' : `<u style="left:${need(v)}%"></u>${v.rival ? `<u class="theirs" style="left:${Math.round(v.rival)}%"></u>` : ''}`}</span><span class="small">${!v.pop ? 'Empty. A boat is on its way' : v.faithful ? `Believes · ${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}` : `Belief ${Math.round(b)} of ${need(v)}`}${want && v.pop ? ` · ${want}` : ''}</span></button>`; }).join('');
     if (html !== this.vh) { this.vh = html; $('#villages').innerHTML = html; }
     this.panels.hud(); this.bouts.hud(); if (this.held?.length && !s.tussle) { const h = this.held; this.held = null; setTimeout(() => { if (this.g.world === w) h.forEach((a) => this.toast(...a)); }, 2600); } $('#homebtn').hidden = !this.home.ready || !!s.trial || !!s.tussle;
     const c = s.creature; $('#beast').hidden = !c;
@@ -195,7 +198,7 @@ ${this.account.line()}
   }
   // During the lessons, whatever has to be pressed next breathes a little, and the first shape draws itself.
   nudge(w) {
-    const q = w.s.wishes, id = !w.s.won && !q.quick && LESSONS[q.lesson]?.id, C = this.g.controls, casting = C.casting, on = { castbtn: id === 'cast' && !casting && !w.hand.charge, good: id === 'teach', bad: id === 'teach', callbtn: id === 'call' };
+    const q = w.s.wishes, id = w.s.isle !== 'own' && !w.s.won && !q.quick && LESSONS[q.lesson]?.id, C = this.g.controls, casting = C.casting, on = { castbtn: id === 'cast' && !casting && !w.hand.charge, good: id === 'teach', bad: id === 'teach', callbtn: id === 'call' };
     for (const k in on) $(`#${k}`).classList.toggle('nudge', !!on[k]); $('#demo').toggleAttribute('hidden', !(id === 'cast' && casting && !C.mode)); // an svg has no .hidden of its own
   }
   put(sel, text) { const e = $(sel); text = String(text); if (e.textContent !== text) e.textContent = text; }
@@ -208,6 +211,7 @@ ${this.account.line()}
     if (hit && !this.g.world.hand.hold && !this.g.controls.casting) {
       const e = hit.e, w = this.g.world, Y = w.s.creature?.name || 'your creature';
       if (hit.type === 'folk') t = `<b>${esc(e.name)}</b> ${esc(folkThought(w, e))}`;
+      else if (hit.type === 'wild' || hit.type === 'deco') t = this.shaper.label(hit);
       else if (hit.type === 'store') { const v = w.s.villages.find((o) => o.id === e.vid); t = `<b>${esc(v.name)} storehouse</b> ${Math.floor(v.food)} food, ${Math.floor(v.wood)} wood`; }
       else if (hit.type === 'house') t = e.burn > 0 ? '<b>On fire!</b> Make it rain' : e.progress < 1 ? `<b>New home</b> ${Math.round(e.progress * 100)}% built` : e.hp < 0.6 ? '<b>Damaged home</b> Mend would fix it' : '';
       else if (hit.type === 'glyph') t = e.found ? `<b>${MIRACLES[e.m].name}</b> You know this one` : '<b>A carved stone</b> Click to learn its miracle';

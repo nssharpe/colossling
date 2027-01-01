@@ -49,6 +49,8 @@ export const TALK = {
   skiphint: ['p:Flat water, and you’re holding a rock! Throw it low and fast, right out over the sea.', 'u:It’s the only sport I respect.'],
   dooropen: ['p:It opened! Nobody alive has seen that. Except us. And you.', 'u:Paint. All right. But there’s a stair behind it, and it goes down. Click the door.'],
   knots: ['u:That door’s open, and there’s a stair behind it. I can smell rope.', 'p:Click the door, and we’ll hold your bracelet tight.'],
+  wildling: ['p:Somebody lives here! Somebody LIVES here! Shall I bake something?', 'u:Don’t feed it, or it’ll tell its friends. Oh. Right. That’s what we want.'],
+  puzzling: ['u:They’re fussy, the wild ones. Read the clue, build the thing, wait.', 'p:The little dots in the field guide show how close you are. And you can always ask me.'],
   unmade: ['p:Did you feel that? Something just came up out of the sea!', 'u:A sandbank. Empty. Looks like somebody packed it all away. It’s on the sea chart, if you want a whole island to mess up.'],
   carved: ['p:They carved {n} in stone! It’ll look like that forever, whatever happens next.', 'u:So that’s what they’ll remember. I hope it was a good day.'],
   toppled: ['u:Down it comes. If they start believing again, they’ll carve a new one. It’ll look like {n} looks NOW, so think about that.'],
@@ -85,6 +87,7 @@ export const TALK = {
 
 // One each, the first time you land on an island.
 export const ISLE_TALK = {
+  own: ['p:Oh! It’s all sand. Somebody forgot to do this one.', 'u:No, somebody took it apart. There’s a difference. Start with a hill. Everybody starts with a hill.'],
   ember: ['p:Warm sand! Oh, my poor foot. Snails only get the one.', 'u:That mountain is smoking. Learn Frost or keep Rain ready, unless you like hot gravel.'],
   snow: ['p:Look at the snow! Everyone here has a scarf. I’d like a scarf.', 'u:You’d need one long scarf and no neck. People freeze in the storms here. Lanterns help.'],
   tide: ['u:Home sweet home. Well, near enough. Watch the sea: when it goes out a long way, it comes back in a hurry.', 'p:Frost will stop the wave, and a Ward keeps a village dry.'],

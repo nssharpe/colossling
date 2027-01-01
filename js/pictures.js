@@ -40,7 +40,7 @@ const SHOW = {
   eat_food: ['food'], eat_tree: ['tree', 'bite'], eat_woollop: ['woollop', 'bite'], eat_folk: ['person', 'bite'], raid_store: ['house', 'bite'], give_food: ['food', 'give'], give_wood: ['tree', 'give'], pat_folk: ['person', 'heart'], dance: ['note'], scare: ['roar'],
   throw_rock: ['rock', 'toss'], throw_folk: ['person', 'toss'], smash_house: ['house', 'smash'], cast_bounty: ['bounty', 'star'], cast_rain: ['rain', 'star'], cast_mend: ['heart', 'star'], cast_grove: ['tree', 'star'], cast_fire: ['fire', 'star'], cast_bolt: ['bolt', 'star'], cast_ward: ['ward'],
   cast_gust: ['gust', 'star'], cast_lantern: ['lantern', 'star'], cast_frost: ['frost', 'star'], cast_bubble: ['bubble', 'star'], cast_slumber: ['sleep', 'star'], cast_quake: ['quake', 'star'], cast_flock: ['flock', 'star'], cast_skyfall: ['star'], hug_woollop: ['woollop', 'heart'], chase_murk: ['murk'], soothe: ['giant', 'heart'], wrestle: ['giant', 'smash'],
-  poop_field: ['swirl'], poop_village: ['swirl'], poop_wild: ['swirl'], play_ball: ['ball'], watch: ['eye'], explore: ['flag'], sleep: ['sleep'],
+  poop_field: ['swirl'], poop_village: ['swirl'], poop_wild: ['swirl'], play_ball: ['ball'], visit_wild: ['heart'], watch: ['eye'], explore: ['flag'], sleep: ['sleep'],
 };
 const draw = (list) => list.map(([d, k]) => (k === 'f' ? `<path d="${d}" fill="currentColor"/>` : `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`)).join('');
 export const picture = (name, size = 26) => (P[name] ? `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${draw(P[name])}</svg>` : '');

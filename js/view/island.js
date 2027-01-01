@@ -7,6 +7,7 @@ import { MIRACLES } from '../sim/world.js';
 import * as M from './models.js';
 import { Particles } from './particles.js';
 import { CreatureView, glowTexture, fuse } from './creatureView.js';
+import { OwnView } from './ownView.js';
 import * as S from './scenery.js';
 import { Extras } from './extras.js';
 import { reveal } from './rivalView.js';
@@ -108,6 +109,7 @@ export class IslandView {
     this.world = w; this.asides = null; this.creature?.dispose(); this.creature = null; this.extras.dispose(); this.pop = 1;
     this.dyn.traverse((o) => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { if (m.map && m.map !== glowTexture()) m.map.dispose(); for (const u of Object.values(m.uniforms || {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); } }); this.dyn.clear();
     this.shown = w.s.god.align;
+    const inst = (...a) => this.inst(...a); this.own = w.s.isle === 'own' ? new OwnView(this, { landMaterial, inst }) : null;
     this.makeTerrain(); this.makeWater(); this.makeGrass(); this.makeInstances(); this.makeLandmarks(); this.extras.setWorld(w);
     w.on('fx', (e) => this.onFx(e));
   }
@@ -134,6 +136,7 @@ void main(){ vec3 d=normalize(vD); float y=max(d.y,0.); vec3 c=mix(uLow,uTop,pow
   }
 
   makeTerrain() {
+    if (this.own) return this.own.makeTerrain(); // the land there changes, so it's drawn its own way
     const T = this.world.terrain, W = T.W, pos = new Float32Array(W * W * 3), col = new Float32Array(W * W * 3), idx = [];
     const L = this.world.isle.look, [sand, grass, grass2, dry, rock, snow, deep, path] = L.land.map(C), c = C('#000'), lake = this.world.isle.lake, ice = C('#bfe3f0'), cr = this.world.isle.crater, lava = C('#ff7a2a');
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
@@ -185,6 +188,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
 
   // Grass takes its color from the ground it grows in. It's planted in squares, so squares out of sight cost nothing.
   makeGrass() {
+    if (this.own) return this.own.makeGrass();
     const L = this.world.isle.look, thick = L.grass ?? 1, r = makeRng(21), T = this.world.terrain, W = T.W, V = this.world.s.villages, F = this.world.s.fields, sp = this.world.isle.spire, col = this.groundC, c = C('#000');
     const ground = (x, z) => { const i = clamp(Math.round(((x + HALF) / (HALF * 2)) * N), 0, N), j = clamp(Math.round(((z + HALF) / (HALF * 2)) * N), 0, N), n = (j * W + i) * 3; return c.setRGB(col[n], col[n + 1], col[n + 2]); };
     const free = (x, z, lo = 1.5) => { const h = T.heightAt(x, z); return h > lo && h < 15.5 && T.slopeAt(x, z) < 0.6 && !V.some((v) => dist2(x, z, v.x, v.z) < 7) && !F.some((f) => dist2(x, z, f.x, f.z) < 4.4) && dist2(x, z, sp.x, sp.z) > 5.5 ? h : null; };
@@ -199,10 +203,11 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     plant(M.bladesGeometry(), landMaterial({ sway: 0.34, blade: true, side: THREE.DoubleSide }), grass, 30, 130); plant(M.flowerGeometry(), landMaterial({ sway: 0.2, blade: true, bloom: 1, side: THREE.DoubleSide }), flowers, 50, 130); plant(M.thornGeometry(), landMaterial({ bloom: -1 }), thorns, 70, 220);
   }
 
+  inst(geo, max, mat, shadow = true) { const m = new THREE.InstancedMesh(geo, mat, max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, C('#fff')); m.count = 0; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; this.dyn.add(m); return m; }
   makeInstances() {
-    const inst = (geo, max, mat, shadow = true) => { const m = new THREE.InstancedMesh(geo, mat, max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, C('#fff')); m.count = 0; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; this.dyn.add(m); return m; };
+    const inst = (...a) => this.inst(...a);
     const land = landMaterial(), plain = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const home = this.world.s.isle === 'home', H = home ? { house: M.houseGeometry(), windows: M.windowGeometry() } : S.houseFor(this.world.s.isle);
+    const home = this.world.s.isle === 'home' || !!this.own, H = home ? { house: M.houseGeometry(), windows: M.windowGeometry() } : S.houseFor(this.world.s.isle);
     this.trees = (home ? M.treeGeometries() : S.treesFor(this.world.s.isle)).map((g) => inst(g.clone(), 420, landMaterial({ sway: 0.008 })));
     this.rocks = inst(M.rockGeometry(), 130, land); this.food = inst(M.foodGeometry(), 80, plain); this.wood = inst(M.woodGeometry(), 40, plain); this.poop = inst(M.poopGeometry(), 20, plain); this.woollops = inst(M.woollopGeometry(), 40, plain);
     this.houses = inst(H.house.clone(), 70, plain); this.windowMat = new THREE.MeshStandardMaterial({ color: '#5a4a52', emissive: '#ffc864', emissiveIntensity: 0 }); this.windows = inst(H.windows.clone(), 70, this.windowMat, false);
@@ -273,7 +278,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     this.shown = damp(this.shown, s.god.align, 0.8, dt); landU.uAlign.value = this.shown; landU.uTime.value = t;
     const reach = w.reach(); landU.uReach.value.forEach((v, i) => { const c = reach[i]; if (c) v.set(c.x, c.z, c.r, 0); else v.z = -1; });
     this.extras.cam = { focus: cam.focus, dist: cam.dist, x: this.camera.position.x, z: this.camera.position.z };
-    this.updateLight(dt, cam); this.updateThings(dt); this.updateVillages(dt); this.updateFolk(dt); this.updateLandmarks(dt); this.updateCreature(dt); this.extras.update(dt); this.ground(dt); this.shade.end(); this.glows.end();
+    this.updateLight(dt, cam); this.updateThings(dt); this.updateVillages(dt); this.updateFolk(dt); this.updateLandmarks(dt); this.updateCreature(dt); this.extras.update(dt); this.own?.update(dt); this.ground(dt); this.shade.end(); this.glows.end();
     this.fx.update(dt, this.r.domElement.height * 0.9 / Math.tan((this.camera.fov * Math.PI) / 360) / 1.8);
   }
 
@@ -327,11 +332,11 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
 
   updateThings(dt) {
     this.dt = dt;
-    const s = this.world.s, t = this.t, n = { t: [0, 0, 0], rock: 0, food: 0, wood: 0, poop: 0, woollop: 0 }; let balls = 0; const T = this.tmp.c;
+    const s = this.world.s, t = this.t, n = { t: Array(this.own ? 21 : 3).fill(0), rock: 0, food: 0, wood: 0, poop: 0, woollop: 0 }; let balls = 0; const T = this.tmp.c;
     for (const e of s.things) {
       const air = e.mode !== 'rest', tumble = e.mode === 'fly' ? t * 6 : 0;
       if (e.kind === 'tree') {
-        const m = this.trees[e.type], i = n.t[e.type]++; if (i >= 420) continue; const k = e.size * 1.05 * this.aside(e);
+        const m = (this.trees[e.type] ||= this.own.tree(e.type)), i = n.t[e.type]++; if (i >= 420) continue; const k = e.size * 1.05 * this.aside(e);
         this.put(m, i, e.x, e.y - (air ? k * 1.2 : 0.05), e.z, e.ry, k, k * (0.92 + (e.id % 5) * 0.05), k, tumble * 0.5, e.mode === 'held' ? 0.35 : 0); m.setColorAt(i, e.burn > 0 ? T.set('#fff').lerp(tmpDark, clamp(e.burn / 7)) : T.set('#fff').offsetHSL(0, 0, -((e.id * 7) % 10) * 0.012));
         if (e.burn > 0 && Math.random() < 0.5) this.fx.flame(e.x, e.y + 1.5 * e.size + Math.random() * 1.6, e.z, 0.9);
       } else if (e.kind === 'rock' || (e.kind === 'boulder' && !e.look)) { if (n.rock < 130) this.put(this.rocks, n.rock++, e.x, e.y - 0.08, e.z, e.ry, e.size * (e.kind === 'boulder' ? 1.7 : 1) * this.aside(e), undefined, undefined, tumble); }
@@ -342,7 +347,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       else if (e.kind === 'fireball' && balls < 4) { const b = this.fireballs[balls++]; b.visible = true; b.position.set(e.x, e.y, e.z); for (let i = 0; i < 2; i++) this.fx.flame(e.x, e.y, e.z, 1.2); }
     }
     for (; balls < 4; balls++) this.fireballs[balls].visible = false;
-    this.trees.forEach((m, i) => { m.count = Math.min(420, n.t[i]); m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
+    this.trees.forEach((m, i) => { m.count = Math.min(420, n.t[i]); m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
     for (const [m, c] of [[this.rocks, n.rock], [this.food, n.food], [this.wood, n.wood], [this.poop, n.poop], [this.woollops, n.woollop]]) { m.count = c; m.instanceMatrix.needsUpdate = true; }
     this.rainClouds.forEach((m, i) => { const c = s.clouds[i]; m.visible = !!c; if (!c) return; const y = Math.max(0, this.world.h(c.x, c.z)) + 17; m.position.set(c.x, y, c.z); m.scale.set(1.9, 1.7, 2.6); m.material.opacity = clamp(Math.min(13 - c.t, c.t) * 0.9, 0, 0.95); if (c.t > 0.8) this.fx.rain(c.x, c.z, 9, y - 0.5, (x, z) => Math.max(0, this.world.h(x, z))); });
   }

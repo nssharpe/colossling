@@ -32,6 +32,7 @@ const PLACES = {
   tide: { roots: [3, -2, 0, -4], pace: 0.29, scale: [0, 2, 4, 6, 9, 12, 14, 16, 18, 21], voice: 'reed', three: true },
   sand: { roots: [2, 2, -3, 2], pace: 0.31, scale: [0, 1, 4, 5, 7, 8, 12, 13, 16, 17], drum: 0.3, voice: 'pluck' },
   gloam: { roots: [-3, -4, 1, -4], pace: 0.42, scale: [0, 2, 3, 6, 7, 11, 12, 14, 15, 18], voice: 'glass' },
+  own: { roots: [0, 2, -5, -3], pace: 0.37, scale: [0, 2, 4, 7, 11, 12, 14, 16, 19, 23], voice: 'pluck', three: true },
   crown: { roots: [0, 5, -4, -2], pace: 0.46, scale: [0, 4, 7, 11, 12, 14, 16, 19, 23, 24], voice: 'reed' },
 };
 function pluck(f, t, kind, v) {
@@ -120,6 +121,9 @@ const SOUNDS = {
   door: (t) => { hiss(t, { f: 160, to: 70, d: 3.2, v: 0.4, a: 0.3, q: 0.6, type: 'lowpass' }); for (let i = 0; i < 7; i++) tone(58 + (i % 3) * 7, t + i * 0.4, { d: 0.3, v: 0.16, to: 44 }); [0, 7, 12, 16, 19].forEach((s, i) => tone(hz(s + 12), t + 2.6 + i * 0.12, { d: 1.2, v: 0.09 })); },
   cork: (t) => { tone(260, t, { d: 0.09, v: 0.34, to: 780 }); hiss(t + 0.03, { f: 1900, to: 700, d: 0.22, v: 0.13 }); [7, 12, 19].forEach((s, i) => tone(hz(s + 12), t + 0.12 + i * 0.06, { d: 0.35, v: 0.08, type: 'triangle' })); },
   grunt: (t) => { voice(t, 150, 105, 0.32, 0.22); hiss(t + 0.12, { f: 420, to: 200, d: 0.2, v: 0.1 }); },
+  heap: (t) => { hiss(t, { f: 320 + Math.random() * 120, to: 170, d: 0.3, v: 0.13, a: 0.06, type: 'lowpass' }); hiss(t + 0.04, { f: 1500, to: 900, d: 0.16, v: 0.035 }); },
+  brush: (t) => hiss(t, { f: 1100 + Math.random() * 500, to: 700, d: 0.22, v: 0.055, a: 0.05, q: 0.7 }),
+  sprout: (t) => { const s = [0, 4, 7, 9, 12, 16][Math.floor(Math.random() * 6)]; tone(hz(s + 12), t, { d: 0.18, v: 0.07, type: 'triangle', to: hz(s + 12) * 1.06 }); },
   tick: (t) => tone(660, t, { d: 0.05, v: 0.07 }),
 };
 // The song the giants know, a line at a time: one phrase for each that has been settled.

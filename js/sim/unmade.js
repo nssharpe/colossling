@@ -75,8 +75,8 @@ const b64 = (bytes) => { let s = ''; for (const v of bytes) s += String.fromChar
 const pack = (a) => { const out = []; for (let i = 0; i < a.length;) { let n = 1; while (n < 255 && a[i + n] === a[i]) n++; out.push(n, a[i]); i += n; } return b64(out); };
 const unpack = (str) => { const a = new Uint8Array(SIDE * SIDE); if (typeof str !== 'string') return null; let s; try { s = atob(str); } catch { return null; } let k = 0; for (let i = 0; i + 1 < s.length; i += 2) { const n = s.charCodeAt(i), v = s.charCodeAt(i + 1); if (k + n > a.length) return null; a.fill(v, k, k + n); k += n; } return k === a.length ? a : null; };
 const toByte = (h) => clamp(Math.round((h - LOW) / 0.17), 0, 255), toHeight = (b) => LOW + b * 0.17;
-// A low sandbank, with a bit of green on top.
-function bare(seed) { const H = new Float32Array(SIDE * SIDE), G = new Uint8Array(SIDE * SIDE); for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) { const x = -HALF + i * STEP, z = -HALF + j * STEP, r = Math.hypot(x, z), coast = 30 + 12 * (fbm(x * 0.03 + 3, z * 0.03 + 7, seed, 3) - 0.4); H[j * SIDE + i] = -7 + smoothstep(coast + 9, coast - 12, r) * (9.6 + 1.4 * fbm(x * 0.05, z * 0.05, seed + 4, 2)); G[j * SIDE + i] = r < coast - 9 ? 0 : 1; } return { H, G }; }
+// A low sandbank, with one bit of green on top, under the Spire.
+function bare(seed) { const H = new Float32Array(SIDE * SIDE), G = new Uint8Array(SIDE * SIDE); for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) { const x = -HALF + i * STEP, z = -HALF + j * STEP, r = Math.hypot(x, z), coast = 30 + 12 * (fbm(x * 0.03 + 3, z * 0.03 + 7, seed, 3) - 0.4); H[j * SIDE + i] = -7 + smoothstep(coast + 9, coast - 12, r) * (9.6 + 1.4 * fbm(x * 0.05, z * 0.05, seed + 4, 2)); G[j * SIDE + i] = r < 9.5 ? 0 : 1; } return { H, G }; }
 export function ownLand(own, seed) {
   const h = unpack(own?.h), k = unpack(own?.g); if (!h || !k) return bare(seed); const H = new Float32Array(h.length); for (let i = 0; i < h.length; i++) H[i] = toHeight(h[i]); for (let i = 0; i < k.length; i++) if (k[i] >= GROUND_IDS.length) k[i] = 0; return { H, G: k };
 }
@@ -85,10 +85,13 @@ function soft(H, x, z) {
   const u = clamp((x + HALF) / STEP, 0, SIDE - 1.001), v = clamp((z + HALF) / STEP, 0, SIDE - 1.001), i = Math.floor(u), j = Math.floor(v), f = u - i, q = v - j, B = (p) => [(1 - p) ** 3 / 6, (3 * p ** 3 - 6 * p * p + 4) / 6, (-3 * p ** 3 + 3 * p * p + 3 * p + 1) / 6, p ** 3 / 6], bx = B(f), bz = B(q); let h = 0;
   for (let b = 0; b < 4; b++) { const jj = clamp(j + b - 1, 0, SIDE - 1) * SIDE; for (let a = 0; a < 4; a++) h += H[jj + clamp(i + a - 1, 0, SIDE - 1)] * bx[a] * bz[b]; } return h;
 }
+// Hills get crags of their own as they rise, the same ones every time. Low ground stays as smooth as it was made.
+let crags = null;
+const rough = (k, x, z) => { if (!crags) { crags = new Float32Array((N + 1) * (N + 1)); for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const u = -HALF + i * CELL, v = -HALF + j * CELL; crags[j * (N + 1) + i] = (Math.abs(fbm(u * 0.075, v * 0.075, 61, 3) - 0.5) * 2 - 0.28) * 4.6 + (fbm(u * 0.2, v * 0.2, 17, 2) - 0.5) * 1.5; } } return crags[k]; };
 // Fills in the fine grid everybody walks on, all of it or only the part that changed.
 export function layLand(grid, land, x0 = -HALF, z0 = -HALF, x1 = HALF, z1 = HALF) {
   const W = N + 1, lo = (v) => clamp(Math.floor((v + HALF) / CELL), 0, N), hi = (v) => clamp(Math.ceil((v + HALF) / CELL), 0, N), box = [lo(x0), lo(z0), hi(x1), hi(z1)];
-  for (let j = box[1]; j <= box[3]; j++) for (let i = box[0]; i <= box[2]; i++) { const x = -HALF + i * CELL, z = -HALF + j * CELL, r = Math.hypot(x - SPIRE.x, z - SPIRE.z); let h = soft(land.H, x, z); if (r < SPIRE.r + 5) { const k = smoothstep(SPIRE.r + 5, SPIRE.r - 2, r); h += (SPIRE.h - h) * k; } grid[j * W + i] = h; } return box;
+  for (let j = box[1]; j <= box[3]; j++) for (let i = box[0]; i <= box[2]; i++) { const x = -HALF + i * CELL, z = -HALF + j * CELL, r = Math.hypot(x - SPIRE.x, z - SPIRE.z); let h = soft(land.H, x, z); if (h > 4.5) h += rough(j * W + i) * smoothstep(4.5, 15, h); if (r < SPIRE.r + 5) { const k = smoothstep(SPIRE.r + 5, SPIRE.r - 2, r); h += (SPIRE.h - h) * k; } grid[j * W + i] = h; } return box;
 }
 export const groundAt = (w, x, z) => { const L = w.terrain.land; if (!L) return 'meadow'; const i = clamp(Math.round((x + HALF) / STEP), 0, SIDE - 1), j = clamp(Math.round((z + HALF) / STEP), 0, SIDE - 1); return GROUND_IDS[L.G[j * SIDE + i]]; };
 export const packLand = (w) => { const { H, G } = w.terrain.land; return { h: pack(Uint8Array.from(H, toByte)), g: pack(G) }; };
@@ -113,7 +116,7 @@ export function work(w, tool, x, z, r, dt, what) {
     const was = tool === 'smooth' ? L.H.slice() : null;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const px = -HALF + i * STEP, pz = -HALF + j * STEP, d0 = Math.hypot(px - x, pz - z), k = smoothstep(r, r * 0.15, d0); if (k <= 0) continue; const n = j * SIDE + i; let h = L.H[n];
-      if (tool === 'raise') h += k * dt * (5 + r * 0.55); else if (tool === 'dig') h -= k * dt * (5 + r * 0.55); else if (tool === 'level') h += (S.at - h) * Math.min(1, k * dt * 6);
+      if (tool === 'raise') h += k * dt * (5 + r * 0.3); else if (tool === 'dig') h -= k * dt * (5 + r * 0.3); else if (tool === 'level') h += (S.at - h) * Math.min(1, k * dt * 6);
       else { let m = 0, c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = i + a, v = j + b; if (u >= 0 && v >= 0 && u < SIDE && v < SIDE) { m += was[v * SIDE + u]; c++; } } h += (m / c - h) * Math.min(1, k * dt * 9); }
       // The sea keeps its edge: nothing can be built out past the chart.
       L.H[n] = clamp(h, -8, lerpTop(Math.hypot(px, pz)));
@@ -122,10 +125,14 @@ export function work(w, tool, x, z, r, dt, what) {
   if (tool === 'paint') { if (!hasGround(w.s, what)) return false; const v = GROUND_IDS.indexOf(what); let any = false; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const n = j * SIDE + i; if (Math.hypot(-HALF + i * STEP - x, -HALF + j * STEP - z) < r * 0.92 && L.G[n] !== v) { L.G[n] = v; any = true; } } if (any) { w.maps = null; w.emit('land', { box: layLand(w.terrain.grid, L, x - r - 3, z - r - 3, x + r + 3, z + r + 3), x, z, r, paint: true }); } return any; }
   if (tool === 'plant' || tool === 'rocks') {
     S.gap -= dt; if (S.gap > 0) return false; S.gap = 0.07; const kind = tool === 'plant' ? 'tree' : 'rock', all = w.s.things.filter((e) => e.kind === kind); if (all.length >= MOST[kind + 's']) { w.emit('full', { kind }); S.gap = 2; return false; } const look = TREE_LOOKS.indexOf(what); if (kind === 'tree' && (look < 0 || (look > 0 && !hasGround(w.s, GROUND_IDS.find((k) => GROUNDS[k].trees && GROUNDS[k].look === what))))) return false;
-    for (let k = 0; k < 6; k++) { const a = w.rand() * 6.283, q = Math.sqrt(w.rand()) * r * 0.9, px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q; if (w.h(px, pz) < (kind === 'tree' ? 0.7 : -0.6) || Math.hypot(px, pz) < SPIRE.r || w.terrain.slopeAt(px, pz) > 1.3 || w.s.things.some((e) => (e.kind === 'tree' || e.kind === 'rock') && dist2(e.x, e.z, px, pz) < 2) || w.s.own.deco.some((o) => dist2(o.x, o.z, px, pz) < DECO[o.k].r + 0.8)) continue; w.addThing(kind, px, pz, kind === 'tree' ? { size: 0.75 + w.rand() * 0.5, type: look * 3 + Math.floor(w.rand() * 3), grow: 1, hp: 1 } : { size: 0.6 + w.rand() * 0.9 }); w.fx('sprout', px, pz); return true; } return false;
+    for (let k = 0; k < 6; k++) { const a = w.rand() * 6.283, q = Math.sqrt(w.rand()) * r * 0.9, px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q; if (w.h(px, pz) < (kind === 'tree' ? 0.7 : -0.6) || Math.hypot(px, pz) < SPIRE.r || w.terrain.slopeAt(px, pz) > 1.3 || w.s.things.some((e) => (e.kind === 'tree' || e.kind === 'rock') && dist2(e.x, e.z, px, pz) < 2) || w.s.own.deco.some((o) => dist2(o.x, o.z, px, pz) < DECO[o.k].r + 0.8)) continue; w.addThing(kind, px, pz, kind === 'tree' ? { size: 0.75 + w.rand() * 0.5, type: look * 3 + Math.floor(w.rand() * 3), grow: 1, hp: 1 } : { size: 0.6 + w.rand() * 0.9 }); w.fx('sprout', px, pz); if (kind === 'tree') root(w, px, pz, look); return true; } return false;
   }
   if (tool === 'clear') { let any = false; for (const e of w.s.things) if (!e.gone && (e.kind === 'tree' || e.kind === 'rock') && e.mode === 'rest' && dist2(e.x, e.z, x, z) < r) { w.undo?.at(-1)?.lost.push({ ...e }); w.fx('poof', e.x, e.z); w.remove(e); any = true; } const n = w.s.own.deco.length; w.s.own.deco = w.s.own.deco.filter((o) => dist2(o.x, o.z, x, z) > Math.max(1.2, r)); if (w.s.own.deco.length < n) { any = true; w.emit('deco', {}); } return any; }
   return false;
+}
+// Trees bring their own ground with them when they're planted on bare sand.
+function root(w, x, z, look) {
+  const L = w.terrain.land, v = GROUND_IDS.findIndex((k) => GROUNDS[k].trees && GROUNDS[k].look === TREE_LOOKS[look]); let any = false; around(x, z, 4.6, (n) => { if (L.G[n] === 1) { L.G[n] = v; any = true; } }); if (any) { w.maps = null; w.emit('land', { box: layLand(w.terrain.grid, L, x - 8, z - 8, x + 8, z + 8), x, z, r: 5, paint: true }); }
 }
 const lerpTop = (r) => (r < 96 ? TOP : TOP + (-3 - TOP) * smoothstep(96, 112, r));
 export function undo(w) {
@@ -183,6 +190,8 @@ export function moveIn(w, id, x, z) {
   const O = w.s.own, first = !O.met[id]; O.live.push({ id, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }); w.fx('hearts', x, z, { y: Math.max(0, w.h(x, z)) + 1 }); w.fx('ring', x, z, { y: Math.max(0, w.h(x, z)) + 0.6 });
   if (first) { O.met[id] = dayOf(w.s); if (w.s.creature && (id === 'overmorrow' || Object.keys(O.met).length % 6 === 1)) remember(w, `wild_${id}`, id === 'overmorrow' ? 'The Overmorrow came' : `${WILD[id].name} moved in on ${O.name}`); } w.emit('wild', { id, st: first ? 'new' : 'back', gift: first ? WILD[id].gift : null, x, z });
 }
+// The pieces it would take that haven't been found yet. Empty when somebody could start on it now.
+export const lacks = (w, id) => WILD[id].wants.flatMap(([k, a]) => (k === 'deco' && !hasDeco(w.s, a) ? [a] : k === 'ground' && !hasGround(w.s, a) ? [a] : k === 'trees' && a && a !== 'home' && !hasGround(w.s, GROUND_IDS.find((i) => GROUNDS[i].look === a && GROUNDS[i].trees)) ? [a] : k === 'wild' && !w.s.own.live.some((e) => e.id === a) ? [a] : k === 'crowd' && w.s.own.live.length < a ? ['friends'] : []));
 // Asking Posset turns one want at a time into plain words.
 export function askAbout(w, id) { const O = w.s.own, n = (O.asked[id] || 0); if (n >= WILD[id].wants.length) return null; O.asked[id] = n + 1; return WILD[id].like[n]; }
 

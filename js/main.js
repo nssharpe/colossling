@@ -19,7 +19,7 @@ import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe } from './store.js';
 import * as cloud from './cloud.js';
 import { readShape, SHAPES } from './shapes.js';
-import { portrait, warmPortrait } from './view/portrait.js';
+import { portrait, warmPortrait, snapshot } from './view/portrait.js';
 import { PAINTS, theBall } from './sim/play.js';
 
 const STEP = 1 / 60, spotV = new THREE.Vector3();
@@ -49,7 +49,7 @@ class Game {
   fullScreen() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
   // Where a point in the world falls on the page, or null if it's behind you.
   onScreen(x, y, z) { const v = spotV.set(x, y, z).project(this.view.camera); return v.z > 1 ? null : { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
-  picture(creature, opts) { return portrait(this.renderer, creature, opts); }
+  picture(creature, opts) { return creature.wild || creature.deco || creature.tree ? snapshot(this.renderer, creature, opts) : portrait(this.renderer, creature, opts); }
 
   attach(world) { this.world = world; this.view.setWorld(world); this.shadows(this.quality < 4); this.listen(world); }
   // Gets an island ready to draw while a card is up. Until then the picture stands still.
@@ -79,7 +79,7 @@ class Game {
     }, 500);
   }
   begin() { this.warned = undefined; const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); warmPortrait(this.renderer, f.species); this.ui.home.prepare(); this.ui.knots.prepare(); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
-    this.playing = true; this.paused = this.sailing = false; this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); this.ui.enter(); this.save();
+    this.playing = true; this.paused = this.sailing = false; this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); if (this.world.s.isle === 'own') Object.assign(this.controls.want, { x: 4, z: 16, dist: 48, yaw: 0.25, pitch: 0.72 }); this.ui.enter(); this.save();
     if (this.world.s.won && !this.world.s.won.seen) this.finale(this.world, 1500); // closed the game before the ending came up
   }
   // One last look at the creature before the story ends.
@@ -103,7 +103,7 @@ class Game {
 
   listen(w) {
     const fireworks = (at, n) => { for (let i = 0; i < n; i++) setTimeout(() => { if (this.world === w && !this.paused) w.fx('party', at.x + Math.cos(i * 2.4) * 8, at.z + Math.sin(i * 2.4) * 8, { y: w.h(at.x, at.z) + 6 + (i % 3) * 2, dark: at.fear === undefined ? w.s.god.align < -0.1 : at.fear > at.love }); }, i * 350); };
-    this.ui.helpers.listen(w); this.ui.bouts.listen(w);
+    this.ui.helpers.listen(w); this.ui.bouts.listen(w); this.ui.shaper.listen(w);
     const ui = this.ui, say = (t, k) => { if (this.playing) ui.toast(t, k); }, rich = (t, k) => { if (this.playing) ui.toast(t, k, true); }, me = () => w.s.creature?.name || 'Your creature', told = {};
     w.on('sfx', (e) => { if (e.x === undefined || Math.hypot(e.x - this.controls.cam.focus.x, e.z - this.controls.cam.focus.z) < 30 + this.controls.cam.dist) this.sound(e.name); });
     w.on('toast', (e) => say(e.text, e.tone));

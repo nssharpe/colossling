@@ -1,5 +1,6 @@
 // Posset and Urk: when they speak, what about, and being thrown across the screen. Their lines are in talk.js.
 // Each line is said once in a game (`s.heard`), so they never nag. Tips can come back, but not often.
+import { WILD } from './sim/unmade.js';
 import { TALK, DOOR_TALK, ISLE_TALK, TITAN_TALK, PERIL_TALK, TALE_TALK, RIVAL_TALK, POKE } from './talk.js';
 import { rivalHere } from './sim/rivals.js';
 import { MIRACLES, belief, needed } from './sim/world.js';
@@ -67,6 +68,7 @@ export class Helpers {
   notice() {
     const w = this.w, s = w.s, q = s.wishes, c = s.creature, n = this.count(), was = this.snap, h = this.heard; this.snap = n;
     for (const k of ['thrown', 'eaten', 'praise', 'scold']) if (n[k] > was[k]) this.say(k, {}, undefined, { soon: k === 'eaten' });
+    if (s.isle === 'own') { if (Object.keys(s.own.met).length) this.say('wildling'); if (s.own.deco.length > 2) this.say('puzzling'); return; }
     if (q.lesson < LESSONS.length && !s.won) {
       const id = LESSONS[q.lesson].id; if (q.quick && id !== 'egg') return; if (id !== 'look') this.say(id, {}, undefined, { soon: true });
       this.stuck += 0.5; if (this.stuck > 40) this.say(`stuck_${id}`); return;
@@ -94,6 +96,7 @@ export class Helpers {
   advice(who) {
     const w = this.w, s = w.s, c = s.creature, k = s.god.skills, p = who === 'p', out = [], q = s.wishes, N = c?.name || 'your creature', line = (l) => l.find((x) => x[0] === who)?.slice(2);
     const say = (t) => t && out.push(t.replaceAll('{n}', N));
+    if (s.isle === 'own') { const b = this.ui.shaper.nearest(); if (b) say(p ? `“${WILD[b.id].clue}” I think it wants ${WILD[b.id].like.find((_, i) => !w.best?.[b.id]?.ok?.[i]) || 'a little time'}.` : 'Stop fussing and dig a big hole. Something will like it. Something always likes a hole.'); say(p ? 'The field guide has everybody’s clue in it. If one is too hard, ask me about it there.' : 'Press X to put the tools away, and X to get them back. You can still set fire to things. I checked.'); return out; }
     if (q.lesson < LESSONS.length && !s.won) { const id = LESSONS[q.lesson].id; say(line(TALK[`stuck_${id}`])); say(line(TALK[id] || TALK.hello)); return out; }
     const R = rivalHere(w); if (R && !R.done) say(line(RIVAL_TALK[R.id]));
     if (awake(s.titan)) { say(line(TITAN_TALK[s.titan.id])); say(p ? TITANS[s.titan.id].hint : `Throw things at ${TITANS[s.titan.id].name}. Rocks count. {n} can wrestle it too.`); }
