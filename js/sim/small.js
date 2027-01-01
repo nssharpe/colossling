@@ -9,7 +9,7 @@ import { HANDWEAR, wears } from './handwear.js';
 import { footOf } from './unmade.js';
 
 export const GAIT = { walk: 4.6, run: 8.6, hop: 7.6, fall: 20, r: 0.34, step: 0.6 };
-export const newTiny = () => ({ been: 0, beads: {}, hide: {}, won: 0, photos: 0, asks: {}, hand: {}, winks: {}, woke: {}, slept: 0, dreamt: null });
+export const newTiny = () => ({ been: 0, beads: {}, hide: {}, won: 0, photos: 0, asks: {}, hand: {}, winks: {}, woke: {}, slept: 0, dreamt: null, book: null });
 export const canShrink = (w) => !!w.s.creature && !w.s.tussle && !w.s.trial && (w.s.wishes.lesson >= 7 || !!w.s.won || Object.keys(w.s.atlas).length > 0);
 
 // ---- what you can bump into: [x, z, radius, height, domed, entity]
@@ -148,7 +148,7 @@ export function tidyTiny(s) {
   for (const [k, v] of Object.entries(o.beads || {})) if (ok(k) && Number.isInteger(v) && v > 0) T.beads[k] = v & ((1 << BEADS) - 1);
   for (const [k, v] of Object.entries(o.hide || {})) if (ok(k) && Number.isFinite(v) && v > 0) T.hide[k] = num(v, 0.1, 99999);
   T.been = Math.floor(num(o.been, 0, 1e6)); T.won = Math.floor(num(o.won, 0, 1e6)); T.photos = Math.floor(num(o.photos, 0, 1e6)); for (const [k, v] of Object.entries(o.asks || {})) if (/^[a-z_]{2,24}$/.test(k) && v) T.asks[k] = 1;
-  for (const [k, v] of Object.entries(o.winks || {})) if (ok(k) && Number.isInteger(v) && v > 0) T.winks[k] = v & 255; for (const [k, v] of Object.entries(o.woke || {})) if (ok(k) && Number.isFinite(v) && v > 0) T.woke[k] = num(v, 0.1, 99999); T.slept = Math.floor(num(o.slept, 0, 1e6)); T.dreamt = typeof o.dreamt === 'string' && ok(o.dreamt) ? o.dreamt : null;
+  for (const [k, v] of Object.entries(o.winks || {})) if (ok(k) && Number.isInteger(v) && v > 0) T.winks[k] = v & 255; for (const [k, v] of Object.entries(o.woke || {})) if (ok(k) && Number.isFinite(v) && v > 0) T.woke[k] = num(v, 0.1, 99999); T.slept = Math.floor(num(o.slept, 0, 1e6)); T.dreamt = typeof o.dreamt === 'string' && ok(o.dreamt) ? o.dreamt : null; T.book = typeof o.book === 'string' && /^[a-z0-9]{10}$/.test(o.book) ? o.book : null;
   for (const [k, v] of Object.entries(o.hand || {})) if (typeof v === 'string' && Object.hasOwn(HANDWEAR, v) && HANDWEAR[v].slot === k) T.hand[k] = v; s.tiny = T;
 }
 

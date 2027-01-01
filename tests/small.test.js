@@ -96,8 +96,8 @@ test('a tune goes into the grid and back without changing', () => {
 });
 
 test('nonsense in a save file is thrown out', () => {
-  const s = { tiny: { beads: { home: 999, '<b>': 3, ember: 'x' }, hide: { home: -4, snow: Infinity, tide: 12 }, won: NaN, photos: 'many', asks: { spire: 1, '<img>': 1 }, hand: { hat: 'boots', shoe: 'constructor', ring: 'pearl' }, winks: { sky: 513, '<b>': 2, bath: -1 }, woke: { sky: 40, bath: 'x' }, slept: -3, dreamt: '<i>' }, tune: [[0, 2], [99, 1], [null, 400], 'x', [1, 1.5], ...Array(90).fill([1, 1])] };
-  tidyTiny(s); tidyTune(s); assert.deepEqual(s.tiny, { been: 0, beads: { home: 999 & 127 }, hide: { tide: 12 }, won: 0, photos: 0, asks: { spire: 1 }, hand: { ring: 'pearl' }, winks: { sky: 1 }, woke: { sky: 40 }, slept: 0, dreamt: null }); assert.equal(s.tune.length, 48); assert.deepEqual(s.tune[0], [0, 2]); for (const bad of [null, 7, 'x', []]) { const q = { tiny: bad, tune: bad }; tidyTiny(q); tidyTune(q); assert.deepEqual(q.tiny, newTiny()); assert.deepEqual(q.tune, []); }
+  const s = { tiny: { beads: { home: 999, '<b>': 3, ember: 'x' }, hide: { home: -4, snow: Infinity, tide: 12 }, won: NaN, photos: 'many', asks: { spire: 1, '<img>': 1 }, hand: { hat: 'boots', shoe: 'constructor', ring: 'pearl' }, winks: { sky: 513, '<b>': 2, bath: -1 }, woke: { sky: 40, bath: 'x' }, slept: -3, dreamt: '<i>', book: '__proto__' }, tune: [[0, 2], [99, 1], [null, 400], 'x', [1, 1.5], ...Array(90).fill([1, 1])] };
+  tidyTiny(s); tidyTune(s); assert.deepEqual(s.tiny, { been: 0, beads: { home: 999 & 127 }, hide: { tide: 12 }, won: 0, photos: 0, asks: { spire: 1 }, hand: { ring: 'pearl' }, winks: { sky: 1 }, woke: { sky: 40 }, slept: 0, dreamt: null, book: null }); assert.equal(s.tune.length, 48); assert.deepEqual(s.tune[0], [0, 2]); for (const bad of [null, 7, 'x', []]) { const q = { tiny: bad, tune: bad }; tidyTiny(q); tidyTune(q); assert.deepEqual(q.tiny, newTiny()); assert.deepEqual(q.tune, []); }
 });
 
 test('the fun extras are counted apart, so the number at the top stays where it was', () => {

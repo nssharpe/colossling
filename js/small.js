@@ -9,7 +9,7 @@ import { HANDWEAR, SLOTS, earned, putOn, wears } from './sim/handwear.js';
 import { ASKS, ASK_IDS, snap } from './sim/snaps.js';
 import { WILD, WILD_IDS } from './sim/unmade.js';
 import { HELLO } from './shaper.js';
-import { album, keep } from './album.js';
+import { album, bookOf, keep } from './album.js';
 
 const $ = (s, r = document) => r.querySelector(s), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const SMALL_HTML = `<div id="small" hidden><header class="panel"><b class="where"></b><span class="beads"></span></header><div class="count" hidden><p>No peeking!</p><b></b></div><section class="game panel" hidden></section><section class="chat panel" hidden></section><section class="bits panel" hidden></section><b class="tee panel" hidden>Hee hee!</b><figure class="photo" data-s="photo" hidden></figure>
@@ -137,7 +137,7 @@ export class Small {
     g.sound('shutter'); const el = $('#small .photo'), name = got.length ? ASKS[got[0]].name : `Day ${Math.floor(w.s.t / 360) + 1}`, url = c.toDataURL('image/jpeg', 0.88); this.photoT = 8; this.photoUp = 0; el.hidden = false; el.innerHTML = `<img alt="" src="${url}"><figcaption><b>${esc(name)}</b><span>${got.length ? `That’s on your list! ${Object.keys(w.s.tiny.asks).length} of ${ASK_IDS.length}.` : ''}</span><a class="link" download="${esc(name.replace(/[^\w ]/g, ''))}.jpg" href="${url}">Keep it as a file</a></figcaption>`; el.classList.remove('in', 'aside'); void el.offsetWidth; el.classList.add('in');
     if (got.length) { g.sound('ding', { when: 0 }); this.fresh(); const t = document.createElement('canvas'); t.width = 360; t.height = Math.round(360 * H / W); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); const small = t.toDataURL('image/jpeg', 0.72); for (const k of got) keep(this.book, k, small); }
   }
-  get book() { return `${this.w.s.seed}`; }
+  get book() { return bookOf(this.w.s.tiny); }
   // One from the album, held up again.
   hold(k) { const url = album(this.book)[k]; if (!url) return; const el = $('#small .photo'); this.bits(false); this.photoT = 9; this.photoUp = -3; el.hidden = false; el.classList.remove('in', 'aside'); el.innerHTML = `<img alt="" src="${url}"><figcaption><b>${esc(ASKS[k].name)}</b><a class="link" download="${esc(ASKS[k].name.replace(/[^\w ]/g, ''))}.jpg" href="${url}">Keep it as a file</a></figcaption>`; }
   // Has that earned anything new to wear?

@@ -28,3 +28,15 @@ test('a newer copy from another computer stops an older one being saved over it'
   const other = await import('../js/store.js?boxes4'); other.useBox('p4'); other.takeSlot(0, other.asSlot(at('Moss', 900), { mins: 15, align: 0, size: 1 }), 4);
   assert.equal(S.writeSlot(0, at('Moss', 90)), 'elsewhere'); assert.equal(S.sync().slots[0].mins, 15); assert.equal(S.sync().revs[0], 4);
 });
+test('pictures: one album for each game, one shelf for each player, and none left behind', async () => {
+  const { useBox } = await import('../js/store.js'), { keep, album, bookOf } = await import('../js/album.js'), pic = 'data:image/jpeg;base64,AAAA', a = { book: null }, b = { book: null };
+  useBox(null); keep(bookOf(a), 'feet', pic); assert.notEqual(bookOf(a), bookOf(b)); assert.equal(bookOf(a), a.book); assert.deepEqual(album(bookOf(b)), {}); assert.deepEqual(album(bookOf(a)), { feet: pic });
+  useBox('p1'); assert.deepEqual(album(bookOf(a)), {}); keep(bookOf(b), 'view', pic); useBox('p2'); assert.deepEqual(album(bookOf(b)), {}); useBox('p1'); assert.deepEqual(album(bookOf(b)), { view: pic });
+  useBox(null, 'p1'); assert.ok(!Object.keys(shelf).some((k) => k.endsWith(':p1')), 'signing out takes the pictures too'); assert.deepEqual(album(bookOf(a)), { feet: pic });
+});
+test('when the browser runs out of room, the pictures go and the game is still saved', async () => {
+  const { useBox, loadAll, saveAll } = await import('../js/store.js'), { keep, album } = await import('../js/album.js'), real = localStorage.setItem, pic = `data:image/jpeg;base64,${'A'.repeat(4000)}`; useBox('full'); keep('abcdefghjk', 'feet', pic);
+  localStorage.setItem = (k, v) => { const others = Object.entries(shelf).reduce((n, [q, o]) => n + (q === k ? 0 : o.length), 0); if (others + String(v).length > used + 200) throw new Error('full'); real(k, v); };
+  const used = Object.values(shelf).reduce((n, o) => n + o.length, 0);
+  try { loadAll().settings.note = 'x'.repeat(2000); assert.equal(saveAll(), true); assert.deepEqual(album('abcdefghjk'), {}); } finally { localStorage.setItem = real; useBox(null, 'full'); }
+});
