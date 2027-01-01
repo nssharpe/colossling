@@ -57,9 +57,7 @@ export class UI {
   <section id="mind" class="panel" hidden></section>
   <div id="bottom"><div id="toasts" aria-live="polite"></div><div id="drawhint" class="panel" hidden></div>${BOUT.bar}${BOUT.shelf}
     <section id="miracles" class="panel"><button id="castbtn" title="Draw a miracle (Space)">Draw<kbd>Space</kbd></button><div id="slots"></div><div id="wonder" title="Wonder powers miracles. More believers, more Wonder."><span>Wonder</span><span class="bar"><i></i></span><b></b></div></section></div>
-  <button id="chartbtn" class="panel" title="Sea chart (T)" hidden>Sea chart <kbd>T</kbd></button>
-  <button id="homebtn" class="panel" title="Inside the Spire (H)" hidden>Spire <kbd>H</kbd></button>
-  <button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button>
+  <nav id="nav"><button id="homebtn" class="panel" title="Inside the Spire (H)" hidden>Spire <kbd>H</kbd></button><button id="chartbtn" class="panel" title="Sea chart (T)" hidden>Sea chart <kbd>T</kbd></button><button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button></nav>
   <div id="label" class="panel" hidden></div>
   <section id="helpers" hidden><button id="hp" aria-label="Ask Posset for a gentle idea" title="Posset: click for an idea, or fling"></button><button id="hu" aria-label="Ask Urk for a quick idea" title="Urk: click for an idea, or fling"></button><div id="says" class="panel" role="status" hidden><b></b><p></p></div></section>
   <canvas id="trail"></canvas>${HOME_HTML}

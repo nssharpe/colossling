@@ -18,7 +18,7 @@ export const MIRACLES = {
   ward:      { name: 'Ward', cost: 35, spread: 12, shape: 'arch', text: 'A shell of light that nothing can break' },
   gust:      { name: 'Gust', cost: 20, spread: 9, shape: 'eight', text: 'A wind that can move the weather itself' },
   lantern:   { name: 'Lantern', cost: 30, spread: 17, shape: 'star', text: 'A small warm sun that hangs in the air' },
-  frost:     { name: 'Frost', cost: 25, spread: 9, shape: 'flake', text: 'Freezes fire, floods and the odd giant' },
+  frost:     { name: 'Frost', cost: 25, spread: 9, shape: 'icicles', text: 'Freezes fire, floods and the odd giant' },
   bubble:    { name: 'Bubble', cost: 25, spread: 6.5, shape: 'flower', text: 'Floats anything. Even boulders' },
   slumber:   { name: 'Slumber', cost: 30, spread: 9, shape: 'crescent', text: 'Everyone nearby drops off to sleep' },
   mighty:    { name: 'Mighty', cost: 45, spread: 2, shape: 'arrow', text: 'Your creature grows gigantic for a while' },

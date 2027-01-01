@@ -1,4 +1,5 @@
 // Glyph outlines, shared by the stones, the buttons and the recognizer. 0..1, y down.
+// Every one has to be a single line that never goes back over itself: people draw those in any order, and then they can't be read.
 const ring = (n, f) => [...Array(n)].map((_, i) => f(i / (n - 1)));
 const arc = (cx, cy, rx, ry, a0, a1, n) => ring(n, (t) => { const a = a0 + (a1 - a0) * t; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
 export const SHAPES = {
@@ -11,10 +12,10 @@ export const SHAPES = {
   arch: [[0.12, 0.92], ...arc(0.5, 0.5, 0.38, 0.42, Math.PI, 6.2832, 21), [0.88, 0.92]],
   eight: ring(41, (t) => { const a = t * 6.2832; return [0.5 + 0.47 * Math.sin(a), 0.5 + 0.25 * Math.sin(2 * a)]; }),
   star: ring(6, (t) => { const a = -Math.PI / 2 + t * 12.5664; return [0.5 + 0.48 * Math.cos(a), 0.52 + 0.48 * Math.sin(a)]; }),
-  flake: [[0.5, 0.5], [0.5, 0.03], [0.5, 0.5], [0.92, 0.8], [0.5, 0.5], [0.08, 0.8]],
+  icicles: [[0.05, 0.1], [0.28, 0.9], [0.5, 0.1], [0.72, 0.9], [0.95, 0.1]],
   flower: ring(61, (t) => { const a = t * 6.2832, r = 0.48 * Math.abs(Math.sin(2 * a)) ** 0.8; return [0.5 + r * Math.cos(a + 0.7854), 0.5 + r * Math.sin(a + 0.7854)]; }),
   crescent: [...arc(0.52, 0.5, 0.44, 0.44, -0.9, -5.3832, 30), ...arc(0.78, 0.5, 0.4, 0.36, 1.9, 4.3832, 18), [0.79, 0.155]],
-  arrow: [[0.5, 0.97], [0.5, 0.04], [0.14, 0.42], [0.5, 0.04], [0.86, 0.42]],
+  arrow: [[0.5, 0.97], [0.5, 0.45], [0.1, 0.45], [0.5, 0.04], [0.9, 0.45], [0.5, 0.45]],
   hat: [[0.02, 0.85], [0.3, 0.85], [0.3, 0.15], [0.7, 0.15], [0.7, 0.85], [0.98, 0.85]],
   vee: [[0.06, 0.12], [0.5, 0.88], [0.94, 0.12]],
   hourglass: [[0.12, 0.1], [0.88, 0.1], [0.12, 0.9], [0.88, 0.9], [0.12, 0.1]],
@@ -24,6 +25,12 @@ export const SHAPES = {
 
 // ---- reading a drawn shape ---------------------------------------------------------------------
 const PTS = 48;
+// Frost was a snowflake and Mighty an open arrow until the end of 2026. Anybody used to those can still draw them, in any order.
+const HUB = [0.5, 0.5], UP = [0.5, 0.03], LOW = [0.08, 0.8], FAR = [0.92, 0.8], TIP = [0.5, 0.04], LEFT = [0.14, 0.42], RIGHT = [0.86, 0.42], FOOT = [0.5, 0.97];
+export const OLD = {
+  icicles: [[HUB, UP, HUB, FAR, HUB, LOW], [UP, HUB, FAR, HUB, LOW], [LOW, HUB, UP, HUB, FAR]],
+  arrow: [[FOOT, TIP, LEFT, TIP, RIGHT], [LEFT, TIP, RIGHT, TIP, FOOT], [LEFT, TIP, FOOT, TIP, RIGHT]],
+};
 function resample(pts, n = PTS) {
   let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   if (!len) return null;
@@ -45,7 +52,7 @@ const mirror = (p) => p.map(([x, y]) => [1 - x, y]);
 const waveOf = (humps, tall) => ring(41, (t) => [t, 0.5 - tall * Math.sin(t * 6.283 * humps)]);
 const FORMS = [], CLOSED = new Set(['eight', 'star', 'flower', 'crescent', 'hourglass', 'crown']);
 for (const [name, list, closed] of [
-  ...['arch', 'eight', 'star', 'flake', 'flower', 'crescent', 'arrow', 'hat', 'vee', 'hourglass', 'crown', 'steps'].map((n) => [n, [SHAPES[n]], CLOSED.has(n)]),
+  ...['arch', 'eight', 'star', 'icicles', 'flower', 'crescent', 'arrow', 'hat', 'vee', 'hourglass', 'crown', 'steps'].map((n) => [n, [SHAPES[n], ...(OLD[n] || [])], CLOSED.has(n)]),
   ['circle', [SHAPES.circle], true], ['heart', [SHAPES.heart], true], ['triangle', [SHAPES.triangle], true],
   ['wave', [SHAPES.wave, waveOf(2, 0.12), waveOf(1.5, 0.2), waveOf(1.5, 0.12), waveOf(2.5, 0.14), waveOf(3, 0.12), waveOf(1, 0.2), waveOf(1, 0.12)], false],
   ['spiral', [1.6, 2, 2.4, 2.8, 3.3].flatMap((turns) => [...Array(12)].map((_, i) => i * 0.5236).map((start) => ring(61, (t) => { const a = start + t * 6.283 * turns, r = 0.03 + 0.41 * t; return [0.5 + r * Math.cos(a), 0.5 + r * Math.sin(a)]; }))), false],

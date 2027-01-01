@@ -44,7 +44,7 @@ kbd { font: 700 12px/1 Andika, sans-serif; background: var(--cream); color: var(
 .bar .love { background: var(--leaf); } .bar .fear { background: var(--ember); }
 .bar u { position: absolute; top: 0; width: 3px; height: 100%; background: var(--cream); }
 .small { font-size: 13px; color: var(--soft); display: block; }
-#menubtn { position: absolute; right: 14px; top: 14px; padding: 8px 14px; } #chartbtn { position: absolute; right: 90px; top: 14px; padding: 8px 14px; }
+#nav { position: absolute; right: 14px; top: 14px; display: flex; gap: 8px; } #nav button { padding: 8px 14px; white-space: nowrap; }
 #chartbtn.new { background: var(--sun); color: var(--ink); } #chartbtn.new::after { content: 'New'; margin-left: 8px; padding: 1px 7px; border-radius: 8px; background: var(--ink); color: var(--cream); font-size: 12px; font-weight: 700; }
 #storm { border-left: 6px solid var(--ember); padding: 8px 14px; font-size: 15px; max-width: 560px; } #storm b { color: var(--sun); }
 #giant { width: 430px; padding: 10px 14px; } #giant header { display: flex; justify-content: space-between; align-items: baseline; } #giant b { font: 400 18px/1.2 Caprasimo, serif; color: var(--sun); } #giant p { font-size: 14px; color: var(--soft); }
@@ -121,7 +121,8 @@ body:has(#screen:not([hidden])) #hud, .finale #hud { visibility: hidden; }
 .tally { display: flex; gap: 22px; flex-wrap: wrap; } .tally div { display: grid; } .tally b { font: 400 24px/1.2 Caprasimo, serif; color: var(--sun); } .tally span { font-size: 14px; color: var(--soft); }
 @media (max-width: 1400px) and (min-width: 1181px) { #top { left: 318px; transform: none; justify-items: start; } }
 @media (max-width: 1180px) { #slots.many { grid-template-columns: repeat(9, 58px); } #slots.many button { width: 58px; font-size: 11px; } #giant { width: 380px; } }
-@media (max-width: 1180px) { #top { left: 318px; transform: none; justify-items: start; } #villages .village { width: 140px; padding: 8px 10px; } #beast { width: 232px; } }
+@media (max-width: 1180px) { #top { left: 318px; transform: none; justify-items: start; } #villages .village { width: 120px; padding: 8px 10px; } #beast { width: 232px; } }
+@media (max-width: 1280px) { #nav kbd { display: none; } #chartbtn.new::after { content: ''; display: inline-block; width: 9px; height: 9px; padding: 0; border-radius: 9px; } }
 @media (max-width: 980px) { #top { left: 14px; top: 190px; } #villages { flex-direction: column; } .builds, .builds.three { grid-template-columns: 1fr; } #slots button { width: 60px; font-size: 12px; } #mind { right: 14px; } #goal { width: 250px; } .eggs { grid-template-columns: 1fr; } .egg { grid-template-columns: 84px 1fr; text-align: left; justify-items: start; } .egg svg { grid-row: 1 / 3; width: 60px; height: 74px; } .help { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 @media (max-width: 760px) { .then { grid-template-columns: 1fr 1fr; } .then > div { grid-column: 1 / 3; } }
@@ -165,7 +166,6 @@ body:has(#screen:not([hidden])) #hud, .finale #hud { visibility: hidden; }
 @media (max-width: 760px) { #tussle .calls { grid-template-columns: 1fr 1fr; } }
 /* Inside the Spire. */
 .athome #hud > *:not(#mind):not(#home):not(#bottom), .athome #bottom > *:not(#toasts) { display: none !important; }
-#homebtn { position: absolute; right: 90px; top: 14px; padding: 8px 14px; } #hud:has(#chartbtn:not([hidden])) #homebtn { right: 222px; }
 #home { position: absolute; inset: 0; pointer-events: auto; cursor: none; touch-action: none; } #home .panel { cursor: default; } /* the hand is the pointer in here, too */ #home.in { animation: indoors .5s ease-out; } @keyframes indoors { from { opacity: 0; } }
 #home header { position: absolute; left: 14px; right: auto; top: 14px; display: flex; gap: 26px; align-items: center; padding: 12px 14px 12px 20px; } #home h1 { font-size: 30px; } #home header p { color: var(--soft); font-size: 15px; }
 #home .tag { position: absolute; left: 0; top: 0; background: var(--ink); border-bottom: 4px solid var(--line); font-weight: 700; padding: 8px 14px; white-space: nowrap; } #home .tag b, #home .tag small { display: block; } #home .tag small { display: none; font-size: 14px; font-weight: 400; color: var(--soft); } #home .tag.on, #home .tag:hover, #home .tag:focus-visible { background: var(--ink2); border-color: var(--sun); z-index: 1; } #home .tag.on small { display: block; }
