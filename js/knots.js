@@ -7,7 +7,7 @@ import { KNOT_NOTES } from './talk.js';
 
 const $ = (s, r = document) => r.querySelector(s), IDS = Object.keys(KNOTS), ROMAN = ['First', 'Second', 'Third'], LEVELS = ['Gentle', 'Fair', 'Tricky', 'Hard', 'Dreadful'];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const HOW = { glimmer: 'Click a mirror to turn it.', runnel: 'Click a stone to turn it.', mobile: 'Click a stone, then a hook.', slide: 'Click where to go, or use the arrow keys.', bells: 'Point at a bell to see what it’s roped to.', shade: 'Click to add a block, right-click to take one off. Dark squares still need a shadow. Red ones shouldn’t have one.', stitch: 'Drag from peg to peg, or use the arrow keys. Go back to a peg to unpick.' };
+const HOW = { glimmer: 'Click a mirror to turn it.', runnel: 'Click a stone to turn it.', mobile: 'Click a stone, then a hook, or drag it there.', slide: 'Click where to go, or use the arrow keys.', bells: 'Point at a bell to see what it’s roped to.', shade: 'Click to add a block, right-click to take one off. Dark squares still need a shadow. Red ones shouldn’t have one.', stitch: 'Drag from peg to peg, or use the arrow keys. Go back to a peg to unpick.' };
 const NOISE = { glimmer: 'tick', runnel: 'plink', mobile: 'grab', slide: 'whoosh', bells: 'bell', shade: 'thud', stitch: 'tick' };
 export const knotsOn = (isle) => IDS.filter((id) => KNOTS[id].isle === isle);
 export const KNOT_HTML = `<div id="knot" hidden><section class="panel" aria-live="polite"></section></div>`;
