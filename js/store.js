@@ -1,13 +1,13 @@
 // Save slots. Everything lives under one key because sites on the same web address share storage.
 // Each signed-in player (cloud.js) has a box of their own next to it, so people sharing a computer don't share islands.
-const DEVICE = 'colossling:v1'; let KEY = DEVICE, box = null;
+const DEVICE = 'colossling:v1', ALBUM = 'colossling:album'; let KEY = DEVICE, box = null;
 // `v` must stay 1: older copies of the game throw away anything else.
 const blank = () => ({ v: 1, slots: [null, null, null], settings: { sound: true, music: true }, eggs: [], revs: [0, 0, 0], cleared: [false, false, false], want: [0, 0, 0], got: false, mark: '' });
 let mem = null;
 let seen = {}; // how new each slot was when this window last read or wrote it
 // Whose saves these are: a player's id, or nothing for the ones that only live on this computer. `drop` forgets a box for good.
 export function useBox(id, drop) {
-  const was = mem?.settings; if (drop) try { localStorage.removeItem(`${DEVICE}:${drop}`); } catch { /* nothing kept */ }
+  const was = mem?.settings; if (drop) try { localStorage.removeItem(`${DEVICE}:${drop}`); localStorage.removeItem(`${ALBUM}:${drop}`); } catch { /* nothing kept */ }
   box = id || null; KEY = box ? `${DEVICE}:${box}` : DEVICE; mem = null; seen = {}; const m = loadAll(); if (was) m.settings = { ...was };
 }
 export function loadAll() {
@@ -17,7 +17,9 @@ export function loadAll() {
 }
 // Another window may have saved since we last looked, so take its slots before writing ours.
 export function sync() { const m = loadAll(); try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1 && Array.isArray(d.slots)) { m.slots = d.slots; for (const k of ['revs', 'cleared', 'want', 'got', 'mark']) if (d[k]) m[k] = d[k]; m.eggs = [...new Set([...m.eggs, ...(d.eggs || [])])]; } } catch { /* keep what we have */ } return m; }
-export function saveAll() { try { localStorage.setItem(KEY, JSON.stringify(mem)); return true; } catch { return false; } }
+// The game matters more than the pictures: when there isn't room for both, the pictures go.
+export function saveAll() { const put = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); return true; } catch { return false; } }; if (put()) return true; try { if (!localStorage.getItem(albumKey())) return false; localStorage.removeItem(albumKey()); } catch { return false; } return put(); }
+export const albumKey = () => (box ? `${ALBUM}:${box}` : ALBUM);
 // What this window is about to play. After this, a newer save in the slot can only have come from another window.
 export function openSlot(i) { const s = sync().slots[i]; seen[i] = s?.at || 0; return s?.state; }
 // True when saved, false when the browser won't allow it, 'elsewhere' when another window has played on since.
