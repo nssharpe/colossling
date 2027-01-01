@@ -116,17 +116,17 @@ class Game {
       const C = this.controls; C.shy = 3.5; c.ry = C.cam.yaw; C.closeUp(c, 10, 4); this.sound('learned'); setTimeout(() => this.sound('hello'), 700); say(`${c.name} has hatched!`, 'good'); });
     w.on('did', ({ id }) => { if (id === 'scare') this.sound('roar'); 
       // Bad behavior is always news. A good habit is only worth mentioning now and then.
-      const m = ACTIONS[id].moral; if (m < 0 || (m > 0 && w.s.t - (told[id] ?? -999) > 150)) { told[id] = w.s.t; say(`${me()} was ${ACTIONS[id].say}.`, m > 0 ? 'good' : 'bad'); }
+      const m = ACTIONS[id].moral; if (m < 0 || (m > 0 && w.s.t - (told[id] ?? -999) > 150)) { told[id] = w.s.t; say(`${me()} was ${ui.doing(id)}.`, m > 0 ? 'good' : 'bad'); }
     });
     w.on('learn', (e) => {
       if (e.asleep) return say(`${me()} smiles in its sleep. Praise it when it’s awake and has just done something.`);
       if (!e.id) return say(e.good ? `${me()} enjoyed that.` : `${me()} doesn’t know what it did wrong.`);
-      ui.unsay(`${me()} was ${ACTIONS[e.id].say}.`);
-      if (e.same) return rich(`${esc(me())} already knows how you feel about <b>${ACTIONS[e.id].say}</b>.`);
+      ui.unsay(`${me()} was ${ui.doing(e.id)}.`);
+      if (e.same) return rich(`${esc(me())} already knows how you feel about <b>${ui.doing(e.id)}</b>.`);
       const bar = (v) => `<span class="op"><i class="${v > 0 ? 'yes' : 'no'}" style="${v > 0 ? `left:50%;width:${v * 50}%` : `right:50%;width:${-v * 50}%`}"></i></span>`;
-      rich(`${esc(me())} ${e.stopped ? 'stopped, and ' : ''}now likes <b>${ACTIONS[e.id].say}</b> ${e.good ? 'more' : 'less'} ${bar(e.after)}`, e.good ? 'good' : 'bad');
+      rich(`${esc(me())} ${e.stopped ? 'stopped, and ' : ''}now likes <b>${ui.doing(e.id)}</b> ${e.good ? 'more' : 'less'} ${bar(e.after)}`, e.good ? 'good' : 'bad');
     });
-    w.on('noticed', ({ id }) => rich(`${esc(me())} saw you, and is thinking about <b>${ACTIONS[id].say}</b>.`, 'plain'));
+    w.on('noticed', ({ id }) => rich(`${esc(me())} saw you, and is thinking about <b>${ui.doing(id)}</b>.`, 'plain'));
     w.on('creatureLearned', ({ m }) => { this.sound('learned'); say(`${me()} has learned ${MIRACLES[m].name} by watching you!`, 'good'); });
     w.on('learnedMiracle', ({ m }) => { this.sound('learned'); say(`You learned ${MIRACLES[m].name}. ${MIRACLES[m].text}.`, 'good'); });
     w.on('faithful', (v) => { this.sound('faithful'); say(`${v.name} believes in you!`, 'good'); fireworks(v, 7); });

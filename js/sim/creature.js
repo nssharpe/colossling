@@ -51,6 +51,8 @@ export function stepCreature(w, dt) {
   // Food on its way over? It stops what it was about to do and waits for it.
   const treat = !asleep && c.hunger > 0.2 && !c.hold && !c.plan?.started && w.hand.hold && w.get(w.hand.hold);
   if (treat && treat.kind === 'food' && dist2(w.hand.x, w.hand.z, c.x, c.z) < 15 + c.size) { c.plan = null; setAnim(c, 'look'); c.ry = dampAngle(c.ry, angleTo(c.x, c.z, w.hand.x, w.hand.z), 6, dt); return; }
+  // You're shaping the ground it's standing on, so it gets out from under your hand.
+  const B = w.busy; if (B && !asleep && !c.hold && w.s.t - B.t < 1.5 && dist2(B.x, B.z, c.x, c.z) < B.r + 2 + big * 1.5) { c.plan = null; const a = Math.atan2(c.x - B.x, c.z - B.z) || 0.1, far = B.r + 5 + big * 2, p = w.ashore(B.x + Math.sin(a) * far, B.z + Math.cos(a) * far); goTo(w, c, p.x, p.z, 0.5, dt); return; }
   if (c.order) return followOrder(w, c, dt);
   if (c.plan) return runPlan(w, c, dt);
   // It has just done something that matters. It turns round to see what you make of it.

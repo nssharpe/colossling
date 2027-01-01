@@ -439,6 +439,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     const held = c.hold && this.world.get(c.hold), h = this.world.hand, near = dist2(h.x, h.z, c.x, c.z) < 40; this.look ||= new THREE.Vector3();
     if (held) this.look.set(held.x, held.y, held.z); else if (c.plan && c.plan.steps[c.plan.i]?.tid && this.world.get(c.plan.steps[c.plan.i].tid)) { const o = this.world.get(c.plan.steps[c.plan.i].tid); this.look.set(o.x, o.y + 1, o.z); } else this.look.set(h.x, h.y, h.z);
     v.update({ ...c, size: c.size * (1 - (1 - this.pop) ** 3) }, dt, held || near || c.plan ? this.look : null);
+    const was = this.clear ?? 1; this.clear = damp(was, this.veil ? 0.22 : 1, 9, dt); if (this.clear > 0.985) this.clear = 1; if (this.clear < 1 || was < 1) v.fade(this.clear);
     if (c.anim === 'sleep' && Math.random() < 0.02) this.fx.play({ kind: 'spark', x: c.x, y: c.y + 2.2 * c.size, z: c.z, color: '#bcd4ff' });
     if (c.anim === 'cast' && Math.random() < 0.7) this.fx.play({ kind: 'spark', x: c.x + (Math.random() - 0.5) * c.size * 2, y: c.y + 2.9 * c.size, z: c.z + (Math.random() - 0.5) * c.size * 2 });
     if (c.align < -0.6 && Math.random() < 0.12) this.fx.solid.add({ x: c.x, y: c.y + 1.9 * c.size, z: c.z, vy: 1.2, vx: Math.random() - 0.5, vz: Math.random() - 0.5, size: 0.4 * c.size, grow: 0.7, life: 1.6, c: tmpDark, a: 0.3 });

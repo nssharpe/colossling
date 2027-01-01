@@ -315,7 +315,8 @@ export class World {
     const Sp = this.isle.spire; test('spire', Sp, Sp.x, this.h(Sp.x, Sp.z) + 2.2, Sp.z, 2.3, -4);
     if (this.s.egg) test('egg', this.s.egg, this.s.egg.x, this.h(this.s.egg.x, this.s.egg.z) + 1.4, this.s.egg.z, 1.7, 1);
     for (const v of this.s.villages) if (v.statue) test('statue', v, v.statue.x, this.h(v.statue.x, v.statue.z) + 1.8, v.statue.z, 1.5, -2);
-    const D = this.s.spots.door; if (D) { test('door', D, D.x, this.h(D.x, D.z) + 2.6, D.z, 2.6, -1); for (const p of D.spots) test('want', p, p.x, this.h(p.x, p.z) + 0.3, p.z, 1.4, -2); }
+    // An open door can be clicked even when your creature is standing in front of it.
+    const D = this.s.spots.door; if (D) { const was = best, at = bt; if (D.open && best?.type === 'creature') { best = null; bt = 1e9; } test('door', D, D.x, this.h(D.x, D.z) + 2.4, D.z, D.open && was?.type === 'creature' ? 1.9 : 2.6, -1); if (!best) { best = was; bt = at; } for (const p of D.spots) test('want', p, p.x, this.h(p.x, p.z) + 0.3, p.z, 1.4, -2); }
     // Standing stones come last. They win over scenery that has grown up among them, but never over anybody or anything
     // you might want to pick up.
     if (!this.s.trial) for (const g of this.s.spots.trials || []) {

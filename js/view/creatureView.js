@@ -631,6 +631,15 @@ export class CreatureView {
   }
 
   // c: { size, fat, str, align, anim, animT, move, sad, glad, energy, hunger, hold }, look: world point or null
+  // See-through for a moment, when it's between you and what you're doing. It has to be drawn after the ground behind it, and
+  // only the blending changes, so no shader is rebuilt (`needsUpdate` stays alone, and one pass is enough).
+  fade(k) {
+    this.group.traverse((o) => {
+      const m = o.material; if (!m?.isMaterial) return; const V = m.userData;
+      if (k < 1) { if (!V.veil) { if (m.transparent) return; V.veil = { transparent: false, blending: m.blending, forceSinglePass: m.forceSinglePass }; Object.assign(m, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor, forceSinglePass: true }); } m.blendAlpha = k; o.renderOrder = 6; }
+      else { if (V.veil) { Object.assign(m, V.veil); delete V.veil; } if (o.renderOrder === 6) o.renderOrder = 0; }
+    });
+  }
   update(c, dt, look = null) {
     this.t += dt; const t = this.t, b = this.b;
     this.a = damp(this.a, c.align, 1.5, dt);

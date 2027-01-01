@@ -77,7 +77,7 @@ export class Controls {
     const mode = this.mode, w = this.world; if (!mode) return;
     if (mode === 'pinch') { if (this.fingers.size < 2) this.mode = null; return; }
     if ((mode === 'orbit') !== (e.button === 2 || e.button === 1) && mode === 'orbit' && e.button !== 0 && e.type !== 'pointercancel') return;
-    this.mode = null; if (mode === 'shape') this.g.ui.shaper.up(); if (!w || !this.active) return;
+    this.mode = null; if (mode === 'shape') this.g.ui.shaper.up(); else if (mode === 'none') this.g.ui.shaper.release(); if (!w || !this.active) return;
     if (mode === 'pan' && this.press?.home && this.press.far < 7 && this.press.t < 0.45) { this.press = null; return this.g.ui.home.enter(); }
     if (mode === 'hold') {
       // Only a real flick of the wrist throws, however far out you are. The view sliding along under
@@ -130,11 +130,18 @@ export class Controls {
     }
     this.flyTo(x, z, dist); this.want.yaw = yaw; this.want.pitch = pitch;
   }
+  // Is your creature between you and this place, or standing on it?
+  behind(x, z, r) {
+    const w = this.world, c = w.s.creature; if (!c) return false; const k = c.size * (c.big || 1); if (Math.hypot(c.x - x, c.z - z) < r + k * 1.1) return true;
+    const o = this.ray.ray.origin, d = this.ray.ray.direction, far = Math.hypot(x - o.x, w.h(x, z) - o.y, z - o.z);
+    for (const up of [0.4, 1.3, 2.2, 3.1]) { const px = c.x - o.x, py = c.y + up * k - o.y, pz = c.z - o.z, t = px * d.x + py * d.y + pz * d.z; if (t > 1 && t < far && Math.hypot(px - d.x * t, py - d.y * t, pz - d.z * t) < k * 1.25 + r * 0.3) return true; } return false;
+  }
   flyTo(x, z, dist) { this.follow = false; this.want.x = x; this.want.z = z; if (dist) this.want.dist = dist; }
 
   key(e) {
     if (e.target.matches?.('input, textarea') || !this.g.playing) return;
     if (!this.g.ui.panels.open && (this.g.ui.home.key(e) || this.g.ui.knots.key(e))) return;
+    if (e.code === 'KeyP' && this.g.ui.panels.open && document.querySelector('.donecard')) return void this.g.ui.panels.close();
     if (e.code === 'KeyT' && this.g.ui.panels.open && this.g.ui.panels.charting) return void this.g.ui.panels.close();
     if (this.g.ui.shaper.key(e)) return;
     if (e.code === 'Escape') { if (this.g.paused) this.g.ui.toggleMenu(); else if (this.casting && !this.world.s.trial?.ask) this.setCasting(false); else if (this.world.hand.charge) this.world.hand.charge = this.world.hand.whelk = null; else if (this.g.ui.closeMind()) return; else this.g.ui.toggleMenu(); return; }
@@ -215,7 +222,7 @@ export class Controls {
     m.speed = damp(m.speed, Math.hypot(m.x - m.px, m.y - m.py) / Math.max(dt, 1e-3), 26, dt); const sx = (m.x - m.px) / Math.max(dt, 1e-3); m.px = m.x; m.py = m.y; this.swing = damp(this.swing, -sx * 0.0005, 10, dt);
 
     if (this.press) this.press.t += dt;
-    this.look(); const sh = this.g.ui.shaper; sh.tick(dt); if (sh.working) this.hit = null; else if (sh.hover) this.hit = sh.hover;
+    this.look(); this.veil = this.hit?.type === 'door' && this.hit.e.open && this.behind(this.hit.e.x, this.hit.e.z, 1.5); const sh = this.g.ui.shaper; sh.tick(dt); if (this.g.view) this.g.view.veil = this.veil; if (sh.working) this.hit = null; else if (sh.hover) this.hit = sh.hover;
     const h = this.handPos, hit = this.hit, k = this.scale = clamp(c.dist * 0.05, 0.75, 5), held = w.hand.hold, o = this.ray.ray.origin, d = this.ray.ray.direction; let tx, ty, tz, mode = 'open', reach;
     const grabbable = hit && ['thing', 'folk', 'store', 'glyph', 'shell', 'trial'].includes(hit.type), far = this.ground?.t ?? (d.y < 0 ? -o.y / d.y : 120);
     if (!held && (hit?.type === 'creature' || hit?.type === 'egg') && !this.casting && !w.hand.charge) {

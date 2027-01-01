@@ -32,7 +32,7 @@ export const WILD = {
   pebblehop: { name: 'Pebblehop', clue: 'It collects stones. It won’t start a collection from nothing, though.', wants: [['rocks', 5]], like: ['five or more rocks together'], gift: 'steps' },
   reedwink: { name: 'Reedwink', clue: 'Stands on one leg in water that isn’t going anywhere.', wants: [['pond', 5], ['quiet']], like: ['a pond the sea can’t get into', 'no houses close by'], gift: 'lilies' },
   bunderling: { name: 'Bunderling', clue: 'Upstairs, with a roof of leaves.', wants: [['high', 6], t(null, 8)], like: ['a hill', 'eight or more trees'], gift: 'swing' },
-  doorling: { name: 'Doorling', clue: 'Lives behind other people’s front doors. One is never enough.', wants: [d('hut', 3), d('bench')], like: ['three gourd cottages together', 'a bench'] },
+  doorling: { name: 'Doorling', clue: 'Lives behind other people’s front doors, two or three at least, and likes a seat outside while it chooses.', wants: [d('hut', 3), d('bench')], like: ['three gourd cottages together', 'a bench'] },
   umph: { name: 'Umph', clue: 'Would like an island. No, not this one. Its own.', wants: [['islet'], t(null, 3), ['quiet']], like: ['a small separate island', 'three trees on it', 'no houses close by'], gift: 'drum' },
   cloudgoat: { name: 'Cloudgoat', clue: 'The higher the better, and the worse the path, the better still.', wants: [['high', 17], ['steep']], like: ['a mountain', 'somewhere steep'], gift: 'telescope' },
   honeyhum: { name: 'Honeyhum', clue: 'Three courses of flowers, and somewhere to be busy afterward.', wants: [d('flowerbed', 3), d('swing')], like: ['three flower beds', 'a swing'], gift: 'beehive' },
@@ -111,13 +111,13 @@ function settleThings(w, x0, z0, x1, z1) {
 function changed(w, x, z, r) { const m = r + STEP * 2; w.maps = null; const box = layLand(w.terrain.grid, w.terrain.land, x - m, z - m, x + m, z + m); settleThings(w, x - m, z - m, x + m, z + m); w.emit('land', { box, x, z, r }); }
 // One moment of a tool being held down at a place. `what` is the ground, tree or thing that's chosen.
 export function work(w, tool, x, z, r, dt, what) {
-  const L = w.terrain.land, S = w.stroke; if (!L || !S || Math.hypot(x, z) > 112) return false; const i0 = clamp(Math.floor((x - r + HALF) / STEP), 0, SIDE - 1), i1 = clamp(Math.ceil((x + r + HALF) / STEP), 0, SIDE - 1), j0 = clamp(Math.floor((z - r + HALF) / STEP), 0, SIDE - 1), j1 = clamp(Math.ceil((z + r + HALF) / STEP), 0, SIDE - 1);
+  const L = w.terrain.land, S = w.stroke; if (!L || !S || Math.hypot(x, z) > 112) return false; w.busy = { x, z, r, t: w.s.t }; const i0 = clamp(Math.floor((x - r + HALF) / STEP), 0, SIDE - 1), i1 = clamp(Math.ceil((x + r + HALF) / STEP), 0, SIDE - 1), j0 = clamp(Math.floor((z - r + HALF) / STEP), 0, SIDE - 1), j1 = clamp(Math.ceil((z + r + HALF) / STEP), 0, SIDE - 1);
   if (tool === 'raise' || tool === 'dig' || tool === 'smooth' || tool === 'level') {
-    const was = tool === 'smooth' ? L.H.slice() : null;
+    const was = tool === 'smooth' ? L.H.slice() : null; S.t = (S.t || 0) + dt; const pull = Math.min(1, 0.3 + S.t * 0.4) * (5 + r * 0.3); // it starts gently, so a tap is a small hill
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const px = -HALF + i * STEP, pz = -HALF + j * STEP, d0 = Math.hypot(px - x, pz - z), k = smoothstep(r, r * 0.15, d0); if (k <= 0) continue; const n = j * SIDE + i; let h = L.H[n];
-      if (tool === 'raise') h += k * dt * (5 + r * 0.3); else if (tool === 'dig') h -= k * dt * (5 + r * 0.3); else if (tool === 'level') h += (S.at - h) * Math.min(1, k * dt * 6);
-      else { let m = 0, c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = i + a, v = j + b; if (u >= 0 && v >= 0 && u < SIDE && v < SIDE) { m += was[v * SIDE + u]; c++; } } h += (m / c - h) * Math.min(1, k * dt * 9); }
+      if (tool === 'raise') h += k * dt * pull; else if (tool === 'dig') h -= k * dt * pull; else if (tool === 'level') h += (S.at - h) * Math.min(1, k * dt * 6);
+      else { let m = 0, c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = i + a, v = j + b; if (u >= 0 && v >= 0 && u < SIDE && v < SIDE) { m += was[v * SIDE + u]; c++; } } const dry = h; h += (m / c - h) * Math.min(1, k * dt * 9); if (dry > 0) h = Math.max(h, Math.min(dry, 0.9)); } // rubbing out bumps never sinks dry land
       // The sea keeps its edge: nothing can be built out past the chart.
       L.H[n] = clamp(h, -8, lerpTop(Math.hypot(px, pz)));
     } changed(w, x, z, r); return true;
@@ -193,7 +193,9 @@ export function moveIn(w, id, x, z) {
 // The pieces it would take that haven't been found yet. Empty when somebody could start on it now.
 export const lacks = (w, id) => WILD[id].wants.flatMap(([k, a]) => (k === 'deco' && !hasDeco(w.s, a) ? [a] : k === 'ground' && !hasGround(w.s, a) ? [a] : k === 'trees' && a && a !== 'home' && !hasGround(w.s, GROUND_IDS.find((i) => GROUNDS[i].look === a && GROUNDS[i].trees)) ? [a] : k === 'wild' && !w.s.own.live.some((e) => e.id === a) ? [a] : k === 'crowd' && w.s.own.live.length < a ? ['friends'] : []));
 // Asking Posset turns one want at a time into plain words.
-export function askAbout(w, id) { const O = w.s.own, n = (O.asked[id] || 0); if (n >= WILD[id].wants.length) return null; O.asked[id] = n + 1; return WILD[id].like[n]; }
+// `asked` keeps which ones have been told, and whatever is already right is left for last.
+export const told = (O, id) => (Array.isArray(O.asked[id]) ? O.asked[id] : []);
+export function askAbout(w, id) { const O = w.s.own, had = told(O, id), ok = w.best?.[id]?.ok || [], left = WILD[id].wants.map((_, i) => i).filter((i) => !had.includes(i)); if (!left.length) return null; const i = left.find((n) => !ok[n]) ?? left[0]; O.asked[id] = [...had, i]; return WILD[id].like[i]; }
 
 // ---- setting up and looking after the save --------------------------------------------------------------------------------
 // A name somebody has typed. Island names are put straight into the page, so nothing that could be HTML gets through.
@@ -203,5 +205,5 @@ export function tidyOwn(s) {
   const num = Number.isFinite, obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}); s.knots = Object.fromEntries(Object.entries(obj(s.knots)).filter(([id]) => Object.hasOwn(KNOTS, id)).map(([id, v]) => [id, { n: clamp(Math.round(num(v?.n) ? v.n : 0), 0, 9999) }])); s.tangle = clamp(Math.round(num(s.tangle) ? s.tangle : 0), 0, 99999);
   if (!s.own) { s.own = null; return; } const o = s.own, list = (v) => (Array.isArray(v) ? v : []), spot = (p) => p && num(p.x) && num(p.z) && Math.hypot(p.x, p.z) < 125;
   s.own = { name: cleanName(o.name), h: unpack(o.h) ? o.h : null, g: unpack(o.g) ? o.g : null, deco: list(o.deco).filter((p) => spot(p) && Object.hasOwn(DECO, p.k)).slice(0, MOST.deco).map((p) => ({ k: p.k, x: p.x, z: p.z, ry: num(p.ry) ? p.ry : 0, ...(p.k === 'likeness' ? { look: okLook(p.look && Object.hasOwn(SPECIES, p.look.species) ? p.look : { species: (s.creature || s.egg).species }) } : {}) })),
-    met: Object.fromEntries(Object.entries(obj(o.met)).filter(([id]) => Object.hasOwn(WILD, id)).map(([id, v]) => [id, num(v) ? v : 1])), live: list(o.live).filter((p) => spot(p) && Object.hasOwn(WILD, p.id)).filter((p, i, a) => a.findIndex((q) => q.id === p.id) === i).map((p) => ({ id: p.id, x: p.x, z: p.z })), asked: Object.fromEntries(Object.entries(obj(o.asked)).filter(([id, v]) => Object.hasOwn(WILD, id) && num(v)).map(([id, v]) => [id, clamp(Math.round(v), 0, 9)])) };
+    met: Object.fromEntries(Object.entries(obj(o.met)).filter(([id]) => Object.hasOwn(WILD, id)).map(([id, v]) => [id, num(v) ? v : 1])), live: list(o.live).filter((p) => spot(p) && Object.hasOwn(WILD, p.id)).filter((p, i, a) => a.findIndex((q) => q.id === p.id) === i).map((p) => ({ id: p.id, x: p.x, z: p.z })), asked: Object.fromEntries(Object.entries(obj(o.asked)).filter(([id, v]) => Object.hasOwn(WILD, id) && Array.isArray(v)).map(([id, v]) => [id, [...new Set(v)].filter((i) => Number.isInteger(i) && i >= 0 && i < WILD[id].wants.length)])) };
 }

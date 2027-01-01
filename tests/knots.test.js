@@ -6,7 +6,7 @@ import { KNOTS, KINDS, newKnot } from '../js/sim/knots.js';
 import { World, SAVE_VERSION } from '../js/sim/world.js';
 import { ISLES } from '../js/sim/isles.js';
 import { canSail } from '../js/sim/voyage.js';
-import { WILD, WILD_IDS, DECO, GROUNDS, beginStroke, work, undo, put, cleanName, giftFrom, hasDeco, ownOpen, groundAt, moveIn, GROUND_IDS } from '../js/sim/unmade.js';
+import { WILD, WILD_IDS, DECO, GROUNDS, beginStroke, work, undo, put, cleanName, giftFrom, hasDeco, ownOpen, groundAt, moveIn, GROUND_IDS, askAbout, told, lacks } from '../js/sim/unmade.js';
 import { MIRACLES, castMiracle } from '../js/sim/miracles.js';
 import { makePlan } from '../js/sim/creature.js';
 import { buildFor, missing } from './lib/builder.js';
@@ -41,7 +41,7 @@ test('old saves of every age open, gain an empty set of Knots, and lose nothing'
   for (const f of readdirSync(new URL('./saves/', import.meta.url))) { const raw = state(JSON.parse(readFileSync(new URL(`./saves/${f}`, import.meta.url), 'utf8'))), w = World.load(clone(raw)); assert.ok(w, f); assert.equal(w.s.v, SAVE_VERSION); assert.deepEqual(w.s.knots, {}); assert.equal(w.s.own, null); assert.ok(!ownOpen(w.s) && !canSail(w.s, 'own')); const again = World.load(w.save()); assert.ok(again, f); }
 });
 test('the first Knot opens the way, and the island is still there after going home and back', () => {
-  let w = own(false); assert.equal(w.s.isle, 'own'); assert.ok(w.arrived); assert.equal(w.s.things.length, 0); beginStroke(w, 'raise', 40, 0); for (let i = 0; i < 30; i++) work(w, 'raise', 40, 0, 12, 0.05); const high = w.h(40, 0); assert.ok(high > 3, `${high}`); assert.equal(put(w, 'hut', 40, 0), true); assert.equal(put(w, 'windmill', 50, 0), 'locked'); run(w, 30);
+  let w = own(false); assert.equal(w.s.isle, 'own'); assert.ok(w.arrived); assert.equal(w.s.things.length, 0); beginStroke(w, 'raise', 40, 0); for (let i = 0; i < 44; i++) work(w, 'raise', 40, 0, 12, 0.05); const high = w.h(40, 0); assert.ok(high > 3, `${high}`); assert.equal(put(w, 'hut', 40, 0), true); assert.equal(put(w, 'windmill', 50, 0), 'locked'); run(w, 30);
   const json = JSON.stringify(w.save()); assert.ok(json.length < 600000); w = World.load(json); assert.ok(Math.abs(w.h(40, 0) - high) < 0.3); w = w.sail('home'); assert.equal(w.s.isle, 'home'); assert.ok(w.s.villages.length === 3 && w.s.own.deco.length === 1); w = w.sail('own'); assert.ok(!w.arrived && Math.abs(w.h(40, 0) - high) < 0.3 && w.s.own.deco[0].k === 'hut');
 });
 test('the Unmade Isle is never counted as one of the seven, and can’t be won', () => { const w = own(false); run(w, 40); assert.equal(Object.keys(ISLES).length, 7); assert.ok(!w.s.won && !w.s.rival && !w.s.titan && !w.s.spots.door && !w.s.shells.length); });
@@ -75,4 +75,19 @@ test('a save file keeps the whole island you shaped, and nothing but ground gets
 });
 test('every miracle can be cast on the Unmade Isle, where there are no villages', () => {
   for (const m of Object.keys(MIRACLES)) { const w = own(); w.s.god.skills[m] = true; w.s.god.wonder = 300; castMiracle(w, 'god', m, 12, 8); run(w, 12); w.s.god.skills.echo = true; castMiracle(w, 'god', 'echo', 14, 4); run(w, 12); castMiracle(w, 'creature', m, 6, 9); run(w, 3); assert.ok(World.load(clone(w.save())), m); }
+});
+test('shaping is gentle: a tap makes a small hill, and rubbing out bumps never sinks dry land', () => {
+  const w = own(), hold = (tool, x, z, secs, r = 8) => { beginStroke(w, tool, x, z); for (let t = 0; t < secs; t += 1 / 30) { w.step(1 / 30); work(w, tool, x, z, r, 1 / 30); } };
+  const a = w.h(34, 0); hold('raise', 34, 0, 0.25); assert.ok(w.h(34, 0) - a < 1.2, `${w.h(34, 0) - a}`); hold('raise', 34, 0, 2.5); assert.ok(w.h(34, 0) - a > 6);
+  hold('raise', 80, 60, 3, 5); const top = w.h(80, 60); assert.ok(top > 1); hold('smooth', 80, 60, 12, 15); assert.ok(w.h(80, 60) > 0.3, `${w.h(80, 60)}`);
+});
+test('your creature gets out from under your hand while you shape', () => {
+  const w = own(), c = w.s.creature; Object.assign(c, { x: 30, z: 10, plan: null, order: null, anim: 'idle', hold: null }); beginStroke(w, 'raise', 30, 10); for (let t = 0; t < 5; t += 1 / 30) { work(w, 'raise', 30, 10, 8, 1 / 60); w.step(1 / 30); } assert.ok(Math.hypot(c.x - 30, c.z - 10) > 8 + c.size, `${Math.hypot(c.x - 30, c.z - 10)}`);
+});
+test('Posset’s hints start with what is still missing, and the save remembers which were given', () => {
+  const w = own(); w.best = { doorling: { n: 1, ok: [true, false], x: 0, z: 0 } }; assert.equal(askAbout(w, 'doorling'), WILD.doorling.like[1]); assert.deepEqual(told(World.load(clone(w.save())).s.own, 'doorling'), [1]); assert.equal(askAbout(w, 'doorling'), WILD.doorling.like[0]); assert.equal(askAbout(w, 'doorling'), null);
+});
+test('an open door can be clicked through a creature standing in front of it', () => {
+  const w = World.load(state(old())), D = w.s.spots.door, c = w.s.creature, y = w.h(D.x, D.z) + 2.4, a = D.ry, o = { x: D.x + Math.sin(a) * 30, y: y + 6, z: D.z + Math.cos(a) * 30 }, L = Math.hypot(30, 6), d = [(D.x - o.x) / L, -6 / L, (D.z - o.z) / L]; Object.assign(c, { x: D.x + Math.sin(a) * 4, z: D.z + Math.cos(a) * 4 }); c.y = w.h(c.x, c.z);
+  D.open = true; assert.equal(w.pick(o.x, o.y, o.z, ...d).hit.type, 'door'); D.open = false; assert.equal(w.pick(o.x, o.y, o.z, ...d).hit.type, 'creature');
 });

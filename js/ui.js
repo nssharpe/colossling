@@ -172,9 +172,12 @@ ${this.account.line()}
     if (left.length) return { title: `Win over ${left[0].name}`, text: `Call your creature there so your power reaches, then amaze people. Kindness works. So does terror. Repeats impress them less.`, at: left[0] };
     if (awake(T)) return { title: `Settle ${TITANS[T.id].name}`, text: `Every village here believes in you. Only ${TITANS[T.id].name} doesn’t. Make friends with it, or beat it. Your creature can help with either.`, at: T };
     if (T && !T.done) return { title: 'Something is stirring', text: 'Every village here believes in you, and the ground has started to hum. Get ready.', at: T };
+    const D = w.s.spots.door, tied = knotsOn(w.s.isle).filter((id) => !w.s.knots[id]).length; if (w.s.won && D?.open && tied) return { title: `${w.isle.name} is yours`, text: `${tied === 1 ? 'One Knot is' : `${tied} Knots are`} still tied up behind the old door here. Click the door to go down.`, at: D };
     if (w.s.won && this.panels.chartReady && w.s.isle !== 'crown') return { title: `${w.isle.name} is yours`, text: 'Open the sea chart (T) when you’re ready to see what else is out there.' };
     return { title: `${w.isle.name} is yours`, text: 'What will you do with it?' };
   }
+  // What it's up to, in words. Nobody lives on the Unmade Isle to dance for.
+  doing(id) { return id === 'dance' && this.g.world.s.isle === 'own' ? 'dancing' : ACTIONS[id].say; }
   goalSpot() { const a = this.goalNow().at; return a ? { x: a.x, z: a.z } : null; }
 
   hud(force) {
@@ -191,7 +194,7 @@ ${this.account.line()}
       $('#alignment i').style.left = `${50 + c.align * 47}%`; this.put('#alignment b', alignWord(c.align)); for (const [id, v] of [['#nh', 1 - c.hunger], ['#ne', c.energy]]) { $(id).style.width = `${v * 100}%`; $(id).classList.toggle('low', v < 0.25); }
       // Usually both buttons are about the same deed. When B would stop the next one instead, say so.
       const f = feedbackTarget(w), n = feedbackTarget(w, -1), soon = n?.soon; $('#judge').hidden = !f && !n; $('#good').hidden = !f;
-      if (f || n) this.put('#judge p', [f && `${f.now ? 'Right now' : 'Just now'}: ${s.isle === 'own' && f.id === 'dance' ? 'dancing' : ACTIONS[f.id].say}`, soon && `Next: ${ACTIONS[n.id].say}. B stops it`].filter(Boolean).join('. '));
+      if (f || n) this.put('#judge p', [f && `${f.now ? 'Right now' : 'Just now'}: ${this.doing(f.id)}`, soon && `Next: ${this.doing(n.id)}. B stops it`].filter(Boolean).join('. '));
       $('#findbtn').setAttribute('aria-pressed', !!this.g.controls.follow); if (!$('#mind').hidden) this.mind();
     }
     $('#wonder i').style.width = `${(s.god.wonder / (s.god.max || 100)) * 100}%`; this.put('#wonder b', Math.floor(s.god.wonder));

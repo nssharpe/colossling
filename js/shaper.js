@@ -1,5 +1,5 @@
 // Shaping the Unmade Isle: the tool bar, what each tool does under the pointer, the field guide, and naming the place.
-import { GROUNDS, GROUND_IDS, TREE_LOOKS, DECO, WILD, WILD_IDS, MOST, hasDeco, hasGround, giftFrom, beginStroke, work, undo, put, stands, askAbout, cleanName, suits, lacks } from './sim/unmade.js';
+import { GROUNDS, GROUND_IDS, TREE_LOOKS, DECO, WILD, WILD_IDS, MOST, hasDeco, hasGround, giftFrom, beginStroke, work, undo, put, stands, askAbout, cleanName, suits, lacks, told } from './sim/unmade.js';
 import { KNOTS } from './sim/knots.js';
 import { ISLES } from './sim/isles.js';
 import { dist2 } from './util.js';
@@ -9,10 +9,10 @@ const icon = (d) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none"
 // Each tool, in the order of its number key. `hold` ones keep working while the button is down.
 const TOOLS = {
   hand: { name: 'Hand', tip: 'Move around, pick things up, and say hello', icon: '<path d="M7 12V6.5a1.5 1.5 0 0 1 3 0V11V4.5a1.5 1.5 0 0 1 3 0V11V5.5a1.5 1.5 0 0 1 3 0V12V8.5a1.5 1.5 0 0 1 3 0V15c0 3.5-2.5 6-6 6s-5-1.5-6.500-4L4 13.500a1.500 1.500 0 0 1 2.500-1.500L8 14"/>' },
-  raise: { name: 'Raise', hold: true, tip: 'Hold to pull the land up', icon: '<path d="M2 20c5 0 6-9 10-9s5 9 10 9M12 8V2M9 5l3-3 3 3"/>' },
+  raise: { name: 'Raise', hold: true, tip: 'Hold to pull the land up. Level (5) makes it flat on top', icon: '<path d="M2 20c5 0 6-9 10-9s5 9 10 9M12 8V2M9 5l3-3 3 3"/>' },
   dig: { name: 'Dig', hold: true, tip: 'Hold to push it down. Below the sea it fills with water', icon: '<path d="M2 10c5 0 6 9 10 9s5-9 10-9M12 3v8M9 8l3 3 3-3"/>' },
   smooth: { name: 'Smooth', hold: true, tip: 'Hold to rub out bumps', icon: '<path d="M2 9c3-5 5 4 8 0s5 3 8 0M2 17c4-2.500 7-2.500 10 0s6 1.500 10-.5"/>' },
-  level: { name: 'Level', hold: true, tip: 'Drag to spread the height you started on', icon: '<path d="M2 8h20M5 8v10M19 8v10M2 18h20"/>' },
+  level: { name: 'Level', hold: true, tip: 'Press on a height you like, then drag to make the rest match', icon: '<path d="M2 8h20M5 8v10M19 8v10M2 18h20"/>' },
   paint: { name: 'Ground', hold: true, tip: 'Drag to change what the ground is made of', icon: '<path d="M4 20c0-3 1-4 3-4s3 1.500 3 3-2 2-6 1zM9 15L19 4c1-1 3 1 2 2L11 17"/>' },
   plant: { name: 'Trees', hold: true, tip: 'Hold to plant', icon: '<path d="M12 21v-7M12 14c-5 0-7-3-6-6 .5-2 2-2 2.500-2C9 3 11 2 12 2s3 1 3.500 4c.5 0 2 0 2.500 2 1 3-1 6-6 6z"/>' },
   rocks: { name: 'Rocks', hold: true, tip: 'Hold to drop rocks', icon: '<path d="M3 19l2.500-8L11 7l6 2.500L21 19zM11 7l1 7M5.500 11l6.500 3 9 5"/>' },
@@ -36,7 +36,7 @@ export class Shaper {
 
   hook() {
     $('#shapebtn').onclick = () => this.toggle(true);
-    $('#shaper').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t) this.pick(b.dataset.t); else if (b.dataset.z) { this.size = b.dataset.z; this.draw(); } else if (b.dataset.a === 'undo') this.back(); else if (b.dataset.a === 'off') this.toggle(false); else if (b.dataset.a === 'guide') this.guide(); else if (b.dataset.k) { if (b.getAttribute('aria-disabled')) return; const t = this.tool; if (this.moving) { this.putBack(); this.tool = t; } this.what[t] = b.dataset.k; this.draw(); } };
+    $('#shaper').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t) this.pick(b.dataset.t); else if (b.dataset.z) { this.size = b.dataset.z; this.draw(); } else if (b.dataset.a === 'undo') this.back(); else if (b.dataset.a === 'off') this.toggle(false); else if (b.dataset.a === 'guide') this.guide(); else if (b.dataset.p) { if (!b.getAttribute('aria-disabled')) { this.page = (this.page || 0) + Number(b.dataset.p); this.draw(); } } else if (b.dataset.k) { if (b.getAttribute('aria-disabled')) return; const t = this.tool; if (this.moving) { this.putBack(); this.tool = t; } this.what[t] = b.dataset.k; this.draw(); } };
   }
   // A new island has been opened, or the same one again.
   enter() { this.on = this.here; this.tool = 'hand'; this.stroke = null; this.moving = null; this.hover = null; this.pics = null; this.draw(); }
@@ -52,7 +52,8 @@ export class Shaper {
     const P = $('#picks'), S = this.w.s, t = this.tool; let h = '';
     if (t === 'paint') h = GROUND_IDS.map((k) => { const have = hasGround(S, k); return `<button data-k="${k}" aria-pressed="${this.what.paint === k}" ${have ? '' : 'aria-disabled="true"'} title="${have ? GROUNDS[k].name : this.whence(k)}"><i class="sw" style="background:${have ? SWATCH[k] : '#0f262d'}">${have ? '' : '?'}</i>${have ? GROUNDS[k].name : 'Not yet'}</button>`; }).join('');
     else if (t === 'plant') h = TREE_LOOKS.map((k) => { const gr = GROUND_IDS.find((i) => GROUNDS[i].trees && GROUNDS[i].look === k), have = k === 'home' || hasGround(S, gr); return `<button data-k="${k}" aria-pressed="${this.what.plant === k}" ${have ? '' : 'aria-disabled="true"'} title="${have ? GROUNDS[gr].trees : this.whence(gr)}">${have ? this.pic({ tree: k }) : '<i class="sw" style="background:#0f262d">?</i>'}${have ? GROUNDS[gr].trees.replace(' trees', '') : 'Not yet'}</button>`; }).join('');
-    else if (t === 'put') { const have = Object.keys(DECO).filter((k) => hasDeco(S, k)), left = Object.keys(DECO).length - have.length; if (!have.includes(this.what.put)) this.what.put = have[0]; h = have.map((k) => `<button data-k="${k}" aria-pressed="${this.what.put === k}" title="${DECO[k].name}">${this.pic({ deco: k })}${DECO[k].name}</button>`).join('') + (left ? `<p>${left} more to find. Undo Knots, and make wild things feel at home.</p>` : ''); }
+    else if (t === 'put') { const have = Object.keys(DECO).filter((k) => hasDeco(S, k)), left = Object.keys(DECO).length - have.length; if (!have.includes(this.what.put)) this.what.put = have[0]; const fit = Math.max(3, Math.floor((($('.tools', s).clientWidth || 880) - 88) / 89)), pages = Math.ceil(have.length / fit), pg = (this.page = Math.min(this.page || 0, pages - 1)), turn = (d, t, off) => (pages > 1 ? `<button class="turn" data-p="${d}" aria-label="${t}" title="${t}" ${off ? 'aria-disabled="true"' : ''}>${d < 0 ? '‹' : '›'}</button>` : '');
+      h = turn(-1, 'Back', pg === 0) + have.slice(pg * fit, pg * fit + fit).map((k) => `<button data-k="${k}" aria-pressed="${this.what.put === k}" title="${DECO[k].name}">${this.pic({ deco: k })}${DECO[k].name}</button>`).join('') + turn(1, 'More', pg === pages - 1) + (left ? `<p>${pages > 1 ? `Page ${pg + 1} of ${pages}. ` : ''}${left} more to find. Undo Knots, and make wild things feel at home.</p>` : ''); }
     P.hidden = !h; if (h !== this.ph) { this.ph = h; P.innerHTML = h; P.classList.toggle('many', t === 'put'); this.ui.panels.fill(P); }
   }
   pic(look) { const L = (this.ui.panels.looks ||= []); if (L.length > 400) L.length = 0; L.push([look, { px: 64 }]); return `<img data-pic="${L.length - 1}" alt="" width="46" height="46">`; }
@@ -70,24 +71,29 @@ export class Shaper {
     if (!this.live) return false; const w = this.w, V = this.g.view.own;
     if (this.tool === 'hand') {
       const h = this.hover; if (!h) return false;
-      if (h.type === 'wild') { const b = V.joy(h.e.id); if (b) { w.fx('hearts', b.x, b.z, { y: (b.y || 0) + 1.6 }); this.g.sound(['giggle', 'boing', 'hello', 'plink'][WILD_IDS.indexOf(h.e.id) % 4]); this.chat(h.e); } return true; }
-      const o = h.e; beginStroke(w, 'put', o.x, o.z); w.s.own.deco = w.s.own.deco.filter((d) => d !== o); w.emit('deco', {}); this.what.put = o.k; this.ry = o.ry; this.moving = o; this.tool = 'put'; this.g.sound('grab'); this.draw(); return true;
+      if (h.type === 'wild') { const b = V.joy(h.e.id); if (b) { const C = this.g.controls; if (C.want.dist > 22) C.flyTo(b.x, b.z, 17); w.fx('hearts', b.x, b.z, { y: (b.y || 0) + 1.6 }); this.g.sound(['giggle', 'boing', 'hello', 'plink'][WILD_IDS.indexOf(h.e.id) % 4]); this.chat(h.e); } return true; }
+      const o = h.e; beginStroke(w, 'put', o.x, o.z); w.s.own.deco = w.s.own.deco.filter((d) => d !== o); w.emit('deco', {}); this.what.put = o.k; this.ry = o.ry; this.moving = o; this.drag = { x: this.g.controls.mouse.x, y: this.g.controls.mouse.y }; this.tool = 'put'; this.g.sound('grab'); this.draw(); return true;
     }
     const p = this.spot(); if (!p) return true; if (this.tool === 'put') { this.place(p); return true; }
-    beginStroke(w, this.tool, p.x, p.z); this.stroke = { t: 0, any: false }; return true;
+    beginStroke(w, this.tool, p.x, p.z); this.stroke = { t: 0, any: false, x: p.x, z: p.z }; return true;
   }
   place(p) {
     const w = this.w, k = this.what.put, m = this.moving; if (!m) beginStroke(w, 'put', p.x, p.z); const ok = put(w, k, p.x, p.z, this.ry);
     if (ok !== true) { if (!m) w.undo.pop(); this.g.sound('no'); this.ui.toast(WHY[ok] || WHY['no room'], 'plain'); return; }
     if (m?.look) w.s.own.deco.at(-1).look = m.look; this.g.sound('store'); if (m) { this.moving = null; this.tool = 'hand'; this.draw(); }
   }
-  up() { const S = this.stroke; if (!S) return; this.stroke = null; this.lock = null; if (!S.any && this.w?.undo?.length) this.w.undo.pop(); else this.g.view.own?.growAll(); }
+  // Dragging a building and letting go puts it down. Clicking it picks it up until the next click.
+  release() { const d = this.drag, m = this.g.controls.mouse; this.drag = null; if (!d || !this.moving || Math.hypot(m.x - d.x, m.y - d.y) < 14) return; const p = this.spot(); if (p && m.onLand !== false) this.place(p); }
+  up() {
+    const S = this.stroke; if (!S) return; this.stroke = null; this.lock = null; const w = this.w, t = this.tool;
+    if (!S.any && (t === 'plant' || t === 'rocks') && w.h(S.x, S.z) < (t === 'plant' ? 0.7 : -0.6)) { this.g.sound('no'); this.ui.toast(t === 'plant' ? 'Trees need dry land to grow on.' : 'It’s too deep for rocks here.', 'plain'); }
+    if (!S.any && this.w?.undo?.length) this.w.undo.pop(); else this.g.view.own?.growAll(); }
   tick(dt) {
     if (!this.here) return; const V = this.g.view.own, C = this.g.controls; if (!V) return; this.hover = null;
     if (!this.live) { this.up(); V.ghost(null); return; }
     const over = C.mouse.onLand !== false || !!this.stroke, ray = C.ray.ray;
     if (this.tool === 'hand') { V.ghost(null); if (over && !C.mode) { const far = C.ground?.t ?? 300, h = V.pick(ray.origin, ray.direction, far); if (h && !(C.hit && ['creature', 'egg', 'folk', 'shell'].includes(C.hit.type)) && !(C.hit?.type === 'thing' && h.type === 'deco' && dist2(C.hit.e.x, C.hit.e.z, h.e.x, h.e.z) > 2)) this.hover = h; } return; }
-    const p = over ? this.spot() : null; if (!p) return V.ghost(null);
+    const p = over ? this.spot() : null; if (!p) return V.ghost(null); C.veil = C.behind(p.x, p.z, this.radius);
     if (this.tool === 'put') { const k = this.what.put, near = this.w.s.own.deco.some((o) => dist2(o.x, o.z, p.x, p.z) < (DECO[o.k].r + DECO[k].r) * 0.72); this.fits = !near && stands(this.w, k, p.x, p.z); V.ghost(k, p.x, p.z, this.ry, this.fits); return; } V.ghost(null);
     const S = this.stroke; if (!S) return; S.t += dt; if (work(this.w, this.tool, p.x, p.z, this.radius, Math.min(dt, 0.05), this.what[this.tool])) { S.any = true; S.s = (S.s ?? 0) - dt; if (S.s <= 0) { S.s = { raise: 0.24, dig: 0.24, smooth: 0.3, level: 0.3, paint: 0.16, plant: 0.1, rocks: 0.1, clear: 0.12 }[this.tool]; this.g.sound({ raise: 'heap', dig: 'heap', smooth: 'brush', level: 'brush', paint: 'brush', plant: 'sprout', rocks: 'thud', clear: 'plop' }[this.tool]); } }
   }
@@ -108,9 +114,9 @@ export class Shaper {
     if (hit.type === 'deco') return `<b>${DECO[hit.e.k].name}</b> Click to move it`; const W = WILD[hit.e.id];
     if (hit.e.sad > 0) { const e = this.w.s.own.live.find((o) => o.id === hit.e.id), no = e && suits(this.w, e.id, e.x, e.z).findIndex((v, i) => !v && !['night', 'crowd', 'wild'].includes(W.wants[i][0])); return `<b>${W.name}</b> Might leave${no >= 0 ? `. It misses ${W.like[no]}` : ''}`; } return `<b>${W.name}</b> Click to say hello`;
   }
-  chat(e) { const n = (this.chats = (this.chats || 0) + 1); if (n % 3 === 1 && HELLO[e.id]) this.ui.toast(`${WILD[e.id].name}: “${HELLO[e.id]}”`, 'plain'); }
+  chat(e) { const now = performance.now(), L = this.last; if (L?.id === e.id && now - L.t < 9000) return; this.last = { id: e.id, t: now }; if (HELLO[e.id]) this.ui.toast(`${WILD[e.id].name}: “${HELLO[e.id]}”`, 'plain'); }
   // Who to think about next: whoever nobody has met and is more than half way to moving in, or else the next one that could start now.
-  nearest() { const w = this.w, O = w.s.own; let best = null; for (const id of WILD_IDS) { if (O.met[id]) continue; const n = w.best?.[id]?.n || 0, of = WILD[id].wants.length, k = (n / of > 0.5 ? 50 : 0) - (lacks(w, id).length ? 30 : 0) - WILD_IDS.indexOf(id); if (!best || k > best.k) best = { id, n, of, k, at: n && w.best[id].x !== undefined ? { x: w.best[id].x, z: w.best[id].z } : null }; } return best; }
+  nearest() { const w = this.w, O = w.s.own; let best = null; for (const id of WILD_IDS) { if (O.met[id]) continue; const n = w.best?.[id]?.n || 0, of = WILD[id].wants.length, k = (n / of > 0.5 ? 50 : 0) - (lacks(w, id).length ? 200 : 0) - WILD_IDS.indexOf(id); if (!best || k > best.k) best = { id, n, of, k, at: n && w.best[id].x !== undefined ? { x: w.best[id].x, z: w.best[id].z } : null }; } return best; }
   goal() {
     const O = this.w.s.own, met = Object.keys(O.met).length, b = this.nearest(); if (!b) return { title: O.name, text: 'Everybody is here. Even the Overmorrow. Whatever you do with it now, they’ll like it.' };
     if (!O.deco.length && !met && !this.w.undo?.length) return { title: O.name, text: 'It’s bare, and it’s yours. Pick Raise, then hold the button on the sand.' };
@@ -121,17 +127,18 @@ export class Shaper {
   guide() {
     if (!this.w.s.own || (this.g.paused && !this.ui.panels.charting)) return; const w = this.w, O = w.s.own, P = this.ui.panels, here = this.here; P.looks = []; const met = WILD_IDS.filter((id) => O.met[id]).length, live = new Set(O.live.map((e) => e.id));
     const box = (id) => {
-      const W = WILD[id], day = O.met[id], n = here ? w.best?.[id]?.n || 0 : 0, asked = W.like.slice(0, O.asked[id] || 0), more = !day && asked.length < W.wants.length, gift = W.gift;
-      return `<div class="wildling ${day ? 'met' : ''}">${P.pic({ wild: id, dark: !day }, { px: 110 }, 110)}<b>${day ? W.name : '?'}</b><p>“${W.clue}”</p>${day ? `<span>${live.has(id) ? `Moved in on day ${Number(day)}` : 'Moved out. It’ll be back if its place is put right'}${gift ? `. Brought you ${withA(DECO[gift].name.toLowerCase())}` : ''}</span>` : `${!day && lacks(w, id).length ? `<span>${lacks(w, id)[0] === 'friends' || WILD[lacks(w, id)[0]] ? 'It’s waiting for somebody else to move in first.' : 'It wants something you haven’t found yet.'}</span>` : ''}${asked.length ? `<span>It wants ${asked.map((a) => `<em>${a}</em>`).join(', ')}${more ? ' and something else' : ''}.</span>` : ''}${here ? `<span class="dots" role="img" aria-label="${n} of ${W.wants.length} things right">${W.wants.map((_, i) => `<i class="${i < n ? 'yes' : ''}"></i>`).join('')}</span>` : ''}${more ? `<button data-ask="${id}">Ask Posset</button>` : ''}`}</div>`;
+      const W = WILD[id], day = O.met[id], n = here ? w.best?.[id]?.n || 0 : 0, known = told(O, id), ok = (here && w.best?.[id]?.ok) || [], asked = known.map((i) => W.like[i]), more = !day && asked.length < W.wants.length, gift = W.gift;
+      return `<div class="wildling ${day ? 'met' : ''}">${P.pic({ wild: id, dark: !day }, { px: 110 }, 110)}<b>${day ? W.name : '?'}</b><p>“${W.clue}”</p>${day ? `<span>${live.has(id) ? `Moved in on day ${Number(day)}` : 'Moved out. It’ll be back if its place is put right'}${gift ? `. Brought you ${withA(DECO[gift].name.toLowerCase())}` : ''}</span>` : `${!day && lacks(w, id).length ? `<span>${lacks(w, id)[0] === 'friends' || WILD[lacks(w, id)[0]] ? 'It’s waiting for somebody else to move in first.' : 'It wants something you haven’t found yet.'}</span>` : ''}${!day && asked.length ? `<ul>${known.map((i) => `<li class="${ok[i] ? 'yes' : ''}">${ok[i] ? '✓' : '○'} ${W.like[i]}${ok[i] ? ', done' : ''}</li>`).join('')}${more ? '<li>and something else</li>' : ''}</ul>` : ''}${here ? `<span class="dots" role="img" aria-label="${n} of ${W.wants.length} things right">${W.wants.map((_, i) => `<i class="${i < n ? 'yes' : ''}"></i>`).join('')}</span>` : ''}${more ? `<button data-ask="${id}">Ask Posset</button>` : ''}`}</div>`;
     };
-    const s = P.card(`<header class="bar-head"><h1>Field guide</h1><button data-a="close">Close</button></header><p class="lead">${met} of ${WILD_IDS.length} wild things have come to live on ${esc(O.name)}. Make a place that suits one, and it’ll find it. The dots show how much you’ve got right so far.</p><div class="wildlings">${WILD_IDS.map(box).join('')}</div>`, { wide: true, cls: 'fieldguide' }); P.fill(s);
+    const s = P.card(`<header class="bar-head"><h1>Field guide</h1><button data-a="close">Close</button></header><p class="lead">${met} of ${WILD_IDS.length} wild things have come to live on ${esc(O.name)}. Make a place that suits one, and it’ll find it. The dots show how much you’ve got right so far.</p><label class="name again">This island is called<input maxlength="24" autocomplete="off" spellcheck="false" value="${esc(O.name)}"></label><div class="wildlings">${WILD_IDS.map(box).join('')}</div>`, { wide: true, cls: 'fieldguide' }); P.fill(s);
+    $('.again input', s).onchange = (e) => { this.rename(e.target.value); e.target.value = O.name; };
     s.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a) P.close(); else if (b.dataset.ask) { const id = b.dataset.ask; if (askAbout(w, id)) { this.g.sound('ding'); const el = b.closest('.wildling'), i = $('img', el).src, d = document.createElement('div'); d.innerHTML = box(id); $('img', d).removeAttribute('data-pic'); $('img', d).src = i; el.replaceWith(d.firstElementChild); } } };
   }
 
   // ---- naming it ---------------------------------------------------------------------------------------------------------
   arrive(w) {
     const O = w.s.own; if (!w.arrived) return void this.ui.toast(`Back on ${O.name}.`, 'good');
-    const s = this.ui.panels.card(`<h1>It isn’t anything yet</h1><p class="lead">The other islands were finished before you got there. Nobody ever got round to this one. It’s yours to make: hills, lakes, woods, whatever it ought to have been.</p><ul class="facts"><li><b>Pull the land up and push it down.</b> Dig below the sea and it fills with water.</li><li><b>Wild things are watching.</b> There are ${WILD_IDS.length} kinds, and each moves in when a place suits it. The field guide has their clues.</li><li><b>Every Knot you undo</b> sends something new to build with. You have ${Object.keys(w.s.knots).length} of ${Object.keys(KNOTS).length} so far.</li></ul><label class="name">What is it called?<input maxlength="24" autocomplete="off" spellcheck="false" placeholder="${esc(O.name)}"></label><button class="big go" data-a="name">Get my hands sandy</button>`, { wide: true });
+    const s = this.ui.panels.card(`<h1>It isn’t anything yet</h1><p class="lead">The other islands were finished before you got there. Nobody ever got round to this one. It’s yours to make: hills, lakes, woods, whatever it ought to have been.</p><ul class="facts"><li><b>Pull the land up and push it down.</b> Dig below the sea and it fills with water.</li><li><b>Wild things are watching.</b> There are ${WILD_IDS.length} kinds, and each moves in when a place suits it. The field guide has their clues.</li><li><b>Every Knot you undo</b> sends something new to build with. You have ${Object.keys(w.s.knots).length} of ${Object.keys(KNOTS).length} so far.</li></ul><label class="name">What is it called? (24 letters at most. You can change it later in the field guide.)<input maxlength="24" autocomplete="off" spellcheck="false" placeholder="${esc(O.name)}"></label><button class="big go" data-a="name">Get my hands sandy</button>`, { wide: true });
     const done = () => { this.rename($('input', s).value); this.ui.panels.close(); this.pick('raise'); }; s.onclick = (e) => { if (e.target.closest('[data-a="name"]')) done(); }; s.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('input')) done(); };
   }
   rename(v) { if (!String(v || '').trim()) return; const w = this.w; w.s.own.name = w.isle.name = cleanName(v); this.ui.hud(true); }
