@@ -58,7 +58,7 @@ export class KnotRoom {
   again() { const r = this.blank(this.def); if (this.id) this.kept[this.id] = r; this.begin(this.def, r); this.g.sound('whoosh'); }
   // The next thing to do, pointed at but not done for you.
   hint() { if (this.run.done || this.view.stage.busy) return; const a = KINDS[this.def.f].solve(this.def, this.s); if (!a?.length) { this.stuck = 'It can’t be finished from here. Undo a few moves, or start over.'; this.g.sound('nope'); return this.status(); } this.run.helped = true; this.view.stage.held = -1; this.view.hint(a[0]); this.g.sound('ding'); this.stuck = this.def.f === 'shade' ? (a[0][1] > 0 ? 'Put a block under the arrow.' : 'Take a block off under the arrow.') : this.def.f === 'mobile' ? (a[0][1] < 0 ? 'Put the marked stone back on the shelf.' : 'Hang the marked stone on the marked hook.') : this.def.f === 'slide' ? 'Go the way the arrow shows.' : this.def.f === 'stitch' ? 'The marked peg is next.' : this.def.f === 'bells' ? 'Ring the marked bell.' : 'Turn the marked one.'; this.status(); }
-  won() { this.view.party(); this.g.sound('faithful'); this.draw(); }
+  won() { this.view.party(); this.g.sound('solved'); this.draw(); }
   // It counts from the moment it's done, even if somebody leaves while the creature is still sliding.
   credit() {
     const g = this.g, w = g.world; if (this.id) { const r = undoKnot(w, this.id, this.run.n); this.fresh = r.fresh; if (r.opened) this.news = true; this.opened = r.opened; } else { w.s.tangle++; this.fresh = false; this.opened = false; } g.save();

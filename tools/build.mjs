@@ -6,7 +6,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), read = (p) => readFileSync(join(root, p), 'utf8');
-const js = (await build({ entryPoints: [join(root, 'js/main.js')], bundle: true, minify: true, format: 'esm', write: false, alias: { three: join(root, 'vendor/three.module.js') }, legalComments: 'inline', charset: 'utf8' })).outputFiles[0].text;
+// The sounds are worked out by a worker, which has to travel inside the same file.
+const sounds = (await build({ entryPoints: [join(root, 'js/sound/worker.js')], bundle: true, minify: true, format: 'iife', write: false, charset: 'utf8' })).outputFiles[0].text;
+const js = (await build({ entryPoints: [join(root, 'js/main.js')], bundle: true, minify: true, format: 'esm', write: false, alias: { three: join(root, 'vendor/three.module.js') }, legalComments: 'inline', charset: 'utf8', define: { __SOUNDS__: JSON.stringify(sounds) } })).outputFiles[0].text;
 const css = read('css/game.css').replace(/url\(\.\.\/(fonts\/[^)]+)\)/g, (_, p) => `url(data:font/woff2;base64,${readFileSync(join(root, p)).toString('base64')})`);
 const put = (html, from, to) => { if (!html.includes(from)) throw new Error(`index.html is missing: ${from}`); return html.replace(from, () => to); };
 let html = read('index.html').replace(/<script type="importmap">.*?<\/script>\n/s, '');
