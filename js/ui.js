@@ -82,7 +82,7 @@ export class UI {
     $('#callbtn').onclick = () => { const c = game.controls.cam.focus; game.controls.ground = { x: c.x, y: c.y, z: c.z }; game.controls.call(); };
     $('#slots').innerHTML = Object.entries(MIRACLES).map(([k, m], i) => `<button data-m="${k}" title="${m.name}: ${m.text}. Costs ${m.cost} Wonder.">${glyph(m.shape)}<span>${m.name}</span><kbd${i < 9 ? '' : ' class="shift" title="Shift and this number"'}>${i < 9 ? i + 1 : i - 8}</kbd></button>`).join('');
     $('#slots').onclick = (e) => { const b = e.target.closest('button'); if (b) game.pickMiracle(b.dataset.m); };
-    this.root.addEventListener('click', (e) => { if (e.target.closest('button')) { game.wake(); game.sound('tick'); if (game.playing && !game.paused) e.target.closest('button').blur(); } });
+    this.root.addEventListener('click', (e) => { if (e.target.closest('button')) { game.wake(); if (game.playing && !game.paused) e.target.closest('button').blur(); } });
   }
 
   // ---- menus -------------------------------------------------------------------------------------
