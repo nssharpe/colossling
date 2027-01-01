@@ -1,7 +1,7 @@
 # Colossling
 
 An original single-player god game for the browser: you are a giant hand over a chain of seven
-islands, raising a creature that learns from praise, scolding and watching you. Its own deeds make it
+islands (and one you make yourself), raising a creature that learns from praise, scolding and watching you. Its own deeds make it
 good or wicked, and its body, coat and posture change to match. In the spirit of old god games, but
 everything here is original. Keep it that way: no names, characters, look, music, quests or spells
 from existing games.
@@ -20,13 +20,17 @@ from existing games.
   `isles.js` is every island's data, `voyage.js` travel and the folded-up islands in `s.atlas`, `miracles.js`,
   `titans.js` giants, `perils.js` weather, `tales.js` stories, `trials.js` challenges, `growth.js` knacks, things
   to wear and shells, `town.js` village buildings, `rivals.js` the three other hands, `tussle.js` creature fights, `whelks.js` one-use miracles corked in
-  shells and the shelf they're kept on, `play.js` the ball, skipping stones, old doors, village statues, paint and the scrapbook.
+  shells and the shelf they're kept on, `play.js` the ball, skipping stones, old doors, village statues, paint and the scrapbook,
+  `knots.js` the seven kinds of puzzle behind the old doors (`knotdata.js` holds the 21 chosen by `tools/knots.mjs`), `unmade.js` the island you shape
+  yourself and the 24 wild things that move in, `tally.js` how much of the game is done.
 - `js/view/` draws it. `sculpt.js` grows bodies from blobs, `creatureView.js` holds looks and poses,
   `portrait.js` takes its picture for the save slots and the ending. `extras.js` draws everything the far islands
   added, `scenery.js` their plants, houses and props, `items.js` story items, `titanView.js` giants, `finery.js` clothes,
-  `rivalView.js` the other hands, their creatures and whelks, `homeView.js` the room inside the Spire, `toys.js` the ball and old doors, `air.js` noise and ground patches, `helpersView.js` the advisors.
+  `rivalView.js` the other hands, their creatures and whelks, `homeView.js` the room inside the Spire, `toys.js` the ball and old doors, `air.js` noise, painted clouds and ground patches, `helpersView.js` the advisors,
+  `knotView.js` the puzzle cellar, `ownView.js` the Unmade Isle's ground and plants, `decos.js` what you can build there, `wildlings.js` who moves in.
 - `controls.js` mouse, touch and keys. `shapes.js` reads drawn miracles. `ui.js`, `panels.js` (sea chart, village, challenge,
-  wardrobe, scrapbook), `bouts.js` (the fight bar, the rival's card, the strip of whelks and their news), `home.js` (going inside the Spire), `audio.js`, `store.js`. `helpers.js` is when Posset and Urk speak, `talk.js` is every line they say,
+  wardrobe, scrapbook), `bouts.js` (the fight bar, the rival's card, the strip of whelks and their news), `home.js` (going inside the Spire),
+  `knots.js` (the puzzle screen), `shaper.js` (the Unmade Isle's tools and field guide), `audio.js`, `store.js`. `helpers.js` is when Posset and Urk speak, `talk.js` is every line they say,
   `pictures.js` the small drawings in thought bubbles and on door stones.
 - `cloud.js` (signing in, keeping saves the same on every device), `account.js` (its screens). `server/` is the save server: a
   Cloudflare Worker, `colossling-saves`, with its own D1 database, on the free plan. New players need an invitation:

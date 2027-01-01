@@ -57,3 +57,7 @@ test('signing out is refused while anything is unsent, including an emptied slot
 test('players cannot see each other’s saves', async () => {
   const S = server(); await S.invite('abc'); const a = page(device(S)), b = page(device(S)); await a.cloud.join('abc', 'Ann', 'secret1'); await a.begin(0, 'ANN'); await b.cloud.join('abc', 'Bob', 'secret2'); assert.deepEqual(await b.cloud.older(0), []); await assert.rejects(b.cloud.goBack(0, 1), /not-found/);
 });
+test('an island shaped on one computer has the same hills on the other', async () => {
+  const { a, b } = await two(); await a.load(0); const w = a.world(); w.s.knots = { home1: { n: 1 } }; const own = a.world(w.sail('own')); for (let n = 0; n < 40; n++) own.terrain.land.H[3000 + n * 7] = 14; own.terrain.land.G.fill(2, 4000, 6000); await a.play('hills');
+  assert.equal(await b.load(0), 'hills'); const land = b.world().terrain.land; assert.ok(Math.abs(land.H[3070] - 14) < 0.3, `${land.H[3070]}`); assert.equal(land.G[5000], 2); await b.play('mine'); await a.load(0); assert.ok(Math.abs(a.world().terrain.land.H[3070] - 14) < 0.3);
+});

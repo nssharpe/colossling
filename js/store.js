@@ -36,13 +36,15 @@ export function keepSafe() { try { navigator.storage?.persist?.().catch(() => {}
 export const pack = (i) => { const s = sync().slots[i]; return s && JSON.stringify({ game: 'colossling', v: 1, slot: s }); };
 // A file could come from anywhere, so nothing in it may carry markup into the page, and numbers must be numbers.
 const plain = (s) => s.replace(/[<>"`]/g, '').slice(0, 400);
+// The one long text in a save is the packed ground of the Unmade Isle (`own.h` and `own.g`), which is only letters and digits.
+const land = (k, v) => (k === 'h' || k === 'g') && typeof v === 'string' && v.length <= 60000 && /^[A-Za-z0-9+/=]*$/.test(v);
 export function clean(v, depth = 0) {
   if (typeof v === 'string') return plain(v);
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
   if (v === null || typeof v === 'boolean') return v;
   if (typeof v !== 'object' || depth > 14) return null;
   if (Array.isArray(v)) return v.slice(0, 6000).map((x) => clean(x, depth + 1));
-  const out = {}; for (const k of Object.keys(v)) if (!['__proto__', 'constructor', 'prototype'].includes(k)) out[plain(k)] = clean(v[k], depth + 1);
+  const out = {}; for (const k of Object.keys(v)) if (!['__proto__', 'constructor', 'prototype'].includes(k)) out[plain(k)] = land(k, v[k]) ? v[k] : clean(v[k], depth + 1);
   return out;
 }
 export function unpack(text, i, check) {

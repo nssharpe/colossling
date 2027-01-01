@@ -73,14 +73,14 @@ class Game {
   }
   // Off along the shell road to another island. The game is saved first, so a hiccup loses nothing.
   sail(id) {
-    const w = this.world; if (!this.playing || this.sailing || !canSail(w.s, id)) return; this.controls.cancel(); this.controls.setCasting(false); w.s.trial = null; this.save(true); if (!this.playing) return; this.sound('chime'); this.ui.panels.voyage(w.s.isle, id); this.paused = this.sailing = true; const off = performance.now();
+    const w = this.world; if (!this.playing || this.sailing || !canSail(w.s, id)) return; this.ui.shaper.putBack(); this.controls.cancel(); this.controls.setCasting(false); w.s.trial = null; this.save(true); if (!this.playing) return; this.sound('chime'); this.ui.panels.voyage(w.s.isle, id); this.paused = this.sailing = true; const off = performance.now();
     setTimeout(async () => {
       try { const next = w.sail(id); if (ISLES[id].titan) warmTitan(ISLES[id].titan); this.attach(next); await this.settle(); setTimeout(() => { this.begin(); this.ui.panels.arrive(next); }, Math.max(0, 2900 - (performance.now() - off))); }
       catch (e) { console.warn(e); this.sailing = false; this.load(this.slot); }
     }, 500);
   }
-  begin() { this.warned = undefined; const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); warmPortrait(this.renderer, f.species); this.ui.home.prepare(); this.ui.knots.prepare(); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
-    this.playing = true; this.paused = this.sailing = false; this.reckon(); this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); if (this.world.s.isle === 'own') Object.assign(this.controls.want, { x: 4, z: 16, dist: 48, yaw: 0.25, pitch: 0.72 }); this.ui.enter(); this.save();
+  begin() { this.warned = undefined; const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); warmPortrait(this.renderer, f.species); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
+    this.playing = true; this.paused = this.sailing = false; this.reckon(); this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); if (this.world.s.isle === 'own') Object.assign(this.controls.want, { x: 4, z: 16, dist: 48, yaw: 0.25, pitch: 0.72 }); this.ui.enter(); this.ui.home.prepare(); this.ui.knots.prepare(); this.save();
     if (this.world.s.won && !this.world.s.won.seen) this.finale(this.world, 1500); // closed the game before the ending came up
   }
   // One last look at the creature before the story ends.
@@ -91,7 +91,8 @@ class Game {
   }
   quit() { this.save(true); this.playing = false; this.paused = false; this.ui.title(); }
   save(now) {
-    if (!this.playing || !this.world) return; const ok = writeSlot(this.slot, this.world.save()); if (ok === true) cloud.push(now); if (ok === true || this.warned === ok) return; this.warned = ok;
+    if (!this.playing || !this.world) return; const held = this.ui.shaper.moving, own = this.world.s.own; if (held) own.deco.push(held); // something being moved is still yours
+    const ok = writeSlot(this.slot, this.world.save()); if (held) own.deco.pop(); if (ok === true) cloud.push(now); if (ok === true || this.warned === ok) return; this.warned = ok;
     if (ok !== 'elsewhere') return this.ui.toast('This browser isn’t letting the game save.', 'bad'); this.elsewhere();
   }
   // Anything done here from now on would be lost, so stop.

@@ -33,7 +33,12 @@ export class KnotRoom {
 
   // ---- choosing one ------------------------------------------------------------------------------------------------------
   pick(id, quiet) { this.id = id; this.begin(KNOTS[id].def, (this.kept[id] ||= this.blank(KNOTS[id].def)), quiet); }
-  spare(kind, lv, seed = Math.floor(Math.random() * 1e6)) { let d = null; lv = Math.min(lv, kind === 'shade' ? 3 : 4); for (let i = 0; i < 6 && !d; i++) d = newKnot(kind, lv, seed + i); this.last = [kind, lv]; this.id = null; this.begin(d, this.blank(d)); }
+  // The hard ones take a second to make, so it says so first.
+  spare(kind, lv, seed) {
+    clearTimeout(this.tying); const p = $('#knot section'); if (lv < 3 || !this.run || !p) return this.tie(kind, lv, seed);
+    this.last = [kind, lv]; p.innerHTML = '<h1>The box of tangles</h1><p class="soft">Tying a good one…</p>'; this.run.done = true; this.tying = setTimeout(() => { if (this.on && this.box) this.tie(kind, lv, seed); }, 60);
+  }
+  tie(kind, lv, seed = Math.floor(Math.random() * 1e6)) { let d = null; lv = Math.min(lv, kind === 'shade' ? 3 : 4); for (let i = 0; i < 6 && !d; i++) d = newKnot(kind, lv, seed + i); this.last = [kind, lv]; this.id = null; this.begin(d, this.blank(d)); }
   blank(d) { return { s: KINDS[d.f].start(d), past: [], n: 0, done: false }; }
   begin(d, run, quiet) { this.def = d; this.run = run; this.stuck = ''; this.view.show(this.box ? 'home' : this.g.world.s.isle, d, run.s, this.g.world.s.creature); this.view.stage.onBerry = () => this.g.sound('gulp'); this.view.stage.onStop = () => { if (this.run.done) this.won(); else this.g.sound('thud'); }; if (!quiet) { this.draw(); this.size(); } }
   get s() { return this.run.s; }
@@ -42,14 +47,16 @@ export class KnotRoom {
   tap(u, right) { if (this.run.done || this.view.stage.busy) return; const m = this.view.tap(u.k, right); if (m !== null && m !== undefined) this.move(m); else this.g.sound('grab'); }
   move(m, quiet) {
     const K = KINDS[this.def.f], was = JSON.stringify(this.s); if (this.run.done || this.view.stage.busy) return; if (!K.can(this.def, this.s, m)) { if (!quiet) this.g.sound('nope'); return; } const out = K.play(this.def, this.s, m); if (!out) { if (!quiet) this.g.sound('nope'); return; }
-    this.run.past.push(was); if (this.run.past.length > 400) this.run.past.shift(); this.run.n++; this.stuck = ''; this.g.sound(NOISE[this.def.f]); this.run.done = K.done(this.def, this.s); this.view.sync(this.s, false, Array.isArray(out) ? out : null); if (this.run.done && !this.view.stage.busy) this.won(); else this.status();
+    this.run.past.push(was); if (this.run.past.length > 400) this.run.past.shift(); this.run.n++; this.stuck = ''; this.g.sound(NOISE[this.def.f]); this.run.done = K.done(this.def, this.s); if (this.run.done) this.credit(); this.view.sync(this.s, false, Array.isArray(out) ? out : null); if (this.run.done && !this.view.stage.busy) this.won(); else this.status();
   }
   undo() { if (this.run.done || this.view.stage.busy || !this.run.past.length) return; this.run.s = JSON.parse(this.run.past.pop()); this.run.n++; this.stuck = ''; this.view.sync(this.s, this.def.f === 'slide'); this.g.sound('tick'); this.status(); }
   again() { const r = this.blank(this.def); if (this.id) this.kept[this.id] = r; this.begin(this.def, r); this.g.sound('whoosh'); }
   // The next thing to do, pointed at but not done for you.
   hint() { if (this.run.done || this.view.stage.busy) return; const a = KINDS[this.def.f].solve(this.def, this.s); if (!a?.length) { this.stuck = 'It can’t be finished from here. Undo a few moves, or start over.'; this.g.sound('nope'); return this.status(); } this.run.helped = true; this.view.stage.held = -1; this.view.hint(a[0]); this.g.sound('ding'); this.stuck = this.def.f === 'shade' ? (a[0][1] > 0 ? 'Put a block under the arrow.' : 'Take a block off under the arrow.') : this.def.f === 'mobile' ? (a[0][1] < 0 ? 'Put the marked stone back on the shelf.' : 'Hang the marked stone on the marked hook.') : this.def.f === 'slide' ? 'Go the way the arrow shows.' : this.def.f === 'stitch' ? 'The marked peg is next.' : this.def.f === 'bells' ? 'Ring the marked bell.' : 'Turn the marked one.'; this.status(); }
-  won() {
-    const g = this.g, w = g.world; this.run.done = true; this.view.party(); g.sound('faithful'); if (this.id) { const r = undoKnot(w, this.id, this.run.n); this.fresh = r.fresh; if (r.opened) this.news = true; this.opened = r.opened; } else { w.s.tangle++; this.fresh = false; this.opened = false; } this.draw(); g.save();
+  won() { this.view.party(); this.g.sound('faithful'); this.draw(); }
+  // It counts from the moment it's done, even if somebody leaves while the creature is still sliding.
+  credit() {
+    const g = this.g, w = g.world; if (this.id) { const r = undoKnot(w, this.id, this.run.n); this.fresh = r.fresh; if (r.opened) this.news = true; this.opened = r.opened; } else { w.s.tangle++; this.fresh = false; this.opened = false; } g.save();
   }
   act(k, v) {
     if (k === 'out') this.leave(); else if (k === 'pick') this.pick(v); else if (k === 'undo') this.undo(); else if (k === 'again') this.again(); else if (k === 'hint') this.hint(); else if (k === 'kind') this.spare(v, this.last[1]); else if (k === 'level') this.spare(this.last[0], +v); else if (k === 'more') this.spare(...this.last);

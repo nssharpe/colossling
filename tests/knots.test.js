@@ -7,6 +7,7 @@ import { World, SAVE_VERSION } from '../js/sim/world.js';
 import { ISLES } from '../js/sim/isles.js';
 import { canSail } from '../js/sim/voyage.js';
 import { WILD, WILD_IDS, DECO, GROUNDS, beginStroke, work, undo, put, cleanName, giftFrom, hasDeco, ownOpen, groundAt, moveIn, GROUND_IDS } from '../js/sim/unmade.js';
+import { MIRACLES, castMiracle } from '../js/sim/miracles.js';
 import { makePlan } from '../js/sim/creature.js';
 import { buildFor, missing } from './lib/builder.js';
 
@@ -66,4 +67,12 @@ test('the Unmade Isle starts as sand, and trees bring their ground with them', (
 test('a creature leaves what has been built alone, and calls on the neighbors', () => {
   const w = own(), c = w.s.creature; moveIn(w, 'mump', 15, 6); w.addThing('rock', c.x + 4, c.z); w.addThing('tree', c.x - 4, c.z, { size: 1, type: 0, hp: 1 }); const v = { id: null, x: 0, z: 0, food: 0 };
   for (const id of ['eat_tree', 'throw_rock', 'cast_grove']) assert.equal(makePlan(w, c, id, v), null, id); const p = makePlan(w, c, 'visit_wild', v); assert.ok(p); c.plan = p; let seen = 0; w.on('visit', () => seen++); for (let t = 0; t < 40 && !seen; t += 1 / 30) w.step(1 / 30); assert.equal(seen, 1);
+});
+test('a save file keeps the whole island you shaped, and nothing but ground gets to be that long', async () => {
+  const { clean } = await import('../js/store.js'), w = own(); let n = 0; for (let i = 0; i < w.terrain.land.H.length; i++) { w.terrain.land.H[i] = 3 + 9 * Math.sin(i * 1.7) ** 2; w.terrain.land.G[i] = i % GROUND_IDS.length; } put(w, 'hut', 30, 0);
+  const s = clone(w.save()), back = World.load(clean(clone(s))); assert.ok(s.own.h.length > 5000); for (let i = 0; i < w.terrain.land.H.length; i++) { n = Math.max(n, Math.abs(back.terrain.land.H[i] - w.terrain.land.H[i])); assert.equal(back.terrain.land.G[i], w.terrain.land.G[i]); } assert.ok(n < 0.3, `${n}`);
+  const home = clean(clone(back.sail('home').save())); assert.ok(World.load(home).sail('own').terrain.land.H.every((h, i) => Math.abs(h - w.terrain.land.H[i]) < 0.5)); assert.ok(clean({ h: 'a'.repeat(900), name: 'b'.repeat(900) }).name.length <= 400); assert.ok(!clean({ h: '<b>'.repeat(300) }).h.includes('<'));
+});
+test('every miracle can be cast on the Unmade Isle, where there are no villages', () => {
+  for (const m of Object.keys(MIRACLES)) { const w = own(); w.s.god.skills[m] = true; w.s.god.wonder = 300; castMiracle(w, 'god', m, 12, 8); run(w, 12); w.s.god.skills.echo = true; castMiracle(w, 'god', 'echo', 14, 4); run(w, 12); castMiracle(w, 'creature', m, 6, 9); run(w, 3); assert.ok(World.load(clone(w.save())), m); }
 });

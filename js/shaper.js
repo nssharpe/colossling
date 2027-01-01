@@ -36,7 +36,7 @@ export class Shaper {
 
   hook() {
     $('#shapebtn').onclick = () => this.toggle(true);
-    $('#shaper').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t) this.pick(b.dataset.t); else if (b.dataset.z) { this.size = b.dataset.z; this.draw(); } else if (b.dataset.a === 'undo') this.back(); else if (b.dataset.a === 'off') this.toggle(false); else if (b.dataset.a === 'guide') this.guide(); else if (b.dataset.k) { if (b.getAttribute('aria-disabled')) return; this.what[this.tool] = b.dataset.k; this.moving = null; this.draw(); } };
+    $('#shaper').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t) this.pick(b.dataset.t); else if (b.dataset.z) { this.size = b.dataset.z; this.draw(); } else if (b.dataset.a === 'undo') this.back(); else if (b.dataset.a === 'off') this.toggle(false); else if (b.dataset.a === 'guide') this.guide(); else if (b.dataset.k) { if (b.getAttribute('aria-disabled')) return; const t = this.tool; if (this.moving) { this.putBack(); this.tool = t; } this.what[t] = b.dataset.k; this.draw(); } };
   }
   // A new island has been opened, or the same one again.
   enter() { this.on = this.here; this.tool = 'hand'; this.stroke = null; this.moving = null; this.hover = null; this.pics = null; this.draw(); }

@@ -163,7 +163,7 @@ export const CASTS = {
     w.fx('quake', x, z); w.emit('sfx', { name: 'crash', x, z }); w.deed(who, hits ? 'quake' : 'rumble', x, z);
   },
   flock(w, who, x, z) {
-    const v = w.nearest(w.s.villages, x, z), shell = w.nearest(w.s.shells, x, z, (s) => !s.found);
+    const v = w.nearest(w.s.villages, x, z) || { x, z }, shell = w.nearest(w.s.shells, x, z, (s) => !s.found);
     charm(w, 'flock', x, z, 7, { vid: v.id }); if (shell) shell.shown = w.s.t + 90;
     w.fx('flock', x, z); w.deed(who, 'flock', v.x, v.z, dist2(v.x, v.z, x, z) < 45 ? 1 : 0.4);
   },

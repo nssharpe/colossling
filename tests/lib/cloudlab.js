@@ -33,6 +33,7 @@ export function page(d) {
   P.begin = async (i, mark) => { await cloud.settled(5000); if (store.sync().slots[i]) return 'taken'; slot = i; store.openSlot(i); w = World.create({ seed: 7, species: 'brambuck', name: 'Moss' }); w.s.mark = mark; return keep(); };
   P.load = async (i) => { await cloud.pull(); if (cloud.cloud.clash[i]) return 'choose'; if (!store.sync().slots[i]) return 'title'; slot = i; w = World.load(store.openSlot(i)); return w.s.mark; };
   P.play = (mark) => { w.s.mark = mark; w.s.t += 60; return keep(); };
+  P.world = (next) => (next ? (w = next) : w);
   P.has = (i = 0) => store.sync().slots[i]?.state.mark; return P;
 }
 // One player signed in on two computers, with a game called 'start' in the first slot.
