@@ -148,6 +148,7 @@ export class Controls {
     else if (e.code === 'KeyM') this.g.ui.toggleMind();
     else if (e.code === 'KeyT') this.g.ui.panels.chart();
     else if (e.code === 'KeyH') this.g.ui.home.enter();
+    else if (e.code === 'KeyP') this.g.ui.panels.sofar();
     else if (e.code === 'KeyG') this.judge(1);
     else if (e.code === 'KeyB') this.judge(-1);
   }

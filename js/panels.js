@@ -1,5 +1,6 @@
 // The bigger panels: sea chart, village building, challenges, the giant's gauge, and the creature's
 // wardrobe, knacks and journal. The everyday ones are in ui.js.
+import { tally } from './sim/tally.js';
 import { ownOpen, WILD_IDS } from './sim/unmade.js';
 import { KNOTS } from './sim/knots.js';
 import { MIRACLES } from './sim/world.js';
@@ -15,6 +16,7 @@ import { belief, needed } from './sim/world.js';
 import { PAINTS, TINTS, paints, lookOf } from './sim/play.js';
 
 const OWN_LOOK = { land: ['#f6e6bd', '#ead09a'] }; // how the Unmade Isle is drawn on the chart
+const SECRET = { rivals: 'You’ll know when you meet one. Sail somewhere new.', knots: 'There’s an old stone door on every island. What’s behind them?', wild: 'This comes later. Old doors first.' };
 const TINT_NAMES = ['Red', 'Yellow', 'Cream', 'Teal', 'Blue', 'Violet', 'Ink', 'Pink'];
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -47,18 +49,28 @@ export class Panels {
   chart() {
     if (!this.g.playing || this.g.sailing) return; if (this.w.s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain'); if (this.open) return void this.close(); if (this.g.paused) return;
     if (!this.chartReady) return this.ui.toast('Win over all three villages here, and the sea chart will have more on it.');
-    const s = this.w.s, n = finished(s), all = [...Object.entries(ISLES), ...(ownOpen(s) ? [['own', { ...ISLES.own, name: s.own?.name || ISLES.own.name, look: OWN_LOOK }]] : [])]; let pick = s.isle;
-    const el = this.card(`<header class="bar-head"><h1>Sea chart</h1><button data-a="close">Close</button></header>
+    const s = this.w.s, done = tally(s), n = finished(s), all = [...Object.entries(ISLES), ...(ownOpen(s) ? [['own', { ...ISLES.own, name: s.own?.name || ISLES.own.name, look: OWN_LOOK }]] : [])]; let pick = s.isle;
+    const el = this.card(`<header class="bar-head"><h1>Sea chart</h1><span class="row"><button data-a="sofar">${done.pct}% done. See what’s left</button><button data-a="close">Close</button></span></header>
 <div class="chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ROADS.filter(([, b]) => b !== 'own' || ownOpen(s)).map(([a, b]) => { const [x, y] = SPOTS[a], [u, v] = SPOTS[b], open = b === 'own' || (progress(s, a).done && (progress(s, b).visited || canSail(s, b))); return `<path d="M${x} ${y}Q${(x + u) / 2 + (v - y) / 6} ${(y + v) / 2 - (u - x) / 6} ${u} ${v}" class="${open ? 'open' : ''}"/>`; }).join('')}</svg>
 ${all.map(([id, I]) => { const p = progress(s, id), can = canSail(s, id), here = id === s.isle, known = here || can || p.visited; return `<button class="isle ${here ? 'here' : ''} ${p.done ? 'done' : ''} ${known ? '' : 'far'}" data-i="${id}" style="left:${SPOTS[id][0]}%;top:${SPOTS[id][1]}%"><svg viewBox="0 0 80 70" width="74" height="65" aria-hidden="true"><path d="${BLOBS[id]}" fill="${known ? I.look.land[1] : '#3d6670'}" fill-rule="evenodd" stroke="${known ? I.look.land[0] : '#54808a'}" stroke-width="5"/></svg><b>${known ? I.name : '?'}</b></button>`; }).join('')}</div><div id="isleinfo"></div>`, { wide: true, cls: 'sea' }); this.charting = true;
     const info = () => {
       const id = pick, I = ISLES[id], p = progress(s, id), here = id === s.isle, can = canSail(s, id), known = here || can || p.visited; el.querySelectorAll('.isle').forEach((b) => b.setAttribute('aria-pressed', b.dataset.i === id));
       if (id === 'own') { const met = Object.keys(s.own?.met || {}).length; $('#isleinfo').innerHTML = `<div><h2>${esc(s.own?.name || I.name)}</h2><p>${p.visited ? 'The one nobody finished. It’s yours to shape.' : 'This wasn’t here before. It’s a bare sandbank, and it’s yours to shape however you like.'}</p>${p.visited ? `<ul class="facts"><li>${met} of ${WILD_IDS.length} wild things have moved in</li><li>${Object.keys(s.knots).length} of ${Object.keys(KNOTS).length} Knots undone, each one something new to build with</li></ul>` : ''}</div>${here ? '<p class="soft">You are here.</p>' : `<button class="big go" data-go="own">${p.visited ? 'Go back there' : 'Set off'}</button>`}`; return; }
       const T = I.titan && TITANS[I.titan], medals = I.trials.map((t) => `${TRIALS[t].name}: ${s.medals?.[t]?.medal >= 0 ? MEDALS[s.medals[t].medal].toLowerCase() : 'no medal yet'}`);
-      $('#isleinfo').innerHTML = known ? `<div><h2>${I.name}</h2><p>${I.blurb}</p>${p.visited ? `<ul class="facts"><li>${p.won} of ${p.of} villages believe</li>${T ? `<li>${p.giant === 'open' ? 'A giant is still unsettled here' : `${T.name} is ${p.giant === 'happy' ? 'a friend' : 'beaten'}`}</li>` : ''}<li>${p.stones} of ${I.glyphs.length} carved stones</li><li>${p.shells} of 5 singing shells</li><li>${medals.join('. ')}</li></ul>` : ''}</div>${here ? '<p class="soft">You are here.</p>' : `<button class="big go" data-go="${id}">${p.visited ? 'Go back there' : 'Set off'}</button>`}`
+      $('#isleinfo').innerHTML = known ? `<div><h2>${I.name}${p.visited ? ` <small>${done.isles[id].pct}% done</small>` : ''}</h2><p>${I.blurb}</p>${p.visited ? `<ul class="facts"><li>${p.won} of ${p.of} villages believe</li>${T ? `<li>${p.giant === 'open' ? 'A giant is still unsettled here' : `${T.name} is ${p.giant === 'happy' ? 'a friend' : 'beaten'}`}</li>` : ''}<li>${p.stones} of ${I.glyphs.length} carved stones</li><li>${p.shells} of 5 singing shells</li><li>${medals.join('. ')}</li></ul>` : ''}</div>${here ? '<p class="soft">You are here.</p>' : `<button class="big go" data-go="${id}">${p.visited ? 'Go back there' : 'Set off'}</button>`}`
         : `<div><h2>Somewhere past the fog</h2><p>${I.needs - n === 1 ? 'Finish one more island' : `Finish ${I.needs - n} more islands`} and your creature will be big enough to wade out there.</p></div>`;
     }; info();
-    el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'close') this.close(); else if (b.dataset.i) { pick = b.dataset.i; info(); } else if (b.dataset.go) { this.open = this.charting = false; this.g.sail(b.dataset.go); } };
+    el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'close') this.close(); else if (b.dataset.a === 'sofar') { const home = this.ui.home.back; this.ui.home.back = null; this.close(); this.ui.home.back = home; this.sofar(); } else if (b.dataset.i) { pick = b.dataset.i; info(); } else if (b.dataset.go) { this.open = this.charting = false; this.g.sail(b.dataset.go); } };
+  }
+  // How much of everything there is has been done, and where the rest of it is.
+  sofar() {
+    if (!this.g.playing || this.g.sailing || this.g.paused || this.w.s.trial || this.w.s.tussle) return; const t = tally(this.w.s), bar = (n, of) => `<span class="bar"><i style="width:${(n / of) * 100}%"></i></span>`;
+    this.card(`<header class="bar-head"><h1>${t.pct}% done</h1><button data-a="close">Close</button></header>${bar(t.n, t.of)}<p class="lead">${t.n >= t.of ? 'That’s everything there is. All of it.' : `${t.n} of ${t.of} things. Here’s where the rest of them are.`}</p><div class="sofar">${[...t.parts.filter((p) => p.n < p.of), ...t.parts.filter((p) => p.n >= p.of)].map((p) => `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.hidden ? 'Something you haven’t found yet' : p.name}<b>${p.hidden ? '?' : `${p.n} of ${p.of}`}</b></h2>${bar(p.n, p.of)}<p>${p.hidden ? SECRET[p.id] : p.left || 'Every one of them.'}</p></div>`).join('')}</div>`, { wide: true, cls: 'donecard' }); this.charting = !!this.ui.home.back;
+  }
+  // The very last thing has been done.
+  everything(w) {
+    if (this.g.world !== w || !this.g.playing) return; if (this.g.paused || w.s.trial || w.s.tussle) return void setTimeout(() => this.everything(w), 3000); const c = w.s.creature, room = Math.max(1, c.size);
+    this.card(`<h1>That’s everything</h1><div class="then"><figure><img src="${this.g.picture({ species: c.species, align: 0, size: 1 }, { px: 200, room })}" alt=""><figcaption>The day it hatched</figcaption></figure><figure><img src="${this.g.picture(c, { px: 200, room })}" alt=""><figcaption>${esc(c.name)} now</figcaption></figure><div><p>Every village, every story, every giant. Every door, and every Knot behind it. Somebody lives under each leaf of an island that wasn’t there when you started.</p><p>${esc(c.name)} has been there for all of it, and would like to know what’s for dinner.</p></div></div><button class="big go" data-a="close">Keep playing</button>`, { wide: true });
   }
   // On the way: its picture wades along the shell road. Only a transform moves, so it keeps going while the next island is being made.
   voyage(from, to) {
@@ -133,8 +145,8 @@ ${all.map(([id, I]) => { const p = progress(s, id), can = canSail(s, id), here =
   journal() {
     const s = this.w.s, c = s.creature, I = this.w.isle, found = s.shells.filter((g) => g.found);
     return `<h3>${esc(c.name)}, ${ageName(c).toLowerCase()}</h3><p>${c.knacks?.length ? c.knacks.map((k) => `<b>${KNACKS[k].name}.</b> ${KNACKS[k].text}`).join('<br>') : 'No knacks yet. It gets to pick one each time it has a growth spurt.'}</p>
-<h3>Singing shells on ${I.name}, ${found.length} of ${s.shells.length}</h3><p>${found.length ? found.map((g) => `“${LORE[s.isle][g.n % 5]}”`).join('<br>') : 'They glitter pink. Birds, or a creature with a nose for it, can point them out.'}</p>${found.length < s.shells.length ? `<p class="soft">Find all five to win the ${FINERY[shellPrize(s.isle)].name.toLowerCase()}.</p>` : ''}
-<h3>The giants’ song</h3><p>${s.verses?.length ? s.verses.map((id) => `“${TITANS[id].verse}”`).join('<br>') : 'Nobody remembers how it goes. Yet.'}</p><h3>Stories</h3><p>${talesTold(s)} settled so far, ${Object.keys(s.wishes.done).length} of ${talesIn(s.isle)} on this island.</p>`;
+${s.isle === 'own' ? '' : `<h3>Singing shells on ${I.name}, ${found.length} of ${s.shells.length}</h3><p>${found.length ? found.map((g) => `“${LORE[s.isle][g.n % 5]}”`).join('<br>') : 'They glitter pink. Birds, or a creature with a nose for it, can point them out.'}</p>${found.length < s.shells.length ? `<p class="soft">Find all five to win the ${FINERY[shellPrize(s.isle)].name.toLowerCase()}.</p>` : ''}`}
+<h3>The giants’ song</h3><p>${s.verses?.length ? s.verses.map((id) => `“${TITANS[id].verse}”`).join('<br>') : 'Nobody remembers how it goes. Yet.'}</p><h3>Stories</h3><p>${talesTold(s)} settled so far${talesIn(s.isle) ? `, ${Object.keys(s.wishes.done).length} of ${talesIn(s.isle)} on this island` : ''}.</p>`;
   }
 
   // ---- things that show while you play ------------------------------------------------------------------

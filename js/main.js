@@ -19,6 +19,7 @@ import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe } from './store.js';
 import * as cloud from './cloud.js';
 import { readShape, SHAPES } from './shapes.js';
+import { tally } from './sim/tally.js';
 import { portrait, warmPortrait, snapshot } from './view/portrait.js';
 import { PAINTS, theBall } from './sim/play.js';
 
@@ -79,7 +80,7 @@ class Game {
     }, 500);
   }
   begin() { this.warned = undefined; const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); warmPortrait(this.renderer, f.species); this.ui.home.prepare(); this.ui.knots.prepare(); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
-    this.playing = true; this.paused = this.sailing = false; this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); if (this.world.s.isle === 'own') Object.assign(this.controls.want, { x: 4, z: 16, dist: 48, yaw: 0.25, pitch: 0.72 }); this.ui.enter(); this.save();
+    this.playing = true; this.paused = this.sailing = false; this.reckon(); this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); if (this.world.s.isle === 'own') Object.assign(this.controls.want, { x: 4, z: 16, dist: 48, yaw: 0.25, pitch: 0.72 }); this.ui.enter(); this.save();
     if (this.world.s.won && !this.world.s.won.seen) this.finale(this.world, 1500); // closed the game before the ending came up
   }
   // One last look at the creature before the story ends.
@@ -164,6 +165,12 @@ class Game {
 
   simulate(dt) { this.acc = Math.min(this.acc + dt, 0.12); while (this.acc >= STEP) { this.world.step(STEP); this.acc -= STEP; } }
   frame() { const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (dt <= 0) return; this.tune(dt); this.tick(dt); }
+  // How much is done, worked out every few seconds. Every tenth of the way gets a mention.
+  reckon() {
+    this.tallyIn = 3; const s = this.world.s, t = tally(s), was = this.done; this.done = { ...t, w: this.world }; if (!s.creature) return;
+    if (t.pct === 100 && !s.ever.all) { s.ever.all = true; this.sound('faithful'); const w = this.world, c = s.creature; for (let i = 0; i < 24; i++) setTimeout(() => { if (this.world === w && !this.paused) w.fx('party', c.x + Math.cos(i * 2.4) * 9, c.z + Math.sin(i * 2.4) * 9, { y: w.h(c.x, c.z) + 7 + (i % 3) * 2 }); }, i * 170); setTimeout(() => this.ui.panels.everything(this.world), 4200); }
+    else if (was?.w === this.world && Math.floor(t.pct / 10) > Math.floor(was.pct / 10)) { this.sound('chime'); this.ui.toast(`You’ve done ${Math.floor(t.pct / 10) * 10}% of everything.`, 'good'); }
+  }
   // One frame of game and picture. Tests call this directly.
   tick(dt) {
     if (!this.world || this.still) return;
@@ -173,6 +180,7 @@ class Game {
     if (!this.paused) this.simulate(dt);
     this.controls.update(dt); this.hand.group.visible &&= this.playing && !this.paused;
     const m = this.world.s.creature; const S = this.world.s, T = S.titan; Object.assign(audio.mood, { align: S.god.align, night: this.world.night, size: m?.size, creature: m?.align, isle: S.isle, storm: S.peril?.on ? 1 : 0, quiet: S.peril?.on && this.world.isle.hazard === 'silence' ? 1 : 0, giant: T && !T.done && T.st !== 'sleep' ? 1 : 0 });
+    if (this.playing && (this.tallyIn = (this.tallyIn ?? 0) - dt) < 0) this.reckon();
     if (this.playing) { const g = this.ui.goalNow().at; this.view.setMarker(g ? { x: g.x, z: g.z, lift: g === m ? 3.4 * m.size + 1 : g === S.titan ? 13 : g.kind === 'store' ? 7.5 : 5 } : null); this.ui.hud(); const c = this.controls; this.ui.label(c.mode === 'pan' || c.mode === 'orbit' || this.paused || c.mouse.onLand === false ? null : c.hit, c.mouse.x, c.mouse.y); if (!this.paused && (this.saveIn -= dt) < 0) { this.saveIn = 20; this.save(); } } else this.view.setMarker(null);
     this.view.update(this.paused ? 0.0001 : dt, this.controls.cam); this.renderer.render(this.view.scene, this.view.camera); this.ui.bubble(); this.ui.names(); this.ui.helpers.update(dt); this.ui.helpers.draw(dt);
   }
