@@ -1,0 +1,96 @@
+// Being small: walking about, riding, beads, hide and seek, things to wear, pictures and the thumb piano.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { World, SAVE_VERSION } from '../js/sim/world.js';
+import { dist2 } from '../js/util.js';
+import { bulk } from '../js/sim/creature.js';
+import { BEADS, GAIT, STEPS, TONGUES, beadCount, beadsOf, canShrink, floorAt, getOff, getOn, gridOf, growBack, hasBead, hiding, shrink, solids, startHide, tidyTiny, tidyTune, tuneOf, newTiny } from '../js/sim/small.js';
+import { HANDWEAR, SLOTS, earned, putOn, wears } from '../js/sim/handwear.js';
+import { ASKS, ASK_IDS, snap } from '../js/sim/snaps.js';
+import { ISLES } from '../js/sim/isles.js';
+import { tally, extras } from '../js/sim/tally.js';
+import { clean } from '../js/store.js';
+import { startTrial } from '../js/sim/trials.js';
+const NAILS = readFileSync(new URL('../js/view/handwearView.js', import.meta.url), 'utf8').match(/NAILS = \{(.*?)\}/)[1];
+
+const clone = (o) => JSON.parse(JSON.stringify(o)), raw = () => JSON.parse(readFileSync(new URL('./saves/v4-snow.json', import.meta.url), 'utf8'));
+const open = (isle = 'snow') => { let w = World.load(raw()); if (w.s.isle !== isle) w = w.sail(isle); w.s.titan = null; w.s.peril = null; return w; }, IDS = Object.keys(ISLES);
+const walk = (w, x, z, s = 40, near = 0.6) => { for (let t = 0; t < s; t += 0.05) { const m = w.small; if (!m || dist2(m.x, m.z, x, z) < near) return true; const d = dist2(m.x, m.z, x, z); m.go = { x: (x - m.x) / d, z: (z - m.z) / d, run: true }; w.step(0.05); } return false; };
+const idle = (w, s) => { if (w.small) w.small.go = { x: 0, z: 0 }; for (let t = 0; t < s; t += 0.05) w.step(0.05); };
+
+test('a game from before all this opens, and nothing is lost', () => {
+  const w = open(); assert.equal(w.s.v, SAVE_VERSION); assert.deepEqual(w.s.tiny, newTiny()); assert.deepEqual(w.s.tune, []); const again = World.load(clone(w.save())); assert.deepEqual(again.s.tiny, newTiny());
+});
+
+test('you can’t go small in the first lessons, and a fight or a challenge makes you big again', () => {
+  const fresh = World.create({ seed: 4, species: 'owlmoth' }); assert.ok(!canShrink(fresh)); assert.equal(shrink(fresh, 0, 0), null); const w = open(); assert.ok(shrink(w, 0, 0)); assert.equal(w.s.tiny.been, 1);
+  assert.ok(!JSON.stringify(w.save()).includes('"solids"'), 'where you’re standing isn’t saved'); startTrial(w, w.isle.trials[0]); assert.ok(w.s.trial && !canShrink(w)); w.step(0.05); assert.equal(w.small, null);
+});
+
+test('an hour of wandering on every island never leaves you inside something, under the ground or nowhere', () => {
+  for (const id of IDS) {
+    const w = open(id); assert.ok(shrink(w, w.s.villages[0].x, w.s.villages[0].z), id); let a = 1; for (let i = 0; i < 1500; i++) {
+      const m = w.small; if (i % 30 === 0) a = w.rand() * 6.28; if (i % 50 === 0) m.hop = true; m.go = { x: Math.sin(a), z: Math.cos(a), run: i % 200 < 100 }; w.step(0.05); assert.ok([m.x, m.y, m.z].every(Number.isFinite), id); assert.ok(m.y > -1.2 && m.y >= Math.min(w.h(m.x, m.z), -0.42) - 0.7, `${id}: under the ground at ${m.y}`);
+      for (const o of m.solids) if (!o.dome && m.y < o.y + o.h - GAIT.step - 0.05 && o.e.mode !== 'fly') assert.ok(dist2(o.x, o.z, m.x, m.z) > o.r - 0.3, `${id}: inside a ${o.e.kind}`);
+    }
+  }
+});
+
+test('a house stops you, and springs get you onto its roof', () => {
+  const w = open('home'), h = w.s.buildings.find((b) => b.kind === 'house' && b.progress >= 1 && !b.gone); shrink(w, h.x + 6, h.z); const m = w.small; m.x = h.x + 4; m.z = h.z; m.y = w.h(m.x, m.z); m.look = 0; w.step(0.05); walk(w, h.x, h.z, 2); assert.ok(dist2(m.x, m.z, h.x, h.z) > 1.9, 'outside'); assert.ok(m.y < h.y + 1);
+  w.s.tiny.hand.shoe = 'springs'; m.hop = true; walk(w, h.x, h.z, 2.5, 0.3); idle(w, 1.5); assert.ok(m.y > h.y + 2.8, `on the roof, at ${m.y - h.y}`); assert.ok(ASKS.above.ok(w, () => true, m));
+});
+
+test('every island has seven beads, always in the same dry places, and each can be walked to', () => {
+  for (const id of IDS) { const w = open(id), B = beadsOf(w); assert.equal(B.length, BEADS, id); const again = beadsOf(open(id)); assert.deepEqual([...again].map((b) => [b.x, b.z]), [...B].map((b) => [b.x, b.z]), id);
+    for (const b of B) { assert.ok(b.y > 0.4); shrink(w, b.x + 3, b.z + 2); idle(w, 0.1); const ok = walk(w, b.x, b.z, 12, 0.9); idle(w, 0.2); assert.ok(ok && hasBead(w.s, id, b.i), `${id} bead ${b.i} at ${b.x.toFixed(1)}, ${b.z.toFixed(1)}`); growBack(w); } assert.equal(beadCount(w.s, id), BEADS); const back = World.load(clone(clean(w.save()))); assert.equal(beadCount(back.s), BEADS); }
+});
+
+test('hide and seek can be won in some village on every island, and the creature is let go afterward', () => {
+  for (const id of IDS) {
+    const w = open(id); w.s.creature.hunger = 0.2; w.s.creature.energy = 0.9; let G = null; for (const v of w.s.villages) { shrink(w, v.x, v.z); G = startHide(w, v.id); if (G) break; growBack(w); } assert.ok(G, `${id}: nowhere to hide`); const won = []; w.on('small', (e) => { if (e.st === 'won') won.push(e); }); idle(w, 5); assert.ok(G.t > 0);
+    for (let guard = 0; guard < 12 && !G.done; guard++) { const k = G.kids.find((o) => !o.found); if (k) { const m = w.small; m.x = k.x + 1; m.z = k.z; m.y = k.y; idle(w, 0.2); } else { const c = w.s.creature, m = w.small; for (let i = 0; i < 1200 && !G.done; i++) { m.x = c.x + 1; m.z = c.z; m.y = w.h(m.x, m.z); idle(w, 0.05); } } }
+    assert.ok(G.done && won.length === 1, `${id}: ${G.got} of ${G.pals}`); assert.ok(w.s.tiny.hide[id] > 0); assert.ok(!hiding(w)); idle(w, 6); assert.equal(w.small.game, null);
+  }
+});
+
+test('walking off in the middle of hide and seek ends it, and so does growing back', () => {
+  const w = open('home'), v = w.s.villages[0]; shrink(w, v.x, v.z); assert.ok(startHide(w, v.id)); idle(w, 5); assert.equal(startHide(w, v.id), null, 'one game at a time'); w.small.x = v.x > 0 ? v.x - 90 : v.x + 90; w.small.z = 0; idle(w, 0.1); assert.equal(w.small.game, null); assert.ok(!hiding(w)); growBack(w); idle(w, 3); assert.ok(!hiding(w));
+});
+
+test('riding: on, off, over the ground, and never any business of its alignment', () => {
+  const w = open('home'), c = w.s.creature; c.hunger = 0.2; c.energy = 0.9; const a = c.align; shrink(w, c.x + bulk(c) + 1, c.z); w.small.x = c.x + bulk(c) + 0.5; w.small.z = c.z; w.step(0.05); assert.ok(getOn(w)); const x = c.x, z = c.z; for (let i = 0; i < 80; i++) { w.small.go = { x: -Math.sign(c.x || 1), z: 0, run: true }; if (i === 20) w.small.hop = true; w.step(0.05); } assert.ok(dist2(c.x, c.z, x, z) > 5); assert.ok(Math.abs(c.align - a) < 0.02, `from ${a} to ${c.align}`);
+  c.hunger = 0.99; w.step(0.05); assert.ok(!w.small.ride, 'too hungry to carry you'); idle(w, 2); assert.ok(w.small.y < w.h(w.small.x, w.small.z) + 3.5); getOff(w);
+});
+
+test('everything for your hand can be earned, only then put on, and is taken off by putting it on again', () => {
+  const w = open(), s = w.s; assert.deepEqual(earned(s), []); assert.ok(!putOn(s, 'boots')); for (const id of Object.keys(HANDWEAR)) { assert.ok(SLOTS[HANDWEAR[id].slot], id); assert.ok(HANDWEAR[id].how(s).length > 5); if (HANDWEAR[id].slot === 'nail') assert.ok(NAILS.includes(`${id}: '#`), `${id} has no color`); }
+  for (const id of IDS) { s.tiny.beads[id] = 127; s.tiny.hide[id] = 30; } for (const k of ASK_IDS) s.tiny.asks[k] = 1; assert.equal(earned(s).length, Object.keys(HANDWEAR).length); assert.ok(putOn(s, 'boots') && wears(s, 'boots')); putOn(s, 'springs'); assert.ok(!wears(s, 'boots') && wears(s, 'springs')); putOn(s, 'springs'); assert.ok(!wears(s, 'springs')); putOn(s, 'pearl');
+  assert.ok(wears(World.load(clone(clean(w.save()))).s, 'pearl'));
+});
+
+test('boots run faster, feathers fall slower, and woollops follow slippers', () => {
+  const far = (shoe) => { const w = open('home'), v = w.s.villages[0]; if (shoe) w.s.tiny.hand.shoe = shoe; shrink(w, v.x, v.z); const m = w.small; m.solids = []; let d = 0; for (let i = 0; i < 40; i++) { m.look = 9; m.solids = []; const x = m.x, z = m.z; m.go = { x: 0.6, z: 0.8, run: true }; w.step(0.05); d += dist2(x, z, m.x, m.z); } return d; }; assert.ok(far('boots') > far() * 1.3);
+  const fall = (cuff) => { const w = open('home'), v = w.s.villages[0]; if (cuff) w.s.tiny.hand.cuff = cuff; shrink(w, v.x, v.z); w.small.y += 8; w.small.up = true; let t = 0; while (w.small.up && t < 20) { w.small.go = { x: 0, z: 0, hold: true }; w.step(0.05); t += 0.05; } return t; }; assert.ok(fall('feathers') > fall() * 2.5);
+  const w = open('home'), t = w.s.things.find((o) => o.kind === 'woollop' && o.mode === 'rest' && !o.gone); w.s.tiny.hand.shoe = 'slippers'; shrink(w, t.x + 9, t.z); w.small.x = t.x + 9; const was = dist2(t.x, t.z, w.small.x, w.small.z); idle(w, 5); assert.ok(dist2(t.x, t.z, w.small.x, w.small.z) < Math.min(was, 5.2), 'it came along');
+});
+
+test('the list of pictures never trips over itself, and remembers what you’ve taken', () => {
+  for (const id of IDS) { const w = open(id); shrink(w, w.s.villages[0].x, w.s.villages[0].z); idle(w, 1); const all = snap(w, () => true); assert.ok(all.includes('spire')); assert.deepEqual(snap(w, () => true).filter((k) => all.includes(k)), []); assert.deepEqual(snap(w, () => false).filter((k) => !['paddle', 'above', 'flying'].includes(k)), []); assert.ok(World.load(clone(clean(w.save()))).s.tiny.asks.spire); growBack(w); assert.deepEqual(snap(w, () => true), []); }
+});
+
+test('a tune goes into the grid and back without changing', () => {
+  let r = 5; const rnd = (n) => (r = (r * 16807) % 2147483647) % n; for (let i = 0; i < 400; i++) { const g = Array.from({ length: STEPS }, () => (rnd(3) ? null : rnd(TONGUES))), t = tuneOf(g); assert.deepEqual(gridOf(t), t.length ? g : Array(STEPS).fill(null)); const s = { tune: clone(t) }; tidyTune(s); assert.deepEqual(s.tune, t); if (t.length) assert.equal(t.reduce((a, n) => a + n[1], 0), STEPS); }
+  const w = open(); w.s.tune = [[3, 2], [null, 4], [9, 1]]; assert.deepEqual(World.load(clone(clean(w.save()))).s.tune, w.s.tune);
+});
+
+test('nonsense in a save file is thrown out', () => {
+  const s = { tiny: { beads: { home: 999, '<b>': 3, ember: 'x' }, hide: { home: -4, snow: Infinity, tide: 12 }, won: NaN, photos: 'many', asks: { spire: 1, '<img>': 1 }, hand: { hat: 'boots', shoe: 'constructor', ring: 'pearl' } }, tune: [[0, 2], [99, 1], [null, 400], 'x', [1, 1.5], ...Array(90).fill([1, 1])] };
+  tidyTiny(s); tidyTune(s); assert.deepEqual(s.tiny, { been: 0, beads: { home: 999 & 127 }, hide: { tide: 12 }, won: 0, photos: 0, asks: { spire: 1 }, hand: { ring: 'pearl' } }); assert.equal(s.tune.length, 48); assert.deepEqual(s.tune[0], [0, 2]); for (const bad of [null, 7, 'x', []]) { const q = { tiny: bad, tune: bad }; tidyTiny(q); tidyTune(q); assert.deepEqual(q.tiny, newTiny()); assert.deepEqual(q.tune, []); }
+});
+
+test('the fun extras are counted apart, so the number at the top stays where it was', () => {
+  const w = open(), before = tally(w.s), E = extras(w.s); assert.ok(E.every((e) => e.n === 0 && e.of > 0)); for (const id of IDS) { w.s.tiny.beads[id] = 127; w.s.tiny.hide[id] = 9; } for (const k of ASK_IDS) w.s.tiny.asks[k] = 1; assert.ok(extras(w.s).every((e) => e.n === e.of)); assert.equal(tally(w.s).pct, before.pct); assert.equal(tally(w.s).of, before.of);
+});
+void floorAt; void solids;

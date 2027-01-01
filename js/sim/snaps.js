@@ -18,9 +18,9 @@ export const ASKS = {
   stone: { name: 'Two of them', hint: 'Your creature and its statue, side by side.', ok: (w, see) => pet(w, see, 50) && any(w.s.villages, (v) => v.statue && see(v.statue.x, w.h(v.statue.x, v.statue.z) + 2, v.statue.z, 40)) },
   spire: { name: 'Home', hint: 'The Spire, from down here. It’s taller than you remember.', ok: (w, see) => see(w.isle.spire.x, w.h(w.isle.spire.x, w.isle.spire.z) + 8, w.isle.spire.z, 32) },
   stars: { name: 'After dark', hint: 'A village at night.', ok: (w, see) => w.night > 0.6 && any(w.s.villages, (v) => see(v.x, w.h(v.x, v.z) + 2, v.z, 34)) },
-  giant: { name: 'Bigger still', hint: 'A giant. Up close, if you’re brave, and it’s in a good mood.', ok: (w, see) => { const T = w.s.titan; return !!T && !T.hidden && see(T.x, w.h(T.x, T.z) + 6, T.z, 60); } },
+  giant: { name: 'Bigger still', hint: 'A giant. Up close, if you’re brave, and it’s in a good mood.', ok: (w, see) => { const T = w.s.titan; return !!T && see(T.x, w.h(T.x, T.z) + 6, T.z, 60); } },
   paddle: { name: 'Glub', hint: 'Yourself, swimming.', ok: (w, see, m) => m.wet },
-  above: { name: 'King of the roof', hint: 'Yourself, standing on somebody’s house.', ok: (w, see, m) => !m.ride && !m.up && any(w.s.buildings, (b) => b.kind === 'house' && dist2(b.x, b.z, m.x, m.z) < 2.2 && m.y > b.y + 2.5) },
+  above: { name: 'Roof inspector', hint: 'Yourself, standing on somebody’s house.', ok: (w, see, m) => !m.ride && !m.up && any(w.s.buildings, (b) => b.kind === 'house' && dist2(b.x, b.z, m.x, m.z) < 2.2 && m.y > b.y + 2.5) },
 };
 export const ASK_IDS = Object.keys(ASKS);
 // Takes a picture. Returns the names on the list it settles, and remembers them.

@@ -45,7 +45,7 @@ export function bar(st, mood = {}, r = Math.random) {
   const scale = MODES[grim ? T.bad : T.mode], key = T.key, L = T.beats, pace = T.pace * (night ? 1.22 : 1) * (kind === 'box' ? 1.12 : 1) * (kind === 'fight' ? 1.1 - 0.18 * Math.min(1, mood.heat || 0) : 1);
   const trim = TRIM[kind === 'box' ? mood.place : kind === 'isle' ? mood.isle : kind] || 1, at = (d) => key + scale[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7), P = kind === 'isle' ? PARTS[st.part] : null, b = st.bar;
   const add = (t, i, m, len, v, o = {}) => out.push({ t: Math.max(0, t + (r() - 0.5) * 0.045), i, m, d: Math.max(0.15, len * pace * (o.hold ?? 0.94)), v: LEVEL[i] * v * trim * (0.9 + r() * 0.2), p: SIDE[i] + (o.p || 0) });
-  const mineT = st.round % 3 === 2 && mood.tune?.length > 3, tuneOf = () => (mineT && P?.play === 'b' ? null : P?.play === 'b' && T.b ? [T.b, T.cb] : [T.a, T.ca]), line = tuneOf() || [T.a, T.ca], chords = [line[1][b % 8]].flat(), chordAt = (s) => chords[s * 2 >= L && chords[1] !== undefined ? 1 : 0];
+  const mineT = st.round % 3 === 2 && mood.tune?.length > 2, tuneOf = () => (mineT && P?.play === 'b' ? null : P?.play === 'b' && T.b ? [T.b, T.cb] : [T.a, T.ca]), line = tuneOf() || [T.a, T.ca], chords = [line[1][b % 8]].flat(), chordAt = (s) => chords[s * 2 >= L && chords[1] !== undefined ? 1 : 0];
   const tones = (c) => [c, c + 2, c + 4, c + 7, c + 9];
   const comp = (i, v, up = 7) => T.arp.forEach((a, s) => { if (a !== null && r() < 0.94) add(s, i, at(tones(chordAt(s))[a] + up), 1.6, v * (s === 0 ? 1.1 : s % 2 ? 0.74 : 0.9)); });
   const low = (v) => T.bass?.forEach(([s, a], n) => { const c = chordAt(s); let m = at(a === 2 ? c + 4 : c); while (m > 50) m -= 12; while (m < 36) m += 12; add(s, 'bass', m, (T.bass[n + 1]?.[0] ?? L) - s, v * (s ? 0.75 : 1)); });

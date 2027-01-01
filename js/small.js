@@ -22,6 +22,8 @@ export class Small {
     const c = $('#scene'); c.addEventListener('pointerdown', (e) => this.down(e)); addEventListener('pointermove', (e) => this.drag(e)); addEventListener('pointerup', (e) => this.lift(e)); addEventListener('pointercancel', (e) => this.lift(e)); c.addEventListener('wheel', (e) => { if (this.on) this.cam.dist = clamp(this.cam.dist * Math.exp(clamp(e.deltaY, -120, 120) * 0.0016), 2.6, 15); });
     addEventListener('blur', () => { this.keys.clear(); this.ptr = null; }); addEventListener('keyup', (e) => this.keys.delete(e.code));
   }
+  // Gets the walking hand ready in a quiet moment, so the first time small doesn't stall.
+  prepare() { clearTimeout(this.soon); if (this.body) return; this.soon = setTimeout(() => { const g = this.g; if (!g.playing || g.sailing || this.body || this.on) return; this.body = new WalkerView(g.view.scene); g.renderer.compileAsync(this.body.g, g.view.camera, g.view.scene).catch(() => {}); }, 6000); }
   listen(w) { w.on('small', (e) => { if (this.g.world === w) this.news(e); }); }
 
   enter(at) {
@@ -29,7 +31,7 @@ export class Small {
     const C = g.controls, p = at || (C.ground && C.mouse.inside && C.mouse.onLand !== false ? C.ground : C.cam.focus); C.cancel(); C.setCasting(false); this.ui.closeMind(); this.ui.shaper.putBack?.();
     if (!shrink(w, p.x, p.z)) return; const m = w.small, v = g.view.camera; this.body ||= new WalkerView(g.view.scene); this.on = true; this.k = 0; this.from = { p: v.position.clone(), q: v.quaternion.clone() }; Object.assign(this.cam, { yaw: m.ry + Math.PI, pitch: 0.24, dist: 6, d: 6, x: m.x, y: m.y + 1.1, z: m.z }); this.keys.clear(); this.ptr = null; this.said = null;
     document.body.classList.add('small'); $('#small').hidden = false; $('#small .chat').hidden = $('#small .game').hidden = $('#small .count').hidden = true; g.sound('whoosh'); this.line = ''; this.had = earned(w.s); this.fitting = false; $('#small .bits').hidden = $('#small .photo').hidden = true; this.draw(); document.activeElement?.blur?.();
-    let told; try { told = localStorage.getItem(TOLD); } catch { /* no memory, so say it again */ } if (!told) { this.say('You', 'Walk with W A S D, or hold the mouse on the ground. Drag to look around. Somebody very large is probably watching.', 9); try { localStorage.setItem(TOLD, '1'); } catch { /* fine */ } }
+    let told; try { told = localStorage.getItem(TOLD); } catch { /* no memory, so say it again */ } if (!told) { this.say('You', `${matchMedia('(pointer: coarse)').matches ? 'Hold a finger on the ground to walk that way.' : 'Walk with W A S D, or hold the mouse on the ground.'} Drag to look around. Walk up to people to talk to them, and to ${w.s.creature.name} to climb on.`, 12); try { localStorage.setItem(TOLD, '1'); } catch { /* fine */ } }
   }
   leave() { if (this.on && this.w.small) growBack(this.w); else this.gone(); }
   gone(at) { // big again, looking down at where you were
@@ -144,4 +146,4 @@ function pickLine(s, f, w) {
   L.push(...(a > 0.35 ? [`${n} waved at me this morning. I waved back with both arms.`, `I fell asleep against ${n}’s foot once. Best nap of my life.`] : a < -0.35 ? [`When ${n} walks past, we all pretend to be bushes.`, `My cousin says ${n} only eats people on weekends.`] : [`I can’t make up my mind about ${n}. I don’t think ${n} can, either.`, `${n} stepped over my house yesterday. OVER it.`]));
   if (w.night) L.push('Shouldn’t hands be in bed by now?'); if (f.child) L.push('Can you do a cartwheel? I can nearly do a cartwheel.', 'I’ve got a loose tooth. Want to see?'); return L[Math.floor(Math.random() * L.length)];
 }
-void dampAngle; void getOff;
+

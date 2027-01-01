@@ -96,12 +96,12 @@ class Game {
     }, 500);
   }
   begin() { this.warned = undefined; const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); warmPortrait(this.renderer, f.species); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
-    this.playing = true; this.paused = this.sailing = false; this.reckon(); this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); if (this.world.s.isle === 'own') Object.assign(this.controls.want, { x: 4, z: 16, dist: 48, yaw: 0.25, pitch: 0.72 }); this.ui.enter(); this.ui.home.prepare(); this.ui.knots.prepare(); this.save();
+    this.playing = true; this.paused = this.sailing = false; this.reckon(); this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); if (this.world.s.isle === 'own') Object.assign(this.controls.want, { x: 4, z: 16, dist: 48, yaw: 0.25, pitch: 0.72 }); this.ui.enter(); this.ui.home.prepare(); this.ui.knots.prepare(); this.ui.small.prepare(); this.save();
     if (this.world.s.won && !this.world.s.won.seen) this.finale(this.world, 1500); // closed the game before the ending came up
   }
   // One last look at the creature before the story ends.
   finale(w, ms, fireworks) {
-    const c = w.s.creature, C = this.controls; if (!this.ui.panels.close() && this.paused) this.ui.hide(), this.paused = false; C.cancel(); C.setCasting(false); C.closeUp(c, 9 + 5 * c.size); C.follow = true;
+    this.ui.small.leave(); const c = w.s.creature, C = this.controls; if (!this.ui.panels.close() && this.paused) this.ui.hide(), this.paused = false; C.cancel(); C.setCasting(false); C.closeUp(c, 9 + 5 * c.size); C.follow = true;
     document.body.classList.add('finale'); fireworks?.(c, Math.floor(ms / 400));
     setTimeout(() => { if (this.world === w && this.playing && !w.s.won.seen) this.ui.ending(w); }, ms);
   }

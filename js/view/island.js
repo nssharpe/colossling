@@ -395,14 +395,14 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
 
   updateFolk() {
     const F = this.folk, t = this.t, T = this.tmp.c; let n = 0;
-    const S = this.world.small; if (S && wears(this.world.s, 'lamp')) this.glows.add(this.world, S.x, S.z, 8, this.world.night);
+    const S = this.world.small; if (S && wears(this.world.s, 'lamp')) this.glows.add(this.world, S.x, S.z, 7, this.world.night * 0.4);
     const kids = S?.game?.kids, J = this.thump; if (J && (J.t += this.dt) > 0.6) this.thump = null; // somebody very heavy has landed
     for (const f of kids && this.world.small.game.t > 0 ? this.world.s.folk.concat(kids) : this.world.s.folk) {
       if (f.mode === 'hidden' || n >= 320) continue;
-      const k = f.child ? 0.68 : 1, air = f.mode !== 'walk', ph = t * 11 + f.id, walking = f.move > 0 && !air, bob = walking ? Math.abs(Math.sin(ph)) * 0.09 : 0, cheer = f.st === 'gawk' && !f.scared, y = f.y + bob + (cheer ? Math.abs(Math.sin(t * 8 + f.id)) * 0.35 : 0) + (J && !air ? Math.max(0, 1 - dist2(f.x, f.z, J.x, J.z) / J.r) * Math.sin(Math.min(1, J.t / 0.6) * 3.14) * 1.7 : 0);
+      const k = f.child ? 0.68 : 1, air = f.mode !== 'walk', ph = t * 11 + f.id, walking = f.move > 0 && !air, bob = walking ? Math.abs(Math.sin(ph)) * 0.09 : 0, cheer = f.st === 'gawk' && !f.scared, hop = f.st === 'hide' && f.t < 0.7 ? Math.abs(Math.sin(f.t * 9)) * 0.3 : 0, y = f.y + bob + hop + (cheer ? Math.abs(Math.sin(t * 8 + f.id)) * 0.35 : 0) + (J && !air ? Math.max(0, 1 - dist2(f.x, f.z, J.x, J.z) / J.r) * Math.sin(Math.min(1, J.t / 0.6) * 3.14) * 1.7 : 0);
       const nap = f.st === 'nap' && f.dizzy > 0, rx = f.mode === 'fly' ? t * 9 : nap ? -1.5 : f.dizzy > 0 ? -0.2 : f.act && f.move === 0 && (f.st === 'tend' || f.st === 'chop' || f.st === 'build') ? 0.3 + Math.sin(t * 5 + f.id) * 0.25 : 0, rz = air ? Math.sin(t * 13 + f.id) * 0.3 : nap || f.st === 'frozen' ? 0 : f.dizzy > 0 ? Math.sin(t * 5) * 0.3 : walking ? Math.sin(ph) * 0.06 : 0;
       for (const m of [F.robe, F.head, F.hair]) this.put(m, n, f.x, y, f.z, f.ry, k, k, k, rx, rz);
-      const up = air || f.st === 'flee' || cheer || f.carry ? -2.8 : f.st === 'lost' ? -2.2 : walking ? Math.sin(ph) * 0.7 : rx * 2 - 0.1, shake = air || f.st === 'flee' || cheer ? Math.sin(t * 17 + f.id) * 0.35 : 0;
+      const up = air || f.st === 'flee' || cheer || f.carry || hop ? -2.8 : f.st === 'lost' ? -2.2 : walking ? Math.sin(ph) * 0.7 : rx * 2 - 0.1, shake = air || f.st === 'flee' || cheer ? Math.sin(t * 17 + f.id) * 0.35 : 0;
       for (const [m, q] of [[F.armL, 1], [F.armR, -1]]) { const a = f.ry, ox = 0.21 * q * k; this.put(m, n, f.x + Math.cos(a) * ox, y + 0.86 * k, f.z - Math.sin(a) * ox, a, k, k, k, (up < -2 ? up : up * q) + shake * q, 0.28 * q); }
       const L = f.look, hue = VILLAGE[f.vid].hue; T.set(hue[L % 2]).offsetHSL(((L % 9) - 4) * 0.008, 0, ((L % 5) - 2) * 0.03); F.robe.setColorAt(n, T); F.armL.setColorAt(n, T); F.armR.setColorAt(n, T); F.head.setColorAt(n, SKIN[L % SKIN.length]); F.hair.setColorAt(n, HAIR[(L >> 3) % HAIR.length]);
       if (f.carry && !air) { const m = f.carry.k === 'food' ? this.food : this.wood, i = m.count; if (i < 40) { this.put(m, i, f.x, y + 1.45 * k, f.z, f.ry, 0.55); m.count++; m.instanceMatrix.needsUpdate = true; } }
