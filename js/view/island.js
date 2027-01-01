@@ -343,7 +343,8 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       P[1].set(c.x, c.z, z * 1.15 + 0.4, 1);
     } else P[1].w = 0;
     for (const p of this.prints) { p.t += dt; S.add(w, p.x, p.z, p.r, 0.62 * clamp(1 - p.t / 26), { ry: p.ry, rz: p.r * 1.6, lift: 0.05 }); } while (this.prints[0]?.t > 26) this.prints.shift();
-    const low = clamp(1 - (h.y - w.h(h.x, h.z)) / 7); P[0].set(h.x, h.z, 2.6, low * 0.9); landU.uFar.value = this.lean ? 80 : 130; for (const m of this.meadow) { const b = m.boundingSphere; m.visible = cp.distanceTo(b.center) - b.radius < (this.lean ? 80 : m.userData.far); }
+    const low = clamp(1 - (h.y - w.h(h.x, h.z)) / 7); P[0].set(h.x, h.z, 2.6, low * 0.9); // Down among the grass you can't make out blades very far off, and drawing them was most of the work.
+    const reach = (this.reach = damp(this.reach ?? 130, this.small ? (w.small?.ride ? 92 : 60) : 130, 1.6, dt)), most = Math.min(reach, this.lean ? 80 : 130); landU.uFar.value = most; for (const m of this.meadow) { const b = m.boundingSphere; m.visible = cp.distanceTo(b.center) - b.radius < (m.userData.far > 130 && !this.small ? m.userData.far : most); }
   }
 
   // While two creatures tussle, whatever stands between them and the camera sinks out of the way.
