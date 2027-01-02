@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { clamp, lerp } from '../util.js';
 
+// Math.hypot is many times slower, and this is asked millions of times for one creature.
+const far = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
+
 // A blob is { a, r } (ball or, with r: [x,y,z], an egg) or { a, b, r, r2 } (a tapered sausage).
 function blobDistance(q, x, y, z) {
   const px = x - q.a[0],
@@ -13,13 +16,13 @@ function blobDistance(q, x, y, z) {
       by = q.b[1] - q.a[1],
       bz = q.b[2] - q.a[2];
     const h = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz));
-    return Math.hypot(px - bx * h, py - by * h, pz - bz * h) - lerp(q.r, q.r2 ?? q.r, h);
+    return far(px - bx * h, py - by * h, pz - bz * h) - lerp(q.r, q.r2 ?? q.r, h);
   }
-  if (typeof q.r === 'number') return Math.hypot(px, py, pz) - q.r;
+  if (typeof q.r === 'number') return far(px, py, pz) - q.r;
   const [rx, ry, rz] = q.r;
-  const k0 = Math.hypot(px / rx, py / ry, pz / rz);
+  const k0 = far(px / rx, py / ry, pz / rz);
   if (k0 < 1e-5) return -Math.min(rx, ry, rz);
-  return (k0 * (k0 - 1)) / Math.hypot(px / (rx * rx), py / (ry * ry), pz / (rz * rz));
+  return (k0 * (k0 - 1)) / far(px / (rx * rx), py / (ry * ry), pz / (rz * rz));
 }
 
 // A safe underestimate, used only to skip blobs that are nowhere near.
@@ -29,7 +32,7 @@ function roughDistance(q, c) {
   return Math.hypot(c[0] - q.a[0], c[1] - q.a[1], c[2] - q.a[2]) - r;
 }
 
-export function sculpt(blobs, { cell = 0.05, melt = 0.12, boneSharp = 11, toneSharp = 26 } = {}) {
+function* sculpting(blobs, { cell = 0.05, melt = 0.12, boneSharp = 11, toneSharp = 26 } = {}) {
   const lo = [1e9, 1e9, 1e9],
     hi = [-1e9, -1e9, -1e9];
   for (const q of blobs) {
@@ -70,18 +73,25 @@ export function sculpt(blobs, { cell = 0.05, melt = 0.12, boneSharp = 11, toneSh
       n = i + bx * (j + by * k);
     if (!blocks[n]) {
       const c = [lo[0] + (i + 0.5) * span, lo[1] + (j + 0.5) * span, lo[2] + (k + 0.5) * span],
-        far = span * 0.87 + 0.3;
+        reach = span * 0.87 + 0.3;
       const ds = blobs.map((q) => roughDistance(q, c)),
         near = Math.min(...ds);
-      blocks[n] = blobs.filter((_, m) => ds[m] < Math.max(far, near + far));
+      blocks[n] = blobs.filter((_, m) => ds[m] < Math.max(reach, near + reach));
     }
     return blocks[n];
   };
   const field = (x, y, z) => fieldOf(blockOf(x, y, z), x, y, z);
-  const v = new Float32Array(nx * ny * nz);
+  const v = new Float32Array(nx * ny * nz),
+    STEEP = 2.5; // the distance never changes faster than this, even beside a very flat egg
   for (let k = 0, n = 0; k < nz; k++)
-    for (let j = 0; j < ny; j++)
-      for (let i = 0; i < nx; i++, n++) v[n] = field(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);
+    for (let j = 0; j < ny; j++) {
+      yield;
+      for (let i = 0; i < nx; i++, n++) {
+        const d = (v[n] = field(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell));
+        // Well away from the surface only the sign counts, and it can't change for a while, so the next few needn't be measured.
+        for (let skip = Math.abs(d) / (cell * STEEP) - 2; skip >= 1 && i < nx - 1; skip--) v[++n] = ((i += 1), d);
+      }
+    }
 
   const at = (i, j, k) => i + nx * (j + ny * k);
   const cellVert = new Int32Array(nx * ny * nz).fill(-1);
@@ -169,6 +179,7 @@ export function sculpt(blobs, { cell = 0.05, melt = 0.12, boneSharp = 11, toneSh
   const bones = 1 + Math.max(...blobs.map((q) => q.bone || 0));
   const bw = new Float32Array(bones);
   for (let n = 0; n < count; n++) {
+    if (n % 32 === 0) yield;
     let x = pos[n * 3],
       y = pos[n * 3 + 1],
       z = pos[n * 3 + 2];
@@ -214,6 +225,26 @@ export function sculpt(blobs, { cell = 0.05, melt = 0.12, boneSharp = 11, toneSh
   g.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
   g.setIndex(index);
   return g;
+}
+
+export function sculpt(blobs, opts) {
+  const work = sculpting(blobs, opts);
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value;
+  }
+}
+// The same thing a few thousandths of a second at a time, so whatever is on the screen keeps moving meanwhile.
+export async function sculptSlowly(blobs, opts, ms = 5) {
+  const work = sculpting(blobs, opts);
+  for (;;) {
+    const end = performance.now() + ms;
+    while (performance.now() < end) {
+      const { done, value } = work.next();
+      if (done) return value;
+    }
+    await new Promise((r) => setTimeout(r, 8));
+  }
 }
 
 // Grafts loose pieces (plates, tufts, ears) onto a sculpted body, so they bend, cast shadows and wear the coat
