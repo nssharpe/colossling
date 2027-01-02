@@ -20,6 +20,7 @@ import {
   favorite,
 } from './sim/little.js';
 import { dist2 } from './util.js';
+import { roomy } from './pace.js';
 
 const $ = (s, r = document) => r.querySelector(s),
   esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`),
@@ -27,7 +28,7 @@ const $ = (s, r = document) => r.querySelector(s),
   kind = (L) => `${alignWord(L.align)} little ${SPECIES[L.species].name.toLowerCase()}`;
 const feels = (o) =>
   o > 0.6 ? 'loves it' : o > 0.25 ? 'likes it' : o > 0 ? 'open to it' : o > -0.35 ? 'gone off it' : 'won’t do it';
-const CARD = `<div id="little" hidden><header><b></b><button class="link" id="lkmore">About it</button></header><p></p>
+export const LITTLE_HTML = `<div id="little" hidden><header><b></b><button class="link" id="lkmore">About it</button></header><p></p>
 <div class="row" id="lkjudge"><button id="lkgood">Good!</button><button id="lkbad">Bad!</button></div>
 <button class="quiet" id="lkname" hidden>Give it a name</button><button class="quiet" id="lksea" hidden>Out to sea?</button></div>`;
 
@@ -35,6 +36,7 @@ export class LittleCard {
   constructor(ui, game) {
     this.ui = ui;
     this.g = game;
+    this.wait = null; // seconds until it asks what somebody new is called
   }
   get w() {
     return this.g.world;
@@ -43,7 +45,6 @@ export class LittleCard {
     return this.w.s.creature?.name || 'your creature';
   }
   hook() {
-    $('#beast').insertAdjacentHTML('beforeend', CARD);
     $('#lkgood').onclick = () => this.judge(1);
     $('#lkbad').onclick = () => this.judge(-1);
     $('#lkmore').onclick = () => this.ui.openMind('little');
@@ -186,7 +187,11 @@ export class LittleCard {
     if (!K) return;
     K.b.glad = 2.4;
     this.g.sound('hello', { x: K.b.x, z: K.b.z, as: { species: K.L.species, size: K.L.size, creature: K.L.align } });
-    this.ui.toast(`${K.L.name} is pleased to see you. These days it’s mostly ${TRICKS[favorite(K.L)].say}.`, 'good');
+    this.ui.toast(
+      `${K.L.name} is pleased to see you. These days it’s mostly ${TRICKS[favorite(K.L)].say}.`,
+      'good',
+      'reply',
+    );
   }
 
   // ---- when you're its size -------------------------------------------------------------------------------------
@@ -205,7 +210,7 @@ export class LittleCard {
   chat({ L, b }) {
     const fond = TRICKS[favorite(L)],
       lines = [
-        `It stands very close and measures itself against you. ${L.size > 0.8 ? 'It wins. It’s delighted.' : 'You win. It asks for another go.'}`,
+        `It stands very close and measures itself against you. ${L.size > 0.8 ? 'It wins. It’s delighted.' : 'You win. It asks for a rematch.'}`,
         'It gives you a pebble. After a moment it would like the pebble back.',
         `It points at ${this.big}, and then at itself, and waits to see if you’ve understood.`,
         `It wants you to know that it’s very good at ${fond.say}. It isn’t.`,
@@ -219,6 +224,14 @@ export class LittleCard {
     this.g.sound('hello', { x: b.x, z: b.z, as: { species: L.species, size: L.size, creature: L.align } });
     this.talked = ((this.talked ?? -1) + 1) % lines.length;
     return [L.name, lines[this.talked]];
+  }
+
+  // You helped it out of its egg, so it asks you, once there's a quiet moment. Until then there's a button on its card.
+  tick(dt) {
+    if (this.wait === null || !this.ui.free || !$('#moment').hidden || !roomy(this.w.s)) return;
+    if ((this.wait -= dt) > 0) return;
+    this.wait = null;
+    if (kid(this.w) && !kid(this.w).named) this.askName();
   }
 
   // ---- cards that ask something --------------------------------------------------------------------------------
@@ -322,7 +335,7 @@ export class LittleCard {
       say = (text, tone = 'plain') => this.g.playing && ui.toast(text, tone),
       told = {},
       once = (k) => !told[k] && (told[k] = true);
-    this.felt = null;
+    this.felt = this.wait = null;
     w.on('little', (e) => {
       if (this.w !== w) return;
       const L = w.s.little,
@@ -344,11 +357,7 @@ export class LittleCard {
       } else if (e.st === 'hatch') {
         this.g.sound('learned');
         say(`The egg has opened. ${big} looks very surprised.`, 'good');
-        if (e.by === 'you')
-          setTimeout(() => {
-            const s = this.w === w && this.g.playing && !this.g.paused && !w.s.trial && !w.s.tussle;
-            if (s && !ui.panels.open && kid(w) && !kid(w).named) this.askName();
-          }, 4200);
+        if (e.by === 'you') this.wait = 4.2;
         ui.helpers.say('hatchling');
       } else if (e.st === 'tried') {
         // The first go at anything is news. After that you'll have to watch it.

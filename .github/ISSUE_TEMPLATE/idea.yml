@@ -1,0 +1,8 @@
+name: An idea
+description: Something the game could do
+body:
+  - type: textarea
+    attributes:
+      label: What would a player do, and why would it be fun?
+    validations:
+      required: true

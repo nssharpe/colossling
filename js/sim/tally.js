@@ -51,7 +51,7 @@ function where(s, n, of) {
 
 const PARTS = {
   villages: { name: 'Villages won over', isle: (s, id) => [won(s, id), ISLES[id].villages.length] },
-  stories: { name: 'Stories settled', isle: (s, id) => [told(s, id), ISLES[id].tales.length] },
+  stories: { name: 'Wishes granted', isle: (s, id) => [told(s, id), ISLES[id].tales.length] },
   giants: {
     name: 'Giants settled',
     isle: (s, id) => [

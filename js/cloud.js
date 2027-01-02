@@ -90,7 +90,9 @@ export async function grow(text) {
 }
 
 // ---- signing in and out ------------------------------------------------------------------------------
-function enter(o) {
+// `here` says whether the card that asked is still on the screen. If not, a game may be open by now, and its saves must stay put.
+function enter(o, here) {
+  if (here && !here()) throw new Trouble('left');
   me = { token: o.token, id: o.id, name: o.name };
   try {
     localStorage.setItem(ME, JSON.stringify(me));
@@ -101,12 +103,12 @@ function enter(o) {
   cloud.clash = {};
   cloud.saved = 0;
 }
-export async function join(code, name, word) {
-  enter(await call('POST', '/join', { code, name, key: await scramble(name, word) }));
+export async function join(code, name, word, here) {
+  enter(await call('POST', '/join', { code, name, key: await scramble(name, word) }), here);
   await pull();
 }
-export async function signIn(name, word) {
-  enter(await call('POST', '/in', { name, key: await scramble(name, word) }));
+export async function signIn(name, word, here) {
+  enter(await call('POST', '/in', { name, key: await scramble(name, word) }), here);
   await pull();
 }
 export const invitation = (code) => call('GET', `/invite?c=${encodeURIComponent(code)}`);
@@ -202,6 +204,18 @@ async function up(i, s, base, keep) {
     eggs: store.sync().eggs,
   });
 }
+// Ours got there, but this page was gone before it could be told, and another computer has carried on from it since. Then
+// nothing here is missing online, so there's nothing to choose between.
+async function arrived(i, s) {
+  const base = store.sync().revs[i] || 0,
+    mine = JSON.stringify(store.clean(current(s.state)));
+  const sentHere = (await call('GET', `/older?slot=${i}`)).list.filter(
+    (h) => h.rev > base && h.info?.by === store.mark(),
+  );
+  for (const h of sentHere.slice(0, 3))
+    if (JSON.stringify((await fetchSlot(i, h.rev)).slot?.state) === mine) return true;
+  return false;
+}
 const top = async (i) => (await call('GET', '/state')).slots.find((x) => x.slot === i);
 
 // The player chose the other computer's copy. Ours goes up first so it can still be found among the older saves, and then
@@ -246,9 +260,14 @@ export const pull = (quick) =>
         if (h && m.want[i] && (await finish(i, h))) continue;
         if (!h || h.rev === at) continue;
         if (mine?.dirty) {
-          if (harmless(h)) store.rebase(i, h.rev);
-          else cloud.clash[i] = { rev: h.rev, info: looks(h) };
-          continue;
+          if (harmless(h)) {
+            store.rebase(i, h.rev);
+            continue;
+          }
+          if (!(await arrived(i, mine))) {
+            cloud.clash[i] = { rev: h.rev, info: looks(h) };
+            continue;
+          }
         }
         const { rev, slot } = await fetchSlot(i);
         store.takeSlot(i, slot, rev, { was });
@@ -340,6 +359,24 @@ export function push(now = false) {
   });
 }
 addEventListener('online', () => push(true));
+// The page is closing, with no time left to wait for anything. The service worker (web/sw.js) outlives it and sends the last stretch.
+// If that gets there, `arrived` finds out next time. If not, it goes up when this computer is used again.
+export function leave() {
+  const helper = navigator.serviceWorker?.controller;
+  if (!me || !helper) return;
+  const m = store.sync();
+  for (const i of [0, 1, 2]) {
+    const s = m.slots[i];
+    if (!s?.dirty || cloud.clash[i] || m.want[i]) continue;
+    const state = current(s.state);
+    helper.postMessage({
+      send: `${SERVER}/save?slot=${i}`,
+      token: me.token,
+      text: JSON.stringify(state),
+      rest: { base: m.revs[i] || 0, keep: !!s.keep, v: state.v, info: about(s), eggs: m.eggs },
+    });
+  }
+}
 
 // The player has looked at both copies and picked one. The other stays on the server among the older saves.
 export const keepMine = (i) =>
@@ -411,11 +448,12 @@ export const goBack = (i, rev) =>
 export const SAY = {
   'two-copies': 'This game was played on two computers. Choose which one to keep first.',
   offline: 'No internet just now. Your game is safe on this computer and will catch up later.',
+  left: 'You left before that was done. Sign in again from the title.',
   'bad-invite': 'That invitation has been used, or isn’t quite right.',
   'name-taken': 'Somebody has that name already. Try another.',
   'bad-name': 'Use 2 to 20 letters or numbers for your name.',
   'no-match': 'That name and secret word don’t match.',
-  'slow-down': 'Too many tries. Wait a minute, then have another go.',
+  'slow-down': 'Too many tries. Wait a minute, then try again.',
   'other-name': 'This invitation is for somebody else’s name.',
   full: 'There’s no room for more players just now.',
   'signed-out': 'You’ve been signed out. Sign in again to carry on.',

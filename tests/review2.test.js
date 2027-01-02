@@ -48,7 +48,7 @@ test('a forgotten second window never saves over newer play', async () => {
   assert.equal(A.writeSlot(0, at(600)), true);
   assert.equal(A.writeSlot(0, at(660)), true);
   assert.equal(B.writeSlot(0, at(5)), 'elsewhere');
-  assert.equal(JSON.parse(box['colossling:v1']).slots[0].state.t, 660);
+  assert.equal((await import('../js/store.js?c')).loadAll().slots[0].state.t, 660);
   assert.equal(B.openSlot(0).t, 660, 'opening it again picks up the newer play');
   assert.equal(B.writeSlot(0, at(700)), true);
   assert.equal(A.writeSlot(0, at(661)), 'elsewhere');
@@ -67,10 +67,14 @@ test('what happens on one island never settles a story on another', () => {
   };
   w.s.t += 10;
   (w.s.creature.did ||= {}).throw_folk = (w.s.creature.did.throw_folk || 0) + 3;
+  // Somebody over here who happens to have the same number as one of the traders.
+  const trader = w.s.atlas.sand.tales.open.caravan.st[0].ids[0];
+  w.s.wishes.victim = { id: trader, t: w.s.t };
   w = w.sail('sand');
   for (const id of ['thirst', 'caravan']) assert.equal(checkTale(w, id, w.s.wishes.open[id], 0.1), null, id);
   assert.equal(w.s.wishes.open.thirst.st[0].n, 0);
   w.s.creature.did.throw_folk++;
+  w.s.wishes.victim = { id: trader, t: w.s.t };
   assert.equal(checkTale(w, 'caravan', w.s.wishes.open.caravan, 0.1)?.good, -1, 'but doing it here still counts');
 });
 

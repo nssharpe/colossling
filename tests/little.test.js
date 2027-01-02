@@ -10,6 +10,7 @@ import { tally, share, extras } from '../js/sim/tally.js';
 import { ISLES } from '../js/sim/isles.js';
 import { dist2 } from '../js/util.js';
 import { startTrial } from '../js/sim/trials.js';
+import { TALES, startTale, checkTale, doable } from '../js/sim/tales.js';
 import {
   TRICKS,
   TRICK_IDS,
@@ -177,7 +178,7 @@ test('left alone it gets all the way from sticks to somebody small', () => {
     assert.equal(got.filter((e) => e.st === 'stick').length, STICKS);
     assert.equal(got.filter((e) => e.st === 'egg').length, 1);
     assert.equal(got.at(-1).by, 'it');
-    assert.ok([...said].some((t) => t.includes('stick')) && said.has('is curled round its egg'));
+    assert.ok([...said].some((t) => t.includes('stick')) && said.has('is curled around its egg'));
     const L = kid(w);
     assert.ok(Math.abs(L.size - TINY) < 0.01);
     assert.equal(L.book.length, 1);
@@ -368,24 +369,110 @@ test('nothing it gets up to touches anything that matters', () => {
 });
 const stepOnly = (w, dt) => stepLittle(w, dt);
 
-test('woollops in a story or a challenge aren’t scared off', () => {
-  const w = raised('sand');
-  calmCreature(w);
-  const b = w.little.me.b,
-    ones = ['stray', 'trial', 'pen', null].map((flag, i) =>
-      w.addThing('woollop', b.x + 2 + i * 0.3, b.z + 2, { hop: 0, size: 1, ...(flag ? { [flag]: true } : {}) }),
-    );
-  assert.ok(tryOut(w, 'boo'));
-  assert.equal(b.trick.e, ones[3]);
-  for (const o of ones) o.go = false;
-  for (let i = 0; i < 200 && b.trick; i++) {
-    w.s.t += 0.05;
-    stepOnly(w, 0.05);
+// The same game twice, from the same save and the same throw of the dice: once with somebody small in it, and once without. Somebody
+// plays both in exactly the same way, with every story on the island open.
+function twins(o, { isle = 'sand', mins = 6, kin = [], mood = 1 } = {}) {
+  const w = open(isle, { back: true });
+  w.s.peril = { t: 40, n: 1, stopped: 0, passed: 0 };
+  if (w.s.titan) w.s.titan.age = 0;
+  w.s.god.wonder = 100;
+  w.s.creature.align = 0.5 * mood;
+  const stories = Object.keys(TALES).filter((id) => ISLES[isle].tales.includes(id) && doable(w, TALES[id]));
+  for (const id of stories) w.s.wishes.open[id] = startTale(w, id);
+  const J = JSON.stringify(w.save()),
+    alone = World.load(JSON.parse(J)),
+    both = World.load(JSON.parse(J));
+  alone.s.little = { st: 'rest', t: 1e9, n: 0, kin: [] };
+  both.s.little = o ? born({ ...o, kin }) : { st: 'rest', t: 1e9, n: 0, kin };
+  const got = listen(both),
+    fresh = (k) => !got.some((e) => e.st === 'tried' && e.k === k);
+  both.step(0.1);
+  alone.step(0.1);
+  for (let i = 1; i < mins * 600; i++) {
+    both.little.minded = 99; // apart from the moments the big one spends on it, which are the next test
+    for (const q of [both, alone]) {
+      const c = q.s.creature,
+        v = q.s.villages[((i / 700) | 0) % q.s.villages.length];
+      if (i % 170 === 0) feedback(q, (i / 170) % 3 ? mood : -mood);
+      if (i % 410 === 0) q.cast('god', (i / 410) % 2 ? 'rain' : 'bounty', v.x + 6, v.z + 5);
+      if (i % 530 === 0) callCreature(q, v.x + 9, v.z + 3);
+      if (i % 900 === 0) c.hunger = 0.7;
+      q.step(0.1);
+    }
+    if (o && i % 13 === 0 && !both.little.me.b.trick) judgeKid(both, (i / 13) % 2 ? 1 : -1);
+    // Left to itself it has favorites. Here it gets through everything it knows, wherever there's somebody or something to do it to.
+    if (o && i % 20 === 0 && !both.little.me.b.trick) {
+      const s = both.s,
+        at = [...s.fields, ...s.folk, ...s.things, ...s.buildings][(i * 7) % 200];
+      if (at) Object.assign(both.little.me.b, { x: at.x, z: at.z });
+      TRICK_IDS.some((k) => fresh(k) && tryOut(both, k)) ||
+        TRICK_IDS.some((_, n) => tryOut(both, TRICK_IDS[(i + n) % 20]));
+    }
   }
-  assert.deepEqual(
-    ones.map((o) => o.go),
-    [false, false, false, true],
-  );
+  return { both, alone, got, stories };
+}
+// Everything that's kept, apart from the little one itself.
+const rest = (w) => {
+  const s = w.save();
+  delete s.little;
+  return s;
+};
+
+test('with the same dice, your creature, the villages and every story go exactly the same with a little one there', () => {
+  for (const [isle, mood, o] of [
+    ['sand', 1, { align: 0.6, like: { hug: 0.9, berry: 0.8, water: 0.8, stick: 0.7 } }],
+    ['sand', -1, { align: -0.8, like: { kick: 0.9, sneeze: 0.9, gum: 0.8, boo: 0.9, pinch: 0.8 } }],
+    ['home', -1, { align: -0.8, like: { boo: 0.9, pebble: 0.9, munch: 0.9, plop: 0.5 } }],
+  ]) {
+    const { both, alone, got, stories } = twins(o, { isle, mood });
+    const tried = got.filter((e) => e.st === 'tried');
+    const done = new Set(tried.map((e) => e.k));
+    assert.deepEqual(
+      TRICK_IDS.filter((k) => !done.has(k) && k !== 'toe'), // that one takes a giant who's up
+      [],
+      `it did everything there is to do, ${tried.length} times over`,
+    );
+    assert.ok(stories.length > 3, `${stories.length} stories open`);
+    assert.ok(Object.keys(alone.s.creature.mind.act).length > 2, 'and the big one was learning');
+    const a = rest(both),
+      b = rest(alone);
+    assert.deepEqual(a.creature.mind, b.creature.mind, `${isle}: what it has learned`);
+    assert.equal(a.creature.align, b.creature.align, `${isle}: what it is`);
+    assert.deepEqual(a.wishes, b.wishes, `${isle}: stories`);
+    assert.deepEqual(a, b, `${isle}: everything else`);
+  }
+});
+
+test('the moments your creature spends on it teach it nothing, change nothing in it, and settle no story', () => {
+  for (const [mood, want] of [
+    [1, 'scruff'],
+    [-1, 'join'],
+  ]) {
+    const w = raised('sand', { align: -0.8, like: { kick: 0.9, gum: 0.9, munch: 0.8, pinch: 0.8 } }, { back: true }),
+      c = w.s.creature,
+      seen = {},
+      own = () => JSON.stringify([c.mind, c.align, c.did, c.last, w.s.god.align, w.s.wishes.done]);
+    for (const id of ISLES.sand.tales) if (doable(w, TALES[id])) w.s.wishes.open[id] = startTale(w, id);
+    c.align = 0.6 * mood;
+    let now = null;
+    for (let i = 0; i < 15000 && !(seen[want] > 1); i++) {
+      if (i % 50 === 0) {
+        Object.assign(c, { energy: 1, hunger: 0.1 });
+        w.s.little.like = { kick: 0.9, gum: 0.9, munch: 0.8, pinch: 0.8 }; // it never learns
+      }
+      if (i % 300 === 0 && !w.little.me.b.trick) tryOut(w, ['kick', 'gum', 'munch', 'pinch'][(i / 300) % 4]);
+      const before = own(),
+        p = c.plan;
+      w.step(0.1);
+      if (c.plan?.kid && c.plan !== p) now = { kid: c.plan.kid, was: own(), before };
+      else if (now && !c.plan?.kid) {
+        assert.equal(before, now.was, `${now.kid} left it as it was`);
+        seen[now.kid] = (seen[now.kid] || 0) + 1;
+        now = null;
+      }
+    }
+    assert.ok(seen[want] > 1, `${want}: ${JSON.stringify(seen)}`);
+  }
 });
 
 test('you can point at it past the big one, but not through anybody else', () => {
@@ -412,24 +499,42 @@ test('you can point at it past the big one, but not through anybody else', () =>
   assert.equal(look(flat.x + 30, flat.z)?.type, 'folk', 'somebody is standing in front');
 });
 
-test('a village never thinks more than a point better or worse of you for it in a day', () => {
-  for (const k of ['hug', 'kick']) {
-    const w = raised('sand'),
-      v = w.s.villages[0],
-      b = w.little.me.b;
+test('a grown one’s favorite deed is worth a little, once a day, and settles no story', () => {
+  const K = { name: 'Zub', species: 'owlmoth', isle: 'sand', align: 0.6, size: 1.6, day: 2, from: 3, paint: null };
+  for (const k of ['hug', 'kick', 'berry', 'stick', 'water']) {
+    const w = open('sand', { back: true });
+    w.s.won = { t: 1 };
+    w.s.little = { st: 'rest', t: 1e9, n: 0, kin: [{ ...K, like: { [k]: 0.9 } }] };
+    w.step(0.1);
     calmCreature(w);
-    const was = [v.love, v.fear];
-    for (let i = 0; i < 30; i++) {
-      Object.assign(w.s.creature, { x: v.x + 5, z: v.z });
-      Object.assign(b, { x: v.x, z: v.z });
-      tryOut(w, k);
-      for (let j = 0; j < 200 && b.trick; j++) {
-        w.s.t += 0.05;
-        stepOnly(w, 0.05);
-      }
-    }
-    const moved = Math.abs(v.love - was[0]) + Math.abs(v.fear - was[1]);
-    assert.ok(moved > 0.2 && moved < 1.9, `${k}: ${moved} in ${(w.s.t / 360).toFixed(1)} days`);
+    const v = w.s.villages[0],
+      b = w.little.kin.b,
+      go = () => {
+        const was = [v.love + v.fear, v.food + v.wood];
+        Object.assign(b, { x: v.x, z: v.z, trick: null, greet: 0, fall: 0, scare: 0 });
+        assert.ok(begin(w, w.little, w.little.kin, k, false), k);
+        for (let j = 0; j < 400 && b.trick; j++) {
+          w.s.t += 0.05;
+          stepOnly(w, 0.05);
+        }
+        return [v.love + v.fear - was[0], v.food + v.wood - was[1]];
+      };
+    w.s.won = null;
+    assert.deepEqual(go(), [0, 0], `${k}: not before the island is yours`);
+    w.s.won = { t: 1 };
+    w.s.wishes.open = {};
+    for (const id of ISLES.sand.tales) if (doable(w, TALES[id])) w.s.wishes.open[id] = startTale(w, id);
+    const going = Object.entries(w.s.wishes.open),
+      before = JSON.stringify(going);
+    assert.ok(going.length > 3);
+    const [belief, stores] = go();
+    assert.equal(JSON.stringify(going), before);
+    for (const [id, d] of going) assert.equal(checkTale(w, id, d, 0.05), null, `${k}: ${id}`);
+    assert.ok(belief > 0 && belief <= 1, `${k}: belief ${belief}`);
+    assert.equal(stores, k === 'berry' || k === 'stick' ? 4 : 0);
+    assert.deepEqual(go(), [0, 0], `${k}: once a day`);
+    w.s.t += 361;
+    assert.ok(go()[0] > 0, `${k}: and again tomorrow`);
   }
 });
 

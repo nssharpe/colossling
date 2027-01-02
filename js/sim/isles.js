@@ -305,7 +305,7 @@ export const ISLES = {
   }),
 
   gloam: isle({
-    name: 'Gloamwood',
+    name: 'Dusktangle',
     blurb: 'The sun never quite gets here. The mushrooms make up for it.',
     needs: 4,
     titan: 'lampeater',

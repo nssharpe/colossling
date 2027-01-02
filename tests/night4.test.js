@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../js/sim/world.js';
 import { startTale } from '../js/sim/tales.js';
-import { startTrial } from '../js/sim/trials.js';
+import { startTrial, marks } from '../js/sim/trials.js';
+import { KNOTS, KINDS } from '../js/sim/knots.js';
 import { TOWN, whyNot, build } from '../js/sim/town.js';
 import { appeal, newMind } from '../js/sim/brain.js';
 import { dist2 } from '../js/util.js';
@@ -153,4 +154,29 @@ test('stones and prizes added to the game reach islands that were visited before
   const there = (o) => o.s.glyphs.some((g) => g.m === gone);
   assert.ok(!there(w));
   assert.ok(there(World.load(w.save())) || there(World.load(w.save()).sail('ember').sail('home')));
+});
+test('a race asks more of a faster creature, and never more than it could do before it grew', () => {
+  const w = start('snow'),
+    c = w.s.creature;
+  c.size = 1.2;
+  const small = marks(w, 'dash');
+  c.size = 7;
+  const big = marks(w, 'dash');
+  assert.ok(big[2] < small[2] * 0.75, `${small} then ${big}`);
+  assert.deepEqual(marks(w, 'snowballs'), [5, 10, 16]);
+});
+test('the pipe puzzle can say which stones are still dry, and none are once it is done', () => {
+  for (const k of Object.values(KNOTS)) {
+    if (k.def.f !== 'runnel') continue;
+    const K = KINDS.runnel,
+      s = K.start(k.def);
+    assert.equal(K.done(k.def, s), false);
+    for (let i = 0; i < 400 && !K.done(k.def, s); i++) {
+      const [m] = K.solve(k.def, s);
+      if (m === undefined) break;
+      K.play(k.def, s, ...[m].flat());
+    }
+    assert.ok(K.done(k.def, s));
+    assert.deepEqual(K.dry(k.def, s), []);
+  }
 });

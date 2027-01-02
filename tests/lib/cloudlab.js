@@ -5,20 +5,31 @@ import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 const root = `${import.meta.dirname}/../../`,
   worker = (await import('../../server/worker.js')).default;
-const code = (
-  await build({
-    stdin: {
-      contents:
-        "export * as cloud from './cloud.js'; export * as store from './store.js'; export { World } from './sim/world.js';",
-      resolveDir: `${root}js`,
-      loader: 'js',
-    },
-    bundle: true,
-    format: 'cjs',
-    write: false,
-    charset: 'utf8',
-  })
-).outputFiles[0].text;
+const bundle = async (plugins) =>
+    (
+      await build({
+        stdin: {
+          contents:
+            "export * as cloud from './cloud.js'; export * as store from './store.js'; export { World } from './sim/world.js';",
+          resolveDir: `${root}js`,
+          loader: 'js',
+        },
+        bundle: true,
+        format: 'cjs',
+        write: false,
+        charset: 'utf8',
+        plugins,
+      })
+    ).outputFiles[0].text,
+  code = await bundle([]);
+// The same, but keeping its saves the way the game did until January 2027.
+const store2026 = {
+  name: 'store2026',
+  setup: (b) =>
+    b.onResolve({ filter: /^\.\/store\.js$/ }, () => ({ path: `${root.replaceAll('\\', '/')}tests/lib/store2026.js` })),
+};
+let code2026 = null;
+export const pageFrom2026 = async (d) => page(d, (code2026 ||= await bundle([store2026])));
 
 export function server() {
   const db = new DatabaseSync(':memory:');
@@ -90,9 +101,35 @@ export function device(srv) {
     },
   };
 }
-export function page(d) {
+// The real service worker on a device, for what happens once the page has gone.
+const swCode = readFileSync(`${root}web/sw.js`, 'utf8');
+export function helper(d) {
+  const on = {},
+    jobs = [];
+  new Function('self', 'fetch', 'caches', swCode)(
+    { addEventListener: (k, f) => (on[k] = f), location: 'https://nssharpe.github.io/colossling/sw.js' },
+    async (url, o) => {
+      const u = new URL(url);
+      if (d.down(`${o.method} ${u.pathname}${u.search}`) === true) throw new Error('network');
+      return worker.fetch(
+        new Request(`http://x${u.pathname}${u.search}`, {
+          ...o,
+          headers: { ...o.headers, Origin: 'https://nssharpe.github.io' },
+        }),
+        d.srv.env,
+      );
+    },
+    {},
+  );
+  d.helper = {
+    postMessage: (data) => on.message({ data: structuredClone(data), waitUntil: (p) => jobs.push(p) }),
+    done: () => Promise.all(jobs),
+  };
+}
+export function page(d, js = code) {
   const module = { exports: {} },
     location = { protocol: 'https:', hostname: 'nssharpe.github.io', search: '', hash: '', pathname: '/' };
+  globalThis.location ??= location; // config.js asks the page itself where it is
   // `d.down(what)` says whether the connection drops: true before the server hears it, 'after' once it has.
   const fetch = async (url, o = {}) => {
     const u = new URL(url),
@@ -111,12 +148,18 @@ export function page(d) {
     if (cut) throw new Error('network');
     return r;
   };
-  new Function('module', 'exports', 'localStorage', 'location', 'navigator', 'addEventListener', 'fetch', code)(
+  new Function('module', 'exports', 'localStorage', 'location', 'navigator', 'addEventListener', 'fetch', js)(
     module,
     module.exports,
     d.storage,
     location,
-    {},
+    {
+      serviceWorker: {
+        get controller() {
+          return d.helper;
+        },
+      },
+    },
     () => {},
     fetch,
   );
@@ -130,10 +173,11 @@ export function page(d) {
     if (ok === true) await cloud.push(true);
     return ok;
   };
-  P.begin = async (i, mark) => {
+  P.begin = async (i, mark, agreed = 0) => {
     await cloud.settled(5000);
-    if (store.sync().slots[i]) return 'taken';
+    if (store.changed(i, agreed)) return 'taken';
     slot = i;
+    if (agreed) store.giveUp(i);
     store.openSlot(i);
     w = World.create({ seed: 7, species: 'brambuck', name: 'Moss' });
     w.s.mark = mark;
@@ -151,6 +195,16 @@ export function page(d) {
     w.s.mark = mark;
     w.s.t += 60;
     return keep();
+  };
+  // The tab is closed: the game is saved here, and there's no time for anything else. What's handed to the service worker still goes.
+  P.close = async (mark) => {
+    if (mark) {
+      w.s.mark = mark;
+      w.s.t += 20;
+      store.writeSlot(slot, w.save());
+    }
+    cloud.leave();
+    await d.helper?.done();
   };
   P.world = (next) => (next ? (w = next) : w);
   P.has = (i = 0) => store.sync().slots[i]?.state.mark;

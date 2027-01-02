@@ -4,6 +4,7 @@ import { CALLS, TELLS, bigMove, call, stopTussle, whyNoTussle, startTussle, stra
 import { RIVALS, CAP, rivalHere, claimed, challenge } from './sim/rivals.js';
 import { fromShelf, usingWhelk, looseWhelks } from './sim/whelks.js';
 import { CORK } from './view/rivalView.js';
+import { met } from './pace.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -60,6 +61,10 @@ export class Bouts {
     C.flyTo(R.x, R.z, 24 + 4 * k);
     C.want.pitch = 0.34;
   }
+  // During a tussle, and for a moment after, the number keys are calls and nothing else.
+  get busy() {
+    return !!this.w.s.tussle || performance.now() - (this.ended ?? -1e9) < 1500;
+  }
   // Keys and clicks during a tussle. True if it was dealt with here.
   key(e) {
     const T = this.w.s.tussle,
@@ -95,7 +100,11 @@ export class Bouts {
     if (!e) return;
     C.seeTo(e.x, e.z, 20);
     if (!this.w.canTouch(e.x, e.z))
-      this.ui.toast(`Out of reach from here. Point beside it and press C, and ${c.name} will bring your power along.`);
+      this.ui.toast(
+        `Out of reach from here. Point beside it and press C, and ${c.name} will bring your power along.`,
+        'plain',
+        'reply',
+      );
   }
   take(i) {
     const w = this.w;
@@ -104,12 +113,16 @@ export class Bouts {
       w.hand.charge = w.hand.whelk = null;
       return;
     }
-    if (w.s.trial) return this.ui.toast('Not during a challenge. That would be cheating.', 'plain');
+    if (w.s.trial) return this.ui.toast('Not during a challenge. That would be cheating.', 'plain', 'reply');
     this.g.controls.setCasting(false);
     const m = w.s.shelf[i];
     if (this.asked) this.ui.unsay(this.asked);
     if (fromShelf(w, i))
-      this.ui.toast((this.asked = `${MIRACLES[m].name}, just the once. Click anywhere, however far away.`), 'good');
+      this.ui.toast(
+        (this.asked = `${MIRACLES[m].name}, just once. Click anywhere, however far away.`),
+        'good',
+        'reply',
+      );
   }
 
   // ---- while it's going on -------------------------------------------------------------------------
@@ -195,7 +208,7 @@ export class Bouts {
     const sh = $('#shelf'),
       list = s.shelf || [],
       ashore = !s.creature || (s.wishes.lesson < 7 && !s.won) ? 0 : looseWhelks(w).length;
-    sh.hidden = !(list.length || ashore) || on || !!s.trial;
+    sh.hidden = !(list.length || (ashore && met(s, 'whelks'))) || on || !!s.trial;
     const html =
       list
         .map(
@@ -250,7 +263,7 @@ ${
       no = whyNoTussle(w);
     if (no) {
       this.g.sound('no');
-      this.ui.toast(no);
+      this.ui.toast(no, 'plain', 'reply');
       return false;
     }
     return !!startTussle(w, strawFoe(w), 'straw');
@@ -415,6 +428,7 @@ ${
       const N = MIRACLES[e.m].name;
       if (e.st === 'ashore') {
         snd('chime');
+        if (!met(w.s, 'whelks')) return; // a new game hears about the first one when it's their turn
         say(`Something has washed up on the beach. It has a cork in it.`);
         H.say('whelk', {}, undefined, { soon: true });
       } else if (e.st === 'kept') {
@@ -422,7 +436,8 @@ ${
         H.say('kept');
       } else if (e.st === 'prize')
         setTimeout(() => {
-          if (this.w === w) say(`You’ve been given a whelk: ${N}, corked up and good for one go.`, 'good');
+          if (this.w === w)
+            say(`You’ve been given a whelk: ${N}, a miracle corked up in a seashell. It works once.`, 'good');
         }, 1600);
       else if (e.st === 'present') say(`${e.from} has left you a whelk, and is pretending not to have.`, 'good');
       else if (e.st === 'popped' && !w.s.god.skills[e.m])

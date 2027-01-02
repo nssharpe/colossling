@@ -154,7 +154,7 @@ export const ACTIONS = {
     skill: 'skyfall',
     moral: -0.9,
     say: 'pulling down the stars',
-    doing: 'casting Skyfall',
+    doing: 'casting Comets',
   },
   hug_woollop: {
     verb: 'cuddle',
@@ -293,13 +293,16 @@ export function newMind() {
   return { act: {}, verb: {}, target: {}, skills: {}, seen: {} };
 }
 
-// What it thinks of an action, from -1 (never again) to 1 (loves it).
-export function opinion(mind, id) {
+// What it thinks of an action, from -1 (never again) to 1 (loves it). With `tags`, what it thinks of it at a moment like that (when.js).
+export function opinion(mind, id, tags) {
   const a = ACTIONS[id];
   // Being fond of people is never a reason to eat them.
   const fond = mind.target[a.target] || 0;
+  let now = 0;
+  const W = tags && mind.when?.[id];
+  if (W) for (const t of tags) now += W[t] || 0;
   return clamp(
-    (mind.act[id] || 0) + (mind.verb[a.verb] || 0) * 0.5 + (fond > 0 && a.moral < -0.5 ? 0 : fond) * 0.5,
+    now + (mind.act[id] || 0) + (mind.verb[a.verb] || 0) * 0.5 + (fond > 0 && a.moral < -0.5 ? 0 : fond) * 0.5,
     -1,
     1,
   );
@@ -321,7 +324,7 @@ const NEEDS = {
 const TEMPER = new Set(['cast_fire', 'cast_bolt', 'cast_quake', 'cast_skyfall']);
 export const castMood = (id) => (NEEDS[id] ? 'helpful' : TEMPER.has(id) ? 'temper' : 'fun');
 
-const nudge = (table, key, amount, limit = 1) => {
+export const nudge = (table, key, amount, limit = 1) => {
   const now = table[key] || 0;
   // Lessons slow down near the limit, but unlearning a strong habit is never slow.
   const room = amount > 0 ? limit - now : limit + now;
@@ -332,13 +335,21 @@ const nudge = (table, key, amount, limit = 1) => {
 export function teach(mind, id, r, rate = 1) {
   const a = ACTIONS[id];
   if (!a) return null;
-  const before = opinion(mind, id);
+  const before = opinion(mind, id),
+    was = { act: mind.act[id] || 0, verb: mind.verb[a.verb] || 0, target: mind.target[a.target] || 0 };
   nudge(mind.act, id, r * 0.42 * rate);
   // Praise for a kindness to villagers shouldn't make it fond of eating them, so the broad
   // lessons stay small.
   nudge(mind.verb, a.verb, r * 0.05 * rate, 0.4);
   nudge(mind.target, a.target, r * 0.05 * rate, 0.4);
-  return { id, before, after: opinion(mind, id) };
+  // How much of each came from this one lesson, in case it turns out you only meant some of the time.
+  const from = {
+    act: mind.act[id] - was.act,
+    verb: mind.verb[a.verb] - was.verb,
+    target: mind.target[a.target] - was.target,
+  };
+  (mind.told ||= {})[id] = 1;
+  return { id, before, after: opinion(mind, id), from };
 }
 
 // It saw you do something. Weaker than praise, but it adds up. Returns whether it took it to heart.
@@ -348,7 +359,7 @@ export function observe(mind, id, strength = 1) {
   mind.seen[id] = (mind.seen[id] || 0) + 1;
   if ((mind.act[id] || 0) <= -0.5) return false; // it has been told not to
   const before = mind.act[id] || 0;
-  nudge(mind.act, id, 0.11 * strength, 0.75);
+  nudge(mind.act, id, 0.11 * strength, 0.4); // what you say counts for more than what you do
   return mind.act[id] > before + 0.005;
 }
 
@@ -419,7 +430,7 @@ export function appeal(mind, id, ctx) {
       break;
   }
   if (ctx.wanted?.includes(id)) parts.wanted = 0.42;
-  parts.lesson = opinion(mind, id) * 1.35;
+  parts.lesson = opinion(mind, id, ctx.tags?.[id]) * 1.35;
   // However well it was taught to help, it can't think about that on an empty stomach. What it was told never to do still counts.
   if (parts.lesson > 0 && a.kind !== 'eat' && ctx.hunger > 0.8)
     parts.lesson *= 1 - 0.75 * clamp((ctx.hunger - 0.8) / 0.15);
@@ -438,7 +449,7 @@ export function decide(mind, ctx, options, rand) {
     const a = ACTIONS[id];
     if (a.after || (a.skill && !((mind.skills[a.skill] || 0) >= 1))) continue; // `after`: only at the end of a tussle
     const { total, parts } = appeal(mind, id, ctx);
-    const op = opinion(mind, id);
+    const op = opinion(mind, id, ctx.tags?.[id]);
     // A firmly learned "no" also stops idle experiments.
     const score = total + (rand() - 0.35) * wobble * (op < -0.45 ? 0.25 : 1);
     if (!best || score > best.score) best = { id, score, parts };
@@ -447,6 +458,7 @@ export function decide(mind, ctx, options, rand) {
   return best;
 }
 
+export const TAUGHT = 'you taught it this';
 function reason({ id, parts }) {
   let key = null,
     top = 0.12;
@@ -477,7 +489,7 @@ function reason({ id, parts }) {
       wanted: 'somebody asked for it',
       fun: 'feeling playful',
       anger: 'in a bad temper',
-      lesson: 'you taught it this',
+      lesson: TAUGHT,
       nature: ACTIONS[id].moral < 0 ? 'feeling wicked' : 'feeling kind',
       love: 'likes being near you',
       curious: 'curious',

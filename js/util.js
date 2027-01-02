@@ -39,6 +39,20 @@ function hash2(ix, iz, seed) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+// Which letter a key stands for. Shortcuts go by what's printed on the key, so H is H on every keyboard. W A S D go by where
+// they are, because the hand is resting there, whatever is printed on them. A keyboard without our letters goes by place too.
+export function letter(e) {
+  const at = /^Key([A-Z])$/.exec(e.code || '')?.[1].toLowerCase() || '',
+    k = e.key?.length === 1 ? e.key.toLowerCase() : '',
+    walks = (c) => c !== '' && 'wasd'.includes(c);
+  if (walks(at)) return at;
+  if (/[a-z]/.test(k)) return walks(k) ? at : k;
+  return !k || k > '\x7f' ? at : '';
+}
+// Space and Enter belong to the button the keyboard is on, if it's on one.
+export const pressing = (e) =>
+  (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') &&
+  !!e.target?.matches?.('button, a, summary, input, select');
 // Smooth value noise in 0..1.
 export function noise2(x, z, seed = 0) {
   const ix = Math.floor(x),

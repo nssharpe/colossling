@@ -3,13 +3,13 @@
    the other way round for dark text on buttons). On --ink2: --cream 9.2, --soft 6.8. On button hover:
    --cream 7.0, --soft 5.2. Unknown miracles 7.2, input placeholder 4.7. */
 @font-face {
-  font-family: Andika;
-  src: url(../fonts/andika-latin-400-normal.woff2) format('woff2');
+  font-family: 'Colossling Text';
+  src: url(../fonts/colossling-text-400.woff2) format('woff2');
   font-weight: 400;
 }
 @font-face {
-  font-family: Andika;
-  src: url(../fonts/andika-latin-700-normal.woff2) format('woff2');
+  font-family: 'Colossling Text';
+  src: url(../fonts/colossling-text-700.woff2) format('woff2');
   font-weight: 700;
 }
 @font-face {
@@ -37,7 +37,7 @@ body {
   overflow: hidden;
   background: #9fd0d2;
   font:
-    16px/1.4 Andika,
+    16px/1.4 'Colossling Text',
     'Segoe UI',
     sans-serif;
   color: var(--cream);
@@ -49,9 +49,22 @@ body {
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh; /* what's left when a phone's own bars are showing, which is what innerHeight says too */
   display: block;
   touch-action: none;
   cursor: none;
+}
+/* The painting in index.html, over the empty picture until the island is drawn. */
+#dawn {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: opacity 0.7s;
+}
+#dawn.gone {
+  opacity: 0;
 }
 [hidden] {
   display: none !important;
@@ -114,7 +127,7 @@ button.link:hover {
 }
 kbd {
   font:
-    700 12px/1 Andika,
+    700 12px/1 'Colossling Text',
     sans-serif;
   background: var(--cream);
   color: var(--ink);
@@ -176,11 +189,18 @@ kbd {
   white-space: pre-line;
 }
 #goal #main {
+  display: block;
+  width: 100%;
+  text-align: left;
   color: var(--soft);
   font-size: 14px;
   margin-top: 6px;
-  padding-top: 6px;
+  padding: 6px 0 0;
+  border-radius: 0;
   border-top: 2px solid var(--line);
+}
+#goal #main:hover {
+  color: var(--cream);
 }
 #goal .row {
   gap: 16px;
@@ -200,6 +220,8 @@ kbd {
   gap: 8px;
 }
 #villages .village {
+  display: grid;
+  align-content: start;
   width: 186px;
   padding: 8px 12px 9px;
   border-bottom: 4px solid var(--line);
@@ -238,9 +260,376 @@ kbd {
   background: var(--cream);
 }
 .small {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
   display: block;
+}
+/* Words in the same colors as the two parts of the bar above them. On --ink: 8.2 and 5.9. */
+.mix {
+  display: flex;
+  gap: 10px;
+}
+.village .mix > :empty {
+  display: none;
+}
+span.love {
+  color: var(--leaf);
+}
+span.fear {
+  color: var(--ember);
+}
+.village .todo {
+  display: block;
+  color: var(--sun);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.feel {
+  width: 100%;
+}
+.feel p {
+  display: flex;
+  gap: 14px;
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--soft);
+}
+.title .play {
+  gap: 22px;
+  margin: 6px 0 4px;
+}
+.title .play .go {
+  font-size: 26px;
+  padding: 16px 56px;
+}
+.slots[hidden] {
+  display: none;
+}
+/* No picture: over everything, whatever state it was in. */
+#sorry {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--ink2);
+}
+/* Less at once when there's less room: nothing here is the only way to find something out. */
+@media (max-height: 700px) {
+  #shelf:not(:has([data-i])),
+  #top:has(#storm:not([hidden])) #rival {
+    display: none;
+  }
+}
+#about {
+  width: fit-content;
+  max-width: min(560px, 90vw);
+  padding: 8px 14px;
+  font-size: 15px;
+  pointer-events: none;
+}
+#about b {
+  color: var(--sun);
+}
+.casting #about {
+  display: none;
+}
+#hud:has(#mind:not([hidden])) #about {
+  max-width: 360px;
+  transform: translateX(-210px);
+}
+#small .bits .shutbag {
+  position: sticky;
+  top: 0;
+  justify-self: end;
+  margin-bottom: -42px;
+  z-index: 1;
+}
+/* Settings, on top of everything else. */
+#gear {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 70;
+  width: 46px;
+  height: 46px;
+  display: none;
+  place-items: center;
+  padding: 0;
+  border-radius: 23px;
+  background: var(--ink);
+}
+.athome:has(#mind:not([hidden])) #gear {
+  right: auto;
+  left: 14px;
+}
+#gear:hover {
+  background: var(--line);
+}
+.athome #gear,
+.knotting #gear,
+.dreaming #gear,
+.gosmall #gear {
+  display: grid;
+}
+/* The warning about saving sits above it. */
+.athome #unsaved,
+.knotting #unsaved,
+.dreaming #unsaved,
+.gosmall #unsaved {
+  bottom: 70px;
+}
+#settings {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow: auto;
+}
+#settings[hidden] {
+  display: none;
+}
+#settings .card {
+  padding: 24px 28px;
+  gap: 14px;
+  border: 2px solid var(--line);
+}
+#settings .cardhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+#settings section {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+}
+#settings h2 {
+  font-size: 19px;
+  color: var(--sun);
+}
+#settings .tick {
+  font-size: 16px;
+  color: var(--cream);
+  align-items: start;
+}
+#settings .tick input {
+  flex: none;
+  margin-top: 2px;
+}
+#settings .tick small {
+  display: block;
+  font-size: 14px;
+  color: var(--soft);
+}
+#settings .pair {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+#settings .slide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--soft);
+}
+#settings .slide input {
+  width: 190px;
+  height: 24px;
+  accent-color: var(--sun);
+}
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pick [aria-pressed='true'] {
+  background: var(--sun);
+  color: var(--ink);
+  font-weight: 700;
+}
+/* Calmer motion, from the card or from the computer: everything that slides, bounces or pulses just arrives. */
+body.calm *,
+body.calm *::before,
+body.calm *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+details.keys {
+  width: 100%;
+  font-size: 15px;
+}
+.keys summary {
+  cursor: pointer;
+  font-size: 17px;
+  color: var(--sun);
+  padding: 4px 0;
+}
+.keys h3 {
+  margin-top: 10px;
+}
+.keys ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+  line-height: 1.6;
+}
+.keys kbd:first-child {
+  margin-left: 0;
+}
+/* A short screen has room for large text around the edges, but not for very large. Cards still get all of it. */
+@media (max-height: 760px) {
+  .bigtext #hud {
+    --text: min(1.15, var(--asked));
+    font-size: calc(16px * var(--text));
+  }
+  .bigtext #says {
+    left: 318px; /* beside the goal card, which now comes down to where Posset is */
+  }
+  .bigtext #says::after {
+    display: none;
+  }
+}
+#goal .row {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+#goal .row button {
+  white-space: nowrap;
+}
+.card.menu .row {
+  justify-content: start;
+}
+/* Points to where the thing in your hand should go. */
+#toward {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 2px solid var(--sun);
+  border-radius: 22px;
+  color: var(--cream);
+  pointer-events: none;
+}
+#toward[hidden] {
+  display: none;
+}
+#toward.left {
+  flex-direction: row-reverse;
+}
+#toward svg {
+  color: var(--sun);
+}
+/* A village starts to believe. */
+#moment {
+  position: absolute;
+  left: 50%;
+  top: 168px;
+  width: min(520px, calc(100vw - 28px));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 6px solid var(--leaf);
+  animation: arrive 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+#moment.fear {
+  border-color: var(--ember);
+}
+#moment[hidden] {
+  display: none;
+}
+#moment svg {
+  flex: none;
+}
+#moment h2 {
+  color: var(--sun);
+  font-size: 24px;
+}
+#moment p {
+  font-size: 15px;
+  margin-top: 3px;
+}
+#moment .row {
+  margin-top: 9px;
+  gap: 16px;
+}
+#moment .rays {
+  transform-origin: 60px 56px;
+  animation: glimmer 1.6s ease-in-out infinite alternate;
+}
+@keyframes arrive {
+  from {
+    transform: translateX(-50%) scale(0.86);
+    opacity: 0;
+  }
+}
+@keyframes glimmer {
+  from {
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+}
+@media (max-height: 700px) {
+  #moment {
+    top: 150px;
+  }
+}
+.grown {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.grown img {
+  border-radius: 18px;
+  flex: none;
+}
+.win h2 {
+  color: var(--sun);
+}
+.win .facts {
+  margin: 8px 0;
+  gap: 8px;
+}
+/* News that has gone by. */
+.log {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.log li {
+  border-left: 5px solid var(--soft);
+  padding: 2px 10px;
+}
+.log .good {
+  border-color: var(--leaf);
+}
+.log .bad {
+  border-color: var(--ember);
+}
+/* For screen readers only. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 #nav {
   position: absolute;
@@ -470,7 +859,7 @@ kbd {
 .ends {
   display: flex;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
   margin-top: 5px;
 }
@@ -482,7 +871,7 @@ kbd {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 .needs .bar i {
@@ -708,10 +1097,19 @@ kbd {
 .trialing #drawhint {
   display: none;
 }
+#drawhint em {
+  font-style: normal;
+  color: var(--sun);
+}
+#drawhint p {
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--soft);
+}
 #drawhint span {
   display: grid;
   justify-items: center;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.25;
 }
 #drawhint svg {
@@ -723,7 +1121,7 @@ kbd {
   right: 280px;
   top: 134px;
   width: 400px;
-  max-height: calc(100vh - 340px);
+  max-height: calc(100vh - 270px);
   overflow: auto;
 }
 #mind ul {
@@ -741,7 +1139,7 @@ kbd {
 }
 #mind em {
   font-style: normal;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 #mind p {
@@ -787,7 +1185,7 @@ kbd {
   display: grid;
   justify-items: center;
   text-align: center;
-  font-size: 13px;
+  font-size: 14px;
   background: #0f262d;
   color: var(--soft);
   border-radius: 10px;
@@ -832,7 +1230,7 @@ kbd {
   padding: 9px 11px;
 }
 .wardrobe span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 .wardrobe [aria-pressed='true'] span {
@@ -968,6 +1366,25 @@ kbd {
   background: var(--sun);
   color: var(--ink);
 }
+.isle.tied b {
+  background: none;
+  color: #e3f1f0;
+  max-width: 150px;
+  text-wrap: balance;
+}
+.isle.tied[aria-pressed='true'] b {
+  background: var(--sun);
+  color: var(--ink);
+}
+.sofar > div:has([data-way]) {
+  cursor: pointer;
+}
+.sofar > div:has([data-way]):hover {
+  background: #2c5661;
+}
+.sofar .link {
+  justify-self: start;
+}
 .isle.here b::after {
   content: ' (here)';
 }
@@ -1052,6 +1469,12 @@ kbd {
     400 17px/1.2 Caprasimo,
     serif;
   color: #8fdcd3;
+}
+#helpers #sayshow {
+  position: static;
+  cursor: pointer;
+  border-radius: 0;
+  margin-top: 4px;
 }
 #says.u b {
   color: #e2b3ec;
@@ -1258,6 +1681,50 @@ body:has(#screen:not([hidden])) #hud,
   background: #a9c4bf;
   color: var(--ink);
 }
+/* js/keeping.js: what was set aside, and a game that can't be saved. --ink on --ember 5.9, on --sun 8.8. */
+.keepnote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-left: 6px solid var(--sun);
+  border-radius: 10px;
+  background: var(--ink2);
+}
+.keepnote p {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 15px;
+}
+#unsaved {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 61;
+  display: grid;
+  gap: 10px;
+  width: 244px;
+  background: var(--ember);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.3;
+  pointer-events: auto;
+}
+@media (max-width: 1240px) {
+  #unsaved {
+    bottom: 124px;
+  }
+}
+#unsaved button {
+  flex: none;
+  background: var(--ink);
+  color: var(--cream);
+}
+#fresh:has(~ #unsaved:not([hidden])) {
+  display: none;
+}
 .problem {
   background: var(--ember);
   color: var(--ink);
@@ -1372,7 +1839,7 @@ figcaption {
   font-size: 19px;
 }
 .eggs.many span {
-  font-size: 13px;
+  font-size: 14px;
 }
 .egg[aria-checked='true'] {
   border-color: var(--sun);
@@ -1489,10 +1956,18 @@ input::placeholder {
     top: 64px;
   }
 } /* three villages and the buttons don't fit side by side */
-@media (max-width: 1280px) {
+@media (max-width: 1500px) {
+  #donebtn span,
+  .bigtext #nav kbd {
+    display: none;
+  }
+}
+@media (max-width: 1260px) {
   #nav kbd {
     display: none;
   }
+}
+@media (max-width: 1280px) {
   #chartbtn.new::after {
     content: '';
     display: inline-block;
@@ -1690,7 +2165,7 @@ input::placeholder {
 }
 .album figcaption {
   padding: 8px 10px 10px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.35;
   color: var(--cream);
 }
@@ -1977,7 +2452,7 @@ i.new {
     serif;
 }
 #tussle .calls span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 #tussle .calls kbd {
@@ -2020,6 +2495,8 @@ i.new {
 .tussling #judge,
 .tussling #beast,
 .tussling #storm,
+.tussling #shaper,
+.tussling #shapebtn,
 .tussling #chartbtn {
   display: none;
 }
@@ -2065,7 +2542,7 @@ i.new {
   padding: 5px 10px;
 }
 #shelf span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
   margin-right: 3px;
 }
@@ -2334,7 +2811,7 @@ i.new {
   padding: 8px 4px;
 }
 #knot .tabs span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 #knot .kinds {
@@ -2370,7 +2847,7 @@ i.new {
   gap: 6px;
 }
 #knot blockquote footer {
-  font-size: 13px;
+  font-size: 14px;
   color: #6a4f35;
 }
 #knot ul {
@@ -2381,7 +2858,7 @@ i.new {
 }
 #knot h2 small {
   font:
-    400 14px/1.2 Andika,
+    400 14px/1.2 'Colossling Text',
     sans-serif;
   color: var(--soft);
   margin-left: 9px;
@@ -2415,7 +2892,7 @@ i.new {
 }
 #knot h1 small {
   font:
-    400 15px/1.2 Andika,
+    400 15px/1.2 'Colossling Text',
     sans-serif;
   color: var(--soft);
   margin-left: 10px;
@@ -2436,7 +2913,7 @@ i.new {
 }
 #knot .steps i {
   font:
-    400 12px/1.3 Andika,
+    400 12px/1.3 'Colossling Text',
     sans-serif;
   color: var(--soft);
 }
@@ -2697,7 +3174,7 @@ i.new {
 #picks p {
   flex-basis: 100%;
   text-align: center;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--soft);
 }
 .fieldguide {
@@ -2734,7 +3211,7 @@ i.new {
 }
 .wildling span {
   color: var(--soft);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .wildling em {
   color: var(--sun);
@@ -2742,7 +3219,7 @@ i.new {
 }
 .wildling button {
   background: var(--ink);
-  font-size: 13.5px;
+  font-size: 14px;
   padding: 5px 12px;
   margin-top: auto;
 }
@@ -2786,7 +3263,7 @@ i.new {
   gap: 2px;
   padding: 0;
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--cream);
 }
 .wildling li.yes {
@@ -2876,7 +3353,7 @@ i.new {
 }
 .sofar h2 {
   font:
-    700 16px/1.3 Andika,
+    700 16px/1.3 'Colossling Text',
     sans-serif;
   display: flex;
   justify-content: space-between;
@@ -2898,7 +3375,7 @@ i.new {
 }
 #isleinfo small {
   font:
-    700 14px/1 Andika,
+    700 14px/1 'Colossling Text',
     sans-serif;
   color: var(--sun);
   margin-left: 8px;
@@ -3528,4 +4005,729 @@ i.new {
 }
 #fresh[hidden] {
   display: none;
+}
+
+/* "More dancing… at night, in Reedmere, any time." Cream on --ink 12.6:1. */
+#why {
+  position: absolute;
+  z-index: 6;
+  padding: 10px 12px 12px;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  pointer-events: auto;
+}
+#why[hidden] {
+  display: none;
+}
+#why p {
+  font-size: 15px;
+  font-weight: 700;
+}
+#why > div {
+  display: flex;
+  gap: 8px;
+}
+#why button {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 4px;
+  min-width: 92px;
+  max-width: 130px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+#why .all {
+  display: flex;
+  align-items: end;
+}
+body.wondering #bubble {
+  display: none;
+}
+#mind li .except {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13px;
+}
+#mind li .except svg {
+  vertical-align: -4px;
+  margin-right: 3px;
+}
+#mind .except .yes {
+  color: var(--leaf);
+}
+#mind .except .no {
+  color: var(--ember);
+}
+
+/* ---- Fingers ----------------------------------------------------------------------------------
+   js/screen.js puts "fingers" on the page when that's how it's being played. No key to press, and bigger targets. */
+.fingers kbd {
+  display: none !important;
+}
+.fingers button.link,
+.fingers .quiet,
+.fingers #judge button,
+.fingers #nav button,
+.fingers #knackbtn,
+.fingers #dreambtn,
+.fingers .tabs button {
+  min-height: 44px;
+}
+.fingers #goal .row,
+.fingers #beast header {
+  margin: -4px 0 -8px;
+}
+#ideas,
+html:not(.fingers) #shaper [data-a='turn'] {
+  display: none;
+}
+/* A link in the middle of a sentence has its bigger target without pushing the lines apart. */
+.fingers p button.link {
+  min-height: 0;
+  padding: 11px 6px;
+  margin: -11px -6px;
+}
+/* Two fingers that land on a button or a card mustn't blow up the whole page. */
+#ui {
+  touch-action: pan-x pan-y;
+}
+
+/* ---- Phones, either way up ---------------------------------------------------------------------
+   The same question as tight() in js/screen.js. --head, --goal, --beast and --foot are how tall those parts are
+   right now: ui.js measures them. News goes near the top, Posset and Urk speak near the bottom. */
+@media (max-width: 640px), (max-height: 520px) {
+  #hud {
+    --gap: 6px;
+    --edge: 8px;
+    --row: 58px;
+  }
+  #hud .panel {
+    border-radius: 11px;
+  }
+  #nav {
+    right: var(--edge);
+    top: var(--edge);
+    gap: 6px;
+  }
+  #nav button {
+    padding: 8px 10px;
+    font-size: 15px;
+  }
+  #hud #villages {
+    flex-direction: row;
+    width: 100%;
+    gap: 6px;
+  }
+  #hud #villages .village {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    min-height: 44px;
+    padding: 6px 9px;
+    border-bottom-width: 3px;
+  }
+  #villages .village b {
+    font-size: 14px;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #villages .village > .small,
+  #villages .village > .todo {
+    display: none;
+  }
+  #villages .village .bar {
+    margin: 4px 0 0;
+  }
+  #storm,
+  #giant,
+  #rival,
+  #trial {
+    width: 100%;
+    max-width: 440px;
+    min-width: 0;
+    padding: 6px 12px;
+  }
+  #trial .time {
+    font-size: 26px;
+  }
+  #goal {
+    left: var(--edge);
+    padding: 8px 12px;
+  }
+  #goal h2 {
+    font-size: 17px;
+    margin: 0 52px 2px 0;
+  }
+  #goal p {
+    font-size: 14px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  #goal.open p {
+    -webkit-line-clamp: none;
+  }
+  #goal #main {
+    margin-top: 4px;
+    min-height: 40px;
+  }
+  #goal .row {
+    gap: 0 16px;
+    flex-wrap: wrap;
+  }
+  #goal #ideas {
+    display: block;
+    position: absolute;
+    right: 0;
+    top: -4px;
+    padding: 2px 12px;
+    font-size: 15px;
+  }
+  #bottom {
+    left: var(--edge);
+    bottom: var(--edge);
+    transform: none;
+    justify-items: stretch;
+    gap: 6px;
+  }
+  #hud #toasts,
+  #hud:has(#mind:not([hidden])) #toasts {
+    position: fixed;
+    transform: none;
+    z-index: 1;
+  }
+  #hud .toast,
+  #hud:has(#mind:not([hidden])) .toast {
+    max-width: 100%;
+    font-size: 15px;
+    padding: 7px 12px;
+  }
+  #hud #miracles {
+    display: flex;
+    gap: 8px;
+    padding: 6px 8px;
+    min-width: 0;
+  }
+  #castbtn {
+    min-height: 50px;
+    place-content: center;
+    padding: 8px 12px;
+    flex: none;
+  }
+  #hud #slots,
+  #hud #slots.many {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    gap: 5px;
+    overflow-x: auto;
+    touch-action: pan-x;
+    scrollbar-width: none;
+  }
+  #hud #slots button,
+  #hud #slots.many button {
+    flex: none;
+    width: 62px;
+    min-height: 50px;
+    font-size: 12px;
+    padding: 4px 2px;
+    touch-action: pan-x;
+  }
+  #hud #slots .unknown {
+    display: none;
+  }
+  #slots svg {
+    width: 26px;
+    height: 26px;
+  }
+  #wonder {
+    flex: none;
+    width: 92px;
+  }
+  /* Everything about the creature that's pressed is always there. What's only looked at makes room. */
+  #beast {
+    right: var(--edge);
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  #beast h2 {
+    font-size: 17px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #hud #thought {
+    font-size: 13px;
+    line-height: 1.3;
+    min-height: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  #alignment .ends {
+    display: none;
+  }
+  .scale {
+    height: 9px;
+    margin: 3px 0;
+  }
+  .scale i {
+    top: -4px;
+    height: 17px;
+  }
+  .needs {
+    font-size: 12px;
+    gap: 10px;
+  }
+  .needs .bar {
+    height: 6px;
+  }
+  #hud #judge {
+    padding: 6px;
+  }
+  #judge p {
+    font-size: 13px;
+    line-height: 1.3;
+    margin: 0 2px 4px;
+  }
+  #beast:has(#judge:not([hidden])) :is(#thought, .needs),
+  #beast:has(#judge:not([hidden])):has(:is(#dreambtn, #knackbtn):not([hidden])) #alignment {
+    display: none;
+  }
+  #hud #mind {
+    position: fixed;
+    inset: var(--edge);
+    width: auto;
+    max-height: none;
+    z-index: 5;
+  }
+  /* Posset and Urk themselves have no room here. They still talk, and the button on the goal card asks them. */
+  #hud #hp,
+  #hud #hu {
+    display: none;
+  }
+  #hud:has(#helpers[hidden]) #ideas {
+    display: none;
+  }
+  #hud #says {
+    left: var(--edge);
+    top: auto;
+    width: auto;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 2px 12px;
+    align-items: center;
+    padding: 8px 12px;
+    border-bottom-width: 4px;
+  }
+  #hud #says p {
+    font-size: 15px;
+    line-height: 1.3;
+    margin: 0;
+  }
+  #says::after {
+    display: none;
+  }
+  #hud #sayshow {
+    margin: 0;
+  }
+  #drawhint,
+  #hud #about {
+    justify-self: center;
+    transform: none;
+    max-width: 100%;
+  }
+  .casting #says,
+  .casting #goal {
+    display: none;
+  }
+  #label {
+    max-width: 200px;
+  }
+  #hud #moment {
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+    gap: 12px;
+    padding: 10px 14px;
+  }
+  #ask {
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: max-content;
+    max-width: calc(100vw - 16px);
+  }
+  #demo {
+    top: 50%;
+    width: 170px;
+    margin: -95px 0 0 -85px;
+  }
+}
+/* A phone on its side: the creature down the right, the miracles along the bottom beside it. */
+@media (max-height: 520px) and (min-width: 641px) {
+  #goal {
+    top: var(--edge);
+    width: 250px;
+  }
+  #top {
+    left: 264px;
+    right: var(--edge);
+    top: var(--edge);
+    transform: none;
+    justify-items: start;
+    gap: 6px;
+  }
+  #hud #villages {
+    width: calc(100% - var(--nav, 290px) - 6px);
+  }
+  #hud:has(#chartbtn:not([hidden])) #top {
+    top: var(--row);
+    right: 190px;
+  }
+  #hud:has(#chartbtn:not([hidden])) #villages {
+    width: 100%;
+  }
+  #top > section {
+    max-width: calc(100vw - 454px);
+  }
+  #hud #toasts {
+    left: 264px;
+    right: 190px;
+    top: calc(var(--head, 44px) + 14px);
+  }
+  #hud:has(#chartbtn:not([hidden])) #toasts {
+    top: calc(var(--head, 44px) + 64px);
+  }
+  #beast {
+    top: var(--row);
+    width: 176px;
+    max-height: calc(100dvh - 66px);
+    overflow: auto;
+  }
+  #bottom,
+  #hud #says {
+    right: 190px;
+  }
+  .tussling #bottom,
+  .tussling #hud #says {
+    right: var(--edge);
+  }
+  #hud #says {
+    bottom: calc(var(--foot, 62px) + 14px);
+  }
+}
+/* A phone held upright: everything full width, one above the other. */
+@media (max-width: 640px) {
+  #top {
+    left: var(--edge);
+    right: var(--edge);
+    top: var(--row);
+    transform: none;
+    justify-items: stretch;
+    gap: 6px;
+  }
+  #top > section {
+    max-width: none;
+  }
+  #goal {
+    right: var(--edge);
+    width: auto;
+    top: calc(var(--row) + var(--head, 44px) + 6px);
+  }
+  #hud #toasts {
+    left: var(--edge);
+    right: var(--edge);
+    top: calc(var(--row) + var(--head, 44px) + var(--goal, 120px) + 12px);
+  }
+  #bottom {
+    right: var(--edge);
+  }
+  #hud #miracles {
+    flex-wrap: wrap;
+  }
+  #wonder {
+    order: -1;
+    width: 100%;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  #wonder .bar {
+    flex: 1;
+    height: 9px;
+  }
+  #beast {
+    left: var(--edge);
+    top: auto;
+    bottom: calc(var(--foot, 90px) + 14px);
+    width: auto;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  #beast > * {
+    min-width: 0;
+  }
+  #beast > .row {
+    align-self: end;
+    grid-column: 2;
+  }
+  #beast:not(:has(#judge:not([hidden]))) > .row {
+    grid-column: 1 / 3;
+  }
+  #beast #judge {
+    padding: 0;
+    background: none;
+  }
+  #beast #knackbtn {
+    grid-column: 1 / 3;
+  }
+  #hud #says {
+    right: var(--edge);
+    bottom: calc(var(--foot, 90px) + var(--beast, 0px) + 20px);
+    grid-template-columns: 1fr auto;
+  }
+  #hud #says p {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+  .casting #beast {
+    display: none;
+  }
+}
+/* While there's a fight on, the bar for it has the bottom, so Posset and Urk speak from the top. */
+@media (max-width: 640px), (max-height: 520px) {
+  .tussling #hud #says {
+    top: var(--row);
+    bottom: auto;
+  }
+}
+/* Cards on a phone. Whatever buttons a card ends with stay in reach while the rest scrolls. */
+@media (max-width: 640px), (max-height: 520px) {
+  #screen {
+    padding: 8px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #screen:has(.title) {
+    place-items: center;
+    padding-left: 8px;
+  }
+  .card {
+    padding: 14px 18px;
+    gap: 10px;
+    border-radius: 16px;
+  }
+  .card h1 {
+    font-size: 30px;
+  }
+  .card.title h1 {
+    font-size: clamp(40px, 13vw, 56px);
+  }
+  .lead {
+    font-size: 17px;
+  }
+  .bar-head {
+    position: sticky;
+    top: -8px;
+    z-index: 3;
+    width: calc(100% + 36px);
+    margin: -14px -18px 0;
+    padding: 10px 18px 6px;
+    background: var(--ink);
+    border-radius: 16px 16px 0 0;
+  }
+  .card:not(.title) > .row:last-child {
+    position: sticky;
+    bottom: -8px;
+    z-index: 3;
+    width: calc(100% + 36px);
+    margin: 0 -18px -14px;
+    padding: 8px 18px 12px;
+    background: var(--ink);
+    border-radius: 0 0 16px 16px;
+    flex-wrap: wrap;
+  }
+}
+.fingers #tussle .calls button {
+  padding-left: 8px; /* no key to make room for */
+}
+.fingers #small .keys button,
+.fingers #dream .keys button,
+.fingers #home .tag {
+  min-height: 44px;
+}
+.fingers #dream .keys span {
+  display: none; /* "Run" is only the name of a key */
+}
+@media (max-width: 640px), (max-height: 520px) {
+  .tussling #hud #miracles {
+    display: none;
+  }
+  #small .chat,
+  #dream .chat {
+    width: min(320px, calc(100vw - 28px));
+    padding: 10px 14px;
+  }
+  #small .chat p,
+  #dream .chat p {
+    font-size: 16px;
+  }
+  #home header {
+    left: 8px;
+    top: 8px;
+    max-width: calc(100vw - 16px);
+    gap: 14px;
+    padding: 8px 8px 8px 14px;
+  }
+  #home h1 {
+    font-size: 22px;
+  }
+  #home header button {
+    white-space: nowrap;
+  }
+  #home .tag {
+    padding: 6px 12px;
+  }
+  #home .tag.on small {
+    display: none;
+  }
+  #settings {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding: 8px;
+  }
+  #settings .card {
+    padding: 14px 18px 18px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #settings section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #settings .slide {
+    flex: 1;
+    min-width: 0;
+  }
+  #settings .cardhead {
+    position: sticky;
+    top: -8px;
+    z-index: 1;
+    padding: 4px 0;
+    background: var(--ink);
+  }
+  #settings .slide {
+    white-space: nowrap;
+  }
+  #settings .slide input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    height: 44px;
+  }
+  #settings .pair {
+    gap: 14px;
+  }
+  .fingers #settings button,
+  .fingers .keys summary {
+    min-height: 44px;
+  }
+  .fingers .keys summary {
+    padding: 10px 0;
+  }
+  .card.menu > .row {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 640px) {
+  .card.menu,
+  .card.menu > .row > .big {
+    justify-items: stretch;
+  }
+  .card.menu > .row > .big {
+    flex: 1 0 100%;
+  }
+  .slot {
+    flex-wrap: wrap;
+    gap: 0 18px;
+  }
+  .slot .big {
+    flex: 1 0 100%;
+  }
+  .egg {
+    padding: 10px 12px;
+  }
+}
+@media (max-height: 520px) and (min-width: 641px) {
+  .eggs,
+  .eggs.many {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .egg {
+    grid-template-columns: 40px 1fr;
+    padding: 8px 10px;
+    gap: 2px 10px;
+  }
+  .egg svg {
+    width: 36px;
+    height: 45px;
+  }
+  .egg span {
+    font-size: 14px;
+  }
+  .card.title {
+    max-width: 640px;
+    gap: 6px;
+  }
+  .card.title h1 {
+    font-size: 40px;
+  }
+}
+/* Tussles on a phone held sideways: low enough to watch the two of them over the top of it. */
+@media (max-height: 520px) and (min-width: 641px) {
+  #tussle {
+    gap: 5px;
+    padding: 6px 12px 8px;
+  }
+  #cue {
+    font-size: 16px;
+    line-height: 1.2;
+    min-height: 0;
+  }
+  #tussle .calls button {
+    padding: 4px 6px;
+  }
+  #tussle .calls b {
+    font-size: 17px;
+  }
+  #tussle .puff {
+    height: 10px;
+    margin-top: 2px;
+  }
+  .tussling #hud #says {
+    top: var(--edge);
+    right: 84px;
+  }
+}
+/* The gear has the corner to itself. */
+@media (max-width: 640px) {
+  #small footer,
+  #dream footer {
+    left: 8px;
+    right: 66px;
+    justify-content: flex-start;
+  }
+  #dream header {
+    left: 8px;
+    max-width: calc(100vw - 16px);
+    flex-wrap: wrap;
+  }
 }

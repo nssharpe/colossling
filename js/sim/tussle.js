@@ -191,8 +191,8 @@ function resolve(w, T, own) {
   T.it.push = hit > 12 ? -1.6 : tell === 'strut' ? 0 : 1.2;
   T.fake = null;
   go(T, 'act');
-  w.emit('sfx', { name: hit > 12 || hurt > 12 ? 'thud' : 'whoosh', x: T.x, z: T.z });
-  if (hit > 12 || hurt > 12) w.fx('dust', T.x, T.z, { big: hit > 30 || hurt > 30 });
+  T.blow = hit > 12 || hurt > 12 ? Math.max(hit, hurt) : 0; // lands a moment from now, when the arms get there
+  w.emit('sfx', { name: 'whoosh', x: T.x, z: T.z });
   for (const v of w.s.villages) if (dist2(v.x, v.z, T.x, T.z) < 45) v.stir = { t: 3.5, x: T.x, z: T.z, scared: false };
   w.emit('tussle', { st: 'hit', ...T.last });
 }
@@ -215,6 +215,20 @@ function nextTell(w, T) {
   go(T, 'tell');
   pose(T.foe, `tell_${T.fake || T.tell}`);
   w.emit('tussle', { st: 'tell', tell: T.fake || T.tell });
+}
+
+// The blow lands: between the two of them, at chest height. k: how hard, 0 to 1.
+function lands(w, T) {
+  const c = w.s.creature,
+    F = T.foe,
+    k = clamp((T.blow - 10) / 34),
+    x = (c.x + F.x) / 2,
+    z = (c.z + F.z) / 2;
+  const r = Math.min(c.size * (c.big || 1), F.size || c.size);
+  w.fx('clash', x, z, { y: Math.max(c.y, F.y) + 1.35 * r, k, r, ouch: T.last.hurt > 12 });
+  w.fx('dust', x, z, { big: k > 0.55 });
+  w.emit('sfx', { name: 'thud', x, z, v: 0.75 + 0.25 * k });
+  T.blow = 0;
 }
 
 // True while the creature is taken up with the fight and shouldn't be doing anything else.
@@ -280,6 +294,7 @@ export function stepTussle(w, dt) {
   };
   put(c, T.me, 1);
   put(F, T.it, -1);
+  if (T.blow && T.st === 'act' && T.t > 0.12) lands(w, T);
   c.move = 0;
   c.ry = dampAngle(c.ry, angleTo(c.x, c.z, F.x, F.z), 9, dt);
   F.ry = dampAngle(F.ry, angleTo(F.x, F.z, c.x, c.z), 9, dt);

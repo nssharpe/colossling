@@ -5,14 +5,16 @@ import { BEADS, beadCount } from './sim/small.js';
 import { ownOpen, WILD_IDS } from './sim/unmade.js';
 import { KNOTS } from './sim/knots.js';
 import { MIRACLES } from './sim/world.js';
+import { wayTo } from './ways.js';
 import { ISLES } from './sim/isles.js';
 import { TITANS, awake } from './sim/titans.js';
 import { PERILS } from './sim/perils.js';
-import { TRIALS, startTrial, endTrial, trialClock } from './sim/trials.js';
+import { TRIALS, marks, startTrial, endTrial, trialClock } from './sim/trials.js';
 import { TOWN, whyNot, build } from './sim/town.js';
 import { KNACKS, FINERY, LORE, chooseKnack, wear, shellPrize, ageName } from './sim/growth.js';
 import { progress, finished, canSail } from './sim/voyage.js';
-import { talesTold, talesIn } from './sim/wishes.js';
+import { talesTold, talesIn, wishInfo } from './sim/wishes.js';
+import { RIVALS, rivalHere } from './sim/rivals.js';
 import { belief, needed } from './sim/world.js';
 import { PAINTS, TINTS, paints, lookOf } from './sim/play.js';
 import { PRIZES, ravelOpen } from './sim/ravel.js';
@@ -21,7 +23,7 @@ const OWN_LOOK = { land: ['#f6e6bd', '#ead09a'] }; // how the Unmade Isle is dra
 const SECRET = {
   rivals: 'You’ll know when you meet one. Sail somewhere new.',
   knots: 'There’s an old stone door on every island. What’s behind them?',
-  wild: 'This comes later. Undo a Knot first. They’re behind the old doors.',
+  wild: 'You can do this now. Undo one Knot, and something big comes up out of the sea. Knots are behind the old stone doors.',
 };
 const TINT_NAMES = ['Red', 'Yellow', 'Cream', 'Teal', 'Blue', 'Violet', 'Ink', 'Pink'];
 const $ = (s, r = document) => r.querySelector(s);
@@ -73,6 +75,28 @@ const BLOBS = {
   crown: 'M14 40 20 16 32 28 40 6 48 28 62 16 68 40 58 60 24 60z',
 };
 
+// What would stop this weather: the miracles you know, or else the ones to go and look for.
+export function stopWith(P, skills) {
+  const known = P.stops.filter((m) => skills[m]),
+    or = (l) =>
+      l
+        .map((m) => MIRACLES[m].name)
+        .join(', ')
+        .replace(/, ([^,]*)$/, ' or $1');
+  return known.length
+    ? `${or(known)}${P.over ? ` ${P.over}` : ''} would stop it.`
+    : `${or(P.stops)} would stop it, but you haven’t learned ${['that', 'either one'][P.stops.length - 1] || 'any of those'} yet. It will pass.`;
+}
+
+// What a knack does besides what its own line says.
+const ALSO = {
+  wrestler: 'It hits harder in tussles, too.',
+  thickhide: 'Tussles hurt it less, too.',
+  cleverclogs: 'In a tussle, it makes better calls of its own.',
+  longlegs: 'That goes for when you’re riding it, too.',
+};
+export const knackText = (k) => `${KNACKS[k].text}${ALSO[k] ? ` ${ALSO[k]}` : ''}`;
+
 export class Panels {
   constructor(ui, game) {
     this.ui = ui;
@@ -89,17 +113,12 @@ export class Panels {
     g.controls.cancel();
     g.controls.setCasting(false);
     g.paused = true;
-    const s = this.ui.show(
-      `<div class="card ${wide ? 'wide' : ''} ${cls}" role="dialog" aria-modal="true">${html}</div>`,
-    );
-    s.onkeydown = null;
-    s.scrollTop = 0;
-    /* not where the last one was left */ this.open = true;
+    const s = this.ui.show(`<div class="card ${wide ? 'wide' : ''} ${cls}">${html}</div>`, () => this.close());
+    this.open = true;
     this.charting = false;
     s.onclick = (e) => {
       if (e.target.closest('[data-a="close"]')) this.close();
     };
-    (s.querySelector('.go') || s.querySelector('button'))?.focus({ preventScroll: true });
     return s;
   }
   close() {
@@ -122,13 +141,18 @@ export class Panels {
     const s = this.w.s;
     return !Object.keys(s.atlas).some((id) => id !== 'own') && Object.keys(ISLES).some((id) => canSail(s, id));
   }
-  chart() {
+  // `mark` is an island to point out, if somebody asked where something is.
+  chart(mark) {
     if (!this.g.playing || this.g.sailing) return;
-    if (this.w.s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain');
+    if (this.w.s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain', 'reply');
     if (this.open) return void this.close();
     if (this.g.paused) return;
     if (!this.chartReady)
-      return this.ui.toast('Win over all three villages here, and the sea chart will have more on it.');
+      return this.ui.toast(
+        'Win over all three villages here, and the sea chart will have more on it.',
+        'plain',
+        'reply',
+      );
     const s = this.w.s,
       done = tally(s),
       n = finished(s),
@@ -136,7 +160,7 @@ export class Panels {
         ...Object.entries(ISLES),
         ...(ownOpen(s) ? [['own', { ...ISLES.own, name: s.own?.name || ISLES.own.name, look: OWN_LOOK }]] : []),
       ];
-    let pick = s.isle;
+    let pick = mark && all.some(([id]) => id === mark) ? mark : s.isle;
     const el = this.card(
       `<header class="bar-head"><h1>Sea chart</h1><span class="row"><button data-a="sofar">${done.pct}% done. See what’s left</button><button data-a="close">Close</button></span></header>
 <div class="chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ROADS.filter(
@@ -157,18 +181,25 @@ ${all
       known = here || can || p.visited;
     return `<button class="isle ${here ? 'here' : ''} ${p.done ? 'done' : ''} ${known ? '' : 'far'}" data-i="${id}" style="left:${SPOTS[id][0]}%;top:${SPOTS[id][1]}%"><svg viewBox="0 0 80 70" width="74" height="65" aria-hidden="true"><path d="${BLOBS[id]}" fill="${known ? I.look.land[1] : '#3d6670'}" fill-rule="evenodd" stroke="${known ? I.look.land[0] : '#54808a'}" stroke-width="5"/></svg><b>${known ? I.name : '?'}</b></button>`;
   })
-  .join('')}</div><div id="isleinfo"></div>`,
+  .join(
+    '',
+  )}${ownOpen(s) || !n ? '' : `<button class="isle tied" data-i="tied" style="left:${SPOTS.own[0]}%;top:${SPOTS.own[1]}%"><svg viewBox="0 0 80 70" width="74" height="65" aria-hidden="true"><path d="${BLOBS.own}" fill="none" stroke="#a9cdd2" stroke-width="2.5" stroke-dasharray="1 6" stroke-linecap="round"/></svg><b>Something is down here. It’s tied.</b></button>`}</div><div id="isleinfo"></div>`,
       { wide: true, cls: 'sea' },
     );
     this.charting = true;
     const info = () => {
+      el.querySelectorAll('.isle').forEach((b) => b.setAttribute('aria-pressed', b.dataset.i === pick));
+      if (pick === 'tied') {
+        $('#isleinfo').innerHTML =
+          `<div><h2>Something is tied down</h2><p>It’s big, and it’s been at the bottom of the sea for a very long time. One Knot would let it up. The Knots are behind the old stone doors, and there’s one of those on every island.</p></div>${s.spots.door ? '<button class="big go" data-door>Show me the door</button>' : ''}`;
+        return;
+      }
       const id = pick,
         I = ISLES[id],
         p = progress(s, id),
         here = id === s.isle,
         can = canSail(s, id),
         known = here || can || p.visited;
-      el.querySelectorAll('.isle').forEach((b) => b.setAttribute('aria-pressed', b.dataset.i === id));
       if (id === 'own') {
         const met = Object.keys(s.own?.met || {}).length;
         $('#isleinfo').innerHTML =
@@ -198,6 +229,10 @@ ${all
       } else if (b.dataset.i) {
         pick = b.dataset.i;
         info();
+      } else if ('door' in b.dataset) {
+        this.ui.home.back = null;
+        this.close();
+        this.g.controls.seeTo(s.spots.door.x, s.spots.door.z, 30);
       } else if (b.dataset.go) {
         this.open = this.charting = false;
         this.g.sail(b.dataset.go);
@@ -208,16 +243,20 @@ ${all
   sofar() {
     if (!this.g.playing || this.g.sailing || this.g.paused || this.w.s.trial || this.w.s.tussle) return;
     const t = tally(this.w.s),
-      bar = (n, of) => `<span class="bar"><i style="width:${(n / of) * 100}%"></i></span>`;
-    this.card(
-      `<header class="bar-head"><h1>${t.pct}% done</h1><button data-a="close">Close</button></header>${bar(t.n, t.of)}<p class="lead">${t.n >= t.of ? 'That’s everything there is. All of it.' : `${t.n} of ${t.of} things. Here’s where the rest of them are.`}</p><div class="sofar">${[...t.parts.filter((p) => p.n < p.of), ...t.parts.filter((p) => p.n >= p.of)].map((p) => `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.hidden ? 'Something you haven’t found yet' : p.name}<b>${p.hidden ? '?' : `${p.n} of ${p.of}`}</b></h2>${bar(p.n, p.of)}<p>${p.hidden ? SECRET[p.id] : p.left || 'Every one of them.'}</p></div>`).join('')}</div>${
+      bar = (n, of) => `<span class="bar"><i style="width:${(n / of) * 100}%"></i></span>`,
+      way = (p) =>
+        p.n < p.of && wayTo(this.w, p.id, this.g.controls.cam.focus)
+          ? `<button class="link" data-way="${p.id}" aria-label="Show me: ${p.hidden ? 'something you haven’t found yet' : p.name}">Show me</button>`
+          : '';
+    const el = this.card(
+      `<header class="bar-head"><h1>${t.pct}% done</h1><button data-a="close">Close</button></header>${bar(t.n, t.of)}<p class="lead">${t.n >= t.of ? 'That’s everything there is. All of it.' : `${t.n} of ${t.of} things. Here’s where the rest of them are.`}</p><div class="sofar">${[...t.parts.filter((p) => p.n < p.of), ...t.parts.filter((p) => p.n >= p.of)].map((p) => `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.hidden ? 'Something you haven’t found yet' : p.name}<b>${p.hidden ? '?' : `${p.n} of ${p.of}`}</b></h2>${bar(p.n, p.of)}<p>${p.hidden ? SECRET[p.id] : p.left || 'Every one of them.'}</p>${way(p)}</div>`).join('')}</div>${
         this.w.s.tiny || ravelOpen(this.w.s)
           ? `<h2 class="fun">Just for fun</h2><p>${this.w.s.tiny?.been ? 'Things to do while you’re small, and under the doors.' : 'Things to do once you’ve gone small, and under the doors. Press X on any island to go small.'} They don’t change the number at the top.</p><div class="sofar">${extras(
               this.w.s,
             )
               .map(
                 (p) =>
-                  `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.name}<b>${p.n} of ${p.of}</b></h2>${bar(p.n, p.of)}</div>`,
+                  `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.name}<b>${p.n} of ${p.of}</b></h2>${bar(p.n, p.of)}${way(p)}</div>`,
               )
               .join('')}</div>`
           : ''
@@ -225,6 +264,30 @@ ${all
       { wide: true, cls: 'donecard' },
     );
     this.charting = !!this.ui.home.back;
+    el.onclick = (e) => {
+      if (e.target.closest('[data-a="close"]')) return void this.close();
+      const id =
+        e.target.closest('[data-way]')?.dataset.way ||
+        $('[data-way]', e.target.closest('.sofar > div') || el)?.dataset.way;
+      if (id && e.target.closest('.sofar > div')) this.go(wayTo(this.w, id, this.g.controls.cam.focus), id);
+    };
+  }
+  // Closes whatever's up and goes there. `way` comes from ways.js.
+  go(way, what) {
+    if (!way) return;
+    this.ui.home.back = null;
+    this.close();
+    if (way.at) {
+      const { x, z } = way.at,
+        hidden = what === 'shells' || what === 'finery'; // finding those is the game, so only the right part of the island
+      this.g.controls.seeTo(x + (hidden ? 7 : 0), z + (hidden ? 7 : 0), hidden ? 42 : 30);
+      if (what === 'shells')
+        this.ui.toast('There’s a singing shell around here somewhere. Look for something pink.', 'plain', 'reply');
+    } else if (way.isle) this.chart(way.isle);
+    else if (way.village) this.village(way.village);
+    else if (way.guide) this.ui.shaper.guide();
+    else if (way.small) this.ui.small.enter();
+    else if (way.mind) this.ui.openMind(way.mind);
   }
   // All forty winks.
   forty(w) {
@@ -286,10 +349,11 @@ ${all
   // ---- challenges --------------------------------------------------------------------------------
   askTrial(id) {
     const T = TRIALS[id],
-      best = this.w.s.medals?.[id];
+      best = this.w.s.medals?.[id],
+      takes = marks(this.w, id);
     if (!this.w.s.creature) return;
     const s = this.card(
-      `<h1>${T.name}</h1><p class="lead">${T.text}</p><div class="medals">${MEDALS.map((m, i) => `<div class="medal m${i} ${best?.medal >= i ? 'got' : ''}"><b>${m}</b><span>${T.timed ? `under ${T.medals[i]} s` : `${T.medals[i]} points`}</span></div>`).join('')}</div>${best?.best !== undefined ? `<p>Your best: ${score(T, best.best)}</p>` : ''}${T.prize && !this.w.s.bag?.includes(T.prize) ? `<p class="soft">Silver or better wins ${esc(this.w.s.creature.name)} something to wear: ${FINERY[T.prize].name.toLowerCase()}.</p>` : T.prize ? '' : '<p class="soft">Nothing to wear for this one. Medals fill up your Wonder, though.</p>'}<div class="row"><button class="big" data-a="close">Not now</button><button class="big go" data-a="go">Start</button></div>`,
+      `<h1>${T.name}</h1><p class="lead">${T.text}</p><div class="medals">${MEDALS.map((m, i) => `<div class="medal m${i} ${best?.medal >= i ? 'got' : ''}"><b>${m}</b><span>${T.timed ? `under ${takes[i]} s` : `${takes[i]} points`}</span></div>`).join('')}</div>${best?.best !== undefined ? `<p>Your best: ${score(T, best.best)}</p>` : ''}${T.prize && !this.w.s.bag?.includes(T.prize) ? `<p class="soft">Silver or better wins ${esc(this.w.s.creature.name)} something to wear: ${FINERY[T.prize].name.toLowerCase()}.</p>` : T.prize ? '' : '<p class="soft">Nothing to wear for this one. Medals fill up your Wonder, though.</p>'}<div class="row"><button class="big" data-a="close">Not now</button><button class="big go" data-a="go">Start</button></div>`,
     );
     s.onclick = (e) => {
       const a = e.target.closest('button')?.dataset.a;
@@ -336,9 +400,10 @@ ${all
   trialOver(e) {
     const T = TRIALS[e.id],
       got = MEDALS.findIndex((m) => m.toLowerCase() === e.medal),
-      next = T.medals[got + 1];
+      takes = marks(this.w, e.id),
+      next = takes[got + 1];
     const s = this.card(
-      `<h1>${!e.finished ? (this.gaveUp ? 'Another time, then' : 'Out of time') : got >= 0 ? `${MEDALS[got]}!` : (T.timed ? e.score < T.medals[0] * 1.4 : e.score >= T.medals[0] * 0.6) ? 'So close' : 'Not this time'}</h1><p class="lead">${T.name}: ${e.finished ? score(T, T.timed ? e.score : Math.round(e.score)) : 'not finished this time'}.${e.better && (T.timed || e.score > 0) ? ' That’s your best yet.' : e.best ? ` Your best is ${score(T, e.best)}.` : ''}</p>${next !== undefined ? `<p class="soft">${MEDALS[got + 1]} needs ${T.timed ? `under ${next} seconds` : `${next} points`}.</p>` : ''}${e.prize ? `<p><b>${esc(this.w.s.creature.name)} won something to wear: ${FINERY[e.prize].name.toLowerCase()}.</b> Look under Mind, then Wardrobe.</p>` : ''}<div class="row"><button class="big" data-a="again">Try again</button><button class="big go" data-a="close">Done</button></div>`,
+      `<h1>${!e.finished ? (this.gaveUp ? 'Another time, then' : 'Out of time') : got >= 0 ? `${MEDALS[got]}!` : (T.timed ? e.score < takes[0] * 1.4 : e.score >= takes[0] * 0.6) ? 'So close' : 'Not this time'}</h1><p class="lead">${T.name}: ${e.finished ? score(T, T.timed ? e.score : Math.round(e.score)) : 'not finished this time'}.${e.better && (T.timed || e.score > 0) ? ' That’s your best yet.' : e.best ? ` Your best is ${score(T, e.best)}.` : ''}</p>${next !== undefined ? `<p class="soft">${MEDALS[got + 1]} needs ${T.timed ? `under ${next} seconds` : `${next} points`}.</p>` : ''}${e.prize ? `<p><b>${esc(this.w.s.creature.name)} won something to wear: ${FINERY[e.prize].name.toLowerCase()}.</b> Look under More, then Wardrobe.</p>` : ''}<div class="row"><button class="big" data-a="again">Try again</button><button class="big go" data-a="close">Done</button></div>`,
     );
     s.onclick = (ev) => {
       const a = ev.target.closest('button')?.dataset.a;
@@ -348,6 +413,32 @@ ${all
   }
 
   // ---- villages ------------------------------------------------------------------------------------
+  // One that doesn't believe yet: what would change its mind.
+  unwon(v) {
+    const w = this.w,
+      s = w.s,
+      N = esc(s.creature?.name || 'your creature'),
+      want = {
+        food: 'Food. Carry some over, or cast Bounty on them.',
+        wood: 'Wood. Set a tree down by their storehouse.',
+        rain: 'Rain on their fields.',
+        wonder: 'A miracle. Any miracle, as long as it’s one they haven’t seen too often.',
+      }[v.want],
+      story = Object.keys(s.wishes.open)
+        .map((id) => wishInfo(w, id))
+        .find((o) => o.vid === v.id),
+      bored = Object.entries(v.seen || {})
+        .filter(([k, n]) => MIRACLES[k] && n >= 2)
+        .sort((a, b) => b[1] - a[1])[0],
+      R = v.rival > 0 && rivalHere(w);
+    return `<div class="win"><h2>How to win them over</h2><ul class="facts">
+<li><b>What they need now:</b> ${want && v.pop ? `${want}${v.want === 'wonder' ? '' : ' Giving people what they ask for impresses them more.'}` : 'nothing special. Ask again in a while.'}</li>
+<li><b>Granting wishes counts most.</b> One is usually worth several miracles. ${story ? `They’re wishing now: “${esc(story.title)}.” <button class="link" data-story="${esc(story.id)}">Show me</button>` : 'They haven’t made one just now, but they will.'}</li>
+<li><b>The same miracle again counts for less.</b> ${bored ? `They’ve seen ${MIRACLES[bored[0]].name} a lot lately, so try another.` : 'Keep surprising them.'}</li>
+<li><b>${N} counts too.</b> A dance wins love, and a roar wins fear. Both are belief.</li>${R ? `<li><b>${esc(RIVALS[R.id].name)} wants them as well,</b> so you need ${needed(v)} instead of 60.</li>` : ''}
+${w.canTouch(v.x, v.z) ? '' : `<li><b>They’re out of your reach from here.</b> Point at the village and press C. Your power goes wherever ${N} goes.</li>`}</ul>
+<p class="soft">Once they believe in you, you can choose what they build: a well, a school, a storm bell and more.</p></div>`;
+  }
   village(vid) {
     if (this.g.paused || this.w.s.trial) return;
     const w = this.w,
@@ -356,15 +447,21 @@ ${all
     const s = this.card(''),
       draw = () => {
         s.firstChild.innerHTML = `<header class="bar-head"><h1>${esc(v.name)}</h1><button data-a="close">Close</button></header><p class="lead">${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}, ${Math.floor(v.food)} food, ${Math.floor(v.wood)} wood. ${v.faithful ? 'They believe in you.' : `Belief ${Math.round(belief(v))} of ${needed(v)}.`}</p>
-<div class="builds">${Object.entries(TOWN)
-          .map(([k, T]) => {
-            const no = whyNot(w, v, k),
-              up = w.s.buildings.find((b) => b.vid === v.id && b.kind === k);
-            return `<button data-b="${k}" ${no ? 'aria-disabled="true"' : ''} class="${up ? 'built' : ''}"><b>${T.name}</b><span>${T.text}</span><em>${up ? (up.progress < 1 ? `Going up, ${Math.round(up.progress * 100)}%` : 'Built') : no || `Build it for ${T.wood} wood`}</em></button>`;
-          })
-          .join('')}</div><button class="link" data-a="go">Fly there</button>`;
+<div class="feel"><span class="bar two"><i class="love" style="width:${Math.round(v.love)}%"></i><i class="fear" style="width:${Math.round(v.fear)}%"></i></span><p><span class="love">Love ${Math.round(v.love)}</span><span class="fear">Fear ${Math.round(v.fear)}</span> Both count as belief.</p></div>
+${
+  !v.faithful
+    ? this.unwon(v)
+    : `<div class="builds">${Object.entries(TOWN)
+        .map(([k, T]) => {
+          const no = whyNot(w, v, k),
+            up = w.s.buildings.find((b) => b.vid === v.id && b.kind === k);
+          return `<button data-b="${k}" ${no ? 'aria-disabled="true"' : ''} class="${up ? 'built' : ''}"><b>${T.name}</b><span>${T.text}</span><em>${up ? (up.progress < 1 ? `Going up, ${Math.round(up.progress * 100)}%` : 'Built') : no || `Build it for ${T.wood} wood`}</em></button>`;
+        })
+        .join('')}</div>`
+}<button class="link" data-a="go">Fly there</button>`;
       };
     draw();
+    this.ui.dress(s);
     s.firstChild.classList.add('wide');
     s.onclick = (e) => {
       const b = e.target.closest('button');
@@ -373,6 +470,11 @@ ${all
       else if (b.dataset.a === 'go') {
         this.close();
         this.g.controls.flyTo(v.x, v.z, 40);
+      } else if (b.dataset.story) {
+        const at = wishInfo(w, b.dataset.story).at;
+        this.close();
+        this.ui.turnTo(b.dataset.story);
+        if (at) this.g.controls.seeTo(at.x, at.z, 30);
       } else if (b.dataset.b) {
         if (build(w, v.id, b.dataset.b)) this.close();
         else this.g.sound('nope');
@@ -383,10 +485,14 @@ ${all
   // ---- the creature ----------------------------------------------------------------------------------
   knacks() {
     const c = this.w.s.creature,
-      trio = c?.choices?.[0];
+      trio = c?.choices?.[0],
+      first = !c?.knacks?.length,
+      N = esc(c?.name);
     if (!trio || this.g.paused) return;
+    this.w.s.heard ||= {};
+    this.w.s.heard.firstknack ??= Math.round(this.w.s.t);
     const s = this.card(
-      `<h1>A new knack</h1><p class="lead">${esc(c.name)} has had a growth spurt. Pick one knack for it to keep for good.</p><div class="builds three">${trio.map((k) => `<button data-k="${k}"><b>${KNACKS[k].name}</b><span>${KNACKS[k].text}</span></button>`).join('')}</div><button class="link" data-a="close">Decide later</button>`,
+      `<div class="grown"><img src="${this.g.picture(c, { px: 150, close: true })}" alt="" width="112" height="112"><div><h1>${first ? `${N} is growing up` : 'A new knack'}</h1><p class="lead">${first ? `It’s ready to be really good at something. Pick one knack, and ${N} keeps it for good.` : `${N} is ready for another knack. Pick one for it to keep for good.`}</p></div></div><div class="builds three">${trio.map((k) => `<button data-k="${k}"><b>${KNACKS[k].name}</b><span>${knackText(k)}</span></button>`).join('')}</div><button class="link" data-a="close">Decide later</button>`,
       { wide: true },
     );
     s.onclick = (e) => {
@@ -467,9 +573,10 @@ ${all
       c = s.creature,
       I = this.w.isle,
       found = s.shells.filter((g) => g.found);
-    return `<h3>${esc(c.name)}, ${ageName(c).toLowerCase()}</h3><p>${c.knacks?.length ? c.knacks.map((k) => `<b>${KNACKS[k].name}.</b> ${KNACKS[k].text}`).join('<br>') : 'No knacks yet. It gets to pick one each time it has a growth spurt.'}</p>
+    const log = this.ui.news.log.map((n) => `<li class="${n.tone}">${esc(n.text)}</li>`);
+    return `<h3>What happened lately</h3>${log.length ? `<ul class="log">${log.slice(0, 6).join('')}</ul>` : '<p>Nothing much. It’s early.</p>'}<h3>${esc(c.name)}, ${ageName(c).toLowerCase()}</h3><p>${c.knacks?.length ? c.knacks.map((k) => `<b>${KNACKS[k].name}.</b> ${knackText(k)}`).join('<br>') : 'No knacks yet. It gets to pick one each time it has a growth spurt.'}</p>
 ${s.isle === 'own' ? '' : `<h3>Singing shells on ${I.name}, ${found.length} of ${s.shells.length}</h3><p>${found.length ? found.map((g) => `“${LORE[s.isle][g.n % 5]}”`).join('<br>') : 'They glitter pink. Birds, or a creature with a nose for it, can point them out.'}</p>${found.length < s.shells.length ? `<p class="soft">Find all five to win the ${FINERY[shellPrize(s.isle)].name.toLowerCase()}.</p>` : ''}`}
-<h3>The giants’ song</h3><p>${s.verses?.length ? s.verses.map((id) => `“${TITANS[id].verse}”`).join('<br>') : 'Nobody remembers how it goes. Yet.'}</p><h3>Stories</h3><p>${talesTold(s)} settled so far${talesIn(s.isle) ? `, ${Object.keys(s.wishes.done).length} of ${talesIn(s.isle)} on this island` : ''}.</p>`;
+<h3>The giants’ song</h3><p>${s.verses?.length ? s.verses.map((id) => `“${TITANS[id].verse}”`).join('<br>') : 'Nobody remembers how it goes. Yet.'}</p><h3>Stories</h3><p>${talesTold(s)} settled so far${talesIn(s.isle) ? `, ${Object.keys(s.wishes.done).length} of ${talesIn(s.isle)} on this island` : ''}.</p>${log.length > 6 ? `<h3>Before that</h3><ul class="log">${log.slice(6).join('')}</ul>` : ''}`;
   }
 
   // ---- things that show while you play ------------------------------------------------------------------
@@ -508,13 +615,7 @@ ${s.isle === 'own' ? '' : `<h3>Singing shells on ${I.name}, ${found.length} of $
         '#storm span',
         w.isle.hazard === 'murks'
           ? `${s.god.skills.lantern ? 'Lantern light turns them into glims' : 'Fling them, or bring your creature close to scare them off'}. ${Math.max(0, Math.ceil(p.t))} s`
-          : `${
-              P.stops
-                .map((m) => (s.god.skills[m] ? MIRACLES[m].name : null))
-                .filter(Boolean)
-                .join(', ')
-                .replace(/, ([^,]*)$/, ' or $1') || 'You don’t know the miracle that stops it yet. It'
-            } ${P.stops.some((m) => s.god.skills[m]) ? `${P.over || ''} would stop it` : 'will pass'}. ${Math.max(0, Math.ceil(p.t))} s`,
+          : `${stopWith(P, s.god.skills)} ${Math.max(0, Math.ceil(p.t))} s`,
       );
     }
     const t = s.trial;
@@ -531,7 +632,9 @@ ${s.isle === 'own' ? '' : `<h3>Singing shells on ${I.name}, ${found.length} of $
       this.ui.put('#trial .score', D.timed ? `${t.n} of ${t.of}` : `${t.n} ${t.n === 1 ? 'point' : 'points'}`);
       this.ui.put(
         '#trial p',
-        t.count > 0 ? D.text : t.said || (D.timed ? `Gold under ${D.medals[2]} s` : `Gold at ${D.medals[2]}`),
+        t.count > 0
+          ? D.text
+          : t.said || (D.timed ? `Gold under ${marks(w, t.id)[2]} s` : `Gold at ${marks(w, t.id)[2]}`),
       );
       const ask = t.count <= 0 && t.ask;
       $('#ask').hidden = !ask;

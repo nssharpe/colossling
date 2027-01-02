@@ -46,7 +46,7 @@ export const TRICKS = {
     flop: 'fall',
     pic: 'tree',
     say: 'bringing people sticks',
-    doing: 'dragging a stick about',
+    doing: 'dragging a stick around',
     oops: '{k} brought the village a stick. Then it fell over the stick.',
   },
   berry: {
@@ -97,7 +97,7 @@ export const TRICKS = {
     pic: 'roar',
     say: 'scaring woollops',
     doing: 'being terrifying',
-    oops: '{k} roared. A woollop ran away. So did {k}.',
+    oops: '{k} roared. A woollop looked up. {k} ran away.',
   },
   pebble: {
     from: ['throw_rock'],
@@ -168,7 +168,7 @@ export const TRICKS = {
     t: 1,
     flop: 'basket',
     pic: 'bite',
-    say: 'pinching turnips',
+    say: 'stealing turnips',
     doing: 'stealing one turnip',
     oops: '{k} stole a turnip, and has its head stuck in the basket.',
   },
@@ -565,7 +565,7 @@ function errands(w, R, L, dt) {
     const first = !L.sat;
     R.calm = 24;
     L.sat = true;
-    errand(w, first ? 'brood' : 'rub', first ? 'curled round its egg' : 'warming its egg', [
+    errand(w, first ? 'brood' : 'rub', first ? 'curled around its egg' : 'warming its egg', [
       { do: 'goto', ...beside(w, L), near: 0.7 },
       { do: 'anim', name: first ? 'sit' : 'pat', t: first ? 45 : 5 },
     ]);
@@ -1072,27 +1072,27 @@ function impress(w, R, x, z, moral) {
   else v.fear += n;
   return v;
 }
-// The bit that really happens.
+// What comes of it. While it's growing up, that's only ever something to look at: nothing it does is counted anywhere, so your
+// creature, the villages and every story go exactly as they would without it. A grown one's favorite deed is worth a little,
+// once a day, on an island that's already yours. No story looks at any of it.
 function effect(w, R, who, q) {
   const { b, L } = who,
     T = TRICKS[q.k],
     x = b.x + Math.sin(b.ry) * (0.5 + b.size * 0.4),
     z = b.z + Math.cos(b.ry) * (0.5 + b.size * 0.4),
-    v = impress(w, R, b.x, b.z, T.moral);
-  // A grown one's favorite deed counts for more, once a day.
-  const daily = who.kin && w.s.t - (L.at ?? -1e9) > 360,
-    many = daily ? 4 : 1;
+    daily = who.kin && !!w.s.won && w.s.t - (L.at ?? -1e9) > 360,
+    many = 4,
+    v = daily ? impress(w, R, b.x, b.z, T.moral) : null;
   if (daily) L.at = w.s.t;
   switch (q.k) {
     case 'water':
       prop(w, R, 'drizzle', b.x, b.z, 3.2, { who: b });
       prop(w, R, 'puddle', b.x, b.z, 14, { s: 0.5 + b.size * 0.7 });
-      for (const f of daily && v ? w.s.fields.filter((o) => o.vid === v.id) : q.e ? [q.e] : [])
-        f.wet = Math.min(1, f.wet + 0.12 * (daily ? 3 : 1));
+      if (v) for (const f of w.s.fields) if (f.vid === v.id) f.wet = Math.min(1, f.wet + 0.36);
       noise(w, who, 'plop', { rate: 1.5 });
       break;
     case 'stick':
-      if (v && q.e) {
+      if (v) {
         v.wood += many;
         w.fx('gotWood', x, z, { n: many, small: true });
       }
@@ -1100,13 +1100,13 @@ function effect(w, R, who, q) {
       prop(w, R, 'stick', x, z, 8, { s: 0.5 + b.size * 0.5 });
       break;
     case 'berry':
-      if (v && q.e) {
+      if (v) {
         v.food += many;
         w.fx('gotFood', x, z, { n: many, small: true });
-      }
+      } else w.fx('crumbs', x, z, { y: b.y + b.size * 0.5 });
       break;
     case 'hug':
-      if (q.e) q.e.hp = Math.min(1, q.e.hp + 0.06 * many);
+      if (daily && q.e) q.e.hp = Math.min(1, q.e.hp + 0.24);
       w.fx('hearts', b.x, b.z, { y: b.y + b.size * 2 + 0.4 });
       noise(w, who, 'purr');
       break;
@@ -1116,12 +1116,6 @@ function effect(w, R, who, q) {
       break;
     case 'boo':
       noise(w, who, 'roar', { v: 0.35, rate: 1.5 });
-      for (const t of w.s.things)
-        if (t.kind === 'woollop' && t.mode === 'rest' && !spoken(t) && dist2(t.x, t.z, b.x, b.z) < 9) {
-          t.go = true;
-          t.think = 2.4;
-          t.ry = angleTo(b.x, b.z, t.x, t.z);
-        }
       break;
     case 'pebble':
       prop(w, R, 'pebble', b.x, b.z, 1.5, { up: 1, who: b });
@@ -1327,7 +1321,7 @@ const STAGES = [
   ],
   [
     0.5,
-    '{k} has started to glow. It keeps turning round to look.',
+    '{k} has started to glow. It keeps turning around to look.',
     '{k} has claws now. Small ones. It has shown everybody.',
   ],
   [0.8, '{k} couldn’t be any kinder if it tried. It tries.', '{k} is as wicked as anything that size has ever been.'],
@@ -1462,7 +1456,6 @@ function stepKin(w, R, dt) {
       b.met = true;
       b.greet = 9;
       b.glad = 6;
-      if (!w.s.creature.plan) c.glad = Math.max(c.glad, 3);
       w.fx('hearts', b.x, b.z, { y: b.y + b.size * 2.6 });
       noise(w, K, 'hello', { v: 1 });
       tell(w, 'greet', { name: L.name, k: favorite(L) });

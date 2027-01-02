@@ -1,11 +1,12 @@
 // Everything the later islands brought with them: giants, storms, wards and lanterns, murks, story
 // items, singing shells, village buildings and the challenges. Reads World.s, never changes it.
 import * as THREE from 'three';
-import { clamp, damp, smoothstep, dist2 } from '../util.js';
+import { clamp, damp, lerp, smoothstep, dist2 } from '../util.js';
 import { MIRACLES } from '../sim/world.js';
 import { VILLAGE } from '../sim/isles.js';
 import { TOWN } from '../sim/town.js';
 import { TITANS } from '../sim/titans.js';
+import { PERILS } from '../sim/perils.js';
 import * as S from './scenery.js';
 import * as M from './models.js';
 import { TitanView } from './titanView.js';
@@ -33,6 +34,161 @@ const birdGeometry = () => {
   g.setIndex([0, 1, 2, 3, 4, 5]);
   return g;
 };
+// A gull: a body with a tail, and wings that bend in the middle and are dark at the tips. Height is how far the wings are through a beat.
+const gullGeometry = () => {
+  const pos = [],
+    col = [],
+    face = (c, ...p) => {
+      pos.push(...p.flat());
+      for (let i = 0; i < 3; i++) col.push(...(Array.isArray(c[0]) ? c[i] : c));
+    },
+    W = [1, 1, 1],
+    G = [0.72, 0.76, 0.82],
+    K = [0.2, 0.21, 0.26];
+  face(W, [0, 0, 0.62], [0.13, 0, 0.12], [-0.13, 0, 0.12]);
+  face(W, [0.13, 0, 0.12], [0, 0, -0.5], [-0.13, 0, 0.12]);
+  face(W, [0, 0, -0.34], [0.15, 0, -0.72], [-0.15, 0, -0.72]);
+  face(W, [0, -0.14, 0.15], [0, 0.07, 0.5], [0, 0, -0.5]);
+  for (const s of [1, -1]) {
+    const a = [0.08 * s, 0.02, 0.26],
+      b = [0.08 * s, 0.02, -0.12],
+      c = [0.62 * s, 0.4, 0.34],
+      d = [0.62 * s, 0.38, -0.02],
+      e = [1.34 * s, 0.26, -0.16];
+    face(W, a, b, c);
+    face([W, G, W], b, d, c);
+    face([W, G, K], c, d, e);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute(
+    'normal',
+    new THREE.Float32BufferAttribute(
+      pos.map((_, i) => (i % 3 === 1 ? 1 : 0)),
+      3,
+    ),
+  );
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+};
+
+// The wave that comes with high water: a ring around the island that closes on the shore, curls over and runs up the beach. It follows
+// the coast, so it arrives everywhere at once. Nothing is drawn or worked out while there isn't one.
+const RIM = 132,
+  CUT = [
+    [9, 0],
+    [5.2, 0.4],
+    [2.4, 0.84],
+    [0.7, 1],
+    [-0.7, 0.94],
+    [-1.5, 0.62],
+    [-1, 0.26],
+    [-1.9, 0],
+  ]; // the wave cut across, from its back to its foot: how far out, how high
+class Surge {
+  constructor(w, group) {
+    const coast = (high) => {
+        const r = [...Array(RIM)].map((_, i) => {
+          const a = (i / RIM) * 6.2832,
+            s = Math.sin(a),
+            c = Math.cos(a);
+          let d = 125;
+          while (d > 8 && w.h(s * d, c * d) < high) d -= 1;
+          return d;
+        });
+        return r.map((_, i) => [-2, -1, 0, 1, 2].reduce((q, k) => q + r[(i + k + RIM) % RIM], 0) / 5);
+      },
+      n = RIM * CUT.length,
+      idx = [],
+      [shallow, deep] = w.isle.look.water.map(C),
+      foam = C('#f6fffd'),
+      col = new Float32Array(n * 3);
+    this.low = coast(-0.6);
+    this.high = coast(1.6);
+    for (let i = 0; i < RIM; i++)
+      CUT.forEach((_, j) => {
+        const a = i * CUT.length + j,
+          b = ((i + 1) % RIM) * CUT.length + j,
+          k = [deep, deep, shallow, foam, foam, shallow, shallow, foam][j];
+        tmpC.copy(k).lerp(foam, j === 2 || j === 5 ? 0.25 + 0.25 * Math.sin(i * 2.7 + j) : 0);
+        col.set([tmpC.r, tmpC.g, tmpC.b], a * 3);
+        if (j < CUT.length - 1) idx.push(a, a + 1, b, b, a + 1, b + 1);
+      });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setIndex(idx);
+    this.m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    this.m.frustumCulled = false;
+    this.m.visible = false;
+    this.m.renderOrder = 3;
+    group.add(this.m);
+    this.tall = this.out = this.ice = this.lift = 0;
+    this.edge = this.low;
+  }
+  // since: seconds since the water turned. left: seconds of high water to go. sea: how high the sea stands now.
+  update(dt, t, on, since, left, sea, fx, cam) {
+    let tall = 0;
+    if (on) {
+      this.ice = 0;
+      const first = since < 6.5,
+        u = first ? since / 3.9 : ((since - 6.5) % 6) / 3.9;
+      if (first || left > 4) {
+        this.edge = first ? this.low : this.high;
+        this.out = u < 1 ? lerp(first ? 50 : 24, 0, u ** 0.85) : -(u - 1) * 17;
+        tall = (first ? 4.4 : 1.2) * smoothstep(0, 0.3, u) * (1 - smoothstep(1.02, 1.55, u));
+        this.lift = smoothstep(0.7, 1.05, u); // up the beach it goes
+      }
+      this.tall = tall;
+    } else {
+      this.ice = Math.min(1, this.ice + dt * 2);
+      this.tall = Math.max(0, this.tall - dt * (0.25 + this.ice)); // stopped halfway, it stands there frozen and then thinks better of it
+    }
+    const m = this.m;
+    m.visible = this.tall > 0.04;
+    if (!m.visible) return;
+    sea = lerp(sea, Math.max(sea, 1.5), this.lift);
+    m.material.color.set('#ffffff').lerp(tmpC.set('#dff6ff'), this.ice);
+    m.material.emissive.set('#9fdcf0').multiplyScalar(0.5 * this.ice);
+    const P = m.geometry.attributes.position;
+    for (let i = 0, n = 0; i < RIM; i++) {
+      const a = (i / RIM) * 6.2832,
+        s = Math.sin(a),
+        c = Math.cos(a),
+        k = this.tall * (0.86 + 0.14 * Math.sin(i * 0.9 + t * 1.3 * (1 - this.ice)) * Math.cos(i * 0.37)),
+        r = this.edge[i] + this.out;
+      for (const [d, h] of CUT) {
+        const q = r + d * (0.55 + 0.25 * k);
+        P.setXYZ(n++, s * q, sea - 0.25 + h * (k + 0.25), c * q);
+      }
+    }
+    P.needsUpdate = true;
+    m.geometry.computeVertexNormals();
+    if (!on || dt < 0.001) return;
+    // Spray off the top, on the shores nearest to you and straight ahead.
+    for (let j = 0; j < 6; j++) {
+      const way = j % 2 ? 1 : -1,
+        face = Math.atan2(way * (cam.x - cam.focus.x), way * (cam.z - cam.focus.z));
+      const i = Math.floor((((face / 6.2832 + (Math.random() - 0.5) * 0.7) % 1) + 1) * RIM) % RIM,
+        a = (i / RIM) * 6.2832,
+        r = this.edge[i] + this.out + 0.5;
+      fx.solid.add({
+        x: Math.sin(a) * r,
+        y: sea + this.tall,
+        z: Math.cos(a) * r,
+        vx: -Math.sin(a) * 5 + Math.random() - 0.5,
+        vy: 1.5 + Math.random() * 3,
+        vz: -Math.cos(a) * 5 + Math.random() - 0.5,
+        g: -9,
+        size: 0.4 + Math.random() * (0.4 + this.tall * 0.3),
+        grow: 0.8,
+        life: 0.8 + Math.random() * 0.5,
+        c: C('#ffffff'),
+        a: 0.75,
+      });
+    }
+  }
+}
 
 export class Extras {
   constructor(view) {
@@ -62,6 +218,23 @@ export class Extras {
     this.kind = w.isle.hazard;
     this.grey = w.isle.look.grey && s.titan?.done !== 'happy' ? 1 : 0;
     this.crater = 0;
+    this.surge = this.kind === 'tide' ? new Surge(w, this.group) : null;
+    this.glare = null;
+    if (w.isle.crater) {
+      // The glow over the mountain's mouth, which is most of what you see of an eruption from the shore.
+      const at = w.isle.crater;
+      this.glare = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTexture(),
+          color: '#ff7a2a',
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+        }),
+      );
+      this.glare.position.set(at.x, w.h(at.x, at.z) + 6, at.z);
+      this.group.add(this.glare);
+    }
     if (s.titan) {
       this.titan = new TitanView(s.titan.id);
       this.group.add(this.titan.group);
@@ -265,9 +438,9 @@ export class Extras {
           e.y,
           e.z,
           e.ry,
-          e.size,
-          e.size,
-          e.size,
+          e.size * (e.mode === 'fly' ? 1.7 : 1.15),
+          e.size * (e.mode === 'fly' ? 1.7 : 1.15),
+          e.size * (e.mode === 'fly' ? 1.7 : 1.15),
           spin,
         );
         if (e.mode === 'fly' || Math.random() < 0.06) fx.flame(e.x, e.y + 0.4, e.z, e.mode === 'fly' ? 1 : 0.5);
@@ -422,7 +595,7 @@ export class Extras {
           'bird',
           birdGeometry,
           40,
-          (this.feathers ||= new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide })),
+          (this.feathers ||= new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true })),
           false,
         );
         for (let i = 0; i < 13; i++) {
@@ -595,9 +768,12 @@ export class Extras {
     const calm = 1 - this.storm,
       green = !L.snowy && !L.grey && w.s.isle !== 'sand',
       kind = w.s.god.align;
-    this.feathers ||= new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide });
+    this.feathers ||= new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true });
     if (day > 0.25 && calm > 0.4 && !w.isle.dusk) {
-      const b = this.bunch('gull', birdGeometry, 16, this.feathers, false),
+      // Lit evenly: a bird this thin would be white from one side and brown from the other.
+      this.plumes ||= new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true });
+      this.plumes.color.set('#ffffff').multiplyScalar(0.45 + 0.5 * day);
+      const b = this.bunch('gull', gullGeometry, 16, this.plumes, false),
         crow = kind < -0.4,
         n = 11;
       for (let i = 0; i < n; i++) {
@@ -663,10 +839,18 @@ export class Extras {
     const k = this.storm,
       quality = this.v.lean ? 0.4 : 1,
       far = clamp(1.5 - cam.dist / 140, 0.25, 1);
+    // High water: the sea goes out, a long way, and then comes back all at once behind the wave.
+    const since = p?.on ? PERILS[K].secs - p.t : 0;
     this.level =
       K === 'tide'
-        ? damp(this.level, p?.on ? 2.15 * smoothstep(0, 5, Math.min(p.t, 40 - p.t)) : p?.warned ? -1.1 : 0, 0.7, dt)
+        ? damp(
+            this.level,
+            p?.on ? lerp(-2.5, 2.15, smoothstep(2.9, 5.2, since)) * smoothstep(0, 3, p.t) : p?.warned ? -2.5 : 0,
+            p?.on ? 1.6 : 0.7,
+            dt,
+          )
         : 0;
+    this.surge?.update(dt, t, !!p?.on, since, p?.t || 0, this.level, fx, cam);
     if (dt > 0.001) {
       const calm = { ash: 0.5, snow: 1.3, spray: 0.4, dust: 0.45, spores: 0.7, motes: 0.35 }[look.drift] || 0;
       if (look.drift) fx.drift(look.drift, cam.focus, cam.dist, calm * quality * far, 1);
@@ -680,22 +864,53 @@ export class Extras {
       const cr = w.isle.crater;
       if (cr) {
         const y = w.h(cr.x, cr.z) + 1;
-        if (Math.random() < 0.35 + k)
-          fx.flame(cr.x + (Math.random() - 0.5) * 5, y, cr.z + (Math.random() - 0.5) * 5, 1.6 + k * 2.2);
-        if (Math.random() < 0.1 + k * 0.5)
+        const now = (n) => Math.random() < n * dt * 60,
+          any = (n) => (Math.random() - 0.5) * n;
+        if (now(0.35 + k)) fx.flame(cr.x + any(5), y, cr.z + any(5), 1.6 + k * 2.2);
+        // Smoke, lit from underneath while it's close to the fire.
+        if (now(0.1 + k * 0.22))
           fx.solid.add({
-            x: cr.x,
-            y: y + 6,
-            z: cr.z,
-            vy: 3.5 + k * 3,
-            vx: 1.4,
-            vz: Math.random() - 0.5,
-            size: 2.4,
-            grow: 1.7,
-            life: 5,
-            c: C('#5a4e52'),
-            a: 0.35 + k * 0.2,
+            x: cr.x + any(3 + 4 * k),
+            y: y + 4,
+            z: cr.z + any(3 + 4 * k),
+            vy: 3.5 + k * (5 + Math.random() * 4),
+            vx: 1.4 + k * 1.2,
+            vz: any(1 + 2 * k),
+            drag: 0.12 * k,
+            size: 2.2 + Math.random() * (1 + 3 * k),
+            grow: 1.5 + k * 1.3,
+            life: 5 + k * 2 + Math.random() * 2,
+            c: k > 0.3 ? C('#ff9a4a') : C('#5a4e52'),
+            to: k > 0.3 ? C(Math.random() < 0.5 ? '#4a3c42' : '#6a5a5c') : null,
+            turn: 4.5,
+            a: 0.35 + k * 0.42,
           });
+        if (k > 0.45) {
+          // Gobs of lava, up and over and down the slopes.
+          for (let i = 0; i < 3; i++)
+            if (now(0.75 * k)) {
+              const a = Math.random() * 6.2832,
+                s = 2 + Math.random() * 7;
+              fx.solid.add({
+                x: cr.x + any(2),
+                y: y + 2,
+                z: cr.z + any(2),
+                vx: Math.cos(a) * s,
+                vz: Math.sin(a) * s,
+                vy: 13 + Math.random() * 13,
+                g: -17,
+                size: 0.5 + Math.random() * 1.1,
+                grow: -0.12,
+                life: 1.9 + Math.random() * 0.9,
+                c: C(Math.random() < 0.4 ? '#fff0a0' : '#ffb03a'),
+                to: C('#ff3d14'),
+                a: 1,
+              });
+            }
+        }
+        const blaze = 0.1 + 0.9 * k * (0.82 + 0.18 * Math.sin(t * 9) * Math.sin(t * 5.3));
+        this.glare.scale.setScalar(13 + 34 * k);
+        this.glare.material.opacity = blaze;
       }
     }
   }
