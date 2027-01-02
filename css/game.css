@@ -5274,4 +5274,10 @@ html:not(.fingers) #shaper [data-a='turn'] {
   #beast:has(#kin:not([hidden])) > #kin header b {
     flex: 1 0 100%;
   }
+  #beast:has(#kin:not([hidden])) > #kin .link {
+    font-size: 14px;
+  }
+  #beast:has(#kin:not([hidden])) > #kin {
+    row-gap: 5px;
+  }
 }

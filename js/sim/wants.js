@@ -33,7 +33,7 @@ export const WANTS = {
         ['perch', 9],
         ['do', 'dance', 2],
       ],
-      end: '{k} was taller than the Spire for nine seconds. It could see everything. It’s mostly grass.',
+      end: '{k} was taller than the Spire for nine seconds. It could see everything. There was more of it than it expected.',
       left: ['a very tall post', 'The notch at the top is {k}. The rest of it was {big}.'],
     },
     wicked: {

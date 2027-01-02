@@ -141,6 +141,49 @@ test('a thing flicked by finger still flies', () => {
   assert.ok(t.thrown);
 });
 
+test('a tap, a flick and a stroke with a finger are three different things to a grown one', () => {
+  for (const how of ['tap', 'flick', 'slow', 'stroke']) {
+    const { w, c, g, ui, run, touch } = touchscreen();
+    w.s.won = { t: 1, seen: true };
+    w.s.wishes.lesson = 99;
+    w.little = null; // as if you’d just landed
+    w.s.little = {
+      st: 'rest',
+      t: 1e6,
+      n: 0,
+      kin: [
+        { name: 'Zub', species: 'owlmoth', align: 0, size: 1.6, day: 1, from: 1, paint: null, like: {}, isle: 'home' },
+      ],
+    };
+    run(0.2);
+    const b = w.little.kin.b;
+    b.greet = 0;
+    b.idle = 1e9;
+    b.y = w.h(b.x, b.z);
+    Object.assign(w.s.creature, { x: b.x + 30, z: b.z });
+    Object.assign(c.want, { x: b.x, z: b.z, dist: 26 });
+    c.follow = null;
+    run(1.5);
+    const p = new THREE.Vector3(b.x, b.y + 1.3 * b.size, b.z).project(g.view.camera),
+      at = [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight],
+      secs = { tap: 0.05, flick: 0.15, slow: 0.6, stroke: 1.5 }[how];
+    let q = at;
+    touch('down', at);
+    assert.equal(c.mode, 'little', how);
+    for (let t = 0; t < secs; t += 1 / 60) {
+      if (how === 'stroke') q = [at[0] + Math.sin(t * 14) * 35, at[1]];
+      else if (how !== 'tap') q = [at[0] + (170 * (t + 1 / 60)) / secs, at[1] - 10];
+      if (how !== 'tap') touch('move', q);
+      run(1 / 60);
+    }
+    touch('up', q);
+    assert.equal(!!g.paused, how === 'tap', `${how}: a tap opens its card`);
+    assert.equal(!!b.fly, how === 'flick', `${how}: a flick sends it flying`);
+    if (how === 'stroke') assert.ok(b.glad > 0);
+    ui.panels.close();
+  }
+});
+
 // A key to press, a mouse button, or a click.
 const KEYBOARD =
   /\b[Cc]lick|\bmouse\b|W A S D|arrow keys|\b[Pp]ress\b(?! “)|\([A-Z]\)|(?<!\.)\b[Kk]eys\b|\bhover|\bwheel\b|[Hh]old Space|the button\b|\b[A-Z] and [A-Z]\b/;

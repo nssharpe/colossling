@@ -193,7 +193,9 @@ function findYard(w) {
 
 // ---- turning up -------------------------------------------------------------------------------------
 export function newKin(w, K, from = null) {
-  K.yard ||= findYard(w);
+  // Somebody may have built a house on it since. Then it finds somewhere else.
+  const [X, Z] = K.yard || [];
+  if (!K.yard || w.s.buildings.some((b) => dist2(b.x, b.z, X, Z) < ROOM)) K.yard = findYard(w);
   if (K.mood === undefined || !K.job) rethink(K);
   const at = from || inYard(K, PLOT.yard),
     size = sizeOf(w.s, K);

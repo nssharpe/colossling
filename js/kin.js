@@ -338,7 +338,9 @@ export class KinCard {
           why = here || G ? null : whyNoVisit(w, K.isle);
         return `<section class="knone"><div class="kntop">${P.pic(this.look(K), { px: 150, room: 1.05 }, 110)}<div><h3>${esc(K.name)}</h3><p>${kind(K)}. Mostly ${TRICKS[favorite(K)].say}.</p></div></div>${this.about(K)}<div class="row">${
           here || G
-            ? `<button data-kin="see" data-isle="${K.isle}">${G && !guestHere(w) ? 'On its way' : 'Do something together'}</button>`
+            ? G && !guestHere(w)
+              ? '<button data-kin="see" aria-disabled="true">On its way</button>'
+              : `<button data-kin="see" data-isle="${K.isle}">Do something together</button>`
             : `<button data-kin="ask" data-isle="${K.isle}"${why ? ' aria-disabled="true"' : ''}>Ask it to visit</button><button data-kin="go" data-isle="${K.isle}">Go and see it</button>`
         }</div>${why ? `<p class="soft">${esc(why)}</p>` : ''}</section>`;
       })
