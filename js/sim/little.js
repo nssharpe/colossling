@@ -309,23 +309,21 @@ export const nest = (w) => {
   return L && ['sticks', 'nest', 'egg'].includes(L.st) && L.isle === w.s.isle && L.n > 0 ? L : null;
 };
 
-// What there is to point at: what the egg, the little one or a grown one is called by the hand, where, and how big. They win over
-// the big one when it's standing in the way, and over nothing much else.
+// What there is to point at: what the egg, the little one or a grown one is called by the hand, where, and how big.
 export function littlePicks(w) {
   const out = [],
     L = nest(w),
     R = w.little,
     c = w.s.creature;
   if (!c || w.s.trial || w.hand.hold || w.hand.charge) return out;
-  const over = 1 + bulk(c) * 2.2;
-  if (L) out.push(['nest', L, L.x, w.h(L.x, L.z) + 0.8, L.z, L.st === 'egg' ? 1.25 : 1, over]);
+  if (L) out.push(['nest', L, L.x, w.h(L.x, L.z) + 0.8, L.z, L.st === 'egg' ? 1.25 : 1, 1]);
   for (const [type, who] of [
     ['little', kid(w) && R?.me],
     ['kin', R?.kin],
   ])
     if (who) {
       const b = who.b;
-      out.push([type, b, b.x, b.y + (b.lift || 0) + 1.35 * b.size, b.z, 0.45 + b.size * 1.1, over]);
+      out.push([type, b, b.x, b.y + (b.lift || 0) + 1.35 * b.size, b.z, 0.45 + b.size * 1.1, 1]);
     }
   return out;
 }
@@ -487,7 +485,8 @@ function wanted(w, R, L, late) {
     o = R.work;
   if (c.order) R.work = { x: c.order.x, z: c.order.z, t: w.s.t };
   if (!o || w.s.t - o.t > 40 || dist2(o.x, o.z, L.x ?? w.isle.spire.x, L.z ?? w.isle.spire.z) < 26) return false;
-  return late < (L.n ? 240 : 60);
+  // Once there's nobody left to win over here, it doesn't wait for long.
+  return late < (w.s.won || w.s.isle === 'own' ? 30 : L.n ? 240 : 60);
 }
 // An errand for the big one. To the rest of the rules it's only out for a wander: nothing you could praise it for, and it teaches it
 // nothing. `say` is what its card says.
@@ -508,7 +507,8 @@ const near = (c, extra = 0) => 0.7 + bulk(c) * 0.55 + extra;
 function errands(w, R, L, dt) {
   const c = w.s.creature,
     p = c.plan?.kid ? c.plan : null;
-  if (p && !calm(w)) c.plan = null; // sticks can wait
+  if (p && !calm(w))
+    c.plan = null; // sticks can wait
   else if (p) mindPlan(w, R, L, p, dt);
   R.stick = !!(p?.kid === 'stick' && p.i >= 2 && !p.put);
   if (p?.put && p.i === 4) p.say = 'on its way back to you';
@@ -924,6 +924,8 @@ export function watched(L, k) {
   L.like[k] = clamp(now + (now < -0.35 ? 0.02 : 0.15 * clamp(0.8 - now, 0, 1)), -1, Math.max(now, 0.8));
 }
 
+// Somebody needs this one for something: a challenge, or a story.
+const spoken = (o) => o.trial || o.pen || o.stray;
 const FIND = {
   field: (w, b) => w.nearest(w.s.fields, b.x, b.z, undefined, 24),
   folk: (w, b) =>
@@ -932,7 +934,7 @@ const FIND = {
   house: (w, b) => w.nearest(w.s.buildings, b.x, b.z, (o) => o.kind === 'house', 26),
   village: () => null,
   woollop: (w, b) =>
-    w.nearest(w.s.things, b.x, b.z, (o) => o.kind === 'woollop' && o.mode === 'rest' && !o.trial && !o.pen, 20),
+    w.nearest(w.s.things, b.x, b.z, (o) => o.kind === 'woollop' && o.mode === 'rest' && !spoken(o), 20),
   rock: (w, b) => w.nearest(w.s.things, b.x, b.z, (o) => o.kind === 'rock' && o.mode === 'rest' && !o.trial, 12),
   tree: (w, b) => w.nearest(w.s.things, b.x, b.z, (o) => o.kind === 'tree' && o.mode === 'rest' && !o.trial, 20),
   giant: (w, b) => {
@@ -1103,7 +1105,7 @@ function effect(w, R, who, q) {
     case 'boo':
       noise(w, who, 'roar', { v: 0.35, rate: 1.5 });
       for (const t of w.s.things)
-        if (t.kind === 'woollop' && t.mode === 'rest' && !t.trial && !t.pen && dist2(t.x, t.z, b.x, b.z) < 9) {
+        if (t.kind === 'woollop' && t.mode === 'rest' && !spoken(t) && dist2(t.x, t.z, b.x, b.z) < 9) {
           t.go = true;
           t.think = 2.4;
           t.ry = angleTo(b.x, b.z, t.x, t.z);
@@ -1130,7 +1132,7 @@ function effect(w, R, who, q) {
       noise(w, who, 'grunt', { v: 0.4, rate: 1.4 });
       break;
     case 'pinch':
-      if (v && q.e && v.food > 12) v.food -= many;
+      // It puts it back later. Nobody has missed one.
       noise(w, who, 'giggle', { rate: 1.3 });
       break;
     case 'sprout':

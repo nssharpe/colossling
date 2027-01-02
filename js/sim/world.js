@@ -544,7 +544,20 @@ export class World {
       test('creature', c, c.x, c.y + 0.9 * k, c.z, 0.8 * k, 1);
       test('creature', c, c.x, c.y + 2.0 * k, c.z, 0.75 * k, 1);
     }
-    for (const p of littlePicks(this)) test(...p);
+    // The little one and its nest win over your creature, which is nearly always standing in the way.
+    for (const p of littlePicks(this)) {
+      const was = best,
+        at = bt;
+      if (was?.type === 'creature') {
+        best = null;
+        bt = 1e9;
+      }
+      test(...p);
+      if (!best) {
+        best = was;
+        bt = at;
+      }
+    }
     const R = this.s.rival;
     if (R && R.st === 'here') {
       test('rival', R, R.x, this.h(R.x, R.z) + 5.4, R.z, 2.8, -2);

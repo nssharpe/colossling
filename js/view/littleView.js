@@ -225,8 +225,17 @@ export class LittleView {
     x.group.add(this.root);
     this.seen = new THREE.Frustum();
     this.bodies = {};
+    // Not the Extras' own: one material shared between single things and bunches gets looked up again at every draw.
+    this.matte = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.eggMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.45,
+      emissive: '#ffb45e',
+      emissiveIntensity: 0,
+    });
     this.twigs = this.bed = this.shell = null;
     this.n = 0;
+    this.makeBubble();
     this.ready();
   }
   // Whatever this game is going to need, built before it's wanted.
@@ -257,7 +266,40 @@ export class LittleView {
       reveal(v.group, on);
       v.group.visible = on;
     }
-    if (this.bubble) this.bubble.visible = on;
+    this.bubble.visible = on;
+    // An egg can turn up at any time, so its shell is made ready even when there isn't one.
+    if (on && !this.shell) {
+      this.makeEgg({ species: this.v.world?.s.creature?.species || 'brambuck' });
+      this.spare = true;
+    }
+    if (this.shell) this.shell.visible = on;
+    if (!on && this.spare) {
+      this.spare = false;
+      this.dropEgg();
+    }
+  }
+  makeBubble() {
+    this.bubble = new THREE.Mesh(
+      keep('bubble', () => new THREE.SphereGeometry(1, 22, 14)),
+      new THREE.MeshStandardMaterial({
+        color: '#d9f4ff',
+        emissive: '#8fd8ff',
+        emissiveIntensity: 0.25,
+        roughness: 0.08,
+        transparent: true,
+        opacity: 0.3,
+        depthWrite: false,
+      }),
+    );
+    this.bubble.renderOrder = 4;
+    this.bubble.visible = false;
+    this.root.add(this.bubble);
+  }
+  // Somebody is on the way. Their body is built while they're still in the egg, and every paint mixed, so hatching doesn't stall.
+  expect(L) {
+    if (this.bodies.me?.species === L.species) return;
+    const v = this.body('me', L.species);
+    this.v.r.compileAsync(v.group, this.v.camera, this.v.scene).catch(() => {});
   }
   makeNest() {
     if (this.twigs) return;
@@ -279,7 +321,7 @@ export class LittleView {
     }
     m.receiveShadow = true;
     m.frustumCulled = false;
-    this.bed = new THREE.Mesh(keep('lining', lining), this.x.plain);
+    this.bed = new THREE.Mesh(keep('lining', lining), this.matte);
     this.bed.receiveShadow = true;
     this.nest = new THREE.Group();
     this.nest.add(m, this.bed);
@@ -292,14 +334,8 @@ export class LittleView {
     const [base, spot] = eggColors(L.species),
       g = (this.shell = new THREE.Group());
     g.userData.species = L.species;
-    this.eggMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.45,
-      emissive: '#ffb45e',
-      emissiveIntensity: 0,
-    });
     g.add(new THREE.Mesh(egg(base, spot, TINTS[L.paint?.c] || spot), this.eggMat));
-    this.crack = new THREE.Mesh(keep('crack', crack), this.x.plain);
+    this.crack = new THREE.Mesh(keep('crack', crack), this.matte);
     this.crack.visible = false;
     g.add(this.crack);
     g.visible = false;
@@ -309,7 +345,6 @@ export class LittleView {
     if (!this.shell) return;
     this.shell.removeFromParent();
     this.shell.children[0].geometry.dispose();
-    this.eggMat.dispose();
     this.shell = null;
   }
   // On the screen, and big enough to make out?
@@ -372,6 +407,7 @@ export class LittleView {
     this.v.shade.add(w, N.x, N.z, 1.9, 0.35, { id: 'nest' });
     if (L.st !== 'egg') return;
     this.makeEgg(L);
+    if (L.t > 6) this.expect(L);
     // It rocks when it's nearly ready, and rocks harder while you're rubbing it.
     const e = this.shell,
       k = L.warm || 0,
@@ -555,22 +591,6 @@ export class LittleView {
     if (bubble) {
       const { b, k } = bubble,
         r = b.size * 1.5 + 0.1;
-      if (!this.bubble) {
-        this.bubble = new THREE.Mesh(
-          keep('bubble', () => new THREE.SphereGeometry(1, 22, 14)),
-          new THREE.MeshStandardMaterial({
-            color: '#d9f4ff',
-            emissive: '#8fd8ff',
-            emissiveIntensity: 0.25,
-            roughness: 0.08,
-            transparent: true,
-            opacity: 0.3,
-            depthWrite: false,
-          }),
-        );
-        this.bubble.renderOrder = 4;
-        this.root.add(this.bubble);
-      }
       this.bubble.position.set(b.x, b.y + (b.lift || 0) + b.size * 1.05, b.z);
       this.bubble.scale.set(r * k * (1 + Math.sin(t * 6) * 0.03), r * k * (1 - Math.sin(t * 6) * 0.03), r * k);
       this.popped = { x: b.x, y: b.y + (b.lift || 0) + b.size, z: b.z };
@@ -579,14 +599,16 @@ export class LittleView {
       w.emit('sfx', { name: 'plop', x: this.popped.x, z: this.popped.z, v: 0.4, rate: 1.8 });
       this.popped = null;
     }
-    if (this.bubble) this.bubble.visible = !!bubble;
+    this.bubble.visible = !!bubble;
   }
   dispose() {
     for (const v of Object.values(this.bodies)) v.dispose();
     this.bodies = {};
     this.dropEgg();
     this.twigs?.dispose();
-    this.bubble?.material.dispose();
+    this.bubble.material.dispose();
+    this.matte.dispose();
+    this.eggMat.dispose();
     this.root.removeFromParent();
   }
 }

@@ -336,6 +336,7 @@ test('nothing it gets up to touches anything that matters', () => {
           }),
         before = look(),
         pop = s.villages.map((o) => o.pop),
+        stores = s.villages.map((o) => [o.food, o.wood]),
         love = s.villages.map((o) => o.love + o.fear),
         rng = w.rand.getState();
       assert.ok(tryOut(w, k), `${k} on ${isle}`);
@@ -354,12 +355,62 @@ test('nothing it gets up to touches anything that matters', () => {
         s.villages.map((o) => o.pop),
         pop,
       );
+      // It never takes anything, and what it gives is one of something.
+      s.villages.forEach((o, i) => {
+        const gave = [o.food - stores[i][0], o.wood - stores[i][1]];
+        assert.ok(gave[0] === 0 || (gave[0] === 1 && k === 'berry'), `${k}: food ${gave[0]}`);
+        assert.ok(gave[1] === 0 || (gave[1] === 1 && k === 'stick'), `${k}: wood ${gave[1]}`);
+      });
       s.villages.forEach((o, i) => assert.ok(Math.abs(o.love + o.fear - love[i]) <= 0.26, `${k}: belief`));
       assert.equal(w.rand.getState(), rng);
       assert.equal(w.dangers.length, 0);
     }
 });
 const stepOnly = (w, dt) => stepLittle(w, dt);
+
+test('woollops in a story or a challenge aren’t scared off', () => {
+  const w = raised('sand');
+  calmCreature(w);
+  const b = w.little.me.b,
+    ones = ['stray', 'trial', 'pen', null].map((flag, i) =>
+      w.addThing('woollop', b.x + 2 + i * 0.3, b.z + 2, { hop: 0, size: 1, ...(flag ? { [flag]: true } : {}) }),
+    );
+  assert.ok(tryOut(w, 'boo'));
+  assert.equal(b.trick.e, ones[3]);
+  for (const o of ones) o.go = false;
+  for (let i = 0; i < 200 && b.trick; i++) {
+    w.s.t += 0.05;
+    stepOnly(w, 0.05);
+  }
+  assert.deepEqual(
+    ones.map((o) => o.go),
+    [false, false, false, true],
+  );
+});
+
+test('you can point at it past the big one, but not through anybody else', () => {
+  const w = raised('sand'),
+    c = w.s.creature,
+    b = w.little.me.b,
+    look = (x, z) => {
+      // From out in front of the big one, a little above, straight at the little one.
+      const y = w.h(b.x, b.z) + 1.35 * b.size,
+        o = [x, y + 8, z],
+        d = [b.x - x, -8, b.z - z],
+        n = Math.hypot(...d);
+      return w.pick(...o, ...d.map((v) => v / n)).hit;
+    };
+  const flat = w.ashore(w.isle.spire.x + 12, w.isle.spire.z + 12);
+  w.s.things = w.s.things.filter((t) => dist2(t.x, t.z, flat.x, flat.z) > 30);
+  for (const f of w.s.folk) Object.assign(f, { x: -90, z: -90 });
+  Object.assign(b, { x: flat.x, z: flat.z, y: w.h(flat.x, flat.z) });
+  Object.assign(c, { x: flat.x + 2, z: flat.z, y: b.y });
+  assert.equal(look(flat.x + 30, flat.z)?.type, 'little', 'behind the big one’s leg');
+  Object.assign(c, { x: flat.x - 20, z: flat.z });
+  const f = w.s.folk.find((o) => o.mode === 'walk');
+  Object.assign(f, { x: flat.x + 3, z: flat.z, y: w.h(flat.x + 3, flat.z) });
+  assert.equal(look(flat.x + 30, flat.z)?.type, 'folk', 'somebody is standing in front');
+});
 
 test('a village never thinks more than a point better or worse of you for it in a day', () => {
   for (const k of ['hug', 'kick']) {
