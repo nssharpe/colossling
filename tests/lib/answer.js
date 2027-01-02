@@ -3,7 +3,7 @@ import { World } from '../../js/sim/world.js';
 import { ISLES } from '../../js/sim/isles.js';
 import { MIRACLES } from '../../js/sim/miracles.js';
 import { LETTERS, openLetter } from '../../js/sim/letters.js';
-import { makePlan } from '../../js/sim/creature.js';
+import { callCreature, makePlan } from '../../js/sim/creature.js';
 import { paint, paints, placeBall, theBall } from '../../js/sim/play.js';
 import { shrink, growBack, getOn, humTo, startHide, bellow } from '../../js/sim/small.js';
 import { TOWN, whyNot, build } from '../../js/sim/town.js';
@@ -366,11 +366,19 @@ export function answer(w, id, past, [step, i]) {
   const T = LETTERS[id][past],
     steps = T.steps || [T];
   for (let guard = 0; guard < 4 && w.s.post.open; guard++) {
+    w.s.post.open.read = true; // nobody can answer a letter they haven't read
     const d = w.s.post.open.d,
       at = d.step,
       k = at === step ? i : steps[at].ways.findIndex((o) => o.end === undefined),
       way = steps[at].ways[k];
     calm(w);
+    // It doesn't count as answering if your creature just happens to be there, so it's called over, as the letter says.
+    if (['go', 'wears', 'tempt', 'bout', 'ate'].includes(way.do)) {
+      const to = d.st.find((o) => Number.isFinite(o.x)) || w.s.creature;
+      callCreature(w, to.x, to.z);
+      w.step(0.05);
+      w.s.creature.order = null;
+    }
     DO[way.do](
       w,
       way,

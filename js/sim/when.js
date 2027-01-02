@@ -157,6 +157,8 @@ export function tidyWhen(c) {
   const m = c?.mind;
   if (!m) return;
   c.whyq = null;
+  if (c.last && !(Array.isArray(c.last.tags) && c.last.tags.every((t) => typeof t === 'string' && okTag(t))))
+    delete c.last.tags;
   const plain = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}),
     deeds = (o, ok) =>
       Object.fromEntries(Object.entries(plain(o)).filter(([id, v]) => Object.hasOwn(ACTIONS, id) && ok(v)));

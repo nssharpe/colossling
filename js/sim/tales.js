@@ -1272,13 +1272,17 @@ export function startTale(w, id) {
 }
 
 // Returns null while it's going, or { good, end } when it's settled.
-export function checkTale(w, id, d, dt) {
+export function checkTale(w, id, d, dt, skip) {
   const T = tale(id),
     v = villageOf(w, T.vid),
     S = stepOf(T, d);
   for (let i = 0; i < S.ways.length; i++) {
     const way = S.ways[i];
     if (way.twin !== undefined) d.st[i].ids = d.st[way.twin].ids; // the same thing, even if it was lost and replaced
+    if (skip?.(way, i, S.ways)) {
+      if (d.st[i].t !== undefined) d.st[i].t = w.s.t; // and it won't be held against anybody later
+      continue;
+    }
     if (!KINDS[way.do].check(w, way, d.st[i], v, d, dt)) continue;
     // Tidy away whatever this step put out, apart from people and animals.
     S.ways.forEach((o, k) => {

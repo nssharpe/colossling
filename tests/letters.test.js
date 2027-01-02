@@ -27,6 +27,7 @@ import {
   putBack,
   readLetter,
 } from '../js/sim/letters.js';
+import { callCreature } from '../js/sim/creature.js';
 import { takeTo, wayTo } from '../js/ways.js';
 import { answer, clone, finished, run, withLetter, ISLANDS } from './lib/answer.js';
 
@@ -184,6 +185,8 @@ test('sailing off halfway through clears up, and coming back sets it out again w
   let w = withLetter('moths', 'kind');
   w.s.creature.paint = { p: 'spots', c: 1 };
   const v = w.s.villages.find((o) => o.id === 'mothhollow');
+  w.s.post.open.read = true;
+  callCreature(w, v.x, v.z);
   run(
     w,
     5,
@@ -437,4 +440,57 @@ test('a very small lake is put down on ground that’s level all the way across,
       p,
     );
   }
+});
+
+test('no letter is answered by your creature wandering about before you’ve read it', () => {
+  for (const [id, past] of [
+    ['shop', 'wicked'],
+    ['pemble', 'wicked'],
+    ['colors', 'kind'],
+    ['moths', 'kind'],
+    ['patrol', 'wicked'],
+    ['overdue', 'wicked'],
+  ]) {
+    const w = withLetter(id, past),
+      c = w.s.creature,
+      st = w.s.post.open.d.st;
+    c.paint = 'dots';
+    // standing right in the middle of it, doing every kind of thing, with nobody having asked
+    for (let i = 0; i < 90; i++) {
+      const p = st.find((o) => Number.isFinite(o.x)) || c;
+      Object.assign(c, { x: p.x, z: p.z, plan: null });
+      if (i % 9 === 0) for (const t of ['dance', 'scare', 'burn']) w.deed('creature', t, p.x, p.z);
+      w.step(0.5);
+      assert.ok(w.s.post.open && !w.s.post.open.d.step, `${id}, ${past}, after ${i / 2} s`);
+    }
+  }
+});
+test('once you’ve read it and called your creature over, where it stands counts', () => {
+  const w = withLetter('shop', 'wicked'),
+    c = w.s.creature,
+    p = { ...w.s.post.open.d.st[0] };
+  w.s.post.open.read = true;
+  Object.assign(c, { x: p.x + 3, z: p.z, hunger: 0 });
+  for (let i = 0; i < 50; i++) {
+    Object.assign(c, { x: p.x + 3, z: p.z, plan: null });
+    w.step(0.5);
+  }
+  assert.ok(w.s.post.open, 'it only happened to be there');
+  callCreature(w, p.x + 3, p.z);
+  for (let i = 0; i < 60 && w.s.post.open; i++) {
+    Object.assign(c, { x: p.x + 3, z: p.z, hunger: 0 });
+    w.step(0.5);
+  }
+  assert.equal(w.s.post.done.shop?.w, 0);
+});
+test('a letter in a damaged save starts again or goes back on the pile, and never stops the game', () => {
+  for (const id of LETTER_IDS)
+    for (const past of ['kind', 'wicked']) {
+      const s = JSON.parse(JSON.stringify(withLetter(id, past).save()));
+      s.post.open.read = true;
+      s.post.open.d.st = s.post.open.d.st.map(() => ({}));
+      const w = World.load(s);
+      for (let i = 0; i < 30; i++) w.step(0.2);
+      assert.ok(w.s.post, id);
+    }
 });

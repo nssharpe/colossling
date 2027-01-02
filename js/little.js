@@ -231,14 +231,7 @@ export class LittleCard {
   watch(b, from, dist, secs) {
     const C = this.g.controls,
       turn = from - C.want.yaw;
-    if (
-      !this.g.playing ||
-      this.w.s.trial ||
-      this.w.s.tussle ||
-      this.w.hand.hold ||
-      this.w.hand.charge ||
-      this.w.small?.on
-    )
+    if (!this.g.playing || this.w.s.trial || this.w.s.tussle || this.w.hand.hold || this.w.hand.charge || this.w.small)
       return;
     C.closeUp(b, dist, secs);
     C.want.yaw += Math.atan2(Math.sin(turn), Math.cos(turn));

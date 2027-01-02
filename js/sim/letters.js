@@ -1909,14 +1909,52 @@ export function stepLetters(w, dt) {
     }
     open(w, T, O.d);
   }
-  // The creature is a little more inclined to do what they're hoping for.
+  brought(w, O, stepOf(T, O.d).ways);
+  // The creature is a little more inclined to do what they're hoping for, once you know what that is.
   const acts = stepOf(T, O.d).ways.flatMap((way) =>
-    way.good !== -1 && ['deed', 'unseen'].includes(way.do) ? way.act : [],
+    O.d.known !== undefined && way.good !== -1 && ['deed', 'unseen'].includes(way.do) ? way.act : [],
   );
   if (acts.length) w.wants = { vid: L.vid, acts };
   const was = O.d.step || 0,
-    res = checkTale(w, T, O.d, dt);
+    early = (way, i, ways) =>
+      TURNS_UP.includes(way.do) || (way.do === 'ate' && ways.some((o) => o.do === 'tempt'))
+        ? !O.d.came
+        : way.do === 'ate' && O.d.known === undefined;
+  let res;
+  try {
+    res = onPurpose(w, O, () => checkTale(w, T, O.d, dt, early));
+  } catch (e) {
+    // Only a damaged save gets here. The letter starts this part again, or goes back on the pile if that's no better.
+    O.d = { step: was };
+    w.postSlips = (w.postSlips || 0) + 1;
+    if (w.postSlips > 2) putBack(w, true);
+    return;
+  }
   if (res) settle(w, O, { v: O.v, s: was, w: res.way }, res);
+}
+// A letter is for you, so your creature can't answer it just by wandering about. What it does by itself counts once you've read the
+// letter (`known`, when that was), and where it happens to be counts once you've called it there or ridden it there (`came`).
+const TURNS_UP = ['go', 'wears', 'tempt', 'bout'];
+function brought(w, O, ways) {
+  const d = O.d,
+    c = w.s.creature,
+    to = w.small?.ride ? c : c.order;
+  if (!d.came && to && ways.some((way, i) => TURNS_UP.includes(way.do) && near(to, { x: 1e9, z: 1e9, ...d.st[i] }, 30)))
+    d.came = true;
+  if (d.known === undefined && (O.read || d.came)) d.known = w.s.t;
+}
+function onPurpose(w, O, check) {
+  const W = w.s.wishes,
+    { deeds, cast } = W,
+    whim = (e) => e?.who === 'creature' && !(e.t > O.d.known);
+  if (!deeds?.some(whim) && !Object.values(cast || {}).some(whim)) return check();
+  if (deeds) W.deeds = deeds.filter((e) => !whim(e));
+  if (cast) W.cast = Object.fromEntries(Object.entries(cast).filter(([, e]) => !whim(e)));
+  try {
+    return check();
+  } finally {
+    Object.assign(W, { deeds, cast });
+  }
 }
 function settle(w, O, D, res) {
   const P = w.s.post,
@@ -1935,7 +1973,15 @@ function settle(w, O, D, res) {
     v.love = Math.min(100, v.love + 10);
   }
   const at = keep(w, O.id, D);
-  w.emit('letter', { st: 'done', id: O.id, title: LETTERS[O.id][O.v].title, text: res.end, good: res.good, at });
+  w.emit('letter', {
+    st: 'done',
+    id: O.id,
+    title: LETTERS[O.id][O.v].title,
+    text: res.end,
+    good: res.good,
+    alone: res.alone,
+    at,
+  });
 }
 
 // ---- what stays behind -------------------------------------------------------------------------------

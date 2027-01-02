@@ -105,7 +105,7 @@ export class Post {
       else if (e.st === 'done') {
         const bad = e.good === -1;
         this.g.sound(bad ? 'no' : 'faithful');
-        say(e.text, bad ? 'bad' : 'good');
+        say(`${e.alone ? `${me} answered that one. ` : ''}${e.text}`, bad ? 'bad' : 'good');
         if (e.at) {
           w.fx(bad ? 'poof' : 'mend', e.at.x, e.at.z);
           const k = KEEPSAKES[e.at.look][0].replaceAll('{n}', me);
@@ -225,15 +225,14 @@ export class Post {
         this.ui.panels.open = this.ui.panels.charting = false;
         return g.sail(L.isle);
       }
+      if (k === 'on' || k === 'pick') this.ui.home.back = null; // the letter takes you outside
       if (k === 'on') {
-        this.ui.home.back = null;
         this.front = this.behind = null; // they've asked about it, so it goes on the card
         this.ui.goal = null;
       }
       this.ui.panels.close();
       if (k === 'later') putBack(w);
       if (k === 'pick') {
-        this.ui.home.back = null;
         openLetter(w, id);
         this.front = this.behind = null;
         this.ui.goal = null;
