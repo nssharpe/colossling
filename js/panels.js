@@ -356,6 +356,7 @@ ${all
     const s = this.card(''),
       draw = () => {
         s.firstChild.innerHTML = `<header class="bar-head"><h1>${esc(v.name)}</h1><button data-a="close">Close</button></header><p class="lead">${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}, ${Math.floor(v.food)} food, ${Math.floor(v.wood)} wood. ${v.faithful ? 'They believe in you.' : `Belief ${Math.round(belief(v))} of ${needed(v)}.`}</p>
+<div class="feel"><span class="bar two"><i class="love" style="width:${Math.round(v.love)}%"></i><i class="fear" style="width:${Math.round(v.fear)}%"></i></span><p><span class="love">Love ${Math.round(v.love)}</span><span class="fear">Fear ${Math.round(v.fear)}</span> Both count as belief.</p></div>
 <div class="builds">${Object.entries(TOWN)
           .map(([k, T]) => {
             const no = whyNot(w, v, k),

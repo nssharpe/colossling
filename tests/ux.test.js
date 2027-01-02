@@ -106,3 +106,42 @@ test('letter keys go by what’s printed on them, and the walking keys by where 
   q.key('KeyM', ',');
   assert.notEqual(q.ui.shaper.ry, was, 'French: comma turns what you’re building');
 });
+const $ = (q) => document.querySelector(q);
+
+test('a village’s card stays the same button while its belief creeps up', () => {
+  const w = open(save('v1-won')),
+    { ui } = play(w),
+    v = w.s.villages[0],
+    box = $('#villages');
+  let made = 0;
+  Object.defineProperty(box, 'innerHTML', { set: () => made++, get: () => '', configurable: true });
+  box.replaceChildren = () => made++;
+  ui.hud(true);
+  assert.equal(made, 1);
+  v.love = 20.04;
+  ui.hud(true);
+  v.love = 20.31;
+  v.fear = 3.2;
+  ui.hud(true);
+  assert.equal(made, 1, 'a click or the keyboard’s place would be lost if it were made again');
+  w.s.villages.pop();
+  ui.hud(true);
+  assert.equal(made, 2);
+});
+test('Posset says a village can build something before you’ve found that out for yourself', () => {
+  const w = open(save('v1-won')),
+    { ui } = play(w),
+    H = ui.helpers,
+    v = w.s.villages[0],
+    said = () => H.queue.map((q) => q.key);
+  w.s.buildings = w.s.buildings.filter((b) => b.kind === 'house' || b.kind === 'store');
+  w.s.heard = {};
+  H.snap = H.count();
+  for (const o of w.s.villages) o.wood = 0;
+  H.notice();
+  assert.ok(!said().includes('canbuild'), 'nothing they could afford');
+  Object.assign(v, { faithful: true, pop: 20, wood: 30 });
+  H.notice();
+  assert.ok(said().includes('canbuild'));
+  assert.match(JSON.stringify(H.queue.find((q) => q.key === 'canbuild')), new RegExp(`${v.name}.*name at the top`));
+});

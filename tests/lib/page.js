@@ -59,6 +59,7 @@ export function el(is = '') {
     addEventListener: (n, f) => (ears[n] ||= []).push(f),
     append() {},
     appendChild() {},
+    replaceChildren() {},
     remove() {},
     replaceWith() {},
     click() {},

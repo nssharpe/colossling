@@ -5,6 +5,7 @@ import { TALK, DOOR_TALK, ISLE_TALK, TITAN_TALK, PERIL_TALK, TALE_TALK, RIVAL_TA
 import { rivalHere } from './sim/rivals.js';
 import { MIRACLES, belief, needed } from './sim/world.js';
 import { LESSONS, wishInfo } from './sim/wishes.js';
+import { canBuild } from './sim/town.js';
 import { awake } from './sim/titans.js';
 import { TITANS } from './sim/titans.js';
 import { loadAll, sync, saveAll } from './store.js';
@@ -35,6 +36,7 @@ const NEEDED = new Set([
     'straw',
     'tussle',
     'whelk',
+    'canbuild',
     'small',
     'ravel',
   ]),
@@ -253,6 +255,10 @@ export class Helpers {
     const held = w.hand.hold && w.get(w.hand.hold);
     if (held?.kind === 'rock' && w.h(w.hand.x, w.hand.z) < 1.4 && !record(w).skips)
       this.say('skiphint', {}, undefined, { soon: true });
+    if (h.canbuild === undefined && h.build === undefined) {
+      const v = s.villages.find((o) => canBuild(w, o));
+      if (v) this.say('canbuild', { v: v.name });
+    }
     const again = 420;
     if (s.god.wonder < 14 && s.stats.casts > 2) this.say('wonder', {}, undefined, { again });
     if (c?.hunger > 0.85) this.say('hungry', {}, undefined, { again });

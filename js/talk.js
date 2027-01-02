@@ -130,9 +130,13 @@ export const TALK = {
     'p:Did you hear that? There’s a line of a song in every shell.',
     'u:Somebody went to a lot of trouble to lose that song. Just saying.',
   ],
+  canbuild: [
+    'p:{v} has wood to spare. Click its name at the top, and choose something for them to build.',
+    'u:They’d build a wall, if anybody asked me. Nobody asked me.',
+  ],
   build: [
-    'p:They’re building! Villages put things up faster if you leave wood at the storehouse.',
-    'u:And you can choose what they build. Click the village’s name at the top.',
+    'p:They’re building! It goes up faster when more people are free to help.',
+    'u:You picked that one. If it’s ugly, it’s your ugly.',
   ],
   trial: [
     'u:A challenge. At last, something with a clock on it.',

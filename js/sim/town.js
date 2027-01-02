@@ -32,6 +32,12 @@ export function whyNot(w, v, kind) {
   if (!freeSpot(w, v)) return 'No room left';
   return null;
 }
+// Is there something it could start on right now?
+export function canBuild(w, v) {
+  const k =
+    v.faithful && Object.keys(TOWN).find((t) => v.wood >= TOWN[t].wood && v.pop >= TOWN[t].pop && !townOf(w, v, t));
+  return !!k && !whyNot(w, v, k);
+}
 export function onHomes(v, x, z, r) {
   for (let k = 0; k < 18; k++) {
     const b = 2.35 + (k % 9) * 0.5,

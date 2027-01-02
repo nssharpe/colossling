@@ -8,7 +8,7 @@ import { folkThought } from './sim/village.js';
 import { LESSONS, wishInfo, isleEnding } from './sim/wishes.js';
 import { TITANS, awake } from './sim/titans.js';
 import { TRIALS } from './sim/trials.js';
-import { TOWN } from './sim/town.js';
+import { TOWN, canBuild } from './sim/town.js';
 import { ageName, wear } from './sim/growth.js';
 import { Panels } from './panels.js';
 import { eggColors } from './view/island.js';
@@ -93,7 +93,7 @@ export class UI {
     this.root.innerHTML = `
 <div id="hud" hidden>
   <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div>
-  <section id="goal" class="panel" aria-live="polite"><h2></h2><p></p><p id="main" hidden></p><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
+  <p id="newgoal" class="unseen" aria-live="polite"></p><section id="goal" class="panel"><h2></h2><p></p><p id="main" hidden></p><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
   <div id="top"><div id="villages"></div>
     <section id="storm" class="panel" hidden aria-live="polite"><b></b> <span></span> <button class="link" id="seestorm" hidden>Show me</button></section>
     <section id="giant" class="panel" hidden><header><b></b><button class="link" id="seegiant">Show me</button></header><div class="gauge"><i class="calm"></i><i class="hurt"></i></div><div class="ends"><span id="gc"></span><span id="gh"></span></div><p></p></section>
@@ -602,22 +602,12 @@ ${this.account.line()}
     $('#skip').hidden = s.isle === 'own' || s.wishes.quick || !!s.won || s.wishes.lesson >= LESSONS.length;
     $('#other').hidden = !goal.more;
     if (goal.more) this.put('#other', goal.more === 1 ? 'See the other wish' : `See ${goal.more} other wishes`);
-    const html =
-      s.isle === 'own'
-        ? `<button class="village panel" data-guide title="Who lives here, and who might"><b>Field guide</b><span>${Object.keys(s.own.met).length} of ${WILD_IDS.length} moved in</span></button>`
-        : s.villages
-            .map((v) => {
-              const b = belief(v),
-                want = { food: 'wants food', wood: 'wants wood', rain: 'wants rain', wonder: 'wants a miracle' }[
-                  v.want
-                ];
-              return `<button class="village panel ${v.faithful ? 'ours' : ''}" data-v="${esc(v.id)}" title="${esc(v.name)}: stores and buildings"><b>${esc(v.name)}</b><span class="bar two" title="Love ${Math.round(v.love)}, fear ${Math.round(v.fear)}"><i class="love" style="width:${Number(v.love)}%"></i><i class="fear" style="width:${Number(v.fear)}%"></i>${v.faithful ? '' : `<u style="left:${need(v)}%"></u>${v.rival ? `<u class="theirs" style="left:${Math.round(v.rival)}%"></u>` : ''}`}</span><span class="small">${!v.pop ? 'Empty. A boat is on its way' : v.faithful ? `Believes · ${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}` : `Belief ${Math.round(b)} of ${need(v)}`}${want && v.pop ? ` · ${want}` : ''}</span></button>`;
-            })
-            .join('');
-    if (html !== this.vh) {
-      this.vh = html;
-      $('#villages').innerHTML = html;
+    // Read out once when it's a new goal, and not again each time a number in it goes up.
+    if (goal.title !== this.goalWas) {
+      this.goalWas = goal.title;
+      this.put('#newgoal', `${goal.title}. ${goal.text}`);
     }
+    this.villages(s);
     this.panels.hud();
     this.bouts.hud();
     $('#donebtn').hidden = $('#homebtn').hidden;
@@ -682,6 +672,60 @@ ${this.account.line()}
       b.classList.toggle('poor', have && s.god.wonder < w.costOf(m));
       b.setAttribute('aria-pressed', w.hand.charge === m);
     }
+  }
+  // The cards along the top. Made once and then kept up to date, so a click or the keyboard never loses its button.
+  villages(s) {
+    const own = s.isle === 'own',
+      who = JSON.stringify([s.isle, s.villages.map((v) => [v.id, v.name])]);
+    if (this.vh !== who) {
+      this.vh = who;
+      this.cards = (own ? [null] : s.villages).map((v) => {
+        const b = document.createElement('button');
+        b.className = 'village panel';
+        b.title = v ? `${v.name}: stores and buildings` : 'Who lives here, and who might';
+        if (v) b.dataset.v = v.id;
+        else b.dataset.guide = '';
+        b.innerHTML = v
+          ? `<b>${esc(v.name)}</b><span class="bar two"><i class="love"></i><i class="fear"></i><u class="need"></u><u class="theirs"></u></span><span class="small"></span><span class="small mix"><span class="love"></span><span class="fear"></span></span><span class="todo">Build something</span>`
+          : '<b>Field guide</b><span class="small"></span>';
+        return b;
+      });
+      $('#villages').replaceChildren(...this.cards);
+    }
+    if (own)
+      return this.write(this.cards[0], '.small', `${Object.keys(s.own.met).length} of ${WILD_IDS.length} moved in`);
+    const look = (this.lookIn = (this.lookIn || 0) - 1) < 0; // whether they can build takes some working out
+    if (look) this.lookIn = 6;
+    s.villages.forEach((v, i) => {
+      const b = this.cards[i],
+        love = Math.round(v.love),
+        fear = Math.round(v.fear),
+        want = { food: 'wants food', wood: 'wants wood', rain: 'wants rain', wonder: 'wants a miracle' }[v.want],
+        at = (q, k, n) => {
+          const e = b.querySelector(q),
+            to = `${n}%`;
+          if (e.style[k] !== to) e.style[k] = to;
+        };
+      b.classList.toggle('ours', !!v.faithful);
+      at('.bar .love', 'width', love);
+      at('.bar .fear', 'width', fear);
+      at('.need', 'left', need(v));
+      at('.theirs', 'left', Math.round(v.rival || 0));
+      b.querySelector('.need').hidden = !!v.faithful;
+      b.querySelector('.theirs').hidden = !!v.faithful || !v.rival;
+      this.write(
+        b,
+        '.small',
+        `${!v.pop ? 'Empty. A boat is on its way' : v.faithful ? `Believes · ${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}` : `Belief ${Math.round(belief(v))} of ${need(v)}`}${want && v.pop ? ` · ${want}` : ''}`,
+      );
+      this.write(b, '.mix .love', love ? `Love ${love}` : '');
+      this.write(b, '.mix .fear', fear ? `Fear ${fear}` : '');
+      if (look) b.querySelector('.todo').hidden = !canBuild(this.g.world, v);
+    });
+  }
+  write(box, sel, text) {
+    const e = box.querySelector(sel);
+    if (e.textContent !== text) e.textContent = text;
   }
   // During the lessons, whatever has to be pressed next breathes a little, and the first shape draws itself.
   nudge(w) {
