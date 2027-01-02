@@ -466,11 +466,11 @@ export class LittleView {
       v = this.body(key, L.species),
       g = v.group,
       lift = b.lift || 0;
-    this.v.shade.add(w, b.x, b.z, b.size * (1.05 + lift * 0.2), 0.5 / (1 + lift));
+    if (!b.swim) this.v.shade.add(w, b.x, b.z, b.size * (1.05 + lift * 0.2), 0.5 / (1 + lift));
     g.visible = this.inView(b.x, b.y + b.size, b.z, b.size * 2);
     if (!g.visible) return;
     // Trots with a bounce, and goes over sideways.
-    const run = b.anim === 'walk' ? Math.abs(Math.sin(t * 11)) * 0.13 * b.size : 0,
+    const run = b.anim === 'walk' && !b.swim ? Math.abs(Math.sin(t * 11)) * 0.13 * b.size : 0,
       tip = smoothstep(0, 1, b.tip || 0);
     g.position.set(b.x, b.y + lift + run + tip * 0.35 * b.size, b.z);
     g.rotation.set(0, b.ry, tip * 1.45, 'YXZ');

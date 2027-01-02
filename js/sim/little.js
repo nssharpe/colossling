@@ -1434,15 +1434,22 @@ function stepLeaving(w, R, L, dt) {
       b.off = L.t;
       noise(w, R.me, 'hello', { v: 1 });
       w.fx('splash', b.x, b.z, { y: 0 });
+      tell(w, 'wave');
     }
     if (L.t - b.off < 1.6) {
       faceTo(b, c.x, c.z, dt);
       return setAnim(b, 'dance');
     }
     const q = Math.atan2(b.x, b.z);
-    scamper(w, b, b.x + Math.sin(q) * 8, b.z + Math.cos(q) * 8, 0.5, dt, 0.5);
-    b.y = Math.min(b.y, -0.25 * b.size);
-    if (L.t - b.off < 8) return;
+    scamper(w, b, b.x + Math.sin(q) * 8, b.z + Math.cos(q) * 8, 0.5, dt, 0.22);
+    // Swimming, head and shoulders out, until it's only a dot with ears.
+    b.swim = Math.min(1, (b.swim || 0) + dt * 0.8);
+    b.y = Math.max(w.h(b.x, b.z), -0.95 * b.size * b.swim);
+    if ((b.stroke = (b.stroke || 0) - dt) < 0) {
+      b.stroke = 0.9;
+      w.fx('splash', b.x, b.z, { y: 0 });
+    }
+    if (L.t - b.off < 12) return;
   }
   const here = L.to === s.isle,
     K = {

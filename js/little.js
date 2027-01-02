@@ -27,7 +27,7 @@ const $ = (s, r = document) => r.querySelector(s),
   cap = (s) => s[0].toUpperCase() + s.slice(1),
   kind = (L) => `${alignWord(L.align)} little ${SPECIES[L.species].name.toLowerCase()}`;
 const feels = (o) =>
-  o > 0.6 ? 'loves it' : o > 0.25 ? 'likes it' : o > 0 ? 'open to it' : o > -0.35 ? 'gone off it' : 'won’t do it';
+  o > 0.6 ? 'loves it' : o > 0.25 ? 'likes it' : o > 0 ? 'open to it' : o > -0.35 ? 'doesn’t like it' : 'won’t do it';
 export const LITTLE_HTML = `<div id="little" hidden><header><b></b><button class="link" id="lkmore">About it</button></header><p></p>
 <div class="row" id="lkjudge"><button id="lkgood">Good!</button><button id="lkbad">Bad!</button></div>
 <button class="quiet" id="lkname" hidden>Give it a name</button><button class="quiet" id="lksea" hidden>Out to sea?</button></div>`;
@@ -227,12 +227,20 @@ export class LittleCard {
     return [L.name, lines[this.talked]];
   }
 
-  // Close enough to see its face, and from the side, so the big one's leaning in from the edge of the picture.
-  meeting(c, b) {
+  // Two moments worth getting the view right for. `from` is the side of it you're looking from.
+  watch(b, from, dist, secs) {
     const C = this.g.controls,
-      side = angleTo(b.x, b.z, c.x, c.z) + Math.PI / 2,
-      turn = side - C.want.yaw;
-    C.closeUp(b, 9 + c.size * 1.1, 6.5);
+      turn = from - C.want.yaw;
+    if (
+      !this.g.playing ||
+      this.w.s.trial ||
+      this.w.s.tussle ||
+      this.w.hand.hold ||
+      this.w.hand.charge ||
+      this.w.small?.on
+    )
+      return;
+    C.closeUp(b, dist, secs);
     C.want.yaw += Math.atan2(Math.sin(turn), Math.cos(turn));
   }
   // You helped it out of its egg, so it asks you, once there's a quiet moment. Until then there's a button on its card.
@@ -369,7 +377,9 @@ export class LittleCard {
         if (e.by === 'you') {
           // Close enough to see its face, for as long as the two of them are busy looking at each other.
           this.wait = 7;
-          if (this.g.playing && !w.s.trial) this.meeting(w.s.creature, kidBody(w));
+          const c = w.s.creature,
+            b = kidBody(w);
+          this.watch(b, angleTo(b.x, b.z, c.x, c.z) + Math.PI / 2, 9 + c.size * 1.1, 6.5);
         }
         ui.helpers.say('hatchling');
       } else if (e.st === 'tried') {
@@ -392,7 +402,12 @@ export class LittleCard {
         this.g.sound('learned');
         say(e.text, e.good ? 'good' : 'bad');
       } else if (e.st === 'seaward') ui.helpers.say('seaward');
-      else if (e.st === 'bye')
+      else if (e.st === 'wave') {
+        // From the beach, looking out to sea after it.
+        const b = kidBody(w),
+          r = Math.hypot(b.x, b.z) || 1;
+        this.watch({ x: b.x + (b.x / r) * 20, z: b.z + (b.z / r) * 20 }, angleTo(b.x, b.z, 0, 0), 38, 12);
+      } else if (e.st === 'bye')
         say(
           e.isle === w.s.isle
             ? `${name} is going to live right here.`

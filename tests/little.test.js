@@ -795,7 +795,7 @@ test('an hour on, it can go and live on an island you’ve won, and is there whe
   assert.ok(took < 60, `${took}s`);
   assert.deepEqual(
     got.map((e) => e.st).filter((t) => t !== 'parent' && t !== 'tried'),
-    ['bye', 'settled'],
+    ['bye', 'wave', 'settled'],
   );
   assert.equal(w.s.little.kin.length, 1);
   assert.equal(favorite(w.s.little.kin[0]), 'berry');
