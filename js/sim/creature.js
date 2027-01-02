@@ -93,7 +93,7 @@ export function stepCreature(w, dt) {
   // A well-fed creature grows; a starving one doesn't.
   if (!(w.capT > w.s.t)) {
     w.capT = w.s.t + 5;
-    w.cap = maxSize(finished(w.s), sp.grow);
+    w.cap = maxSize(finished(w.s), sp.grow, c.rings?.length);
   }
   if (c.size < w.cap) c.size += (dt / (720 + 200 * Math.max(0, c.size - 3))) * sp.grow * (c.hunger < 0.75 ? 1 : 0.15);
   const big = bulk(c);

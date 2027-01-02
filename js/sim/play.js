@@ -7,6 +7,7 @@ import { FINERY } from './growth.js';
 import { SPECIES } from './brain.js';
 import { onHomes } from './town.js';
 import { rivalGets } from './rivals.js';
+import { kindsOf } from './rings.js';
 
 // ---- the ball ----------------------------------------------------------------------------------
 export const canPlay = (w) => !!w.s.creature && (w.s.wishes.lesson >= 7 || !!w.s.won);
@@ -508,6 +509,7 @@ export const lookOf = (c) => ({
   fat: Math.round((c.fat || 0) * 100) / 100,
   wear: { ...(c.wear || {}) },
   paint: c.paint ? { ...c.paint } : null,
+  ...(c.rings?.length ? { rings: kindsOf(c.rings) } : {}),
 });
 export const dayOf = (s) => 1 + Math.floor(s.t / 360);
 export function remember(w, key, text) {
@@ -534,6 +536,7 @@ export const okLook = (l) => ({
     Object.entries(l.wear || {}).filter(([slot, id]) => Object.hasOwn(FINERY, id) && FINERY[id].slot === slot),
   ),
   paint: okPaint(l.paint),
+  ...(kindsOf(l.rings) ? { rings: kindsOf(l.rings) } : {}),
 });
 export function tidyPlay(s) {
   if (s.paints) s.paints = [...new Set(list(s.paints).filter((p) => Object.hasOwn(PAINTS, p)))];

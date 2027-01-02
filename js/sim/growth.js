@@ -1,6 +1,7 @@
 // How the creature goes on growing: knacks it picks up, things it wears, and the shells that sing.
 import { clamp } from '../util.js';
 import { ISLES } from './isles.js';
+import { ringGrowth } from './rings.js';
 
 export const KNACKS = {
   longlegs: { name: 'Long legs', text: 'Walks a quarter faster.' },
@@ -58,8 +59,8 @@ export function stepGrowth(w) {
     offerKnack(w);
   }
 }
-// It can go on growing for as long as there are islands to outgrow.
-export const maxSize = (done, grow) => (4.6 + 0.5 * done) * grow;
+// It can go on growing for as long as there are islands to outgrow, and a very little more for every ring.
+export const maxSize = (done, grow, rings = 0) => (4.6 + 0.5 * done) * grow * ringGrowth(rings);
 const AGES = [
   [7, 'Living legend'],
   [5.5, 'Colossus'],

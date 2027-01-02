@@ -10,6 +10,7 @@ import { shiftAlign, SPECIES } from './brain.js';
 import { tidyWhen } from './when.js';
 import { newWishes, stepWishes } from './wishes.js';
 import { noticeChanges } from './changes.js';
+import { stepRings, tidyRings } from './rings.js';
 import { MIRACLES, DEEDS, castMiracle, arrived, stepCharms } from './miracles.js';
 import { stepLetters, packLetter, tidyPost, homecoming } from './letters.js';
 import { fresh, sail, squeeze, unsqueeze, flock, progress } from './voyage.js';
@@ -897,6 +898,7 @@ export class World {
     stepLetters(this, dt);
     stepOwn(this, dt);
     stepEver(this, dt);
+    stepRings(this, dt);
     if (this.dirty) {
       this.dirty = false;
       for (const key of ['things', 'folk', 'buildings']) s[key] = s[key].filter((e) => !e.gone);
@@ -1290,6 +1292,7 @@ function upgrade(s) {
   tidyTiny(s);
   tidyTune(s);
   tidyLittle(s);
+  tidyRings(s);
   if (s.isle === 'own' && !s.own) s.own = newOwn();
   // Names of places come from the game, never from the file.
   for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas)])
