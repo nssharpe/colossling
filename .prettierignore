@@ -9,3 +9,4 @@ js/sim/knotdata.js
 package-lock.json
 server/.wrangler/
 *.md
+*.html
