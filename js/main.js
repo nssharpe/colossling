@@ -24,6 +24,7 @@ import { Habits } from './news.js';
 import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe, changed, giveUp } from './store.js';
 import * as cloud from './cloud.js';
+import { unsaved } from './keeping.js';
 import * as fresh from './fresh.js';
 import { readShape, SHAPES } from './shapes.js';
 import { tally } from './sim/tally.js';
@@ -84,7 +85,10 @@ class Game {
     );
     addEventListener('resize', () => this.resize());
     this.resize();
-    addEventListener('pagehide', () => this.save(true));
+    addEventListener('pagehide', () => {
+      this.save(true);
+      cloud.leave();
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.away = Date.now();
@@ -315,7 +319,6 @@ class Game {
     }, 500);
   }
   begin() {
-    this.warned = undefined;
     const f = this.world.s.egg || this.world.s.creature;
     this.view.warmUp(f.species);
     warmPortrait(this.renderer, f.species);
@@ -379,10 +382,8 @@ class Game {
     const ok = writeSlot(this.slot, this.world.save());
     if (held) own.deco.pop();
     if (ok === true) cloud.push(now);
-    if (ok === true || this.warned === ok) return;
-    this.warned = ok;
-    if (ok !== 'elsewhere') return this.ui.toast('This browser isn’t letting the game save.', 'bad', 'first');
-    this.elsewhere();
+    unsaved(this, !ok);
+    if (ok === 'elsewhere') this.elsewhere();
   }
   // Anything done here from now on would be lost, so stop.
   elsewhere() {

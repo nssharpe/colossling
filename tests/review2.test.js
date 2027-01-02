@@ -48,7 +48,7 @@ test('a forgotten second window never saves over newer play', async () => {
   assert.equal(A.writeSlot(0, at(600)), true);
   assert.equal(A.writeSlot(0, at(660)), true);
   assert.equal(B.writeSlot(0, at(5)), 'elsewhere');
-  assert.equal(JSON.parse(box['colossling:v1']).slots[0].state.t, 660);
+  assert.equal((await import('../js/store.js?c')).loadAll().slots[0].state.t, 660);
   assert.equal(B.openSlot(0).t, 660, 'opening it again picks up the newer play');
   assert.equal(B.writeSlot(0, at(700)), true);
   assert.equal(A.writeSlot(0, at(661)), 'elsewhere');

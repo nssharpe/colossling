@@ -1,6 +1,7 @@
 // Small copies of the pictures you've taken, so you can look at them again. They stay in this browser: they'd make a saved game
 // half as big again, and which ones you've got is in the saved game already. Each player who signs in has albums of their own.
 import { albumKey } from './store.js';
+import { dropOldest } from './shelf.js';
 const KEEP = 4,
   OK = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 const load = () => {
@@ -18,23 +19,22 @@ export function bookOf(T) {
     (n) => 'abcdefghijkmnpqrstuvwxyz23456789'[n % 32],
   ).join(''));
 }
-// One album for each game, newest first. When there's no room, the oldest album goes.
+// One album for each game, newest first. When there's no room, the oldest picture goes, then the next.
 export function keep(id, name, url) {
   if (!OK.test(url)) return false;
   const all = load(),
     mine = all.find((o) => o.id === id) || { id, p: {} };
+  delete mine.p[name]; // pictures are kept in the order they were taken
   mine.p[name] = url;
   const list = [mine, ...all.filter((o) => o !== mine)].slice(0, KEEP);
-  while (list.length) {
+  for (;;)
     try {
       localStorage.setItem(albumKey(), JSON.stringify(list));
       return true;
     } catch {
-      if (list.length === 1) return false;
-      list.pop();
+      if (list.length === 1 && Object.keys(mine.p).length === 1) return false;
+      dropOldest(list);
     }
-  }
-  return false;
 }
 export function album(id) {
   const mine = load().find((o) => o.id === id);

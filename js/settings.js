@@ -45,6 +45,14 @@ export class Settings {
   hook() {
     $('#gear').onclick = () => this.open();
     still().addEventListener?.('change', () => this.apply());
+    // Changed in another window of the game: it counts here too, at once.
+    addEventListener('storage', (e) => {
+      if (!/:all$/.test(e.key || '')) return;
+      const S = sync().settings;
+      audio.setSound(S.sound);
+      audio.setMusic(S.music);
+      this.apply();
+    });
     this.apply();
   }
   get calm() {
