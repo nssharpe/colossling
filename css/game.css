@@ -4510,6 +4510,12 @@ html:not(.fingers) #shaper [data-a='turn'] {
 .fingers #tussle .calls button {
   padding-left: 8px; /* no key to make room for */
 }
+.fingers .keys summary {
+  padding: 10px 0;
+}
+.fingers #castbtn,
+.fingers #settings button,
+.fingers .keys summary,
 .fingers #small .keys button,
 .fingers #dream .keys button,
 .fingers #home .tag {
@@ -4585,13 +4591,6 @@ html:not(.fingers) #shaper [data-a='turn'] {
   #settings .pair {
     gap: 14px;
   }
-  .fingers #settings button,
-  .fingers .keys summary {
-    min-height: 44px;
-  }
-  .fingers .keys summary {
-    padding: 10px 0;
-  }
   .card.menu > .row {
     justify-content: flex-start;
   }
@@ -4652,6 +4651,9 @@ html:not(.fingers) #shaper [data-a='turn'] {
     line-height: 1.2;
     min-height: 0;
   }
+  #tussle .calls {
+    grid-template-columns: repeat(4, 1fr);
+  }
   #tussle .calls button {
     padding: 4px 6px;
   }
@@ -4679,5 +4681,12 @@ html:not(.fingers) #shaper [data-a='turn'] {
     left: 8px;
     max-width: calc(100vw - 16px);
     flex-wrap: wrap;
+  }
+}
+/* A short phone held upright: while Posset or Urk is talking, the goal card is only its name and its buttons. */
+@media (max-width: 640px) and (max-height: 740px) {
+  #hud:has(#says:not([hidden])) #goal:not(.open) p,
+  #hud:has(#says:not([hidden])) #goal:not(.open) #main {
+    display: none;
   }
 }
