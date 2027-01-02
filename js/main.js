@@ -600,13 +600,9 @@ class Game {
       const T = TITANS[id];
       if (st === 'wake') {
         this.sound('giant');
-<<<<<<< HEAD
         this.jolt.rumble(0.5, 2.2);
         this.view.tremble(w.s.titan.x, w.s.titan.z, 0.8, 60);
-        say(T.wake, 'bad');
-=======
         say(T.wake, 'bad', 'first');
->>>>>>> fix-ux
         ui.focusGiant();
         this.controls.flyTo(w.s.titan.x, w.s.titan.z, 58 * w.s.titan.size + 12);
         this.controls.want.pitch = 0.5;
