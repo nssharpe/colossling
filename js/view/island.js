@@ -351,7 +351,8 @@ void main(){ vec3 d=normalize(vD); float y=max(d.y,0.); vec3 c=mix(uLow,uTop,pow
  // High thin cloud, lit from the sun's side.
  if(d.y>0.){ vec2 q=d.xz/(d.y+.22); float k=texture2D(uNoise,q*.085+uTime*.0011).a*.62+texture2D(uNoise,q*vec2(.21,.33)-uTime*.0008).a*.38; float cl=smoothstep(.43,.62,k)*smoothstep(.01,.13,d.y); c=mix(c,mix(uTop,vec3(1.),.2+.75*uDay)*(.6+.5*uDay)+uGlow*(.5+s*1.2),cl*.8); }
 
- vec3 g=floor(d*160.); float st=step(.9972,h(g))*uStars*smoothstep(.02,.25,d.y); c+=vec3(st)*(.6+.4*sin(uTime*2.+h(g+3.)*40.)); gl_FragColor=vec4(c,1.);
+ // Round stars, a few bright ones among the faint.
+ if(uStars>.01){ vec3 q=d*105., g=floor(q); float k=h(g); if(k>.9905){ float r=.13+.3*pow(h(g+7.),5.), s=smoothstep(r,r*.25,length(fract(q)-.5)); c+=mix(vec3(.75,.85,1.),vec3(1.,.9,.75),h(g+5.))*s*uStars*smoothstep(.02,.25,d.y)*(.65+.35*sin(uTime*2.+k*9000.)); } } gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`,
@@ -703,7 +704,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     this.soils = this.world.s.fields.map((f) => inst(this.plot(f), 1, soil, false));
     this.cropY = [];
     this.shade = new Patches(this.dyn, 900, { color: '#2a3550' });
-    this.glows = new Patches(this.dyn, 90, { light: true, color: '#ff9d3c' });
+    this.glows = new Patches(this.dyn, 90, { light: true, color: '#ffdca4' });
     this.prints = [];
     this.stride = 0;
     this.fireballs = [...Array(4)].map(() => {
@@ -1270,18 +1271,23 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       .lerp(low, 0.5)
       .lerp(T.set('#ffd9a8'), 0.35 * day)
       .multiplyScalar(0.25 + 0.5 * day);
-    T.set('#3c4670')
+    T.copy(top)
+      .lerp(low, 0.7)
+      .lerp(T2.set('#aab4d4'), 0.3) // at night the clouds are this island's own sky with the moon on it
       .lerp(T2.set('#ffffff'), day)
       .lerp(T2.set('#ffb48a'), dusk * 0.6)
       .lerp(T2.set('#8a5a62'), bad * 0.6);
     T.multiplyScalar(w.isle.dusk ? 0.75 : 1 + 0.75 * day);
     for (const m of this.cloudMats) {
       m.color.copy(T);
-      m.opacity = 0.95 * (1 - storm * 0.7);
+      m.opacity = (0.6 + 0.35 * day) * (1 - storm * 0.7);
     }
     this.clouds.forEach((c, i) => {
       c.position.x += dt * (0.7 + (i % 3) * 0.3);
       if (c.position.x > 320) c.position.x = -320;
+      const k = (46 + (i % 4) * 13) * smoothstep(35, 105, c.position.distanceTo(this.camera.position)); // none so near that it fills the view
+      c.scale.set(k, k * 0.5, 1);
+      c.visible = k > 1;
     });
     // The shadow picture sits a little ahead of where you're looking, since that's the part of the ground you can see.
     const fx = cam.focus.x - this.camera.position.x,
@@ -1331,10 +1337,17 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     for (const b of s.buildings) {
       S.add(w, b.x, b.z, b.kind === 'store' ? 5.2 : 3.4, k + 0.1, { id: b.id });
       if (night > 0.02 && b.progress >= 1)
-        this.glows.add(w, b.x, b.z, b.kind === 'house' ? 5.4 : 7, night * (0.62 + 0.05 * Math.sin(this.t * 7 + b.id)), {
-          id: b.id,
-          lift: 0.12,
-        });
+        this.glows.add(
+          w,
+          b.x,
+          b.z,
+          b.kind === 'house' ? 5.8 : 7.6,
+          night * (0.42 + 0.03 * Math.sin(this.t * 7 + b.id)),
+          {
+            id: b.id,
+            lift: 0.12,
+          },
+        );
     }
     if (c) {
       const z = c.size * (c.big || 1);

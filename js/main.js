@@ -814,6 +814,7 @@ class Game {
       }
     } else this.view.setMarker(null);
     this.view.calm = this.controls.calm;
+    this.view.landU.uRing.value = this.playing ? 0.6 : 0; // the edge of your reach means nothing on the title
     this.view.update(this.paused ? 0.0001 : dt, this.controls.cam);
     small.pose(this.paused ? 0 : dt);
     this.jolt.update(this.paused ? 0 : real);
