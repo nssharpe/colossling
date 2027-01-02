@@ -33,7 +33,8 @@ import { knotsOn } from './knots.js';
 import { clamp, dist2 } from './util.js';
 import { Jolt } from './jolt.js';
 
-const STEP = 1 / 60,
+const DEV = typeof __BUILD__ === 'undefined', // tools/build.mjs sets it
+  STEP = 1 / 60,
   spotV = new THREE.Vector3();
 const canvas = document.getElementById('scene');
 // Answers to something the player has just tried to do, out of everything the rules have to say.
@@ -51,6 +52,7 @@ class Game {
     this.saveIn = 20;
     this.quality = 0;
     this.slow = 0;
+    this.painted = document.getElementById('dawn');
     const r = (this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -59,6 +61,7 @@ class Game {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.12;
     r.shadowMap.enabled = true;
+    r.debug.checkShaderErrors = DEV; // asking after every shader makes the browser stop and wait for it
     r.shadowMap.type = THREE.PCFShadowMap;
     this.view = new IslandView(r);
     this.hand = new HandView();
@@ -100,6 +103,19 @@ class Game {
     // A quiet island behind the title.
     this.attach(World.create({ seed: 7 }));
     if (!this.ui.account.start()) this.ui.title();
+    this.early();
+  }
+  // Gets the title's island ready in the background. Drawing it straight away would freeze the menu until every shader is built.
+  early() {
+    this.waiting = true;
+    this.woken = Promise.race([
+      this.renderer.compileAsync(this.view.scene, this.view.camera),
+      new Promise((r) => setTimeout(r, 20000)),
+    ])
+      .catch((e) => console.warn(e))
+      .then(() => {
+        this.waiting = false;
+      });
   }
   // A laptop left open and picked up again: has the game been played on another computer since?
   async back() {
@@ -226,6 +242,7 @@ class Game {
   async settle() {
     const f = this.world.s.egg || this.world.s.creature;
     this.still = true;
+    this.waiting = false; // the title's own wait is over
     try {
       await Promise.all([this.view.prepare(f.species), this.ui.helpers.prepare()]);
     } catch (e) {
@@ -785,6 +802,20 @@ class Game {
     if (dt <= 0) return;
     this.tune(dt);
     this.tick(dt);
+    if (this.painted) this.unveil();
+  }
+  // A creature's picture for the title, made without holding anything up.
+  async face(creature, opts) {
+    await this.woken;
+    await Promise.race([warmPortrait(this.renderer, creature.species), new Promise((r) => setTimeout(r, 20000))]);
+    return this.picture(creature, opts);
+  }
+  // The painting in index.html comes off once there's an island under it.
+  unveil() {
+    if (this.renderer.info.render.frame < 2) return;
+    this.painted.classList.add('gone');
+    setTimeout((p) => p.remove(), 900, this.painted);
+    this.painted = null;
   }
   // How much is done, worked out every few seconds. Every tenth of the way gets a mention.
   reckon() {
@@ -814,7 +845,7 @@ class Game {
   }
   // One frame of game and picture. Tests call this directly.
   tick(dt) {
-    if (!this.world || this.still) return;
+    if (!this.world || this.still || this.waiting) return;
     this.hear(dt);
     if (this.playing) this.ui.tickNews(dt);
     if (this.ui.home.on) return this.ui.home.tick(dt); // indoors: the island waits
