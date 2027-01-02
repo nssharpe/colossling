@@ -1189,7 +1189,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       blizzard: ['#e2ebf2', -6, 62, 0.95],
       sandstorm: ['#dba968', -4, 66, 0.92],
       silence: ['#c2c5cd', 20, 150, 0.8],
-      eruption: ['#7a4a42', 60, 280, 0.45],
+      eruption: ['#a8553a', 60, 280, 0.55],
       tide: ['#8fb4bc', 50, 260, 0.35],
       murks: ['#2a2348', 30, 190, 0.5],
     }[X.kind];

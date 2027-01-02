@@ -46,7 +46,17 @@ class Pool {
       const k = q.t / q.life,
         fade = Math.min(1, k * 8) * (1 - k * k);
       this.pos.setXYZ(n, q.x, q.y, q.z);
-      this.col.setXYZW(n, q.c.r, q.c.g, q.c.b, q.a * fade);
+      if (q.to) {
+        // to: the color it turns into. turn: how soon; 1 is over its whole life
+        const m = Math.min(1, k * (q.turn || 2.2));
+        this.col.setXYZW(
+          n,
+          q.c.r + (q.to.r - q.c.r) * m,
+          q.c.g + (q.to.g - q.c.g) * m,
+          q.c.b + (q.to.b - q.c.b) * m,
+          q.a * fade,
+        );
+      } else this.col.setXYZW(n, q.c.r, q.c.g, q.c.b, q.a * fade);
       this.siz.setXY(n, q.size, q.streak);
       this.p[n++] = q;
     }

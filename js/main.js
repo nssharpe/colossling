@@ -604,6 +604,12 @@ class Game {
         say(P.warn, 'bad');
       } else if (st === 'on') {
         this.sound(kind === 'eruption' ? 'boom' : kind === 'murks' ? 'giggle' : 'wind');
+        if (kind === 'tide')
+          setTimeout(() => {
+            if (this.world !== w || this.paused || !w.s.peril?.on) return;
+            this.sound('splash', { rate: 0.55 });
+            this.jolt.rumble(0.35, 1.4);
+          }, 3500);
         if (kind === 'eruption') {
           this.jolt.rumble(0.6, 2.6);
           const at = w.isle.crater || { x: 0, z: 0 };
