@@ -412,6 +412,11 @@ export class Small {
       this.say(who, L[this.spoke % L.length].replaceAll('{n}', w.s.creature.name), 8);
       return;
     }
+    if (n.k === 'little') {
+      m.ry = Math.atan2(n.x - m.x, n.z - m.z);
+      this.body.hello();
+      return this.say(...this.ui.little.chat(n), 7);
+    }
     if (n.k === 'wild') {
       g.view.own.joy(n.id);
       m.ry = Math.atan2(n.x - m.x, n.z - m.z);
@@ -531,6 +536,7 @@ export class Small {
     this.t += dt;
     this.k = Math.min(1, this.k + dt / 1.1);
     const P = this.ptr;
+    this.ui.little.meet(m);
     if (w.s.isle === 'own' && !m.ride && !m.near)
       for (const [id, b] of g.view.own?.wild || [])
         if (Math.hypot(b.x - m.x, b.z - m.z) < 2.6) {
@@ -965,8 +971,8 @@ export class Small {
                   ? `Climb into ${c.name}’s dream`
                   : n.k === 'ride'
                     ? `Ride ${c.name}`
-                    : n.k === 'wild'
-                      ? `Say hello to ${WILD[n.id].name}`
+                    : n.k === 'wild' || n.k === 'little'
+                      ? `Say hello to ${n.name || WILD[n.id].name}`
                       : n.asleep
                         ? 'What’s this?'
                         : n.k === 'pet'

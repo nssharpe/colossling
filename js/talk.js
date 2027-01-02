@@ -37,6 +37,31 @@ export const TALK = {
     'p:Your power only reaches so far, but it goes wherever {n} goes. Point somewhere and press C.',
     'u:So if you want to bother people who live a long way off, bring the animal.',
   ],
+  // The little one.
+  sticks: [
+    'p:{n} has put some sticks by the Spire. In a pile. Quite a neat one.',
+    'u:It’s tidying up. That’s how it starts.',
+  ],
+  moreSticks: [
+    'p:It’s turning each one around until it fits. Oh, I do hope this is what I think it is.',
+    'u:If it’s a bonfire, I’d like to be told.',
+  ],
+  newEgg: [
+    'p:An egg! Let {n} sit with it a little. Then you can rub it, the way you did the first time.',
+    'u:So there’ll be two of them. Nobody asked the bracelet.',
+  ],
+  hatchling: [
+    'p:It’ll follow {n} everywhere and try whatever {n} does. It won’t be very good at it.',
+    'u:So if you’ve ever wondered what you’ve been teaching, watch the short one.',
+  ],
+  copies: [
+    'p:You can stroke it when it does something nice. It listens to you, just like the big one.',
+    'u:Or don’t. This one’s allowed to turn out terrible. Nobody gets hurt. I checked. I was disappointed.',
+  ],
+  seaward: [
+    'p:It’s nearly grown. It would like an island to look after, but only when you’re ready.',
+    'u:Say not yet until it’s forty. It won’t mind. I would.',
+  ],
   lessonsDone: [
     'p:That’s all the lessons! Reedmere and Highcairn have never heard of you. Grant their wishes, and they’ll talk of nothing else.',
     'u:Or frighten them. Both work. Just don’t do the same trick all day. Even terror gets boring.',

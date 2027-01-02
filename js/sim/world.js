@@ -25,6 +25,7 @@ import { ownLand, layLand, packLand, newOwn, stepOwn, tidyOwn } from './unmade.j
 import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } from './whelks.js';
 import { stepSmall, newTiny, tidyTiny, tidyTune } from './small.js';
 import { newRavel, tidyRavel, roomFor } from './ravel.js';
+import { stepLittle, tidyLittle, littlePicks } from './little.js';
 
 export const SAVE_VERSION = 7;
 export const DAY = 360; // seconds
@@ -550,6 +551,20 @@ export class World {
       test('creature', c, c.x, c.y + 0.9 * k, c.z, 0.8 * k, 1);
       test('creature', c, c.x, c.y + 2.0 * k, c.z, 0.75 * k, 1);
     }
+    // The little one and its nest win over your creature, which is nearly always standing in the way.
+    for (const p of littlePicks(this)) {
+      const was = best,
+        at = bt;
+      if (was?.type === 'creature') {
+        best = null;
+        bt = 1e9;
+      }
+      test(...p);
+      if (!best) {
+        best = was;
+        bt = at;
+      }
+    }
     const R = this.s.rival;
     if (R && R.st === 'here') {
       test('rival', R, R.x, this.h(R.x, R.z) + 5.4, R.z, 2.8, -2);
@@ -605,6 +620,7 @@ export class World {
     const { type, e } = hit;
     if (type === 'shell') return findShell(this, e);
     if (type === 'titan' || type === 'trial' || type === 'door' || type === 'want' || type === 'statue') return false;
+    if (type === 'nest' || type === 'little' || type === 'kin') return false;
     if (e.kind !== 'ball' && e.kind !== 'whelk' && !this.canTouch(e.x, e.z)) {
       this.emit('outOfReach', e);
       return false;
@@ -876,6 +892,7 @@ export class World {
     stepSmall(this, dt);
     stepTussle(this, dt);
     stepRival(this, dt);
+    stepLittle(this, dt);
     stepWishes(this, dt);
     stepLetters(this, dt);
     stepOwn(this, dt);
@@ -1272,6 +1289,7 @@ function upgrade(s) {
   tidyPost(s);
   tidyTiny(s);
   tidyTune(s);
+  tidyLittle(s);
   if (s.isle === 'own' && !s.own) s.own = newOwn();
   // Names of places come from the game, never from the file.
   for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas)])

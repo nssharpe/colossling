@@ -13,6 +13,7 @@ import { ravelOpen } from './sim/ravel.js';
 import { rivalHere } from './sim/rivals.js';
 import { awake } from './sim/titans.js';
 import { wishInfo, LESSONS, WISHES } from './sim/wishes.js';
+import { kid, nest } from './sim/little.js';
 import { FINERY } from './sim/growth.js';
 import { TRIALS } from './sim/trials.js';
 import { pile } from './sim/letters.js';
@@ -114,6 +115,11 @@ export function wayTo(w, part, from = { x: 0, z: 0 }) {
     case 'letters': {
       const id = s.post?.open?.id || pile(s)[0];
       return id ? { letter: id } : null; // they come by themselves, from islands that are finished
+    }
+    // Three islands first. After that your creature sees to it by itself, so go and see what it's up to.
+    case 'little': {
+      const won = IDS.filter((id) => progress(s, id).done).length;
+      return (won < 3 && wayTo(w, 'villages', from)) || (kid(w) ? { mind: 'little' } : spot([nest(w) || s.creature]));
     }
     default:
       return null;

@@ -69,6 +69,9 @@ const SAY = [
   [' B stops it', ' Bad! stops it'],
   ['Press B, or give it a swat', 'Tap Bad!, or give it a swat'],
 
+  // The little one.
+  ['G or a stroke: good. B or a quick flick: bad', 'Stroke it: good. A quick flick: bad'],
+
   // Places, and being small.
   ['Click it, or press H.', 'Tap it.'],
   ['Press T for the sea chart', 'Tap Sea chart'],

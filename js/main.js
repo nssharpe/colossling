@@ -455,6 +455,7 @@ class Game {
     };
     this.ui.helpers.listen(w);
     this.ui.bouts.listen(w);
+    this.ui.little.listen(w);
     this.ui.shaper.listen(w);
     this.ui.small.listen(w);
     this.ui.post.listen(w);
