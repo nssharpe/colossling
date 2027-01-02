@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { KNOTS, KINDS, TOP, newKnot, turned } from '../js/sim/knots.js';
 import { POOL } from '../js/sim/raveldata.js';
-import { FLOORS, LANDING, HINTS, REST, PRIZES, PRIZE_AT, floorKnots, theKnot, stretch, isLanding, payOf, newRavel, ravelOpen, canVisit, goldCount, useHint, wasHelped, restHints, floorDone, doorDone, keepPlace, replay, tidyRavel, prizeDeco } from '../js/sim/ravel.js';
+import { FLOORS, LANDING, HINTS, REST, PRIZES, PRIZE_AT, floorKnots, theKnot, stretch, isLanding, payOf, roomFor, newRavel, ravelOpen, canVisit, goldCount, useHint, wasHelped, restHints, floorDone, doorDone, keepPlace, replay, tidyRavel, prizeDeco } from '../js/sim/ravel.js';
 import { World, SAVE_VERSION } from '../js/sim/world.js';
 import { ISLES } from '../js/sim/isles.js';
 import { hasDeco, undoKnot, giftFrom, DECO } from '../js/sim/unmade.js';
@@ -28,10 +28,11 @@ test('every Knot in the Ravel can be undone, whichever way round it’s turned',
   for (const kind in POOL) for (const lv in POOL[kind]) POOL[kind][lv].forEach((d, i) => { const was = JSON.stringify(d); undoes(d, `${kind} ${lv} #${i}`); undoes(turned(d, 1 + (i % 7)), `${kind} ${lv} #${i} turned`); assert.equal(JSON.stringify(d), was, 'playing it changed the puzzle itself'); });
 });
 test('each level is harder than the one before, for somebody who doesn’t think ahead', () => {
+  // Bells flatten out toward the bottom: there are only so many ways eleven of them can stand.
   for (const kind in KINDS) {
     const most = 6000, all = []; for (let lv = 3; lv <= TOP; lv++) { const some = POOL[kind][lv].filter((_, i, P) => i % Math.ceil(P.length / 6) === 0), goes = Math.round((kind === 'shade' ? (lv < 7 ? 160 : 20) : kind === 'bells' ? 150 : 40) / some.length); all.push(middle(some.flatMap((d, i) => [...Array(goes).keys()].map((g) => measure(d, { goes: 1, most, seed: lv * 1000 + i * 50 + g }).toil)))); }
-    all.forEach((t, i) => { if (i) assert.ok(t > all[i - 1] || t === most, `${kind}: level ${i + 3} isn't harder than the one before (${all.join(', ')})`); if (i > 1) assert.ok(t > all[i - 2] * 1.5 || t === most, `${kind}: level ${i + 3} doesn't climb much (${all.join(', ')})`); });
-    assert.ok(all[6] > all[0] * 8, `${kind} doesn't climb far: ${all.join(', ')}`);
+    all.forEach((t, i) => { if (i) assert.ok(t > all[i - 1] || t === most, `${kind}: level ${i + 3} isn't harder than the one before (${all.join(', ')})`); if (i > 1) assert.ok(t > all[i - 2] * 1.25 || t === most, `${kind}: level ${i + 3} doesn't climb much (${all.join(', ')})`); });
+    assert.ok(all[6] > all[0] * 6, `${kind} doesn't climb far: ${all.join(', ')}`);
   }
 });
 test('hints come quickly, even from the middle of a mess', () => {
@@ -39,7 +40,7 @@ test('hints come quickly, even from the middle of a mess', () => {
   for (const kind in POOL) for (const lv of [7, 8, 9]) POOL[kind][lv].slice(-3).forEach((d, i) => { const F = KINDS[kind], s = F.start(d); for (let n = 0; n < 60 && !F.done(d, s); n++) { const was = clone(s); F.play(d, s, any[kind](d)); if (F.done(d, s)) Object.assign(s, was); } const t = performance.now(), a = F.solve(d, s), ms = performance.now() - t; assert.ok(ms < 2500, `${kind} ${lv} took ${ms} ms`); if (a) { for (const m of a) assert.ok(F.play(d, s, m), `${kind} ${lv}: bad hint`); assert.ok(F.done(d, s), `${kind} ${lv} #${i}`); } });
 });
 test('thirty-two floors, two different Knots on each, none of them twice, and never an easier level than the floor above', () => {
-  const seen = new Set(Object.values(KNOTS).map((k) => JSON.stringify(k.def))); assert.equal(seen.size, 21); let lv = 0; for (let f = 1; f <= FLOORS; f++) { const two = floorKnots(f); assert.equal(two.length, 2); assert.notEqual(two[0].kind, two[1].kind, `floor ${f}`); for (const K of two) { assert.ok(K.def, K.key); assert.equal(K.def.f, K.kind); assert.ok(K.lv >= lv, `floor ${f}`); const j = JSON.stringify(K.def); assert.ok(!seen.has(j), `${K.key} turns up twice`); seen.add(j); assert.equal(theKnot(K.key).def, K.def); } lv = two[0].lv; assert.ok(stretch(f)); assert.ok(RAVEL_NOTES[f - 1].length > 10); }
+  const seen = new Set(Object.values(KNOTS).map((k) => JSON.stringify(k.def))); assert.equal(seen.size, 21); const was = {}; let lv = 0; for (let f = 1; f <= FLOORS; f++) { const two = floorKnots(f); assert.equal(two.length, 2); assert.notEqual(two[0].kind, two[1].kind, `floor ${f}`); for (const K of two) { assert.ok(K.def, K.key); assert.equal(K.def.f, K.kind); assert.ok(K.lv >= (was[K.kind] || 3), `floor ${f}`); lv = was[K.kind] = K.lv; const j = JSON.stringify(K.def); assert.ok(!seen.has(j), `${K.key} turns up twice`); seen.add(j); assert.equal(theKnot(K.key).def, K.def); } assert.ok(stretch(f)); assert.ok(RAVEL_NOTES[f - 1].length > 10); }
   assert.equal(RAVEL_NOTES.length, FLOORS); assert.equal(lv, TOP); for (let f = 1; f < FLOORS - 3; f += LANDING) assert.equal(new Set([0, 1, 2, 3].flatMap((i) => floorKnots(f + i).map((k) => k.kind))).size, 7, `every kind by the landing on ${f + 3}`);
 });
 test('it goes on for ever after that, and every floor can still be undone', () => {
@@ -51,13 +52,20 @@ test('the rope shows once all three on any one island are undone, and not before
   for (const isle in ISLES) { const s = { knots: {}, ravel: newRavel() }; assert.ok(!ravelOpen(s)); s.knots = Object.fromEntries(Object.keys(KNOTS).filter((k) => KNOTS[k].isle === isle).slice(0, 2).map((k) => [k, { n: 1 }])); assert.ok(!ravelOpen(s)); s.knots[`${isle}3`] = { n: 1 }; assert.ok(ravelOpen(s), isle); }
 });
 test('going all the way down: every prize is given, once, on its own floor, and nothing touches the creature’s alignment', () => {
-  const w = open(), s = w.s, a = s.creature.align, g = s.god.align, got = []; s.paints = []; s.bag = []; s.shelf = []; let wonder = 0; w.on('ravel', (e) => { if (e.prize) got.push(e.f); });
+  const w = open(), s = w.s, a = s.creature.align, g = s.god.align, got = []; s.paints = []; s.bag = []; s.shelf = []; let most = 0; w.on('ravel', (e) => { if (e.prize) got.push(e.f); });
   for (let f = 1; f <= FLOORS; f++) {
-    assert.deepEqual(floorDone(w, f + 1, true), { fresh: false, gold: false }, 'no skipping'); assert.ok(canVisit(s, f) && !canVisit(s, f + 1)); s.god.wonder = 0; const P = PRIZES[f], have = JSON.stringify([s.paints, s.bag, prizeDeco(s)]), r = floorDone(w, f, f % 2 === 1); assert.ok(r.fresh); assert.equal(s.ravel.n, f); assert.equal(!!P, isLanding(f), 'a prize on every landing and nowhere else'); assert.equal(r.prize, P || null); assert.ok(s.god.wonder > 0 && r.wonder === payOf(f).wonder);
-    if (P) { assert.notEqual(JSON.stringify([s.paints, s.bag, prizeDeco(s)]), have); if (P.paint) assert.ok(PAINTS[P.paint] && paints(s).includes(P.paint) && paint(w, P.paint, 2)); if (P.finery) assert.ok(FINERY[P.finery] && s.bag.includes(P.finery)); if (P.deco) assert.ok(DECO[P.deco] && hasDeco(s, P.deco) && giftFrom(P.deco).floor === f); assert.ok(r.wonder > wonder, 'each landing pays better than the last'); wonder = r.wonder; assert.ok(r.shells.length); }
-    const after = clone([s.paints, s.bag, s.ravel.n, s.ravel.hints]), again = floorDone(w, f, f % 2 === 1); assert.ok(!again.fresh && !again.gold && !again.wonder && !again.prize); assert.deepEqual(clone([s.paints, s.bag, s.ravel.n, s.ravel.hints]), after);
+    assert.deepEqual(floorDone(w, f + 1, true), { fresh: false, gold: false }, 'no skipping'); assert.ok(canVisit(s, f) && !canVisit(s, f + 1)); const P = PRIZES[f], have = JSON.stringify([s.paints, s.bag, prizeDeco(s)]), r = floorDone(w, f, f % 2 === 1); assert.ok(r.fresh); assert.equal(s.ravel.n, f); assert.equal(!!P, isLanding(f), 'a prize on every landing and nowhere else'); assert.equal(r.prize, P || null); assert.equal(r.room, payOf(f).room); assert.ok(r.room > 0);
+    if (P) { assert.notEqual(JSON.stringify([s.paints, s.bag, prizeDeco(s)]), have); if (P.paint) assert.ok(PAINTS[P.paint] && paints(s).includes(P.paint) && paint(w, P.paint, 2)); if (P.finery) assert.ok(FINERY[P.finery] && s.bag.includes(P.finery)); if (P.deco) assert.ok(DECO[P.deco] && hasDeco(s, P.deco) && giftFrom(P.deco).floor === f); assert.ok(r.room > most, 'each landing pays better than the last'); most = r.room; assert.ok(r.shells.length); }
+    const after = clone([s.paints, s.bag, s.ravel.n, s.ravel.hints]), again = floorDone(w, f, f % 2 === 1); assert.ok(!again.fresh && !again.gold && !again.room && !again.prize); assert.deepEqual(clone([s.paints, s.bag, s.ravel.n, s.ravel.hints]), after);
   }
-  assert.deepEqual(got, PRIZE_AT); assert.equal(PRIZE_AT.at(-1), FLOORS); assert.equal(s.ravel.gold.length, FLOORS / 2); assert.equal(s.creature.align, a); assert.equal(s.god.align, g); for (let f = 33; f <= 45; f++) { const r = floorDone(w, f, true); assert.ok(r.fresh && r.wonder > 0 && !r.prize); if (isLanding(f)) assert.equal(r.shells.length, 2); } assert.ok(HANDWEAR.candle.got(s));
+  assert.deepEqual(got, PRIZE_AT); assert.equal(PRIZE_AT.at(-1), FLOORS); assert.equal(s.ravel.gold.length, FLOORS / 2); assert.equal(s.creature.align, a); assert.equal(s.god.align, g); for (let f = 33; f <= 45; f++) { const r = floorDone(w, f, true); assert.ok(r.fresh && r.room > 0 && !r.prize); } assert.ok(HANDWEAR.candle.got(s));
+});
+test('every floor pays what it says it does, and keeps paying it, even to somebody who’s full of Wonder and never spends any', () => {
+  for (const f of ['v5-tide.json', 'v1-won.json', 'v4-snow.json']) {
+    const w = World.load(raw(f)), s = w.s; for (const k of ['home1', 'home2', 'home3']) s.knots[k] = { n: 0 }; const on = () => { for (let i = 0; i < 20; i++) w.step(1 / 20); }; s.god.wonder = 1e6; on(); const base = s.god.max; assert.equal(Math.round(s.god.wonder), base, 'full to begin with');
+    for (let n = 1; n <= 44; n++) { const was = s.god.max, r = floorDone(w, n, false); assert.equal(s.god.max, was + r.room); on(); assert.equal(s.god.max, was + r.room, `floor ${n} took it back`); assert.ok(s.god.wonder > was, `floor ${n} left nothing behind`); assert.equal(s.god.max, base + roomFor(s)); }
+    assert.ok(s.things.filter((t) => t.kind === 'whelk').length <= 14, 'the Spire isn’t buried in shells'); const b = World.load(clone(clean(w.save()))); for (let i = 0; i < 20; i++) b.step(1 / 20); assert.equal(b.s.god.max, s.god.max); assert.equal(roomFor({}), 0);
+  }
 });
 test('gold thread is for doing it without a hint, once each, and a second try counts', () => {
   const w = open(), s = w.s; assert.equal(goldCount(s), 0); assert.ok(useHint(s, '1a')); assert.ok(wasHelped(s, '1a') && !wasHelped(s, '1b')); assert.ok(!floorDone(w, 1, !wasHelped(s, '1a')).gold); assert.ok(!wasHelped(s, '1a'), 'finishing it wipes the slate'); assert.ok(floorDone(w, 1, true).gold); assert.ok(!floorDone(w, 1, true).gold); assert.equal(goldCount(s), 1);

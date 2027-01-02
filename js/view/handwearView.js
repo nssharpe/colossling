@@ -45,7 +45,7 @@ export class Handwear {
     for (const [slot, id] of Object.entries(worn)) {
       if (!HANDWEAR[id] || (this.big && (slot === 'shoe' || slot === 'hat'))) continue;
       if (slot === 'shoe') { this.sole = shoe[id][1]; for (const f of ['f0c', 'f1c']) hang(slot, f, keep(id, () => fit(shoe[id][0])), 0.005, 0, 0.19 + this.sole); }
-      else if (slot === 'hat') { hang(slot, 'wrist', keep(id, () => fit(hat[id])), 0, 0.05, -0.63); if (id === 'candle') { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffc86a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.position.set(0, 0.05, -1.11); s.scale.setScalar(1.3); b.wrist.add(s); this.on.hat.push(s); } }
+      else if (slot === 'hat') { hang(slot, 'wrist', keep(id, () => fit(hat[id])), 0, 0.05, -0.63); if (id === 'candle') { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: '#6a3c12', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.position.set(0, 0.05, -1.11); s.scale.setScalar(0.85); b.wrist.add(s); this.on.hat.push(s); } }
       else if (slot === 'ring') { hang(slot, 'f2a', keep(id, () => merge(rings[id])), 0, 0, 0.19); if (id === 'lamp') { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffdf8a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.position.set(0, 0.22, 0.19); s.scale.setScalar(0.9); if (this.big) s.renderOrder = 61; b.f2a.add(s); this.on.ring.push(s); } }
       else if (slot === 'cuff') for (const k of [-1, 1]) hang(slot, 'wrist', keep(id + k, () => merge(wing(k)).rotateX(-PI / 2)), k * 0.14, 0.04, -0.3).userData.k = k;
     }

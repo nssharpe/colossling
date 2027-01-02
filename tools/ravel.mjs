@@ -1,5 +1,6 @@
 // Chooses the Knots for the Ravel (js/sim/ravel.js) and for levels 5 to 9 everywhere else, and writes js/sim/raveldata.js.
 //   node tools/ravel.mjs make stitch 50    look for more of one kind for 50 seconds (run it again to carry on; it knows when it has enough)
+//   node tools/ravel.mjs rank stitch       put its top level in order, once it has enough
 //   node tools/ravel.mjs                   write the file from what's been found
 //   node tools/ravel.mjs table             how hard each level came out
 // What it finds goes in dist/knots/, which isn't kept in git.
@@ -28,10 +29,13 @@ if (what === 'make') {
     const top = lv === TOP, lo = T[lv - LOW], hi = top ? lo * 3 : T[lv - LOW + 1], most = Math.round(hi * 1.3), quick = measure(d, { goes: 5, most, seed }); if (quick.toil < lo * 0.7 || (!top && quick.toil >= most)) continue; const m = measure(d, { goes: 15, most, seed: seed + 1 }); if (m.toil < lo || (!top && m.toil >= hi)) continue; const sure = confirm(d, lo, hi, seed, top); if (!sure) continue; (F[lv] ||= []).push({ d, toil: sure, best: m.best, sure: true }); writeFileSync(at(kind), JSON.stringify(F));
   }
   writeFileSync(at(kind), JSON.stringify(F)); console.log(kind, WANT.map((n, i) => `${i + LOW}: ${F[i + LOW]?.length || 0}/${n}`).join('  '), 'tried', F.seed);
+} else if (what === 'rank') {
+  // The top level has no ceiling, so its own list needs a much longer look to be put in order.
+  const F = found(kind), slow = ['shade', 'stitch'].includes(kind); for (const [i, o] of (F[TOP] || []).entries()) if (!o.rank) { o.rank = measure(o.d, { goes: slow ? 9 : 25, most: 60000, seed: 31000 + i * 7 }).toil; writeFileSync(at(kind), JSON.stringify(F)); } console.log(kind, (F[TOP] || []).map((o) => o.rank).sort((a, b) => a - b).join(' '));
 } else if (what === 'table') {
   for (const k in KINDS) { const F = found(k); for (let lv = LOW; lv <= TOP; lv++) console.log(k.padEnd(8), lv, 'moves', middle((F[lv] || []).map((o) => o.best)), 'toil', (F[lv] || []).map((o) => o.toil).sort((a, b) => a - b).join(' ')); }
 } else if (what === undefined) {
   // Easiest first within each level, so that going further along a level is going up.
-  const POOL = {}; for (const k in KINDS) { const F = found(k); POOL[k] = {}; for (let lv = LOW; lv <= TOP; lv++) POOL[k][lv] = (F[lv] || []).sort((a, b) => a.toil - b.toil).map((o) => o.d); }
+  const POOL = {}; for (const k in KINDS) { const F = found(k); POOL[k] = {}; for (let lv = LOW; lv <= TOP; lv++) POOL[k][lv] = (F[lv] || []).sort((a, b) => (a.rank || a.toil) - (b.rank || b.toil)).map((o) => o.d); }
   writeFileSync(new URL('../js/sim/raveldata.js', import.meta.url), `// Written by tools/ravel.mjs: Knots too hard to make while somebody waits, by kind and level, easiest first.\nexport const POOL = {\n${Object.entries(POOL).map(([k, v]) => `  ${k}: {\n${Object.entries(v).map(([lv, a]) => `    ${lv}: [\n${a.map((d) => `      ${JSON.stringify(d).replace(/"(\w+)":/g, (_, q) => (/^\d/.test(q) ? `${q}:` : `${q}:`))},`).join('\n')}\n    ],`).join('\n')}\n  },`).join('\n')}\n};\n`);
 }

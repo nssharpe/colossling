@@ -9,8 +9,9 @@ const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1], sum = (a) => a.reduce((n, v) => n 
 const shuffle = (r, a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const bits = (n) => { let c = 0; while (n) { n &= n - 1; c++; } return c; }, rowsOf = (g, w, h) => [...Array(h)].map((_, y) => g.slice(y * w, y * w + w).join(''));
 
-function glimmer(r, lv) {
-  const F = KINDS.glimmer, w = L(lv, [8, 8, 9, 10, 10]), h = L(lv, [6, 6, 7, 7, 8]), turning = L(lv, [10, 12, 15, 17, 19]), halves = L(lv, [1, 2, 1, 2, 3]), stuck = L(lv, [1, 1, 2, 2, 2]), buds = L(lv, [3, 3, 2, 3, 3]), moons = L(lv, [0, 0, 2, 2, 2]), sleepers = L(lv, [2, 2, 3, 4, 5]), roped = L(lv, [0, 2, 2, 3, 4]), posts = L(lv, [3, 3, 4, 4, 4]);
+// plain: one lamp only, however hard it gets. There's a door whose name promises that.
+function glimmer(r, lv, plain) {
+  const F = KINDS.glimmer, w = L(lv, [8, 8, 9, 10, 10]), h = L(lv, [6, 6, 7, 7, 8]), turning = L(lv, [10, 12, 15, 17, 19]), halves = L(lv, [1, 2, 1, 2, 3]), stuck = L(lv, [1, 1, 2, 2, 2]), buds = plain ? 4 : L(lv, [3, 3, 2, 3, 3]), moons = plain ? 0 : L(lv, [0, 0, 2, 2, 2]), sleepers = L(lv, [2, 2, 3, 4, 5]), roped = L(lv, [0, 2, 2, 3, 4]), posts = L(lv, [3, 3, 4, 4, 4]);
   const g = Array(w * h).fill('.'), free = () => { for (;;) { const i = Math.floor(r() * w * h); if (g[i] === '.') return i; } };
   g[Math.floor(r() * h) * w] = '>'; if (moons) g[Math.floor(r() * h) * w + w - 1] = '3'; for (let k = 0; k < turning; k++) g[free()] = k < halves ? 's' : 'a'; for (let k = 0; k < stuck; k++) g[free()] = 'A'; for (let k = 0; k < posts; k++) g[free()] = '#';
   let d = { f: 'glimmer', w, h, rows: rowsOf(g, w, h) }; const s = F.start(d), reach = (t) => new Set(F.trace(d, { t }).runs.map(([, , x, y]) => y * w + x)).size; let far = -1; for (let k = 0; k < 150; k++) { const t = s.t.map((_, i) => ('asA'.includes(g[i]) && r() < 0.5 ? 1 : 0)), n = reach(t); if (n > far) { far = n; s.t = t; } } g.forEach((k, i) => { if (k === 'A' && s.t[i]) g[i] = 'B'; }); d = { ...d, rows: rowsOf(g, w, h) };
@@ -111,4 +112,4 @@ function someThread(d, r) { const F = KINDS.stitch, turn = F.near; const mix = {
 
 export const HARD = { glimmer, runnel, mobile, slide, bells, shade, stitch };
 // Keeps going until it has one, or `ms` is up.
-export function hard(kind, lv, seed, ms = 20000) { const r = makeRng(seed * 6007 + lv * 101 + Object.keys(HARD).indexOf(kind) * 13), end = Date.now() + ms; while (Date.now() < end) for (let i = 0; i < 20 && Date.now() < end; i++) { const d = HARD[kind](r, lv); if (d) return d; } return null; }
+export function hard(kind, lv, seed, ms = 20000, plain = false) { const r = makeRng(seed * 6007 + lv * 101 + Object.keys(HARD).indexOf(kind) * 13), end = Date.now() + ms; while (Date.now() < end) for (let i = 0; i < 20 && Date.now() < end; i++) { const d = HARD[kind](r, lv, plain); if (d) return d; } return null; }

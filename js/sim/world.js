@@ -22,7 +22,7 @@ import { stepEver, tidyEver } from './tally.js';
 import { ownLand, layLand, packLand, newOwn, stepOwn, tidyOwn } from './unmade.js';
 import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } from './whelks.js';
 import { stepSmall, newTiny, tidyTiny, tidyTune } from './small.js';
-import { newRavel, tidyRavel } from './ravel.js';
+import { newRavel, tidyRavel, roomFor } from './ravel.js';
 
 export const SAVE_VERSION = 6;
 export const DAY = 360; // seconds
@@ -510,7 +510,7 @@ export class World {
     // Villages on other islands go on believing, more quietly.
     if (this.s.t > (this.flockT || 0)) { this.flockT = this.s.t + 5; this.flockN = flock(this.s); }
     const away = this.flockN - here; rate = (rate + away * 0.22) * (this.s.peril?.on && this.isle.hazard === 'silence' ? 0 : 1);
-    g.max = 100 + 25 * Math.min(12, Math.max(0, this.flockN - 1)) + 25 * shrines;
+    g.max = 100 + 25 * Math.min(12, Math.max(0, this.flockN - 1)) + 25 * shrines + roomFor(this.s);
     g.wonder = Math.min(g.max, g.wonder + rate * dt);
   }
 

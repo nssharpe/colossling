@@ -1,11 +1,11 @@
 // The Long Ravel: every Knot behind the doors is tied to one old rope, and the rope goes down. A floor for each turn of it, two
 // Knots on each floor, and undoing either one lets you down to the next. The Knots get hard quickly and stay that way. Also in
 // here: hints, which are the same everywhere (a few at a time, and they come back), and gold thread, for doing without them.
-import { KNOTS, KINDS, turned } from './knots.js';
+import { KNOTS, KINDS, TOP, turned } from './knots.js';
 import { POOL } from './raveldata.js';
 import { giveFinery } from './growth.js';
 import { givePaint, remember } from './play.js';
-import { giveWhelk } from './whelks.js';
+import { giveWhelk, looseWhelks, SHELF } from './whelks.js';
 
 export const FLOORS = 32, LANDING = 4, HINTS = 5, REST = 240; // REST: how many seconds at a Knot it takes for a hint to come back
 const MOST = 9999, ORDER = ['glimmer', 'stitch', 'bells', 'runnel', 'slide', 'shade', 'mobile']; // quick ones and slow ones, turn about
@@ -16,8 +16,11 @@ export const stretch = (f) => STRETCH[Math.floor((f - 1) / LANDING)] || 'Below t
 
 // ---- which Knots are on which floor ---------------------------------------------------------------------------------
 // Four floors take in all seven kinds, so whatever a level adds, you've met it in every kind before the next level starts.
-const levelOf = (f) => (f < 3 ? 3 : [4, 5, 6, 7, 8, 8, 9, 9][Math.floor((f - 1) / LANDING)]);
-const SLOTS = []; for (let f = 1; f <= FLOORS; f++) for (const side of [0, 1]) SLOTS.push({ f, side, kind: f === FLOORS ? ['stitch', 'glimmer'][side] : ORDER[((f - 1) * 2 + side) % ORDER.length], lv: levelOf(f) });
+// Mirrors and mobiles are over sooner than the rest at the same level, so down here they run a level ahead. Otherwise every few floors would be a rest.
+const levelOf = (f, kind) => Math.min(TOP, (f < 3 ? 3 : [4, 5, 6, 7, 8, 8, 9, 9][Math.floor((f - 1) / LANDING)]) + (kind === 'glimmer' || kind === 'mobile' ? 1 : 0));
+// The kinds go round in pairs, and then each four floors are put in order, so that it gets harder all the way to the landing (the numbers are from tools/knotplayers.mjs).
+const TURN = [[0, 1, 3, 2], [2, 1, 3, 0], [2, 0, 1, 3], [0, 3, 2, 1], [3, 1, 2, 0], [1, 2, 0, 3], [2, 0, 1, 3], [1, 0, 2, 3]];
+const SLOTS = []; for (let f = 1; f <= FLOORS; f++) for (const side of [0, 1]) { const q = Math.floor((f - 1) / LANDING), p = q * LANDING + TURN[q][(f - 1) % LANDING], kind = f === FLOORS ? ['stitch', 'glimmer'][side] : ORDER[(p * 2 + side) % ORDER.length]; SLOTS.push({ f, side, kind, lv: levelOf(f, kind) }); }
 // Spread along each level's list, easiest first, so the second half of a level is harder than the first.
 for (const a of SLOTS) { const all = SLOTS.filter((b) => b.kind === a.kind && b.lv === a.lv); a.i = (n) => Math.min(n - 1, Math.round(((all.indexOf(a) + 0.5) / all.length) * n - 0.5)); }
 // The two Knots on a floor: { key, f (which floor), kind, lv, def }. Past the last planned floor they're the hardest ones there are, turned about.
@@ -25,7 +28,7 @@ const made = new Map();
 export function floorKnots(f) {
   if (made.has(f)) return made.get(f); const out = [0, 1].map((side) => {
     const key = `${f}${'ab'[side]}`; if (f <= FLOORS) { const q = SLOTS[(f - 1) * 2 + side], P = POOL[q.kind][q.lv]; return { key, f, kind: q.kind, lv: q.lv, def: P[q.i(P.length)] }; }
-    const k = (f - FLOORS - 1) * 2 + side, kind = ORDER[(k + 1) % ORDER.length], lv = f % LANDING === 1 ? 8 : 9, P = POOL[kind][lv], j = Math.floor(k / ORDER.length); return { key, f, kind, lv, def: turned(P[(j * 3 + 1) % P.length], 1 + (Math.floor(j / P.length) + j) % 7) };
+    const k = (f - FLOORS - 1) * 2 + side, kind = ORDER[(k + 1) % ORDER.length], lv = f % LANDING === 1 && kind !== 'glimmer' && kind !== 'mobile' ? TOP - 1 : TOP, P = POOL[kind][lv], j = Math.floor(k / ORDER.length); return { key, f, kind, lv, def: turned(P[(j * 3 + 1) % P.length], 1 + (Math.floor(j / P.length) + j) % 7) };
   }); if (made.size > 40) made.clear(); made.set(f, out); return out;
 }
 // Any Knot with a name of its own: one behind a door, or one on a floor ('12b').
@@ -65,13 +68,18 @@ export const prizeDeco = (s) => PRIZE_AT.filter((f) => f <= (s.ravel?.n || 0) &&
 export const prizeFloor = (k) => PRIZE_AT.find((f) => Object.values(PRIZES[f]).includes(k));
 // The next landing with something on it. Past the last of the planned ones there's always the next landing down.
 export const nextLanding = (n) => (Math.floor(n / LANDING) + 1) * LANDING;
-export const payOf = (f) => ({ wonder: Math.min(200, isLanding(f) ? 60 + f * 3 : 15 + f * 2), shells: isLanding(f) ? (f > FLOORS ? 2 : 1) : f % LANDING === 2 ? 1 : 0 });
+// Every floor leaves you room for a little more Wonder, for good: 2, and on the landings 6, then 8, then 10, up to 20 at the bottom. Below that
+// it's a steady 1, and 4 on the landings. Plain Wonder would be no prize at all, since anybody who gets this far is full to the brim already.
+export const payOf = (f) => ({ room: isLanding(f) ? (f > FLOORS ? 4 : 4 + f / 2) : f > FLOORS ? 1 : 2, shells: isLanding(f) ? (f > FLOORS ? 2 : 1) : f % LANDING === 2 ? 1 : 0 });
+const ROOM = [0]; for (let f = 1; f <= FLOORS; f++) ROOM.push(ROOM[f - 1] + payOf(f).room);
+// How much more Wonder you can hold for having come down this far. (world.js, stepWonder)
+export function roomFor(s) { const n = s.ravel?.n || 0, m = Math.max(0, n - FLOORS); return ROOM[Math.min(n, FLOORS)] + m + Math.floor(m / LANDING) * 3; }
 // Undone. `clean` when it took no hints. A floor only ever pays once, and only the deepest one can. Gives back what it gave you.
 export function floorDone(w, f, clean) {
   const s = w.s, R = s.ravel, fresh = f === R.n + 1, gold = clean && !R.gold.includes(f) && f <= R.n + (fresh ? 1 : 0); if (!canVisit(s, f)) return { fresh: false, gold: false }; if (gold && R.gold.length < 4000) { R.gold.push(f); R.gold.sort((a, b) => a - b); }
   for (const side of 'ab') { const i = R.helped.indexOf(f + side); if (i >= 0) R.helped.splice(i, 1); } if (R.left && parseInt(R.left.key, 10) === f) delete R.left; if (!fresh) { if (gold) w.emit('goldthread', { n: goldCount(s) }); return { fresh: false, gold }; }
-  R.n = f; const pay = payOf(f), P = PRIZES[f] || null; s.god.wonder = Math.max(s.god.wonder, Math.min(300, s.god.wonder + pay.wonder)); R.hints = isLanding(f) ? HINTS : Math.min(HINTS, R.hints + 1); const shells = []; for (let i = 0; i < pay.shells; i++) shells.push(giveWhelk(w));
-  if (P) { give(w, P); remember(w, `ravel${f}`, f === FLOORS ? 'The First Knot of all came undone' : `Floor ${f} of the Ravel: ${P.name}`); } w.emit('ravel', { f, prize: P, gold }); if (gold) w.emit('goldthread', { n: goldCount(s) }); return { fresh: true, gold, wonder: pay.wonder, shells, prize: P };
+  R.n = f; const pay = payOf(f), P = PRIZES[f] || null; s.god.max = (s.god.max || 100) + pay.room; s.god.wonder = isLanding(f) ? Math.max(s.god.wonder, s.god.max) : s.god.wonder + pay.room; R.hints = isLanding(f) ? HINTS : Math.min(HINTS, R.hints + 1); const shells = []; for (let i = 0; i < pay.shells && ((s.shelf || []).length < SHELF || looseWhelks(w).length < 12); i++) shells.push(giveWhelk(w)); // no burying the Spire in them
+  if (P) { give(w, P); remember(w, `ravel${f}`, f === FLOORS ? 'The First Knot of all came undone' : `Floor ${f} of the Ravel: ${P.name}`); } w.emit('ravel', { f, prize: P, gold }); if (gold) w.emit('goldthread', { n: goldCount(s) }); return { fresh: true, gold, room: pay.room, full: isLanding(f), shells, prize: P };
 }
 function give(w, P) { if (P.paint) givePaint(w, P.paint); if (P.finery) giveFinery(w, P.finery, true); }
 // Behind a door: the same rule for gold thread, and one hint back the first time.
