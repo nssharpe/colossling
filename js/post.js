@@ -14,6 +14,7 @@ import {
 } from './sim/letters.js';
 import { ISLES, VILLAGE } from './sim/isles.js';
 import { BLOBS } from './panels.js';
+import { tight } from './screen.js';
 
 const $ = (s, r = document) => r.querySelector(s),
   esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
@@ -135,7 +136,7 @@ export class Post {
     $('#readit').hidden = !up;
     if (up) this.ui.put('#readit', !this.P.open.read ? 'Read the letter' : G.away ? 'Go there' : 'Read it again');
     $('#turnover').hidden = !this.P.open || (up && !this.rest);
-    this.ui.put('#turnover', up ? 'See what else there is' : 'See the letter');
+    this.ui.put('#turnover', up ? 'What else?' : 'See the letter');
     this.errand();
   }
   goal() {
@@ -156,7 +157,9 @@ export class Post {
     const G = this.ui.small.on && letterGoal(this.w),
       p = $('#errand');
     p.hidden = !G || !!G.away || !$('#small .game').hidden;
-    if (!p.hidden) this.ui.put('#errand', G.text);
+    if (p.hidden) return;
+    this.ui.put('#errand', G.text);
+    if (tight()) $('#hud').style.setProperty('--errand', `${p.offsetTop + p.offsetHeight}px`); // the news goes under it
   }
   label(e) {
     if (e.look === 'hugepie') return '<b>A pie for everybody</b> The crust is winning';

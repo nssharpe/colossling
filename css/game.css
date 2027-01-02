@@ -4147,7 +4147,7 @@ i.new {
 }
 @media (max-width: 900px) {
   #errand {
-    top: 64px;
+    top: 70px;
     max-width: calc(100vw - 28px);
   }
   .paper {
@@ -4155,6 +4155,19 @@ i.new {
   }
   .paper h1 {
     font-size: 24px;
+  }
+}
+@media (max-width: 640px), (max-height: 520px) {
+  .gosmall #hud:has(#errand:not([hidden])) #toasts {
+    top: calc(var(--errand, 0px) + 6px);
+  }
+}
+@media (max-width: 480px) {
+  .card.post .row .go {
+    width: 100%;
+  }
+  .paper.child .ink {
+    font-size: 19px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
