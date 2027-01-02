@@ -1504,7 +1504,11 @@ Object.assign(KINDS, {
           ? way.spots.map((p) => place(w, p, v))
           : way.around
             ? [...Array(way.n)].map((_, i) =>
-                dry(w, c.x + Math.cos(i * 2.1 + 0.6) * way.around, c.z + Math.sin(i * 2.1 + 0.6) * way.around),
+                (way.prop ? room : dry)(
+                  w,
+                  c.x + Math.cos(i * 2.1 + 0.6) * way.around,
+                  c.z + Math.sin(i * 2.1 + 0.6) * way.around,
+                ),
               )
             : [c];
       return { spots, i: 0, n: 0, ids: way.prop ? spots.map((p) => prop(w, way.prop, p, way.size)) : [] };
@@ -1581,7 +1585,8 @@ Object.assign(KINDS, {
     start(w, way, v) {
       const st = { ...spot(w, way.at, v), used: w.s.stats.whelks || 0, t: w.s.t };
       if (way.of !== undefined) return st;
-      st.p = place(w, way.from, v);
+      const p = place(w, way.from, v);
+      st.p = room(w, p.x, p.z);
       st.ids = [addWhelk(w, way.m, st.p.x, st.p.z).id];
       return st;
     },

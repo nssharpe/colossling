@@ -819,10 +819,10 @@ export function keepsakes({ at, ball, box, cyl, ring, cone, lathe, round }) {
     rowboat: () => boat(0, 0.3, 0.16, 0),
     smalllake: () => [
       // deep enough in the sand that a slope doesn't poke through the water
-      [at(cyl(1, 1.5, 0.4, 22), 0, -0.07, 0), '#c98f4e', '#e8bf7d'],
-      [at(cyl(0.94, 0.94, 0.03, 22), 0, 0.125, 0), '#3f8fb0', '#6fc0d4'],
-      ...[0.5, 0.72].map((r, i) => [at(ring(r, 0.008), 0, 0.144, 0, 1, 1, 1, 1.57), ['#a9dfe8', '#8fd0dc'][i]]),
-      ...boat(0, 0.5, 0, 0).map(([g, ...c]) => [at(g, 0, 0.09, 0, 0.46), ...c]),
+      [at(cyl(1, 1.3, 0.4, 22), 0, -0.14, 0), '#c98f4e', '#e8bf7d'],
+      [at(cyl(0.94, 0.94, 0.03, 22), 0, 0.055, 0), '#3f8fb0', '#6fc0d4'],
+      ...[0.5, 0.72].map((r, i) => [at(ring(r, 0.008), 0, 0.074, 0, 1, 1, 1, 1.57), ['#a9dfe8', '#8fd0dc'][i]]),
+      ...boat(0, 0.5, 0, 0).map(([g, ...c]) => [at(g, 0, 0.01, 0, 0.46), ...c]),
       ...[2.3, 2.5, 2.75].flatMap((a, i) => [
         post(Math.cos(a) * 0.86, 0.42 + i * 0.07, Math.sin(a) * 0.86, 0.012, LEAF),
         dot(Math.cos(a) * 0.86, 0.44 + i * 0.07, Math.sin(a) * 0.86, 0.03, DARK, 0.08),
