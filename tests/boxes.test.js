@@ -44,9 +44,28 @@ test('signing in shows that player’s islands and leaves this computer’s own 
   S.useBox(null, 'p2');
   assert.equal(S.sync().slots[0].name, 'Moss');
   assert.equal(S.sync().slots[1], null);
-  assert.ok(!shelf['colossling:v1:p2'] && shelf['colossling:v1:p1']);
+  const left = Object.keys(shelf).join(' ');
+  assert.ok(!/:p2/.test(left) && /:p1/.test(left), left);
 });
 
+test('a game opened before signing in can’t be saved among the player’s own', async () => {
+  const S = await import('../js/store.js?boxes4');
+  S.useBox('p9');
+  S.openSlot(0);
+  S.writeSlot(0, at('Fern', 9000));
+  S.useBox(null);
+  S.openSlot(0);
+  assert.equal(S.writeSlot(0, at('Moss', 60)), true);
+  S.openSlot(1);
+  assert.equal(S.writeSlot(1, at('Reed', 60)), true);
+  S.useBox('p9'); // signing in finished late
+  assert.equal(S.writeSlot(0, at('Moss', 80)), 'elsewhere');
+  assert.equal(S.writeSlot(1, at('Reed', 80)), 'elsewhere', 'nor in an empty place');
+  assert.deepEqual(
+    S.sync().slots.map((s) => s && s.name),
+    ['Fern', null, null],
+  );
+});
 test('a save made while the last one was on its way still counts as unsent', async () => {
   const S = await import('../js/store.js?boxes2');
   S.useBox('p3');

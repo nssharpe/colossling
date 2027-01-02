@@ -107,8 +107,10 @@ export class Account {
   }
 
   // ---- forms ----
-  form(html, go, back = () => this.ui.title()) {
-    const s = this.ui.show(
+  form(html, go, leave = () => this.ui.title()) {
+    // While the server is being asked there's no way back: the answer changes whose games these are.
+    const back = () => b.disabled || leave(),
+      s = this.ui.show(
         `<form class="card" autocomplete="on">${html}<p class="problem" hidden role="alert"></p><div class="row"><button type="button" class="link" data-a="back">Back</button><button class="big go" type="submit">${go.say}</button></div></form>`,
         back,
       ),
@@ -130,7 +132,7 @@ export class Account {
       b.disabled = true;
       b.textContent = 'One moment…';
       try {
-        await go.act(Object.fromEntries(new FormData(f)));
+        await go.act(Object.fromEntries(new FormData(f)), () => f.isConnected && !this.g.playing);
       } catch (err) {
         bad.textContent = cloud.sayWhy(err);
         bad.hidden = false;
@@ -147,8 +149,8 @@ export class Account {
       `<h1>Sign in</h1>${field('name', 'Your player name', 'text', `maxlength="20" autocomplete="username" spellcheck="false" autocapitalize="none" value="${me ? esc(me.name) : ''}"`)}${field('word', 'Your secret word', 'password', 'data-word autocomplete="current-password"')}${SHOW}<p class="soft">New here? Open your invitation link. Whoever runs the game can send you one.</p>`,
       {
         say: 'Sign in',
-        act: async (d) => {
-          await cloud.signIn(d.name, d.word);
+        act: async (d, here) => {
+          await cloud.signIn(d.name, d.word, here);
           this.welcome();
         },
       },
@@ -170,6 +172,7 @@ export class Account {
           this.dropHash();
           this.ui.title();
         } else if (a === 'out') {
+          this.ui.loading('Saving your games…');
           if (await cloud.signOut()) this.join(code);
           else this.stillIn();
         }
@@ -190,8 +193,8 @@ export class Account {
       `<h1>${inv.forgot ? 'Choose a new secret word' : c ? 'Carry on anywhere' : 'You’re invited'}</h1>${who || ''}<p class="lead">${inv.forgot ? 'Type the player name you already have, and a new secret word.' : 'Make up a player name and a secret word. With those two, your game follows you to any computer.'}</p>${field('name', inv.forgot ? 'Your player name' : 'Player name (a nickname is best)', 'text', 'minlength="2" maxlength="20" autocomplete="username" spellcheck="false" autocapitalize="none"')}${field('word', 'Secret word (6 letters or more, and not one you use anywhere else)', 'password', 'data-word minlength="6" autocomplete="new-password"')}${SHOW}`,
       {
         say: 'Start playing',
-        act: async (d) => {
-          await cloud.join(code, d.name, d.word);
+        act: async (d, here) => {
+          await cloud.join(code, d.name, d.word, here);
           this.dropHash();
           this.welcome();
         },
