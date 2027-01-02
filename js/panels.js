@@ -8,7 +8,7 @@ import { MIRACLES } from './sim/world.js';
 import { ISLES } from './sim/isles.js';
 import { TITANS, awake } from './sim/titans.js';
 import { PERILS } from './sim/perils.js';
-import { TRIALS, startTrial, endTrial, trialClock } from './sim/trials.js';
+import { TRIALS, marks, startTrial, endTrial, trialClock } from './sim/trials.js';
 import { TOWN, whyNot, build } from './sim/town.js';
 import { KNACKS, FINERY, LORE, chooseKnack, wear, shellPrize, ageName } from './sim/growth.js';
 import { progress, finished, canSail } from './sim/voyage.js';
@@ -286,10 +286,11 @@ ${all
   // ---- challenges --------------------------------------------------------------------------------
   askTrial(id) {
     const T = TRIALS[id],
-      best = this.w.s.medals?.[id];
+      best = this.w.s.medals?.[id],
+      takes = marks(this.w, id);
     if (!this.w.s.creature) return;
     const s = this.card(
-      `<h1>${T.name}</h1><p class="lead">${T.text}</p><div class="medals">${MEDALS.map((m, i) => `<div class="medal m${i} ${best?.medal >= i ? 'got' : ''}"><b>${m}</b><span>${T.timed ? `under ${T.medals[i]} s` : `${T.medals[i]} points`}</span></div>`).join('')}</div>${best?.best !== undefined ? `<p>Your best: ${score(T, best.best)}</p>` : ''}${T.prize && !this.w.s.bag?.includes(T.prize) ? `<p class="soft">Silver or better wins ${esc(this.w.s.creature.name)} something to wear: ${FINERY[T.prize].name.toLowerCase()}.</p>` : T.prize ? '' : '<p class="soft">Nothing to wear for this one. Medals fill up your Wonder, though.</p>'}<div class="row"><button class="big" data-a="close">Not now</button><button class="big go" data-a="go">Start</button></div>`,
+      `<h1>${T.name}</h1><p class="lead">${T.text}</p><div class="medals">${MEDALS.map((m, i) => `<div class="medal m${i} ${best?.medal >= i ? 'got' : ''}"><b>${m}</b><span>${T.timed ? `under ${takes[i]} s` : `${takes[i]} points`}</span></div>`).join('')}</div>${best?.best !== undefined ? `<p>Your best: ${score(T, best.best)}</p>` : ''}${T.prize && !this.w.s.bag?.includes(T.prize) ? `<p class="soft">Silver or better wins ${esc(this.w.s.creature.name)} something to wear: ${FINERY[T.prize].name.toLowerCase()}.</p>` : T.prize ? '' : '<p class="soft">Nothing to wear for this one. Medals fill up your Wonder, though.</p>'}<div class="row"><button class="big" data-a="close">Not now</button><button class="big go" data-a="go">Start</button></div>`,
     );
     s.onclick = (e) => {
       const a = e.target.closest('button')?.dataset.a;
@@ -336,9 +337,10 @@ ${all
   trialOver(e) {
     const T = TRIALS[e.id],
       got = MEDALS.findIndex((m) => m.toLowerCase() === e.medal),
-      next = T.medals[got + 1];
+      takes = marks(this.w, e.id),
+      next = takes[got + 1];
     const s = this.card(
-      `<h1>${!e.finished ? (this.gaveUp ? 'Another time, then' : 'Out of time') : got >= 0 ? `${MEDALS[got]}!` : (T.timed ? e.score < T.medals[0] * 1.4 : e.score >= T.medals[0] * 0.6) ? 'So close' : 'Not this time'}</h1><p class="lead">${T.name}: ${e.finished ? score(T, T.timed ? e.score : Math.round(e.score)) : 'not finished this time'}.${e.better && (T.timed || e.score > 0) ? ' That’s your best yet.' : e.best ? ` Your best is ${score(T, e.best)}.` : ''}</p>${next !== undefined ? `<p class="soft">${MEDALS[got + 1]} needs ${T.timed ? `under ${next} seconds` : `${next} points`}.</p>` : ''}${e.prize ? `<p><b>${esc(this.w.s.creature.name)} won something to wear: ${FINERY[e.prize].name.toLowerCase()}.</b> Look under Mind, then Wardrobe.</p>` : ''}<div class="row"><button class="big" data-a="again">Try again</button><button class="big go" data-a="close">Done</button></div>`,
+      `<h1>${!e.finished ? (this.gaveUp ? 'Another time, then' : 'Out of time') : got >= 0 ? `${MEDALS[got]}!` : (T.timed ? e.score < takes[0] * 1.4 : e.score >= takes[0] * 0.6) ? 'So close' : 'Not this time'}</h1><p class="lead">${T.name}: ${e.finished ? score(T, T.timed ? e.score : Math.round(e.score)) : 'not finished this time'}.${e.better && (T.timed || e.score > 0) ? ' That’s your best yet.' : e.best ? ` Your best is ${score(T, e.best)}.` : ''}</p>${next !== undefined ? `<p class="soft">${MEDALS[got + 1]} needs ${T.timed ? `under ${next} seconds` : `${next} points`}.</p>` : ''}${e.prize ? `<p><b>${esc(this.w.s.creature.name)} won something to wear: ${FINERY[e.prize].name.toLowerCase()}.</b> Look under Mind, then Wardrobe.</p>` : ''}<div class="row"><button class="big" data-a="again">Try again</button><button class="big go" data-a="close">Done</button></div>`,
     );
     s.onclick = (ev) => {
       const a = ev.target.closest('button')?.dataset.a;
@@ -531,7 +533,9 @@ ${s.isle === 'own' ? '' : `<h3>Singing shells on ${I.name}, ${found.length} of $
       this.ui.put('#trial .score', D.timed ? `${t.n} of ${t.of}` : `${t.n} ${t.n === 1 ? 'point' : 'points'}`);
       this.ui.put(
         '#trial p',
-        t.count > 0 ? D.text : t.said || (D.timed ? `Gold under ${D.medals[2]} s` : `Gold at ${D.medals[2]}`),
+        t.count > 0
+          ? D.text
+          : t.said || (D.timed ? `Gold under ${marks(w, t.id)[2]} s` : `Gold at ${marks(w, t.id)[2]}`),
       );
       const ask = t.count <= 0 && t.ask;
       $('#ask').hidden = !ask;

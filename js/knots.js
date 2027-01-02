@@ -698,7 +698,10 @@ ${done ? '' : `<div class="prize">${gift}</div>`}<div class="tabs two">${two.map
       t = `${q.lit.size} of ${[...d.rows.join('')].filter((c) => c === '*' || c === 'm').length} open${w ? `, and ${w} woken up` : ''}`;
     } else if (d.f === 'runnel') {
       const n = K.flow(d, s).leaks.length;
-      t = n ? `${n} leak${n === 1 ? '' : 's'}` : 'No leaks';
+      const dry = K.dry(d, s).length;
+      t =
+        (n ? `${n} leak${n === 1 ? '' : 's'}` : 'No leaks') +
+        (dry ? `, ${dry} dry stone${dry === 1 ? '' : 's'}` : ', every stone wet');
     } else if (d.f === 'mobile') {
       const n = s.at.filter((v) => v < 0).length;
       t = n ? `${n} hook${n === 1 ? '' : 's'} empty` : 'All hung. Is every arm level?';

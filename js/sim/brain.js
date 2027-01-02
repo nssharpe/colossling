@@ -154,7 +154,7 @@ export const ACTIONS = {
     skill: 'skyfall',
     moral: -0.9,
     say: 'pulling down the stars',
-    doing: 'casting Skyfall',
+    doing: 'casting Comets',
   },
   hug_woollop: {
     verb: 'cuddle',

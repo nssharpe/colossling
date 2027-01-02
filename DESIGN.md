@@ -49,7 +49,7 @@ learned. Only one island is awake at a time; the others wait exactly as they wer
 | Mittenfell | 1 | Drumlin | blizzards | Lantern, Frost |
 | Lowwater | 2 | Barnacle Nan | high tides | Bubble, Slumber |
 | Amberglass | 2 | Skitterglass | sandstorms | Mighty, Quake |
-| Gloamwood | 4 | The Lampeater | murks | Flock, Echo |
+| Dusktangle | 4 | The Lampeater | murks | Flock, Echo |
 | The Quiet Isle | 6 | The Unsung | silences | Dawn, Skyfall |
 
 - **Giants** wake once a village believes. Soothe one with what it likes, or beat it. Either way counts,

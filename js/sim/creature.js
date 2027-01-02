@@ -151,11 +151,12 @@ function setAnim(c, name) {
   }
 }
 
+// How fast it walks.
+export const gait = (c) => (3.4 + bulk(c) * 1.25) * SPECIES[c.species].speed * (has(c, 'longlegs') ? 1.25 : 1);
 export function goTo(w, c, x, z, near, dt) {
   const d = dist2(c.x, c.z, x, z);
   if (d <= near) return true;
-  const speed =
-    (3.4 + bulk(c) * 1.25) * SPECIES[c.species].speed * (c.hold ? 0.85 : 1) * (has(c, 'longlegs') ? 1.25 : 1);
+  const speed = gait(c) * (c.hold ? 0.85 : 1);
   let a = angleTo(c.x, c.z, x, z);
   const deep = (ang) => w.h(c.x + Math.sin(ang) * 3, c.z + Math.cos(ang) * 3) < -0.3 * c.size;
   if (deep(a))

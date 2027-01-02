@@ -218,8 +218,9 @@ const spin = (m, k) => ((m << k) | (m >> (4 - k))) & 15,
   PURE = (w) => w === 1 || w === 2 || w === 4;
 const runnel = {
   name: 'Runnel',
-  rule: 'Turn the stones so water fills every pool, and nothing spills.',
-  rule2: 'Two springs, one fresh and one salt. Fill every pool with its own, and never let them mix.',
+  rule: 'Turn the stones so water runs through every one of them, fills every pool, and never spills.',
+  rule2:
+    'Two springs, one fresh and one salt. Fill every pool with its own, leave no stone dry, and never let them mix.',
   start: (d) => ({ r: [...d.r] }),
   now: (d, s, i) => spin(d.t[i], s.r[i]),
   // Which of a stone's channels an opening belongs to: always 0, except on the stones that have two.
@@ -256,6 +257,11 @@ const runnel = {
       }
     });
     return { wet: half.map(([a, b]) => a | b), half, leaks };
+  },
+  // Stones with no water in them yet. Every one has to carry some.
+  dry(d, s) {
+    const { half } = this.flow(d, s);
+    return d.t.map((m, i) => i).filter((i) => d.t[i] && (!half[i][0] || (d.x?.[i] !== undefined && !half[i][1])));
   },
   can: (d, s, i) => d.t[i] > 0 && (d.t[i] < 15 || d.x?.[i] !== undefined) && !d.fix?.includes(i),
   play(d, s, i) {

@@ -3,7 +3,7 @@ import { clamp, dist2, angleTo } from '../util.js';
 import { newFolk } from './village.js';
 import { giveFinery } from './growth.js';
 import { dry } from './tales.js';
-import { dropHeld } from './creature.js';
+import { dropHeld, gait } from './creature.js';
 import { giveWhelk } from './whelks.js';
 
 // A looping path of gates around a point, kept to places a creature can run.
@@ -58,6 +58,7 @@ export const TRIALS = {
     medals: [120, 85, 60],
     prize: 'anklets',
     text: 'Your creature has to run through seven hoops, in order. Point at each one and press C (or use the Call button).',
+    pace: 6.5, // how fast a creature walks by the time it usually gets here
     ...course(7, 14, 30),
   },
   roundup: {
@@ -151,7 +152,8 @@ export const TRIALS = {
     name: 'Snow dash',
     timed: true,
     secs: 170,
-    medals: [140, 100, 70],
+    medals: [120, 80, 48],
+    pace: 8,
     prize: 'scarf',
     text: 'Ten hoops, the long way round. A well-rested creature with long legs has an advantage.',
     ...course(10, 18, 42),
@@ -498,6 +500,14 @@ export function placeTrials(w) {
     )
       w.remove(e);
 }
+// What each medal takes. A race is measured against how fast your creature is, so a colossus can't stroll to gold.
+export function marks(w, id) {
+  const D = TRIALS[id],
+    c = w.s.creature;
+  if (!D.pace || !c) return D.medals;
+  const k = clamp(D.pace / gait(c), 0.2, 1);
+  return D.medals.map((m) => Math.round(m * k));
+}
 export function startTrial(w, id) {
   const at = w.s.spots.trials.find((t) => t.id === id),
     c = w.s.creature;
@@ -551,7 +561,7 @@ export function endTrial(w, finished) {
   }
   let prize = null;
   const score = D.timed ? T.t : T.n,
-    medal = !finished ? -1 : D.medals.reduce((m, at, i) => ((D.timed ? score <= at : score >= at) ? i : m), -1);
+    medal = !finished ? -1 : marks(w, T.id).reduce((m, at, i) => ((D.timed ? score <= at : score >= at) ? i : m), -1);
   const all = (s.medals ||= {}),
     was = all[T.id] || { medal: -1 },
     better = finished && (was.best === undefined || (D.timed ? score < was.best : score > was.best));

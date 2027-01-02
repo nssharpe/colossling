@@ -969,7 +969,7 @@ export const TALES = {
       },
     ],
   },
-  // Gloamwood
+  // Dusktangle
   firstlamp: {
     vid: 'candlewick',
     title: 'The first lamp',

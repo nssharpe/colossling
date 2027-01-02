@@ -75,7 +75,7 @@ export const FINERY = {
   shellcrown: { slot: 'head', name: 'Shell crown', from: 'All five singing shells on Hearthshell' },
   sunhat: { slot: 'head', name: 'Straw sunhat', from: 'All five singing shells on Amberglass' },
   bobble: { slot: 'head', name: 'Bobble hat', from: 'All five singing shells on Mittenfell' },
-  toadcap: { slot: 'head', name: 'Glowing toadcap', from: 'All five singing shells in Gloamwood' },
+  toadcap: { slot: 'head', name: 'Glowing toadcap', from: 'All five singing shells in Dusktangle' },
   lamphat: { slot: 'head', name: 'Lamp hat', from: 'Silver or better at Murk swat' },
   goggles: { slot: 'face', name: 'Sand goggles', from: 'Silver or better at Dune bowls' },
   scarf: { slot: 'neck', name: 'Trailing scarf', from: 'Silver or better at Snow dash' },
