@@ -4157,9 +4157,12 @@ i.new {
     font-size: 24px;
   }
 }
+.gosmall #hud:has(#errand:not([hidden])) #bottom {
+  top: calc(var(--errand, 56px) + 8px);
+}
 @media (max-width: 640px), (max-height: 520px) {
   .gosmall #hud:has(#errand:not([hidden])) #toasts {
-    top: calc(var(--errand, 0px) + 6px);
+    top: calc(var(--errand, 56px) + 6px);
   }
 }
 @media (max-width: 480px) {

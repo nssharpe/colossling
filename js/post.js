@@ -3,6 +3,7 @@ import {
   KEEPSAKES,
   LETTERS,
   LETTER_IDS,
+  downHere,
   ending,
   keepsake,
   keepsakeName,
@@ -14,7 +15,6 @@ import {
 } from './sim/letters.js';
 import { ISLES, VILLAGE } from './sim/isles.js';
 import { BLOBS } from './panels.js';
-import { tight } from './screen.js';
 
 const $ = (s, r = document) => r.querySelector(s),
   esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
@@ -158,8 +158,8 @@ export class Post {
       p = $('#errand');
     p.hidden = !G || !!G.away || !$('#small .game').hidden;
     if (p.hidden) return;
-    this.ui.put('#errand', G.text);
-    if (tight()) $('#hud').style.setProperty('--errand', `${p.offsetTop + p.offsetHeight}px`); // the news goes under it
+    this.ui.put('#errand', downHere(G.text));
+    $('#hud').style.setProperty('--errand', `${p.offsetTop + p.offsetHeight}px`); // the news goes under it
   }
   label(e) {
     if (e.look === 'hugepie') return '<b>A pie for everybody</b> The crust is winning';

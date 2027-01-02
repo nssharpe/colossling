@@ -648,7 +648,7 @@ export const LETTERS = {
       title: 'You can’t find us',
       letter:
         'Dear Hand,\nThis is Bo and Wick and Marrin. We’ve been hiding ever since last time. We’re VERY good at it now.\nNobody can find us. Mom can’t find us. Marrin can’t find Marrin.\nWe’d like to stop, but we’ve forgotten who’s looking.\nPS This letter doesn’t say where we are.',
-      text: 'Bo, Wick and Marrin are hiding from you, and they’ve got too good at it. Go small (X) in Icicle Row, talk to somebody, and win a game of hide and seek. Or bring {n}, and have it sit there quietly until they come out.',
+      text: 'Bo, Wick and Marrin are hiding from you, and they’ve gotten too good at it. Go small (X) in Icicle Row, talk to somebody, and win a game of hide and seek. Or bring {n}, and have it sit there quietly until they come out.',
       ways: [
         {
           do: 'hide',
@@ -2005,6 +2005,9 @@ export const keepsakeName = (look) => {
 };
 
 // ---- for the screen ------------------------------------------------------------------------------------
+// The same instructions for somebody who has already gone small.
+export const downHere = (text) =>
+  text.replace(/([Gg])o small \(X\),?( and)? (.)/g, (_, g, and, c) => (g === 'G' ? c.toUpperCase() : c));
 // The open letter as the card in the corner shows it, or null. `away` is the island to sail to first.
 export function letterGoal(w) {
   const O = w.s.post?.open;

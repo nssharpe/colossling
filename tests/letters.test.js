@@ -17,6 +17,7 @@ import {
   FIRST,
   AFTER,
   answered,
+  downHere,
   ended,
   homecoming,
   letterGoal,
@@ -396,4 +397,20 @@ test('whatever a letter wants carried can be picked up where it stands, from whe
           }
     }
   assert.deepEqual([...new Set(hidden)], []);
+});
+
+test('once you’re small, nothing tells you to go small', () => {
+  let n = 0;
+  for (const id of LETTER_IDS)
+    for (const past of PASTS) {
+      const T = LETTERS[id][past];
+      for (const { text } of [T, ...(T.steps || [])].filter((o) => o.text)) {
+        const t = downHere(text);
+        n += t !== text;
+        assert.doesNotMatch(t, /go small/i);
+        assert.match(t, /^“?[A-Z{]/);
+        assert.doesNotMatch(t, /[.!?:] [a-z]*  |\. [a-z]/);
+      }
+    }
+  assert.ok(n > 8);
 });
