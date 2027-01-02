@@ -11,7 +11,7 @@ import { FINERY, KNACKS } from './sim/growth.js';
 import { wishInfo, homeOf } from './sim/wishes.js';
 import { canSail } from './sim/voyage.js';
 import { warmTitan } from './view/titanView.js';
-import './view/quick.js';
+import { keepShaders } from './view/quick.js';
 import { IslandView } from './view/island.js';
 import { HandView } from './view/handView.js';
 import { Handwear } from './view/handwearView.js';
@@ -124,8 +124,22 @@ class Game {
       .catch((e) => console.warn(e))
       .then(() => {
         this.waiting = false;
-        this.ui.helpers.prepare();
+        this.ahead();
       });
+  }
+  // While somebody reads the title: a creature, which is most of the wait when a game is opened, and then Posset and Urk.
+  ahead() {
+    const view = this.view,
+      w = this.world,
+      here = () => this.world === w && !this.playing && !this.starting,
+      last = sync()
+        .slots.filter(Boolean)
+        .sort((a, b) => b.at - a.at)[0];
+    if (here()) view.makeCreature(SPECIES[last?.species] ? last.species : 'brambuck');
+    setTimeout(() => {
+      if (here()) view.ahead();
+      this.ui.helpers.prepare();
+    }, 60);
   }
   // A laptop left open and picked up again: has the game been played on another computer since?
   async back() {
@@ -245,6 +259,7 @@ class Game {
   attach(world) {
     if (this.ui.small.on) this.ui.small.reset();
     this.world = world;
+    keepShaders(this.renderer);
     this.view.setWorld(world);
     this.shadows(STEPS[this.quality].shadows);
     this.listen(world);
