@@ -1215,7 +1215,7 @@ export function creatureThought(c) {
   if (c.sad > 0) return 'is sorry';
   if (c.anim === 'sleep') return dream(c);
   if (c.order) return c.order.there ? 'is waiting for you' : 'is coming when called';
-  if (c.plan) return `is ${ACTIONS[c.plan.id].doing}`;
+  if (c.plan) return `is ${c.plan.say || ACTIONS[c.plan.id].doing}`;
   if (c.hunger > 0.8) return 'is very hungry';
   return 'is thinking';
 }

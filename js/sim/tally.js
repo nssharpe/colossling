@@ -12,6 +12,7 @@ import { WILD_IDS } from './unmade.js';
 import { ASK_IDS } from './snaps.js';
 import { winksAll } from './winks.js';
 import { FLOORS, goldCount, ravelOpen } from './ravel.js';
+import { littleExtra } from './little.js';
 
 const IDS = Object.keys(ISLES),
   MEDALS = ['bronze', 'silver', 'gold'];
@@ -194,6 +195,7 @@ export function extras(s) {
       of: FLOORS,
     },
     { id: 'gold', name: 'Gold thread, for Knots undone without a hint', n: Math.min(53, goldCount(s)), of: 53 },
+    littleExtra(s),
   ];
 }
 
