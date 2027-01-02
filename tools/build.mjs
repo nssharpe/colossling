@@ -37,7 +37,6 @@ const css = (
     minify: true,
     write: false,
     charset: 'utf8',
-    external: ['*'],
   })
 ).outputFiles[0].text.replace(
   /url\(["']?\.\.\/(fonts\/[^)"']+)["']?\)/g,

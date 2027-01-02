@@ -155,7 +155,12 @@ export class DreamRoom {
     const g = this.g,
       w = g.world;
     if (this.on || !this.ready || g.paused || g.sailing || (w.s.won && !w.s.won.seen)) return;
-    const fresh = !this.made || this.made.of !== w || w.s.t - this.made.at > 60 || this.made.id !== makeDream(w.s).id; // not last night's this.build(); if (fresh) { this.made = this.make(w); this.view.show(this.made, w.s.creature, this.minds(w)); }
+    const fresh = !this.made || this.made.of !== w || w.s.t - this.made.at > 60 || this.made.id !== makeDream(w.s).id; // not last night's
+    this.build();
+    if (fresh) {
+      this.made = this.make(w);
+      this.view.show(this.made, w.s.creature, this.minds(w));
+    }
     this.D = this.made;
     this.made = null;
     this.had = w.s.tiny.winks[this.D.id] || 0;
