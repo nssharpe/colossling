@@ -240,3 +240,16 @@ test('on an upright phone, Show me stands far enough back to see what’s around
     [globalThis.innerWidth, globalThis.innerHeight] = was;
   }
 });
+
+test('a flick is still a flick on a phone so slow that it draws only one picture of it', () => {
+  const { w, c, at, touch } = touchscreen();
+  let went = null;
+  w.cast = (who, m, x, z, vel) => (went = { x, z, vel });
+  w.hand.charge = 'fireball';
+  const [x, y] = at(c.want.x, c.want.z);
+  touch('down', [x, y]);
+  for (let i = 1; i <= 5; i++) touch('move', [x + i * 40, y]);
+  c.update(0.05);
+  touch('up', [x + 200, y]);
+  assert.ok(went?.vel && Math.hypot(went.vel.vx, went.vel.vz) > 6, 'it was thrown');
+});

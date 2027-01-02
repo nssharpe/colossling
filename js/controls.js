@@ -220,7 +220,7 @@ export class Controls {
     m.py = e.clientY;
     m.speed = 0;
     h.vx = h.vy = h.vz = 0;
-    this.landed = true;
+    this.landed = { x: e.clientX, y: e.clientY };
   }
   // One more finger. Two at once zoom and turn. In the middle of something, the first finger carries on with it, and
   // if it's holding a thing it keeps hold.
@@ -897,12 +897,15 @@ export class Controls {
         );
     }
     if (this.landed) {
-      h.set(tx, ty, tz);
-      w.hand.x = tx;
-      w.hand.y = ty;
-      w.hand.z = tz;
-      this.landed = false;
-    } else if (this.mode !== 'orbit') {
+      // It starts where the finger came down. However far the finger has got since (a whole flick, on a slow phone) is movement.
+      const a = this.onPlane(this.landed.x, this.landed.y, ty);
+      h.set(a ? a.x : tx, ty, a ? a.z : tz);
+      w.hand.x = h.x;
+      w.hand.y = h.y;
+      w.hand.z = h.z;
+      this.landed = null;
+    }
+    if (this.mode !== 'orbit') {
       h.x = damp(h.x, tx, 26, dt);
       h.y = damp(h.y, ty, 18, dt);
       h.z = damp(h.z, tz, 26, dt);

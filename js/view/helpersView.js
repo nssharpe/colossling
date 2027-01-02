@@ -2,7 +2,7 @@
 // be picked up, and be flung clean off the screen.
 import * as THREE from 'three';
 import { clamp, damp, lerp } from '../util.js';
-import { sculpt, makeSkeleton, coatMaterial } from './sculpt.js';
+import { sculptSlowly, makeSkeleton, coatMaterial } from './sculpt.js';
 import { glowTexture } from './creatureView.js';
 
 const std = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, ...more }),
@@ -13,9 +13,8 @@ const std = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughn
     return o;
   };
 const ball = new THREE.SphereGeometry(1, 28, 20);
-const skin = (blobs, joints, opts, coat) => {
+const skin = (joints, g, coat) => {
   const sk = makeSkeleton(joints),
-    g = sculpt(blobs(sk.index), opts),
     m = new THREE.SkinnedMesh(g, coat);
   m.add(sk.list[0]);
   m.bind(new THREE.Skeleton(sk.list));
@@ -23,66 +22,73 @@ const skin = (blobs, joints, opts, coat) => {
   return { m, b: sk.bones };
 };
 
+// The moon-snail's soft body, and its shell, which winds in on itself, each turn smaller and a little further out to the side.
+const SNAIL = {
+  blobs: (ix) => [
+    { bone: ix.foot, tone: 1, a: [0, 0.07, 0.5], b: [0, 0.05, -0.85], r: 0.2, r2: 0.05 },
+    { bone: ix.foot, tone: 0, a: [0, 0.2, 0.3], b: [0, 0.14, -0.6], r: 0.22, r2: 0.08 },
+    { bone: ix.neck, tone: 0, a: [0, 0.2, 0.42], b: [0, 0.62, 0.62], r: 0.2, r2: 0.18 },
+    { bone: ix.head, tone: 0, a: [0, 0.78, 0.68], r: [0.27, 0.23, 0.24] },
+    { bone: ix.head, tone: 1, a: [0, 0.7, 0.8], r: [0.19, 0.13, 0.15] },
+    ...[-1, 1].flatMap((s) => [
+      {
+        bone: ix[s < 0 ? 'l' : 'r'],
+        tone: 0,
+        a: [s * 0.12, 0.92, 0.66],
+        b: [s * 0.2, 1.3, 0.72],
+        r: 0.065,
+        r2: 0.05,
+        melt: 0.06,
+      },
+      { bone: ix.head, tone: 2, a: [s * 0.13, 0.62, 0.88], b: [s * 0.17, 0.55, 1.0], r: 0.045, r2: 0.03, melt: 0.04 },
+    ]),
+  ],
+  joints: [
+    ['foot', null, [0, 0, 0]],
+    ['neck', 'foot', [0, 0.22, 0.42]],
+    ['head', 'neck', [0, 0.68, 0.64]],
+    ['l', 'head', [-0.12, 0.92, 0.66]],
+    ['r', 'head', [0.12, 0.92, 0.66]],
+  ],
+  turns() {
+    const turns = [];
+    for (let i = 0; i < 64; i++) {
+      const a = 0.2 - i * 0.29,
+        k = 1.95 ** ((-i * 0.29) / 6.283),
+        R = 0.4 * k;
+      turns.push({
+        tone: i % 9 < 5 ? 0 : 1,
+        a: [-(1 - k) * 0.4, Math.sin(a) * R, Math.cos(a) * R],
+        r: [0.3 * k + 0.03, 0.2 * k + 0.012, 0.2 * k + 0.012],
+        melt: 0.012,
+      });
+    }
+    return turns;
+  },
+};
+// Nearly all the work of making the pair is this shell, so it's done a little at a time. Then `new HelpersView(parts)`.
+export const sculptPair = async () => ({
+  body: await sculptSlowly(SNAIL.blobs(makeSkeleton(SNAIL.joints).index), { cell: 0.035, melt: 0.11 }),
+  shell: await sculptSlowly(SNAIL.turns(), { cell: 0.026, melt: 0.012, toneSharp: 26 }),
+});
+
 // A round moon-snail: soft teal body, two eyes on stalks, and a coiled shell that glows like a paper lamp.
-function snail() {
+function snail(parts) {
   const root = new THREE.Group(),
     coat = coatMaterial({ roughness: 0.42, scale: 2.2 }),
     u = coat.userData.u;
   u.uMain.value.set('#5fb7ae');
   u.uBelly.value.set('#cdeedd');
   u.uAccent.value.set('#2f7f86');
-  const { m, b } = skin(
-    (ix) => [
-      { bone: ix.foot, tone: 1, a: [0, 0.07, 0.5], b: [0, 0.05, -0.85], r: 0.2, r2: 0.05 },
-      { bone: ix.foot, tone: 0, a: [0, 0.2, 0.3], b: [0, 0.14, -0.6], r: 0.22, r2: 0.08 },
-      { bone: ix.neck, tone: 0, a: [0, 0.2, 0.42], b: [0, 0.62, 0.62], r: 0.2, r2: 0.18 },
-      { bone: ix.head, tone: 0, a: [0, 0.78, 0.68], r: [0.27, 0.23, 0.24] },
-      { bone: ix.head, tone: 1, a: [0, 0.7, 0.8], r: [0.19, 0.13, 0.15] },
-      ...[-1, 1].flatMap((s) => [
-        {
-          bone: ix[s < 0 ? 'l' : 'r'],
-          tone: 0,
-          a: [s * 0.12, 0.92, 0.66],
-          b: [s * 0.2, 1.3, 0.72],
-          r: 0.065,
-          r2: 0.05,
-          melt: 0.06,
-        },
-        { bone: ix.head, tone: 2, a: [s * 0.13, 0.62, 0.88], b: [s * 0.17, 0.55, 1.0], r: 0.045, r2: 0.03, melt: 0.04 },
-      ]),
-    ],
-    [
-      ['foot', null, [0, 0, 0]],
-      ['neck', 'foot', [0, 0.22, 0.42]],
-      ['head', 'neck', [0, 0.68, 0.64]],
-      ['l', 'head', [-0.12, 0.92, 0.66]],
-      ['r', 'head', [0.12, 0.92, 0.66]],
-    ],
-    { cell: 0.035, melt: 0.11 },
-    coat,
-  );
+  const { m, b } = skin(SNAIL.joints, parts.body, coat);
   root.add(m);
-  // The shell winds in on itself, each turn smaller and a little further out to the side.
-  const turns = [];
-  for (let i = 0; i < 64; i++) {
-    const a = 0.2 - i * 0.29,
-      k = 1.95 ** ((-i * 0.29) / 6.283),
-      R = 0.4 * k;
-    turns.push({
-      tone: i % 9 < 5 ? 0 : 1,
-      a: [-(1 - k) * 0.4, Math.sin(a) * R, Math.cos(a) * R],
-      r: [0.3 * k + 0.03, 0.2 * k + 0.012, 0.2 * k + 0.012],
-      melt: 0.012,
-    });
-  }
   const shellCoat = coatMaterial({ roughness: 0.35, scale: 1.2 }),
     su = shellCoat.userData.u;
   su.uMain.value.set('#ffd9a0');
   su.uBelly.value.set('#f29c6b');
   su.uGlow.value.set('#ff9a3c');
-  const sg = sculpt(turns, { cell: 0.026, melt: 0.012, toneSharp: 26 }),
-    shell = new THREE.Group();
-  shell.add(new THREE.Mesh(sg, shellCoat));
+  const shell = new THREE.Group();
+  shell.add(new THREE.Mesh(parts.shell, shellCoat));
   shell.position.set(-0.05, 0.66, -0.24);
   shell.rotation.set(-0.15, 0.12, 0.1);
   shell.scale.setScalar(1.12);
@@ -197,7 +203,7 @@ vUp = position.y / .62; float id = float(gl_InstanceID); transformed.x += sin(uT
 }
 
 export class HelpersView {
-  constructor() {
+  constructor(parts) {
     this.scene = new THREE.Scene();
     this.cam = new THREE.OrthographicCamera(0, 1, 1, 0, -500, 500);
     const sun = new THREE.DirectionalLight('#fff1d6', 2.6),
@@ -205,7 +211,7 @@ export class HelpersView {
     sun.position.set(2, 5, 7);
     rim.position.set(-4, 3, -4);
     this.scene.add(new THREE.HemisphereLight('#eaf6ff', '#8f7c66', 1.7), sun, rim);
-    const S = snail(),
+    const S = snail(parts),
       U = urchin();
     this.p = { ...S, x: 60, y: 40, px: 60, face: 0.95, blink: 2, talk: 0, hop: 0, spin: 0, look: [0, 0] };
     this.u = { ...U, x: 150, y: 40, px: 150, face: -0.35, blink: 3, talk: 0, hop: 0, spin: 0, look: [0, 0] };

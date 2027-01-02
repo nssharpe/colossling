@@ -25,6 +25,7 @@ import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe, changed, giveUp } from './store.js';
 import * as cloud from './cloud.js';
 import { unsaved } from './keeping.js';
+import { carryOn } from './early.js';
 import * as fresh from './fresh.js';
 import { readShape, SHAPES } from './shapes.js';
 import { tally } from './sim/tally.js';
@@ -104,7 +105,10 @@ class Game {
     r.setAnimationLoop(() => this.frame());
     // A quiet island behind the title.
     this.attach(World.create({ seed: 7 }));
-    if (!this.ui.account.start()) this.ui.title();
+    if (!this.ui.account.start()) {
+      this.ui.title();
+      carryOn();
+    }
     this.early();
   }
   // Gets the title's island ready in the background. Drawing it straight away would freeze the menu until every shader is built.
@@ -117,6 +121,7 @@ class Game {
       .catch((e) => console.warn(e))
       .then(() => {
         this.waiting = false;
+        this.ui.helpers.prepare();
       });
   }
   // A laptop left open and picked up again: has the game been played on another computer since?
@@ -246,7 +251,7 @@ class Game {
     this.still = true;
     this.waiting = false; // the title's own wait is over
     try {
-      await Promise.all([this.view.prepare(f.species), this.ui.helpers.prepare()]);
+      await this.view.prepare(f.species);
     } catch (e) {
       console.warn(e);
     } finally {

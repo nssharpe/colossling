@@ -290,7 +290,18 @@ export const SPECIES = {
 };
 
 export function newMind() {
-  return { act: {}, verb: {}, target: {}, skills: {}, seen: {} };
+  return {
+    act: {},
+    verb: {},
+    target: {},
+    skills: {},
+    seen: {},
+    when: {},
+    said: {},
+    always: {},
+    kept: [],
+    told: {},
+  }; // the last five are when.js's
 }
 
 // What it thinks of an action, from -1 (never again) to 1 (loves it). With `tags`, what it thinks of it at a moment like that (when.js).

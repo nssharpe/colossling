@@ -31,31 +31,48 @@
 <path fill="none" stroke="#cdb79d" stroke-width="5" stroke-linecap="round" d="M846 428c34 20 74 16 96-4M856 362c24 16 56 14 74-4M868 302c16 10 36 10 48-4"/>
 </svg>
 <div id="ui"><div id="screen"><div class="card title" aria-busy="true"><h1>Colossling</h1><p class="lead">A god game. You’re a giant hand over a few small islands. Hatch a creature, raise it kind or wicked, and win over everybody who lives there.</p>
-<div class="row play"><button class="big go" disabled>Play</button><button class="link" disabled>Load from a file</button></div>
+<div class="row play"><button class="big go" data-first="new 0">Play</button><button class="link" data-first="open 0">Load from a file</button></div>
 <div class="slots" hidden></div>
-<p class="soft">No account needed. Your progress saves by itself in this browser. Have an invitation, or played on another computer? <button class="link" disabled>Sign in</button></p>
+<p class="soft">No account needed. Your progress saves by itself in this browser. Have an invitation, or played on another computer? <button class="link" data-first="a">Sign in</button></p>
 <div class="row"><button class="link" disabled>Waking the islands…</button></div></div></div></div>
 <script>
-// The games saved here, from the short list js/shelf.js keeps, so nothing on the card moves when the real title takes its place.
-try {
-  const me = JSON.parse(localStorage.getItem('colossling:me')),
-    list = JSON.parse(localStorage.getItem(`colossling:v1${me ? `:${me.id}` : ''}`))?.slots || [null, null, null],
-    $ = (s) => document.querySelector(`#screen ${s}`);
-  if (me || list.some(Boolean)) {
-    $('.play').remove();
-    $('.slots').hidden = false;
-    $('.slots').innerHTML = list
-      .map((s, i) =>
-        s
-          ? '<div class="slot"><button class="big" disabled><span class="face"></span><strong></strong><span>One moment</span></button><span class="side"><button class="link" disabled>Save to a file</button><button class="link" disabled>Delete</button></span></div>'
-          : `<div class="slot"><button class="big new" disabled><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" disabled>Load from a file</button></span></div>`,
-      )
-      .join('');
-    document.querySelectorAll('#screen .big:not(.new) strong').forEach((e, i) => (e.textContent = list.filter(Boolean)[i].name));
-    if (me) $('p.soft').textContent = `Playing as ${me.name}`;
+{
+  const $ = (s) => document.querySelector(`#screen ${s}`);
+  let who = null,
+    list = [null, null, null],
+    was = null;
+  // The games saved here, from the short list js/shelf.js keeps, so nothing on the card moves when the real title takes its place.
+  try {
+    const me = JSON.parse(localStorage.getItem('colossling:me'));
+    who = me?.id || null;
+    list = JSON.parse(localStorage.getItem(`colossling:v1${who ? `:${who}` : ''}`))?.slots || list;
+    if (who || list.some(Boolean)) {
+      $('.play').remove();
+      $('.slots').hidden = false;
+      $('.slots').innerHTML = list
+        .map((s, i) =>
+          s
+            ? `<div class="slot"><button class="big" data-first="load ${i}"><span class="face"></span><strong></strong><span>${Number(s.mins) || 0} min</span></button><span class="side"><button class="link" disabled>Save to a file</button><button class="link" disabled>Delete</button></span></div>`
+            : `<div class="slot"><button class="big new" data-first="new ${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-first="open ${i}">Load from a file</button></span></div>`,
+        )
+        .join('');
+      document.querySelectorAll('#screen .big:not(.new) strong').forEach((e, i) => (e.textContent = list.filter(Boolean)[i].name));
+      if (who) $('p.soft').textContent = `Playing as ${me.name}`;
+    }
+  } catch {
+    /* the title itself is a moment away */
   }
-} catch {
-  /* the title itself is a moment away */
+  // The game isn't here yet to hear a press, so the last one is remembered, and js/early.js carries it out.
+  document.querySelector('#screen').onclick = (e) => {
+    const b = e.target.closest('[data-first]');
+    if (!b) return;
+    if (was) was.el.textContent = was.text;
+    const el = b.querySelector('span:not(.face)') || b,
+      [what, i] = b.dataset.first.split(' ');
+    was = { el, text: el.textContent };
+    el.textContent = 'One moment…';
+    window.early = { what, i: Number(i || 0), who, name: list[i]?.name, species: list[i]?.species };
+  };
 }
 </script>
 <noscript><p style="position:fixed;inset:auto 5vw 4vh;margin:0;padding:24px;border-radius:16px;background:#16323a;color:#fff6e4;font:20px/1.5 sans-serif">Colossling needs JavaScript, and it’s turned off here. Turn it on for this page, or try another browser.</p></noscript>
