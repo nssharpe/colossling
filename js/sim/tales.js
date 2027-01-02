@@ -804,7 +804,7 @@ export const TALES = {
   lowtide: {
     vid: 'stiltsby',
     title: 'What the sea left',
-    text: 'Low tide left five big pearls lying about near Stiltsby. Click each one before the sea remembers.',
+    text: 'Low tide left five big pearls lying around near Stiltsby. Click each one before the sea remembers.',
     ways: [
       { do: 'find', what: 'pearl', n: 5, size: 1.3, good: 1, end: 'Five pearls. The oysters have sent a stern note.' },
     ],

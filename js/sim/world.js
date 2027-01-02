@@ -25,7 +25,7 @@ import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } fro
 import { stepSmall, newTiny, tidyTiny, tidyTune } from './small.js';
 import { newRavel, tidyRavel, roomFor } from './ravel.js';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const DAY = 360; // seconds
 export const FAITH = 60; // belief needed for a village to be yours
 
@@ -714,11 +714,11 @@ export class World {
     const g = this.s.god;
     this.hand.whelk = null;
     if (!g.skills[m]) {
-      this.toast(`You haven't learned ${MIRACLES[m].name} yet. Look for a carved stone.`);
+      this.toast(`You haven’t learned ${MIRACLES[m].name} yet. Look for a carved stone.`);
       return false;
     }
     if (g.wonder < this.costOf(m)) {
-      this.toast('Not enough Wonder yet. It refills as people believe in you.', 'bad');
+      this.toast('Not enough Wonder yet. It fills up by itself, and faster when more people believe in you.', 'bad');
       return false;
     }
     this.hand.charge = m;
@@ -1247,6 +1247,7 @@ function upgrade(s) {
     for (const k of Object.values(s.knots && typeof s.knots === 'object' ? s.knots : {}))
       if (k && typeof k === 'object') k.n = 0;
   } // the doors were tied again, harder: undone stays undone, but the old counts of moves are for other Knots
+  if (s.v === 6) s.v = 7; // lessons for only some of the time, letters and the little one: all of it begins empty
   if (
     s.v !== SAVE_VERSION ||
     !Object.hasOwn(ISLES, s.isle) ||

@@ -870,7 +870,7 @@ const shade = {
 // way: the answer, on the ones that only have one.
 const stitch = {
   name: 'Stitch',
-  rule: 'Run one thread round every peg, once each, and finish at the gold one.',
+  rule: 'Run one thread around every peg, once each, and finish at the gold one.',
   start(d) {
     return { p: [flat(d).indexOf('S')] };
   },

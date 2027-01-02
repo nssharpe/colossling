@@ -17,9 +17,6 @@ const SAY = [
     'Tap Show me to find the egg. Then put a finger on it and rub back and forth.',
   ],
   ['Press and hold on the storehouse', 'Hold a finger on the storehouse'],
-  ['Press and hold on Cocklebay’s storehouse', 'Hold a finger on Cocklebay’s storehouse'],
-  ['Keep holding, move with W A S D or push against', 'Don’t let go. To move along, push against'],
-  ['of the screen, and let go at the creature’s feet', 'of the screen. Let go at the creature’s feet'],
   [
     'Put the ring on the storehouse, press, and don’t let go until',
     'Put your finger on the storehouse, and don’t let go until',
@@ -45,7 +42,12 @@ const SAY = [
     'Click to drop it, or drag and let go to throw it.',
     'Tap where you want it, or flick your finger across the screen to throw it.',
   ],
-  ['The G and B keys work too.', 'The Good! and Bad! buttons work too.'],
+  ['press G for good or B for bad.', 'tap Good! or Bad!'],
+  ['Hold the button on Cocklebay’s storehouse to grab food.', 'Hold a finger on Cocklebay’s storehouse to grab food.'],
+  [
+    'Keep holding, move with W A S D, and let go by its feet.',
+    'Don’t let go. Push against the edge of the screen to move along, and let go by its feet.',
+  ],
   [
     'Point somewhere and press C. Your creature comes',
     'Drag the view to somewhere new, then tap Call. Your creature comes to the middle of the screen',

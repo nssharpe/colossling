@@ -251,7 +251,7 @@ function followOrder(w, c, dt) {
           w.toast(`${c.name} heaves the boulder!`, 'good');
           return;
         }
-        w.toast(`${c.name} pushes and pushes, but isn't big enough yet.`);
+        w.toast(`${c.name} pushes and pushes, but isn’t big enough yet.`);
       }
     }
     return;

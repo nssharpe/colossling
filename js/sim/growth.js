@@ -12,7 +12,7 @@ export const KNACKS = {
   greenpaws: { name: 'Green paws', text: 'Saplings spring up where it naps, and its manure is magnificent.' },
   ironbelly: { name: 'Iron belly', text: 'Gets hungry much more slowly.' },
   nightowl: { name: 'Night owl', text: 'Hardly ever needs a nap.' },
-  thickhide: { name: 'Thick hide', text: 'Giants can’t knock it about.' },
+  thickhide: { name: 'Thick hide', text: 'Giants can’t knock it around.' },
   deeppockets: { name: 'Deep pockets', text: 'Brings villages half as much again.' },
   spark: { name: 'Spark', text: 'Miracles don’t tire it, and it casts them more often.' },
   beachcomber: { name: 'Beachcomber', text: 'Sniffs out singing shells and picks them up itself.' },

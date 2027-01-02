@@ -1,7 +1,8 @@
 // Lessons that only count some of the time.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../js/sim/world.js';
+import { readFileSync } from 'node:fs';
+import { World, SAVE_VERSION } from '../js/sim/world.js';
 import { feedback } from '../js/sim/creature.js';
 import { opinion, newMind, teach, observe } from '../js/sim/brain.js';
 import { answer, exceptions, tagsNow, tidyWhen, only } from '../js/sim/when.js';
@@ -140,4 +141,18 @@ test('it notices the moment: where it is, the dark, and bad weather', () => {
   c.z = v.z;
   assert.ok(tagsNow(w, c, 'dance').includes(`v:${v.id}`));
   assert.ok(tagsNow(w, c, 'dance').includes(w.night ? 'night' : 'day'));
+});
+
+test('a game saved on January 2, 2027, before any of this, opens with everything it had', () => {
+  const was = JSON.parse(readFileSync(new URL('./saves/v6-tide.json', import.meta.url), 'utf8')),
+    w = World.load(structuredClone(was));
+  assert.equal(was.v, 6);
+  assert.equal(w.s.v, SAVE_VERSION);
+  assert.ok(SAVE_VERSION >= 7);
+  assert.deepEqual(w.s.ravel, was.ravel);
+  assert.deepEqual(Object.keys(w.s.knots), Object.keys(was.knots));
+  assert.equal(w.s.creature.align, was.creature.align);
+  assert.deepEqual(w.s.creature.mind.act, was.creature.mind.act);
+  for (let i = 0; i < 600; i++) w.step(1 / 12);
+  assert.ok(World.load(JSON.parse(JSON.stringify(w.save()))));
 });
