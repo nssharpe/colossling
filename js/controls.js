@@ -469,6 +469,7 @@ export class Controls {
   }
 
   key(e) {
+    if (e.code === 'Escape' && this.g.ui.escape()) return;
     if (e.target.matches?.('input, textarea') || !this.g.playing) return;
     if (
       !this.g.ui.panels.open &&

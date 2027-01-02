@@ -18,7 +18,7 @@ import { DEGREE } from './sim/small.js';
 import { Controls } from './controls.js';
 import { UI, esc, TAKEN } from './ui.js';
 import * as audio from './audio.js';
-import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe } from './store.js';
+import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe, changed, giveUp } from './store.js';
 import * as cloud from './cloud.js';
 import * as fresh from './fresh.js';
 import { readShape, SHAPES } from './shapes.js';
@@ -216,7 +216,8 @@ class Game {
       this.still = false;
     }
   }
-  async start(slot, species, name) {
+  // `agreed` says which game in this slot the player has deleted to make room, if there was one.
+  async start(slot, species, name, agreed = 0) {
     if (this.starting) return;
     this.starting = true;
     this.wake();
@@ -225,12 +226,15 @@ class Game {
     await cloud.settled(5000);
     this.starting = false;
     // A game from another computer, or another window, may have landed here while the egg was being picked.
-    if (sync().slots[slot]) return this.ui.title(TAKEN);
+    const no = () => changed(slot, agreed) || (agreed && cloud.cloud.clash[slot]);
+    if (no()) return this.ui.title(TAKEN);
     setTimeout(async () => {
       this.slot = slot;
-      openSlot(slot);
       this.attach(World.create({ seed: 7, species, name }));
       await this.settle();
+      if (no()) return this.ui.title(TAKEN);
+      if (agreed) giveUp(slot); // the new island is standing, so the old game can go
+      openSlot(slot);
       this.begin();
     }, 60);
   }
@@ -356,15 +360,17 @@ class Game {
   elsewhere() {
     this.controls.cancel();
     this.controls.setCasting(false);
+    const leave = () => {
+      this.ui.panels.open = false;
+      this.paused = false;
+      this.ui.title();
+    };
     this.ui.panels.card(
       '<h1>Played somewhere else</h1><p class="lead">These islands have been played in another window or on another computer since you opened them here. That newer game is safe.</p><p>Carry on there, or open the newer game here from the title.</p><div class="row"><button class="big go" data-a="title">Back to the title</button></div>',
     ).onclick = (e) => {
-      if (e.target.closest('[data-a="title"]')) {
-        this.ui.panels.open = false;
-        this.paused = false;
-        this.ui.title();
-      }
+      if (e.target.closest('[data-a="title"]')) leave();
     };
+    this.ui.back = leave;
     this.playing = false;
   }
   pickMiracle(m) {

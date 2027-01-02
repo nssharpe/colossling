@@ -14,7 +14,7 @@ import { Panels } from './panels.js';
 import { eggColors } from './view/island.js';
 import { World } from './sim/world.js';
 import { SHAPES } from './shapes.js';
-import { loadAll, sync, clearSlot, pack, unpack } from './store.js';
+import { loadAll, sync, pack, unpack, stamp, changed } from './store.js';
 import * as cloud from './cloud.js';
 import * as fresh from './fresh.js';
 import { Account } from './account.js';
@@ -65,7 +65,7 @@ const ITEM_NAMES = {
 };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
-export const TAKEN = 'A newer game turned up in that slot while you were choosing, so nothing was changed.';
+export const TAKEN = 'A newer game turned up in that place while you were choosing, so nothing was changed.';
 // A saved game might be damaged, and the title screen has to come up anyway.
 const doneIn = (s) => {
   try {
@@ -129,6 +129,9 @@ export class UI {
       const p = this.goalSpot();
       if (p) game.controls.seeTo(p.x, p.z, 30);
     };
+    // Keyboard or mouse? After the keyboard, closing a card puts you back on the button that opened it.
+    addEventListener('keydown', () => (this.byKey = true), true);
+    addEventListener('pointerdown', () => (this.byKey = false), true);
     $('#chartbtn').onclick = () => this.panels.chart();
     $('#donebtn').onclick = () => this.panels.sofar();
     $('#knackbtn').onclick = () => this.panels.knacks();
@@ -234,15 +237,45 @@ export class UI {
   }
 
   // ---- menus -------------------------------------------------------------------------------------
-  show(html) {
+  // Every card, before the game and during it. `back` is what Esc does, which should be the same as the card's own Back or Close.
+  show(html, back = null) {
     const s = $('#screen');
+    if (s.hidden) this.from = this.byKey ? document.activeElement : null;
     s.innerHTML = html;
+    s.onclick = s.onkeydown = null;
+    s.scrollTop = 0;
     s.hidden = false;
+    this.back = back;
+    this.dress(s);
     return s;
+  }
+  // Tells a screen reader what the card is, and puts the keyboard on its main button.
+  dress(s) {
+    const c = s.querySelector('.card'),
+      h = c?.querySelector('h1');
+    if (c) {
+      c.setAttribute('role', 'dialog');
+      c.setAttribute('aria-modal', 'true');
+      if (h) {
+        h.id = 'cardname';
+        c.setAttribute('aria-labelledby', 'cardname');
+      }
+      (c.querySelector('.go') || c.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
+    }
   }
   hide() {
     $('#screen').hidden = true;
     $('#screen').innerHTML = '';
+    this.back = null;
+    // Opened from a button with the keyboard, so give the keyboard its place back.
+    if (this.byKey && this.from?.isConnected) this.from.focus({ preventScroll: true });
+    this.from = null;
+  }
+  // Esc, with a card up. True if there was something to go back to.
+  escape() {
+    if ($('#screen').hidden || !this.back) return false;
+    this.back();
+    return true;
   }
   title(problem = '') {
     this.home?.reset();
@@ -254,8 +287,8 @@ export class UI {
     const d = sync();
     const s = this
       .show(`<div class="card title"><h1>Colossling</h1><p class="lead">You are the hand over a scatter of small islands. Raise something enormous.</p>${problem ? `<p class="problem">${problem}</p>` : ''}
-<div class="slots">${d.slots.map((x, i) => (x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${cloud.cloud.clash[i] ? 'Played on two computers. Choose which to keep' : `${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min${x.state?.creature ? ` · ${doneIn(x.state)}% done` : ''}`}</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Start over</button></span></div>` : !cloud.ready() ? `<div class="slot"><button class="big new" disabled><strong>Slot ${i + 1}</strong><span>Waiting for your games</span></button></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`)).join('')}</div>
-${this.account.line()}
+<div class="slots">${d.slots.map((x, i) => (x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${cloud.cloud.clash[i] ? 'Played on two computers. Choose which to keep' : `${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min${x.state?.creature ? ` · ${doneIn(x.state)}% done` : ''}`}</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Delete</button></span></div>` : !cloud.ready() ? `<div class="slot"><button class="big new" disabled><strong>Slot ${i + 1}</strong><span>Waiting for your games</span></button></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`)).join('')}</div>
+${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start another game or load one from a file, delete one first. You can save it to a file before you do.</p>' : ''}${this.account.line()}
 <div class="row"><button class="link" id="snd"></button><button class="link" id="full">Full screen</button>${fresh.canInstall() ? '<button class="link" id="install">Install</button>' : ''}</div></div>`);
     if ($('#install', s)) $('#install', s).onclick = () => fresh.install();
     $('#full', s).onclick = () => this.g.fullScreen();
@@ -298,7 +331,7 @@ ${this.account.line()}
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
-  openFile(i) {
+  openFile(i, agreed = 0) {
     const f = document.createElement('input');
     f.type = 'file';
     f.accept = '.json,application/json';
@@ -306,7 +339,7 @@ ${this.account.line()}
       if (!f.files[0]) return;
       const text = await f.files[0].text();
       await cloud.settled(5000);
-      if (sync().slots[i]) return this.title(TAKEN);
+      if (changed(i, agreed)) return this.title(TAKEN);
       const bad = unpack(text, i, (st) => {
         try {
           return !!World.load(structuredClone(st));
@@ -320,27 +353,32 @@ ${this.account.line()}
     f.click();
   }
   confirmClear(i) {
-    const x = loadAll().slots[i],
+    const x = sync().slots[i],
+      n = esc(x.name),
       s = this.show(
-        `<div class="card"><h1>Start over?</h1><p class="lead">${esc(x.name)} and all of their islands will be gone${cloud.player() ? ' from every computer you sign in on. For a while you can still get them back under Your account' : ' for good'}.</p><div class="row"><button class="big" data-a="no">Keep ${esc(x.name)}</button><button class="big danger" data-a="yes">Start over</button></div></div>`,
+        `<div class="card"><h1>Delete ${n}’s game?</h1><p class="lead">${n} and all their islands will be gone${cloud.player() ? ' from every computer you sign in on. For a while, you can still get them back under Your account.' : '. Nobody can get them back.'}</p><div class="row"><button class="big danger" data-a="yes">Delete it</button><button class="big" data-a="save">Save to a file first</button><button class="big go" data-a="no">Keep ${n}</button></div></div>`,
+        () => this.title(),
       );
     s.onclick = (e) => {
       const a = e.target.closest('button')?.dataset.a;
       if (a === 'yes') {
         if (cloud.cloud.clash[i]) return this.account.choose(i);
-        clearSlot(i);
-        cloud.push(true);
-        this.pickEgg(i);
-      } else if (a === 'no') this.title();
+        this.pickEgg(i, { at: stamp(i), name: x.name });
+      } else if (a === 'save') this.saveFile(i);
+      else if (a === 'no') this.title();
     };
   }
-  pickEgg(i) {
+  // `old` is the game being deleted to make room, if there is one. It's only gone once the new one begins.
+  pickEgg(i, old = null) {
     let sp = 'brambuck';
     const have = Object.entries(SPECIES).filter(([k, v]) => !v.from || loadAll().eggs.includes(k)),
       more = Object.keys(SPECIES).length - have.length;
-    const s = this
-      .show(`<div class="card wide"><h1>Choose an egg</h1><div class="eggs ${have.length > 3 ? 'many' : ''}" role="radiogroup">${have.map(([k, v]) => `<button role="radio" class="egg" data-s="${k}">${eggArt(k)}<strong>${v.name}</strong><span>${v.blurb}</span></button>`).join('')}</div>${more ? `<p class="soft">${more === 1 ? 'One more kind of egg is' : `${more} more kinds of egg are`} waiting on the far islands.</p>` : ''}
-<label class="name">Give it a name, or skip this<input maxlength="16" autocomplete="off" spellcheck="false" placeholder="Brambuck"></label><div class="row"><button class="link" data-a="back">Back</button><button class="big go" data-a="go">Begin</button></div></div>`);
+    const s = this.show(
+      `<div class="card wide"><h1>Choose an egg</h1>${old ? `<p class="lead">${esc(old.name)}’s game will be deleted when you press Begin. Until then, it’s safe. <button class="link" data-a="file">Load a game from a file instead</button></p>` : ''}<div class="eggs ${have.length > 3 ? 'many' : ''}" role="radiogroup">${have.map(([k, v]) => `<button role="radio" class="egg" data-s="${k}">${eggArt(k)}<strong>${v.name}</strong><span>${v.blurb}</span></button>`).join('')}</div>${more ? `<p class="soft">${more === 1 ? 'One more kind of egg is' : `${more} more kinds of egg are`} waiting on the far islands.</p>` : ''}
+<label class="name">Give it a name, or skip this<input maxlength="16" autocomplete="off" spellcheck="false" placeholder="Brambuck"></label><div class="row"><button class="link" data-a="back">Back</button><button class="big go" data-a="go">Begin</button></div></div>`,
+      () => this.title(),
+    );
+    const begin = () => this.g.start(i, sp, $('input', s).value.trim(), old?.at || 0);
     const mark = () => {
       s.querySelectorAll('.egg').forEach((b) => b.setAttribute('aria-checked', b.dataset.s === sp));
       $('input', s).placeholder = SPECIES[sp].name;
@@ -353,10 +391,11 @@ ${this.account.line()}
         sp = b.dataset.s;
         mark();
       } else if (b.dataset.a === 'back') this.title();
-      else if (b.dataset.a === 'go') this.g.start(i, sp, $('input', s).value.trim());
+      else if (b.dataset.a === 'file') this.openFile(i, old.at);
+      else if (b.dataset.a === 'go') begin();
     };
     s.onkeydown = (e) => {
-      if (e.key === 'Enter' && e.target.matches('input')) this.g.start(i, sp, e.target.value.trim());
+      if (e.key === 'Enter' && e.target.matches('input')) begin();
     };
   }
   loading(text = 'Raising the island…') {
@@ -419,14 +458,17 @@ ${this.account.line()}
         .map((p) => `<p>${esc(p)}</p>`)
         .join('')}</div></div>
 <div class="tally"><div><b>${alignWord(w.s.god.align)}</b><span>you</span></div><div><b>${alignWord(w.s.creature.align)}</b><span>${esc(w.s.creature.name)}</span></div><div><b>${Number(st.born)}</b><span>born</span></div><div><b>${Number(st.thrown)}</b><span>${st.thrown === 1 ? 'person' : 'people'} thrown</span></div><div><b>${Number(st.eaten)}</b><span>${st.eaten === 1 ? 'person' : 'people'} eaten</span></div><div><b>${ageName(c)}</b><span>${c.size.toFixed(1)} times hatchling size</span></div></div>${w.s.won.egg ? `<p class="news">You found a ${SPECIES[w.s.won.egg].name} egg! You can hatch it the next time you start a new game.</p>` : ''}${E.next ? `<p class="lead">${E.next}</p>` : ''}<div class="row"><button class="big ${more ? '' : 'go'}" data-a="stay">Keep playing here</button>${more ? '<button class="big go" data-a="chart">Open the sea chart</button>' : ''}</div></div>`);
-    s.onclick = (e) => {
-      const a = e.target.closest('button')?.dataset.a;
-      if (!a) return;
+    const done = (a) => {
       this.hide();
       this.g.paused = false;
       this.g.controls.follow = false;
       this.g.controls.easeBack();
       if (a === 'chart') this.panels.chart();
+    };
+    this.back = done;
+    s.onclick = (e) => {
+      const a = e.target.closest('button')?.dataset.a;
+      if (a) done(a);
     };
   }
 

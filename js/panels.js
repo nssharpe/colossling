@@ -89,17 +89,12 @@ export class Panels {
     g.controls.cancel();
     g.controls.setCasting(false);
     g.paused = true;
-    const s = this.ui.show(
-      `<div class="card ${wide ? 'wide' : ''} ${cls}" role="dialog" aria-modal="true">${html}</div>`,
-    );
-    s.onkeydown = null;
-    s.scrollTop = 0;
-    /* not where the last one was left */ this.open = true;
+    const s = this.ui.show(`<div class="card ${wide ? 'wide' : ''} ${cls}">${html}</div>`, () => this.close());
+    this.open = true;
     this.charting = false;
     s.onclick = (e) => {
       if (e.target.closest('[data-a="close"]')) this.close();
     };
-    (s.querySelector('.go') || s.querySelector('button'))?.focus({ preventScroll: true });
     return s;
   }
   close() {
@@ -366,6 +361,7 @@ ${all
           .join('')}</div><button class="link" data-a="go">Fly there</button>`;
       };
     draw();
+    this.ui.dress(s);
     s.firstChild.classList.add('wide');
     s.onclick = (e) => {
       const b = e.target.closest('button');

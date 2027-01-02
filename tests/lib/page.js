@@ -38,6 +38,7 @@ export function el(is = '') {
     dataset: {},
     innerHTML: '',
     textContent: '',
+    value: '',
     hidden: false,
     width: 1,
     height: 1,

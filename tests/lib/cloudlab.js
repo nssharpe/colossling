@@ -130,10 +130,11 @@ export function page(d) {
     if (ok === true) await cloud.push(true);
     return ok;
   };
-  P.begin = async (i, mark) => {
+  P.begin = async (i, mark, agreed = 0) => {
     await cloud.settled(5000);
-    if (store.sync().slots[i]) return 'taken';
+    if (store.changed(i, agreed)) return 'taken';
     slot = i;
+    if (agreed) store.giveUp(i);
     store.openSlot(i);
     w = World.create({ seed: 7, species: 'brambuck', name: 'Moss' });
     w.s.mark = mark;

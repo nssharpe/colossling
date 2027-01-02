@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { play, save, open, el } from './lib/page.js';
+import { two } from './lib/cloudlab.js';
+import * as store from '../js/store.js';
 import { startAt } from '../tools/pace.mjs';
 import { startTussle, strawFoe } from '../js/sim/tussle.js';
 
@@ -144,4 +146,61 @@ test('Posset says a village can build something before you’ve found that out f
   H.notice();
   assert.ok(said().includes('canbuild'));
   assert.match(JSON.stringify(H.queue.find((q) => q.key === 'canbuild')), new RegExp(`${v.name}.*name at the top`));
+});
+// Press a button on whatever card is up.
+const press = (data) =>
+  $('#screen').onclick({ target: { closest: () => ({ dataset: data, matches: () => false }), matches: () => false } });
+
+test('deleting a game does nothing until the new one begins', () => {
+  const { ui, g } = play(open(save('v1-won')));
+  store.openSlot(0);
+  store.writeSlot(0, g.world.save());
+  const was = store.stamp(0),
+    there = () => store.sync().slots[0];
+  let asked = null;
+  g.start = (...a) => (asked = a);
+  ui.confirmClear(0);
+  assert.match($('#screen').innerHTML, /Delete .*game\?/);
+  press({ a: 'yes' });
+  assert.match($('#screen').innerHTML, /Choose an egg/);
+  assert.ok(there(), 'still there while an egg is picked');
+  press({ a: 'back' });
+  assert.ok(there(), 'and after changing your mind');
+  ui.confirmClear(0);
+  press({ a: 'yes' });
+  press({ a: 'go' });
+  assert.equal(asked[3], was, 'the new game is told which save it may replace');
+  assert.equal(store.changed(0, was), false);
+  assert.equal(store.changed(0, 0), true, 'nobody agreed to lose this one');
+  store.writeSlot(0, g.world.save());
+  assert.equal(store.changed(0, was), true, 'played on since in another window: leave it alone');
+});
+test('a deleted game can still be found among the older saves of a signed-in player', async () => {
+  const { a, S } = await two();
+  await a.load(0);
+  await a.play('OLD');
+  const agreed = a.store.stamp(0);
+  assert.equal(await a.begin(0, 'NEW'), 'taken', 'not without being told to');
+  await a.begin(0, 'NEW', agreed);
+  assert.equal(a.has(), 'NEW');
+  await a.load(0);
+  for (let i = 0; i < 9; i++) await a.play(`later${i}`);
+  assert.ok((await S.marks()).includes('OLD'));
+});
+test('Esc goes back one step from every screen before the game, even from a box you’re typing in', () => {
+  const { ui, g, key } = play(open(save('v1-won')));
+  g.playing = false;
+  store.openSlot(0);
+  store.writeSlot(0, g.world.save());
+  const html = () => $('#screen').innerHTML,
+    box = el('input');
+  ui.title();
+  key('Escape');
+  assert.match(html(), /card title/, 'nothing behind the title');
+  for (const open of [() => ui.pickEgg(1), () => ui.confirmClear(0), () => ui.account.signIn()]) {
+    open();
+    assert.doesNotMatch(html(), /card title/);
+    key('Escape', 'Escape', box);
+    assert.match(html(), /card title/);
+  }
 });
