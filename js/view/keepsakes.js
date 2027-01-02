@@ -818,8 +818,9 @@ export function keepsakes({ at, ball, box, cyl, ring, cone, lathe, round }) {
     ],
     rowboat: () => boat(0, 0.3, 0.16, 0),
     smalllake: () => [
-      // deep enough in the sand that a slope doesn't poke through the water
-      [at(cyl(1, 1.3, 0.4, 22), 0, -0.14, 0), '#c98f4e', '#e8bf7d'],
+      // A bank that runs out as far down as it has to, so on a slope it's a dune and not a drum.
+      [at(cyl(1, 1.16, 0.06, 26), 0, 0.035, 0), '#e2b774', '#ecc788'],
+      [at(cyl(1.16, 2.3, 0.72, 26), 0, -0.355, 0), '#d8a862', '#e2b774'],
       [at(cyl(0.94, 0.94, 0.03, 22), 0, 0.055, 0), '#3f8fb0', '#6fc0d4'],
       ...[0.5, 0.72].map((r, i) => [at(ring(r, 0.008), 0, 0.074, 0, 1, 1, 1, 1.57), ['#a9dfe8', '#8fd0dc'][i]]),
       ...boat(0, 0.5, 0, 0).map(([g, ...c]) => [at(g, 0, 0.01, 0, 0.46), ...c]),
