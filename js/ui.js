@@ -439,11 +439,11 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     $('#set', s).onclick = () => this.settings.open();
     // Draw each creature's picture a moment later, so the menu itself appears at once.
     const faces = [...s.querySelectorAll('[data-face]')],
-      next = () => {
+      next = async () => {
         const f = faces.shift();
         if (!f || !f.isConnected) return;
         const c = d.slots[+f.dataset.face]?.state.creature;
-        if (c) f.src = this.g.picture(c, { px: 120, close: true, room: c.size });
+        if (c) f.src = await this.g.face(c, { px: 120, close: true, room: c.size });
         setTimeout(next, 30);
       };
     setTimeout(next, 60);

@@ -61,7 +61,7 @@ export function warmPortrait(renderer, species) {
     1 / 20,
   );
   scene.background.set('#a9d5cf');
-  renderer.compileAsync?.(scene, cam).catch(() => {});
+  return renderer.compileAsync?.(scene, cam).catch(() => {});
 }
 
 let sheet = null;
