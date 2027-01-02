@@ -123,6 +123,7 @@ export class Controls {
       this.mode = this.mode || 'orbit';
       return;
     }
+    if (this.stuck && e.button === 0) this.letGo = true; // "click once to pick up": this is the second click
     if (e.button !== 0 || this.mode) return;
     this.look();
     const w = this.world,
@@ -262,6 +263,11 @@ export class Controls {
     const mode = this.mode,
       w = this.world;
     if (!mode) return;
+    if (mode === 'hold' && (this.sticky || this.stuck) && !this.letGo && e.type !== 'pointercancel' && w?.hand.hold) {
+      this.stuck = true; // it stays in the hand until the next click
+      return;
+    }
+    this.stuck = this.letGo = false;
     if (mode === 'pinch') {
       if (this.fingers.size < 2) this.mode = null;
       return;
@@ -338,6 +344,7 @@ export class Controls {
   cancel() {
     this.g.ui?.shaper.up();
     if (this.world && this.mode === 'hold') this.dropHeld();
+    this.stuck = this.letGo = false;
     this.mode = null;
     this.trail = [];
     this.g.ui?.drawTrail([]);
@@ -474,6 +481,7 @@ export class Controls {
   }
 
   key(e) {
+    if (this.g.ui.settings.key(e)) return;
     if (e.code === 'Escape' && this.g.ui.escape()) return;
     if (e.target.matches?.('input, textarea') || !this.g.playing) return;
     if (
@@ -664,6 +672,10 @@ export class Controls {
     }
   }
   update(dt) {
+    if (this.stuck && !this.world?.hand.hold) {
+      this.stuck = this.letGo = false; // eaten, or taken away
+      if (this.mode === 'hold') this.mode = null;
+    }
     const w = this.world,
       q = this.want,
       c = this.cam,

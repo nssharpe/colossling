@@ -10,6 +10,7 @@ import { met, startPace } from '../js/pace.js';
 import { wayTo, takeTo } from '../js/ways.js';
 import { tally, extras } from '../js/sim/tally.js';
 import { canSail } from '../js/sim/voyage.js';
+import { tidy } from '../js/prefs.js';
 import { LESSONS } from '../js/sim/wishes.js';
 import { KNOTS } from '../js/sim/knots.js';
 import { stopWith, knackText } from '../js/panels.js';
@@ -24,6 +25,7 @@ function fight(w) {
   assert.equal(w.s.tussle.st, 'tell');
   return w.s.tussle;
 }
+const { controlsHtml } = await import('../js/ui.js'); // after the pretend page is there
 
 test('number keys make the call in a tussle on the Unmade Isle, and don’t change the tool', () => {
   const w = startAt('own', 'brambuck'),
@@ -547,4 +549,72 @@ test('something carried for a wish or a lesson knows where it belongs', () => {
   s.wishes.open = {};
   s.wishes.lesson = LESSONS.findIndex((l) => l.id === 'feed');
   assert.deepEqual(takeTo(w), { x: c.x, z: c.z, name: c.name });
+});
+test('settings are cleaned on the way in, and an old save’s choices are kept', () => {
+  assert.deepEqual(tidy({ sound: false, music: true, helpers: 'few' }), {
+    sound: false,
+    music: true,
+    vol: 1,
+    mvol: 1,
+    text: 1,
+    sticky: false,
+    helpers: 'few',
+  });
+  const odd = tidy({ vol: 7, mvol: 'loud', text: '9;} body{', calm: 'yes', sticky: 1, helpers: '<b>', more: 1 });
+  assert.deepEqual(odd, { sound: true, music: true, vol: 1, mvol: 1, text: 1, sticky: false });
+  assert.equal(tidy({ text: 1.3, calm: false }).text, 1.3);
+  assert.deepEqual(tidy(null), tidy({}));
+});
+test('settings open over anything, hold it still, and give it back as it was', () => {
+  const w = open(save('v1-won')),
+    { ui, g, key } = play(w),
+    S = ui.settings;
+  for (const was of [false, true]) {
+    g.paused = was; // the Spire, the Knots and dreams keep the island waiting already
+    S.open();
+    assert.equal(g.paused, true);
+    key('KeyH');
+    assert.equal(ui.home.on, false, 'keys don’t reach what’s behind it');
+    key('Escape');
+    assert.equal(S.on, false);
+    assert.equal(g.paused, was);
+  }
+  S.set('calm', true);
+  assert.equal(g.controls.calm, true);
+  assert.ok(document.body.classList.contains('calm'));
+  S.set('calm', false);
+  assert.equal(document.body.classList.contains('calm'), false);
+});
+test('with “click once to pick up”, a thing stays in the hand until the next click', () => {
+  const w = open(save('v1-won')),
+    { c } = play(w),
+    up = (button = 0) => c.up({ button, pointerId: 1, clientX: 5, clientY: 5, type: 'pointerup' });
+  let dropped = 0;
+  w.release = () => {
+    dropped++;
+    w.hand.hold = null;
+  };
+  const t = w.addThing('food', 0, 0, { amount: 5 });
+  document.elementFromPoint = () => null;
+  w.hand.hold = t.id;
+  c.mode = 'hold';
+  up();
+  assert.equal(dropped, 1, 'without it, letting go puts it down');
+  c.sticky = true;
+  w.hand.hold = t.id;
+  c.mode = 'hold';
+  up();
+  up(2);
+  assert.equal(dropped, 1);
+  assert.equal(c.mode, 'hold');
+  c.down({ button: 0, pointerId: 1, clientX: 5, clientY: 5, pointerType: 'mouse' });
+  up();
+  assert.equal(dropped, 2);
+  assert.equal(c.mode, null);
+});
+test('the list of controls has every key the game answers to', () => {
+  const html = controlsHtml({ isle: 'own' });
+  for (const k of [...'WASDQERFGBCVMHXTPLZ', 'Space', 'Shift', '&#91;', '&#93;', ',', '.'])
+    assert.ok(html.includes(`<kbd>${k}</kbd>`), k);
+  assert.doesNotMatch(controlsHtml({ isle: 'home' }), /Shaping/);
 });

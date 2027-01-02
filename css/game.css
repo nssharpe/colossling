@@ -288,6 +288,161 @@ span.fear {
 .slots[hidden] {
   display: none;
 }
+/* Settings, on top of everything else. */
+#gear {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 70;
+  width: 46px;
+  height: 46px;
+  display: none;
+  place-items: center;
+  padding: 0;
+  border-radius: 23px;
+  background: var(--ink);
+}
+.athome:has(#mind:not([hidden])) #gear {
+  right: auto;
+  left: 14px;
+}
+#gear:hover {
+  background: var(--line);
+}
+.athome #gear,
+.knotting #gear,
+.dreaming #gear,
+.gosmall #gear {
+  display: grid;
+}
+#settings {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow: auto;
+}
+#settings[hidden] {
+  display: none;
+}
+#settings .card {
+  padding: 24px 28px;
+  gap: 14px;
+  border: 2px solid var(--line);
+}
+#settings .cardhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+#settings section {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+}
+#settings h2 {
+  font-size: 19px;
+  color: var(--sun);
+}
+#settings .tick {
+  font-size: 16px;
+  color: var(--cream);
+  align-items: start;
+}
+#settings .tick input {
+  flex: none;
+  margin-top: 2px;
+}
+#settings .tick small {
+  display: block;
+  font-size: 14px;
+  color: var(--soft);
+}
+#settings .pair {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+#settings .slide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--soft);
+}
+#settings .slide input {
+  width: 190px;
+  height: 24px;
+  accent-color: var(--sun);
+}
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pick [aria-pressed='true'] {
+  background: var(--sun);
+  color: var(--ink);
+  font-weight: 700;
+}
+/* Calmer motion, from the card or from the computer: everything that slides, bounces or pulses just arrives. */
+body.calm *,
+body.calm *::before,
+body.calm *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+.keys {
+  width: 100%;
+  font-size: 15px;
+}
+.keys summary {
+  cursor: pointer;
+  font-size: 17px;
+  color: var(--sun);
+  padding: 4px 0;
+}
+.keys h3 {
+  margin-top: 10px;
+}
+.keys ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+  line-height: 1.6;
+}
+.keys kbd:first-child {
+  margin-left: 0;
+}
+/* A short screen has room for large text around the edges, but not for very large. Cards still get all of it. */
+@media (max-height: 760px) {
+  .bigtext #hud {
+    --text: min(1.15, var(--asked));
+  }
+  .bigtext #says {
+    left: 318px; /* beside the goal card, which now comes down to where Posset is */
+  }
+  .bigtext #says::after {
+    display: none;
+  }
+}
+#goal .row {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+#goal .row button {
+  white-space: nowrap;
+}
+.menu .row {
+  justify-content: start;
+}
 /* Points to where the thing in your hand should go. */
 #toward {
   position: absolute;

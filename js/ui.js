@@ -8,6 +8,7 @@ import { folkThought } from './sim/village.js';
 import { LESSONS, wishInfo, isleEnding } from './sim/wishes.js';
 import { met, goalFirst } from './pace.js';
 import { takeTo } from './ways.js';
+import { Settings, SETTINGS_HTML } from './settings.js';
 import { TITANS, awake } from './sim/titans.js';
 import { TRIALS } from './sim/trials.js';
 import { TOWN, canBuild } from './sim/town.js';
@@ -78,6 +79,57 @@ const doneIn = (s) => {
     return 0;
   }
 };
+// Everything you can press. The last two parts only show once there's something to use them on.
+const keys = (k) => k.replace(/\[([^\]]+)\]/g, '<kbd>$1</kbd>');
+const KEYS = [
+  [
+    'Looking around',
+    '[Drag] bare ground, or [W] [A] [S] [D] or the arrows, to move',
+    '[Right-drag] to turn and tilt, or [Q] [E] to turn',
+    '[Scroll], or [R] [F], to zoom',
+  ],
+  [
+    'Your hand',
+    '[Click and hold] to pick something up. Let go to put it down, or fling it to throw',
+    '[W] [A] [S] [D] while you hold it, or push against the edge of the screen, to carry it far',
+    'Fling a flat rock across the water, and it skips',
+    'Click Posset or Urk for advice, or a whelk to use the miracle in it',
+  ],
+  [
+    'Miracles',
+    '[Space], then hold the button and draw a shape',
+    '[1] to [9] to pick one without drawing. Hold [Shift] for the second row',
+  ],
+  [
+    'Your creature',
+    '[C] to call it to your hand',
+    '[V] to follow it',
+    '[G] for good, [B] for bad. Or stroke it, or swat it',
+    '[M] for its mind, wardrobe, scrapbook and journal',
+    '[1] to [4] in a tussle',
+  ],
+  [
+    'Places',
+    '[H] to go inside the Spire, and out again. The thumb piano is in there',
+    '[X] to go small, and to grow back',
+    '[T] for the sea chart, once an island is yours',
+    '[P] for how much you’ve done',
+    'Click a village’s card to build there, and the old stone door to see what it wants',
+  ],
+];
+const SHAPING = [
+  'Shaping your island',
+  '[L] to put the tools away, or get them out',
+  '[1] to [9] and [0] to pick a tool',
+  '<kbd>&#91;</kbd> and <kbd>&#93;</kbd> for a smaller or bigger one',
+  '[,] and [.] to turn what you’re placing',
+  '[Z] to take the last thing back',
+];
+export const controlsHtml = (s) =>
+  [...KEYS, ...(s.isle === 'own' ? [SHAPING] : [])]
+    .map(([name, ...rows]) => `<h3>${name}</h3><ul>${rows.map((r) => `<li>${keys(r)}</li>`).join('')}</ul>`)
+    .join('');
+
 // A village on a good day, or a village keeping its head down.
 const village = (love) =>
   `<svg viewBox="0 0 120 100" width="120" height="100" aria-hidden="true">${
@@ -101,6 +153,7 @@ export class UI {
     this.small = new Small(this, game);
     this.dream = new DreamRoom(this, game);
     this.shaper = new Shaper(this, game);
+    this.settings = new Settings(this, game);
     this.root = $('#ui');
     this.lastHud = 0;
     this.toasts = [];
@@ -132,7 +185,7 @@ export class UI {
   <canvas id="trail"></canvas>${HOME_HTML}${KNOT_HTML}${SMALL_HTML}${DREAM_HTML}
   <svg id="demo" viewBox="0 0 200 200" hidden aria-hidden="true"><circle cx="100" cy="100" r="78"/><circle class="go" cx="100" cy="100" r="78"/><g><circle class="tip" cx="100" cy="22" r="11"/></g></svg>
 </div>
-<div id="screen" hidden></div>
+<div id="screen" hidden></div>${SETTINGS_HTML}
 <div id="fresh" class="panel" role="status" hidden><span>A newer Colossling is ready. Your game is saved first.</span><button>Update now</button><button class="link" data-later>Later</button></div>`;
     this.watchForNews();
     $('#seestorm').onclick = () => {
@@ -179,6 +232,7 @@ export class UI {
     this.small.hook();
     this.dream.hook();
     this.shaper.hook();
+    this.settings.hook();
     $('#skip').onclick = () => {
       game.world.s.wishes.quick = true;
       this.hud(true);
@@ -310,9 +364,10 @@ export class UI {
       .show(`<div class="card title"><h1>Colossling</h1><p class="lead">A god game. You’re a giant hand over a few small islands. Hatch a creature, raise it kind or wicked, and win over everybody who lives there.</p>${problem ? `<p class="problem">${problem}</p>` : ''}
 ${stranger ? '<div class="row play"><button class="big go" data-new="0">Play</button><button class="link" data-open="0">Load from a file</button></div>' : ''}<div class="slots"${stranger ? ' hidden' : ''}>${d.slots.map((x, i) => (x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${cloud.cloud.clash[i] ? 'Played on two computers. Choose which to keep' : `${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min${x.state?.creature ? ` · ${doneIn(x.state)}% done` : ''}`}</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Delete</button></span></div>` : !cloud.ready() ? `<div class="slot"><button class="big new" disabled><strong>Slot ${i + 1}</strong><span>Waiting for your games</span></button></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`)).join('')}</div>
 ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start another game or load one from a file, delete one first. You can save it to a file before you do.</p>' : ''}${this.account.line()}
-<div class="row"><button class="link" id="snd"></button><button class="link" id="full">Full screen</button>${fresh.canInstall() ? '<button class="link" id="install">Install</button>' : ''}</div></div>`);
+<div class="row"><button class="link" id="snd"></button><button class="link" id="set">Settings</button><button class="link" id="full">Full screen</button>${fresh.canInstall() ? '<button class="link" id="install">Install</button>' : ''}</div></div>`);
     if ($('#install', s)) $('#install', s).onclick = () => fresh.install();
     $('#full', s).onclick = () => this.g.fullScreen();
+    $('#set', s).onclick = () => this.settings.open();
     // Draw each creature's picture a moment later, so the menu itself appears at once.
     const faces = [...s.querySelectorAll('[data-face]')],
       next = () => {
@@ -431,29 +486,22 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     }
     this.g.controls.cancel();
     this.g.paused = true;
-    const d = loadAll();
-    const s = this.show(`<div class="card wide"><h1>Paused</h1><div class="help">
-<p><kbd>Drag</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move the view</p><p><kbd>Right-drag</kbd> or <kbd>Q</kbd> <kbd>E</kbd> turn</p><p><kbd>Scroll</kbd> or <kbd>R</kbd> <kbd>F</kbd> zoom</p><p><kbd>Click and hold</kbd> pick things up. Let go to drop, or fling to throw</p><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> while holding, or lean on the edge of the screen, to carry things far</p>
-<p><kbd>Space</kbd> then hold the button and draw a miracle</p><p><kbd>1</kbd> to <kbd>9</kbd> pick a miracle without drawing. <kbd>Shift</kbd> and a number for the second row</p><p><kbd>C</kbd> call your creature to the hand</p><p><kbd>V</kbd> follow your creature</p>
-<p><kbd>G</kbd> <kbd>B</kbd> say good or bad</p><p><kbd>M</kbd> its mind, wardrobe, paint and scrapbook</p><p><kbd>T</kbd> sea chart, once you’ve won an island</p><p><kbd>H</kbd> go home, inside the Spire</p><p><kbd>X</kbd> go small, and grow back</p><p><kbd>P</kbd> how much you’ve done so far</p><p><kbd>1</kbd> to <kbd>4</kbd> make the call in a tussle</p><p>Click a village’s name at the top to build things there</p></div><div class="row"><button class="link" data-a="snd">${d.settings.sound ? 'Sound is on' : 'Sound is off'}</button><button class="link" data-a="mus">${d.settings.music ? 'Music is on' : 'Music is off'}</button><button class="link" data-a="full">Full screen</button><button class="link" data-a="sofar">See how much you’ve done</button><button class="link" data-a="help">${Helpers.label(this.helpers.level)}</button><button class="big" data-a="quit">Save and quit</button><button class="big go" data-a="back">Keep playing</button></div></div>`);
+    const pct = this.g.done?.pct,
+      far = this.home.ready && pct !== undefined && met(this.g.world.s, 'percent');
+    const s = this
+      .show(`<div class="card menu"><h1>Paused</h1><button class="big go" data-a="back">Keep playing</button>
+<div class="row"><button class="big" data-a="set">Settings</button><button class="big" data-a="sofar">${far ? `${pct}% done so far` : 'What you’ve done so far'}</button><button class="big" data-a="full">Full screen</button></div>
+<details class="keys"><summary>Controls</summary>${controlsHtml(this.g.world.s)}</details>
+<div class="row"><button class="big" data-a="quit">Save and quit</button></div></div>`);
     s.onclick = (e) => {
-      const b = e.target.closest('button'),
-        a = b?.dataset.a;
+      const a = e.target.closest('button')?.dataset.a;
       if (a === 'back') this.toggleMenu();
       else if (a === 'quit') this.g.quit();
-      else if (a === 'snd') {
-        this.g.setSound(!d.settings.sound);
-        b.textContent = d.settings.sound ? 'Sound is on' : 'Sound is off';
-      } else if (a === 'mus') {
-        this.g.setMusic(!d.settings.music);
-        b.textContent = d.settings.music ? 'Music is on' : 'Music is off';
-      } else if (a === 'full') this.g.fullScreen();
+      else if (a === 'set') this.settings.open();
+      else if (a === 'full') this.g.fullScreen();
       else if (a === 'sofar') {
         this.toggleMenu();
         this.panels.sofar();
-      } else if (a === 'help') {
-        b.textContent = Helpers.label(this.helpers.cycle());
-        if (this.helpers.level !== 'off' && !this.helpers.view) this.helpers.enter();
       }
     };
   }

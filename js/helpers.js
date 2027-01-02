@@ -80,19 +80,11 @@ export class Helpers {
   get level() {
     return loadAll().settings.helpers || 'all';
   }
-  cycle() {
-    const next = { all: 'few', few: 'off', off: 'all' }[this.level];
-    sync().settings.helpers = next;
+  choose(level) {
+    sync().settings.helpers = level;
     saveAll();
-    if (next === 'off') this.quiet();
-    return next;
-  }
-  static label(l) {
-    return {
-      all: 'Posset and Urk are chatty',
-      few: 'Posset and Urk only talk when it matters',
-      off: 'Posset and Urk are away',
-    }[l];
+    if (level === 'off') this.quiet();
+    else if (!this.view && this.g.playing) this.enter();
   }
   get w() {
     return this.g.world;
