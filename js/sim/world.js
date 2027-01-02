@@ -22,8 +22,9 @@ import { stepEver, tidyEver } from './tally.js';
 import { ownLand, layLand, packLand, newOwn, stepOwn, tidyOwn } from './unmade.js';
 import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } from './whelks.js';
 import { stepSmall, newTiny, tidyTiny, tidyTune } from './small.js';
+import { newRavel, tidyRavel } from './ravel.js';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export const DAY = 360; // seconds
 export const FAITH = 60; // belief needed for a village to be yours
 
@@ -56,7 +57,7 @@ export class World {
     const s = {
       v: SAVE_VERSION, seed, rng: rand.getState(), t: 0, nextId: 1,
       god: { align: 0, wonder: 60, skills: { bounty: true, rain: true } },
-      isle: 'home', atlas: {}, ...fresh('home'), bag: [], medals: {}, verses: [], knots: {}, tangle: 0, own: null, ever: { v: [], b: [] }, tiny: newTiny(), tune: [],
+      isle: 'home', atlas: {}, ...fresh('home'), bag: [], medals: {}, verses: [], knots: {}, tangle: 0, ravel: newRavel(), own: null, ever: { v: [], b: [] }, tiny: newTiny(), tune: [],
       egg: { species, name: name || SPECIES[species].name, warmth: 0, x: isle.spire.x + 9, z: isle.spire.z + 8 },
       creature: null, wishes: newWishes(),
       stats: { given: 0, saved: 0, thrown: 0, eaten: 0, burned: 0, casts: 0, born: 0, lost: 0, praise: 0, scold: 0 },
@@ -672,9 +673,10 @@ function upgrade(s) {
   if (s.v === 2) s.v = 3; // rivals, tussles and whelks: the tidying below fills in what's missing
   if (s.v === 3) s.v = 4; // Knots and the Unmade Isle: tidyOwn fills those in
   if (s.v === 4) s.v = 5; // going small, and the thumb piano: tidyTiny and tidyTune
+  if (s.v === 5) { s.v = 6; for (const k of Object.values(s.knots && typeof s.knots === 'object' ? s.knots : {})) if (k && typeof k === 'object') k.n = 0; } // the doors were tied again, harder: undone stays undone, but the old counts of moves are for other Knots
   if (s.v !== SAVE_VERSION || !Object.hasOwn(ISLES, s.isle) || !Object.keys(s.atlas).every((id) => Object.hasOwn(ISLES, id))) return false;
   const who = s.creature || s.egg; if (!who || !Object.hasOwn(SPECIES, who.species)) return false;
-  tidyPlay(s); tidyWhelks(s); tidyBouts(s); tidyRivals(s); tidyOwn(s); tidyEver(s); tidyTiny(s); tidyTune(s); if (s.isle === 'own' && !s.own) s.own = newOwn();
+  tidyPlay(s); tidyRavel(s); tidyWhelks(s); tidyBouts(s); tidyRivals(s); tidyOwn(s); tidyEver(s); tidyTiny(s); tidyTune(s); if (s.isle === 'own' && !s.own) s.own = newOwn();
   // Names of places come from the game, never from the file.
   for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas)]) for (const v of part.villages) { const own = ISLES[id].villages.find((o) => o.id === v.id); if (!own) return false; v.name = own.name; }
   return true;

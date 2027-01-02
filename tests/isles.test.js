@@ -117,7 +117,7 @@ test('every challenge starts, runs and cleans up after itself', () => {
 });
 test('shells, finery, knacks and buildings', () => {
   const w = startAt('sand'), c = w.s.creature; for (const g of w.s.shells) { c.x = g.x; c.z = g.z; assert.ok(findShell(w, g)); } assert.ok(w.s.bag.includes('sunhat')); assert.equal(c.wear.head, 'sunhat');
-  const from = new Set([...Object.keys(ISLES).map(shellPrize), ...Object.values(TRIALS).map((t) => t.prize).filter(Boolean)]); assert.deepEqual([...from].sort(), Object.keys(FINERY).sort()); assert.ok(Object.keys(KNACKS).length >= 14);
+  const from = new Set([...Object.keys(ISLES).map(shellPrize), ...Object.values(TRIALS).map((t) => t.prize).filter(Boolean)]); assert.deepEqual([...from].sort(), Object.keys(FINERY).filter((k) => !FINERY[k].deep).sort()); assert.ok(Object.keys(KNACKS).length >= 14);
   const v = w.s.villages[0]; assert.match(whyNot(w, v, 'well'), /believe/); v.faithful = true; v.love = 90; v.wood = 500; v.pop = 30;
   for (const kind of Object.keys(TOWN)) { v.pop = 30; assert.equal(whyNot(w, v, kind), null, kind); assert.ok(build(w, v.id, kind)); assert.ok(run(w, 200, () => { v.food = 200; w.s.sun = (0.5 - ((w.s.t / 360 + 0.32) % 1)) * 360; return w.town(v, kind); }), `${kind} was never built`); }
 });

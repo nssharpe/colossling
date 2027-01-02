@@ -3,12 +3,14 @@
 import { BEADS, beadCount } from './small.js';
 import { ISLES } from './isles.js';
 import { winksAll } from './winks.js';
+import { goldCount } from './ravel.js';
 
 const isle = (id) => ({ got: (s) => beadCount(s, id) >= BEADS, how: (s) => `All seven beads on ${s.isle === id || s.atlas?.[id] ? ISLES[id].name : 'an island you haven’t been to'}` });
 const beads = (n) => ({ got: (s) => beadCount(s) >= n, how: () => `${n} beads, from anywhere` });
 const won = (n) => ({ got: (s) => Object.keys(s.tiny?.hide || {}).length >= n, how: () => (n === 1 ? 'Win a game of hide and seek' : `Win hide and seek on ${n} islands`) });
 const snaps = (n) => ({ got: (s) => Object.keys(s.tiny?.asks || {}).length >= n, how: () => `Take ${n} of the pictures on your list` });
 const winks = (n) => ({ got: (s) => winksAll(s) >= n, how: () => `${n} winks, out of your creature’s dreams` });
+const gold = (n) => ({ got: (s) => goldCount(s) >= n, how: () => `${n} gold threads, from Knots undone without a hint` });
 export const HANDWEAR = {
   coral: { slot: 'nail', name: 'Coral nails', text: 'Very smart.', ...beads(3) },
   boots: { slot: 'shoe', name: 'Red boots', text: 'You run faster.', ...isle('home') },
@@ -31,6 +33,10 @@ export const HANDWEAR = {
   wink: { slot: 'ring', name: 'Wink ring', text: 'It shuts its eye when you’re not looking.', ...winks(20) },
   midnight: { slot: 'nail', name: 'Midnight nails', text: 'All forty winks, and you look very well for it.', ...winks(40) },
   gold: { slot: 'nail', name: 'Gold nails', text: 'Every bead there is.', ...beads(49) },
+  thimble: { slot: 'hat', name: 'Thimble', text: 'Nothing can prick you now. Nothing was going to, but still.', ...gold(5) },
+  reminder: { slot: 'ring', name: 'String round your finger', text: 'To help you remember something. You’ll think of it.', ...gold(12) },
+  embers: { slot: 'nail', name: 'Lamplight nails', text: 'The color of the last lamp on the stairs.', ...gold(24) },
+  candle: { slot: 'hat', name: 'Candle hat', text: 'For going further down than there are stairs.', got: (s) => (s.ravel?.n || 0) >= 40, how: () => 'Forty floors down the Ravel' },
 };
 export const SLOTS = { shoe: 'Shoes', hat: 'Hats', cuff: 'Cuffs', ring: 'Rings', nail: 'Nails' };
 export const wears = (s, id) => s.tiny?.hand?.[HANDWEAR[id].slot] === id;

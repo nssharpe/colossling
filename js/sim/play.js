@@ -99,7 +99,7 @@ export function stepPlay(w, dt) {
 }
 
 // ---- paint -------------------------------------------------------------------------------------
-export const PAINTS = { spots: 'Spots', bands: 'Bands', swirl: 'Swirl', flames: 'Flames', stars: 'Stars', scales: 'Scales', checks: 'Checks', moons: 'Moons', rays: 'Sunrays' };
+export const PAINTS = { spots: 'Spots', bands: 'Bands', swirl: 'Swirl', flames: 'Flames', stars: 'Stars', scales: 'Scales', checks: 'Checks', moons: 'Moons', rays: 'Sunrays', plaits: 'Plaits', glowworms: 'Glowworms' };
 export const TINTS = ['#f25f4c', '#ffb92e', '#fff6e4', '#22a890', '#3f77e8', '#a45cf0', '#2b2230', '#ff8fb0'];
 export const paints = (s) => [...new Set(['spots', 'bands', ...(s.paints || []).filter((p) => Object.hasOwn(PAINTS, p))])];
 export function givePaint(w, id) { const list = (w.s.paints ||= []); if (!list.includes(id)) list.push(id); }

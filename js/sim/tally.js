@@ -11,6 +11,7 @@ import { KNOTS } from './knots.js';
 import { WILD_IDS } from './unmade.js';
 import { ASK_IDS } from './snaps.js';
 import { winksAll } from './winks.js';
+import { FLOORS, goldCount, ravelOpen } from './ravel.js';
 
 const IDS = Object.keys(ISLES), MEDALS = ['bronze', 'silver', 'gold'];
 const on = (s) => s.isle || 'home', part = (s, id) => (on(s) === id ? s : s.atlas?.[id]); // the oldest saves knew of only one island
@@ -39,7 +40,7 @@ const PARTS = {
   knots: { name: 'Knots undone', hidden: (s) => !IDS.some((id) => part(s, id)?.spots?.door?.open) && !Object.keys(s.knots || {}).length, isle: (s, id) => [Object.keys(KNOTS).filter((k) => KNOTS[k].isle === id && s.knots?.[k]).length, Object.values(KNOTS).filter((k) => k.isle === id).length] },
   wild: { name: 'Wild things moved in', hidden: (s) => !Object.keys(s.knots || {}).length, count: (s) => [WILD_IDS.filter((id) => s.own?.met?.[id]).length, WILD_IDS.length], left: () => 'The field guide, on the island you’re shaping, has a clue for each.' },
   town: { name: 'Kinds of village building', count: (s) => [built(s).length, Object.keys(TOWN).length], left: (s) => `Not built yet: ${list(Object.keys(TOWN).filter((k) => !built(s).includes(k)).map((k) => TOWN[k].name.toLowerCase()))}. Click a village that believes in you.` },
-  finery: { name: 'Things to wear', count: (s) => [Object.keys(FINERY).filter((f) => s.bag?.includes(f)).length, Object.keys(FINERY).length], left: () => 'Find all five shells on an island, or win silver in some of the challenges.' },
+  finery: { name: 'Things to wear', count: (s) => [Object.keys(FINERY).filter((f) => !FINERY[f].deep && s.bag?.includes(f)).length, Object.keys(FINERY).filter((f) => !FINERY[f].deep).length], left: () => 'Find all five shells on an island, or win silver in some of the challenges.' },
 };
 export const PART_IDS = Object.keys(PARTS);
 
@@ -55,7 +56,7 @@ export function tally(s) {
 }
 
 // For fun: these have a count of their own and never change the number at the top.
-export function extras(s) { const T = s.tiny, b = Object.values(T?.beads || {}).reduce((a, v) => { for (let i = 0; i < 7; i++) a += (v >> i) & 1; return a; }, 0), n = (o) => Object.keys(o || {}).length; return [{ id: 'beads', name: 'Lost beads', n: b, of: 49 }, { id: 'winks', name: 'Winks, in its dreams', n: winksAll(s), of: 40 }, { id: 'pics', name: 'Pictures on your list', n: n(T?.asks), of: ASK_IDS.length }, { id: 'hide', name: 'Islands you’ve won hide and seek on', n: n(T?.hide), of: 7 }]; }
+export function extras(s) { const T = s.tiny, b = Object.values(T?.beads || {}).reduce((a, v) => { for (let i = 0; i < 7; i++) a += (v >> i) & 1; return a; }, 0), n = (o) => Object.keys(o || {}).length; return [{ id: 'beads', name: 'Lost beads', n: b, of: 49 }, { id: 'winks', name: 'Winks, in its dreams', n: winksAll(s), of: 40 }, { id: 'pics', name: 'Pictures on your list', n: n(T?.asks), of: ASK_IDS.length }, { id: 'hide', name: 'Islands you’ve won hide and seek on', n: n(T?.hide), of: 7 }, { id: 'ravel', name: s.ravel && ravelOpen(s) ? 'Floors down the Ravel' : 'Something under the doors', n: Math.min(FLOORS, s.ravel?.n || 0), of: FLOORS }, { id: 'gold', name: 'Gold thread, for Knots undone without a hint', n: Math.min(53, goldCount(s)), of: 53 }]; }
 
 // Some things can be lost again, so the ones that count are written down the moment they happen.
 export function stepEver(w, dt) {

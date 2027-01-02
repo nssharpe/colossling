@@ -6,6 +6,7 @@ import { HALF, N, CELL } from './terrain.js';
 import { dayOf, remember, okLook } from './play.js';
 import { SPECIES } from './brain.js';
 import { KNOTS } from './knots.js';
+import { prizeDeco, prizeFloor } from './ravel.js';
 
 // What the ground can be. `look` is the island it takes its colors and trees from.
 export const GROUNDS = {
@@ -19,6 +20,7 @@ export const DECO = {
   fountain: { name: 'Fountain', r: 1.9 }, lamp: { name: 'Lantern post', r: 0.8 }, chimes: { name: 'Wind chimes', r: 1 }, campfire: { name: 'Campfire', r: 1.3 }, hotspring: { name: 'Hot spring', r: 2.2 }, snowfriend: { name: 'Snow friend', r: 1 }, mittenhouse: { name: 'Mitten house', r: 2.6 },
   jetty: { name: 'Jetty', r: 2, wet: 'shore' }, rowboat: { name: 'Rowing boat', r: 1.6, wet: 'pool' }, windmill: { name: 'Windmill', r: 2.4 }, awning: { name: 'Market awning', r: 1.9 }, toadstool: { name: 'Tall toadstool', r: 1.5 }, moonpool: { name: 'Moon pool', r: 2.1 }, archway: { name: 'Archway', r: 1.9 }, likeness: { name: 'Statue of your creature', r: 1.9 },
   nestbox: { name: 'Nest box', r: 0.8 }, lilies: { name: 'Lily pads', r: 1.3, wet: 'pool' }, swing: { name: 'Swing', r: 1.5 }, telescope: { name: 'Spyglass', r: 1 }, beehive: { name: 'Basket hive', r: 1 }, drum: { name: 'Big drum', r: 1.2 }, steps: { name: 'Stepping stones', r: 1.2, wet: 'any' }, weathercock: { name: 'Wind fish', r: 0.8 },
+  knotgarden: { name: 'Knot garden', r: 2.3 }, well: { name: 'Bottomless well', r: 1.5 }, merrygoround: { name: 'Merry-go-round', r: 2.6 }, skyrope: { name: 'Sky rope', r: 1.3 },
 };
 const STARTERS = ['hut', 'bench', 'flowerbed', 'fence'];
 
@@ -55,12 +57,12 @@ export const WILD = {
 export const WILD_IDS = Object.keys(WILD);
 
 // ---- what you have to build with ------------------------------------------------------------------------------------
-const gifts = (s) => new Set([...STARTERS, ...Object.keys(s.knots || {}).map((id) => KNOTS[id]?.gift), ...Object.keys(s.own?.met || {}).map((id) => WILD[id]?.gift)]);
+const gifts = (s) => new Set([...STARTERS, ...Object.keys(s.knots || {}).map((id) => KNOTS[id]?.gift), ...Object.keys(s.own?.met || {}).map((id) => WILD[id]?.gift), ...prizeDeco(s)]);
 export const hasDeco = (s, k) => gifts(s).has(k);
 export const hasGround = (s, k) => k === 'meadow' || k === 'beach' || gifts(s).has(k);
 export const giftName = (k) => (GROUNDS[k] ? `${GROUNDS[k].name}, and ${GROUNDS[k].trees}` : DECO[k]?.name || k);
-export const giftFrom = (k) => { const id = Object.keys(KNOTS).find((i) => KNOTS[i].gift === k); return id ? { knot: id, isle: KNOTS[id].isle } : { wild: WILD_IDS.find((i) => WILD[i].gift === k) }; };
-// A Knot has come undone, in n moves. The first one of all brings the sandbank up.
+export const giftFrom = (k) => { const id = Object.keys(KNOTS).find((i) => KNOTS[i].gift === k); return id ? { knot: id, isle: KNOTS[id].isle } : prizeFloor(k) ? { floor: prizeFloor(k) } : { wild: WILD_IDS.find((i) => WILD[i].gift === k) }; };
+// A Knot has come undone, in n moves (0 when nobody was counting). The first one of all brings the sandbank up.
 export function undoKnot(w, id, n) {
   const s = w.s, was = s.knots[id], opened = !ownOpen(s); if (was) { was.n = Math.min(was.n || n, n); return { fresh: false, opened: false }; }
   s.knots[id] = { n }; w.emit('knot', { id, gift: KNOTS[id].gift, opened }); const all = Object.keys(s.knots).length; if (opened) remember(w, 'knot1', 'The first Knot came undone'); else if (all === Object.keys(KNOTS).length) remember(w, 'knots', 'The last Knot came undone'); return { fresh: true, opened };
@@ -206,7 +208,7 @@ export function askAbout(w, id) { const O = w.s.own, had = told(O, id), ok = w.b
 export const cleanName = (v) => (typeof v === 'string' ? v.replace(/'/g, '’').replace(/[<>&"`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) : '') || 'The Unmade Isle';
 export const newOwn = () => ({ name: 'The Unmade Isle', h: null, g: null, deco: [], met: {}, live: [], asked: {} });
 export function tidyOwn(s) {
-  const num = Number.isFinite, obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}); s.knots = Object.fromEntries(Object.entries(obj(s.knots)).filter(([id]) => Object.hasOwn(KNOTS, id)).map(([id, v]) => [id, { n: clamp(Math.round(num(v?.n) ? v.n : 0), 0, 9999) }])); s.tangle = clamp(Math.round(num(s.tangle) ? s.tangle : 0), 0, 99999);
+  const num = Number.isFinite, obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}); s.knots = Object.fromEntries(Object.entries(obj(s.knots)).filter(([id]) => Object.hasOwn(KNOTS, id)).map(([id, v]) => [id, { n: clamp(Math.round(num(v?.n) ? v.n : 0), 0, 9999), ...(v?.gold === true ? { gold: true } : {}) }])); s.tangle = clamp(Math.round(num(s.tangle) ? s.tangle : 0), 0, 99999);
   if (!s.own) { s.own = null; return; } const o = s.own, list = (v) => (Array.isArray(v) ? v : []), spot = (p) => p && num(p.x) && num(p.z) && Math.hypot(p.x, p.z) < 125;
   s.own = { name: cleanName(o.name), h: unpack(o.h) ? o.h : null, g: unpack(o.g) ? o.g : null, deco: list(o.deco).filter((p) => spot(p) && Object.hasOwn(DECO, p.k)).slice(0, MOST.deco).map((p) => ({ k: p.k, x: p.x, z: p.z, ry: num(p.ry) ? p.ry : 0, ...(p.k === 'hut' && Number.isInteger(p.hue) ? { hue: clamp(p.hue, 0, 59) } : {}), ...(p.k === 'likeness' ? { look: okLook(p.look && Object.hasOwn(SPECIES, p.look.species) ? p.look : { species: (s.creature || s.egg).species }) } : {}) })),
     met: Object.fromEntries(Object.entries(obj(o.met)).filter(([id]) => Object.hasOwn(WILD, id)).map(([id, v]) => [id, num(v) ? v : 1])), live: list(o.live).filter((p) => spot(p) && Object.hasOwn(WILD, p.id)).filter((p, i, a) => a.findIndex((q) => q.id === p.id) === i).map((p) => ({ id: p.id, x: p.x, z: p.z })), asked: Object.fromEntries(Object.entries(obj(o.asked)).filter(([id, v]) => Object.hasOwn(WILD, id) && Array.isArray(v)).map(([id, v]) => [id, [...new Set(v)].filter((i) => Number.isInteger(i) && i >= 0 && i < WILD[id].wants.length)])) };

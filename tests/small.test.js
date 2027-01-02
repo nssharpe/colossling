@@ -82,7 +82,7 @@ test('riding: on, off, over the ground, and never any business of its alignment'
 
 test('everything for your hand can be earned, only then put on, and is taken off by putting it on again', () => {
   const w = open(), s = w.s; assert.deepEqual(earned(s), []); assert.ok(!putOn(s, 'boots')); for (const id of Object.keys(HANDWEAR)) { assert.ok(SLOTS[HANDWEAR[id].slot], id); assert.ok(HANDWEAR[id].how(s).length > 5); if (HANDWEAR[id].slot === 'nail') assert.ok(NAILS.includes(`${id}: '#`), `${id} has no color`); }
-  for (const id of IDS) { s.tiny.beads[id] = 127; s.tiny.hide[id] = 30; } for (const k of ASK_IDS) s.tiny.asks[k] = 1; for (const k of DREAM_IDS) s.tiny.winks[k] = 255; assert.equal(earned(s).length, Object.keys(HANDWEAR).length); assert.ok(putOn(s, 'boots') && wears(s, 'boots')); putOn(s, 'springs'); assert.ok(!wears(s, 'boots') && wears(s, 'springs')); putOn(s, 'springs'); assert.ok(!wears(s, 'springs')); putOn(s, 'pearl');
+  for (const id of IDS) { s.tiny.beads[id] = 127; s.tiny.hide[id] = 30; } for (const k of ASK_IDS) s.tiny.asks[k] = 1; for (const k of DREAM_IDS) s.tiny.winks[k] = 255; Object.assign(s.ravel, { n: 40, gold: Array.from({ length: 40 }, (_, i) => i + 1) }); assert.equal(earned(s).length, Object.keys(HANDWEAR).length); assert.ok(putOn(s, 'boots') && wears(s, 'boots')); putOn(s, 'springs'); assert.ok(!wears(s, 'boots') && wears(s, 'springs')); putOn(s, 'springs'); assert.ok(!wears(s, 'springs')); putOn(s, 'pearl');
   assert.ok(wears(World.load(clone(clean(w.save()))).s, 'pearl'));
 });
 
@@ -107,7 +107,7 @@ test('nonsense in a save file is thrown out', () => {
 });
 
 test('the fun extras are counted apart, so the number at the top stays where it was', () => {
-  const w = open(), before = tally(w.s), E = extras(w.s); assert.ok(E.every((e) => e.n === 0 && e.of > 0)); for (const id of IDS) { w.s.tiny.beads[id] = 127; w.s.tiny.hide[id] = 9; } for (const k of ASK_IDS) w.s.tiny.asks[k] = 1; for (const k of DREAM_IDS) w.s.tiny.winks[k] = 255; assert.ok(extras(w.s).every((e) => e.n === e.of)); assert.equal(tally(w.s).pct, before.pct); assert.equal(tally(w.s).of, before.of);
+  const w = open(), before = tally(w.s), E = extras(w.s); assert.ok(E.every((e) => e.n === 0 && e.of > 0)); for (const id of IDS) { w.s.tiny.beads[id] = 127; w.s.tiny.hide[id] = 9; } for (const k of ASK_IDS) w.s.tiny.asks[k] = 1; for (const k of DREAM_IDS) w.s.tiny.winks[k] = 255; Object.assign(w.s.ravel, { n: 40, gold: Array.from({ length: 60 }, (_, i) => i + 1) }); assert.ok(extras(w.s).every((e) => e.n === e.of)); assert.equal(tally(w.s).pct, before.pct); assert.equal(tally(w.s).of, before.of);
 });
 void floorAt; void solids;
 

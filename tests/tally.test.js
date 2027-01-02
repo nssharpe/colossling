@@ -36,7 +36,7 @@ test('losing a village or a building afterwards takes nothing away', () => {
   const w = World.load(clone(saves()[0][1])), v = w.s.villages[0]; Object.assign(v, { faithful: true }); w.s.buildings.push({ id: 9999, kind: 'well', vid: v.id, x: v.x, z: v.z, y: 0, ry: 0, hp: 1, progress: 1, burn: 0 }); stepEver(w, 9); const was = tally(w.s); w.s.won = null; for (const o of w.s.villages) o.faithful = false; w.s.buildings = []; assert.equal(tally(w.s).n, was.n); assert.equal(tally(World.load(clone(w.save())).s).n, was.n);
 });
 test('everything counted can be had in one game', () => {
-  const prizes = new Set([...IDS.map(shellPrize), ...Object.values(TRIALS).map((T) => T.prize).filter(Boolean)]); assert.deepEqual(Object.keys(FINERY).filter((f) => !prizes.has(f)), []);
+  const prizes = new Set([...IDS.map(shellPrize), ...Object.values(TRIALS).map((T) => T.prize).filter(Boolean)]); assert.deepEqual(Object.keys(FINERY).filter((f) => !prizes.has(f) && !FINERY[f].deep), []);
   const stones = new Set([...IDS.flatMap((id) => ISLES[id].glyphs.map((g) => g.m)), 'bounty', 'rain']); assert.deepEqual(Object.keys(MIRACLES).filter((m) => !stones.has(m)), []); assert.deepEqual(Object.keys(TRIALS).sort(), IDS.flatMap((id) => ISLES[id].trials).sort());
   const w = finish(saves()[0][1]).sail('home'), up = new Set(); for (const v of w.s.villages) { Object.assign(v, { faithful: true, love: 90 }); for (const k in TOWN) { v.pop = Math.max(v.pop, 22); v.wood = 99; if (whyNot(w, v, k) === null && build(w, v.id, k)) { w.s.buildings.at(-1).progress = 1; up.add(k); } } } assert.equal(up.size, Object.keys(TOWN).length);
 });

@@ -57,6 +57,9 @@ export const FINERY = {
   kite:       { slot: 'back', name: 'Pet kite', from: 'Silver or better at Dinner rush' },
   bracers:    { slot: 'arms', name: 'Hammered bracers', from: 'All five singing shells on Cinderwick' },
   anklets:    { slot: 'legs', name: 'Leafy anklets', from: 'Silver or better at Hoop run' },
+  // From the Ravel (ravel.js). deep: they're extras, and don't count toward how much of everything has been done.
+  deeplamps:  { slot: 'neck', name: 'String of deep lanterns', from: 'A landing a long way down, under the doors', deep: true },
+  firstknot:  { slot: 'back', name: 'The First Knot', from: 'The bottom of something, under the doors', deep: true },
 };
 const SHELL_PRIZE = { home: 'shellcrown', ember: 'bracers', snow: 'bobble', tide: 'beads', sand: 'sunhat', gloam: 'toadcap', crown: 'cape' };
 export function giveFinery(w, id, quiet) {

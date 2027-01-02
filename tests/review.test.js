@@ -9,6 +9,7 @@ import { LESSONS, WISHES, epilogue } from '../js/sim/wishes.js';
 import { CASTS } from '../js/sim/miracles.js';
 import { TOWN, build } from '../js/sim/town.js';
 import { theBall, skip, skipped, paint } from '../js/sim/play.js';
+import { newRavel, useHint, HINTS } from '../js/sim/ravel.js';
 
 const hatched = () => { const w = World.create({ seed: 7 }); while (w.s.egg) w.rubEgg(0.5); return w; };
 const run = (w, secs, until) => { for (let i = 0; i < secs * 20; i++) { w.step(1 / 20); if (until && until()) return true; } return false; };
@@ -131,4 +132,18 @@ test('nothing is ever built on an old door or its stones', () => {
 test('no tree stands on the frozen lake, in a new game or an old one', () => {
   const w = World.create({ seed: 4, species: 'owlmoth' }); w.s.won = { t: 1, seen: true }; const s = w.sail('snow'), L = s.isle.lake, out = (x) => x.s.things.every((e) => e.kind !== 'tree' || Math.hypot(e.x - L.x, e.z - L.z) > L.r);
   assert.ok(out(s)); const e = s.s.things.find((q) => q.kind === 'tree'); Object.assign(e, { x: L.x + 3, z: L.z - 2 }); assert.ok(out(World.load(JSON.parse(JSON.stringify(s.save()))))); assert.ok(out(s.sail('home').sail('snow')));
+});
+
+test('asking for a hint twice without moving is one hint, not two', () => {
+  const s = { ravel: newRavel() }, go = {}; for (let i = 0; i < 4; i++) assert.ok(useHint(s, '5a', go, 'here')); assert.equal(s.ravel.hints, HINTS - 1); assert.ok(useHint(s, '5a', go, 'there')); assert.equal(s.ravel.hints, HINTS - 2);
+  s.ravel.hints = 0; assert.ok(useHint(s, '5a', go, 'there'), 'the last one can be looked at again'); assert.ok(!useHint(s, '5a', go, 'here')); assert.ok(!useHint(s, '5a', {}, 'there'));
+});
+test('the floor you’re on can be read when it’s one with a gold thread: dark on yellow, never yellow on yellow', async () => {
+  const { readFileSync } = await import('node:fs'), css = readFileSync(new URL('../css/game.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, ''), rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(), m[2]]).filter(([s]) => s.startsWith('#knot'));
+  for (const [sel, body] of rules) if (/color:\s*var\(--sun\)/.test(body.replace(/background[^;]*;?/g, ''))) for (const one of sel.split(',')) assert.ok(!/\.au\b/.test(one) || /b\.au|\.au i/.test(one), `${one} turns the whole button yellow`);
+  const ink = rules.findIndex(([s, b]) => s.includes('.steps [aria-pressed=true] i') && /color:\s*var\(--ink\)/.test(b)), sun = rules.findIndex(([s]) => s.includes('.steps .au i')); assert.ok(ink > sun && sun >= 0, 'the floor you’re on wins');
+});
+test('everything the two friends have to say gets said somewhere', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs'), { TALK } = await import('../js/talk.js'), at = new URL('../js/', import.meta.url), all = readdirSync(at).filter((f) => f.endsWith('.js') && f !== 'talk.js').map((f) => readFileSync(new URL(f, at), 'utf8')).join('\n');
+  for (const k of Object.keys(TALK)) if (!/^(stuck|rival|act)_/.test(k)) assert.match(all, new RegExp(`['"\`]${k}['"\`]`), `nobody ever says “${k}”`);
 });
