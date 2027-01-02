@@ -1191,8 +1191,9 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       const B = $('#beast'),
         r = !B.hidden && B.getBoundingClientRect(),
         W = l.offsetWidth,
-        ly = Math.max(8, y - 54);
-      let lx = Math.min(innerWidth - W - 8, x + 26);
+        own = byFinger(), // straight above, where neither the finger nor the hand hides it
+        ly = Math.max(own ? (this.clear()?.[2] ?? 8) : 8, y - (own ? 44 + l.offsetHeight : 54));
+      let lx = Math.max(8, Math.min(innerWidth - W - 8, own ? x - W / 2 : x + 26));
       if (r && ly < r.bottom + 6 && lx + W > r.left - 6) lx = Math.min(lx, r.left - W - 8);
       l.style.transform = `translate(${lx}px, ${ly}px)`;
     }
