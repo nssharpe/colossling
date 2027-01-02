@@ -46,7 +46,11 @@ const SAY = [
     'Tap where you want it, or flick your finger across the screen to throw it.',
   ],
   ['The G and B keys work too.', 'The Good! and Bad! buttons work too.'],
-  ['Point somewhere and press C.', 'Drag the view until that place is in the middle, then tap Call.'],
+  [
+    'Point somewhere and press C. Your creature comes',
+    'Drag the view to somewhere new, then tap Call. Your creature comes to the middle of the screen',
+  ],
+  ['Point somewhere and press C.', 'Look at somewhere new and tap Call.'],
   [
     'Point at the ground, away from {n}, and tap the C key.',
     'Drag the view until some ground away from {n} is in the middle, then tap Call.',

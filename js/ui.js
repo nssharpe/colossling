@@ -224,9 +224,14 @@ export class UI {
       if (p) game.controls.flyTo(p.x, p.z, 46);
     };
     $('#showme').onclick = () => {
-      const p = this.goalSpot();
+      const p = this.goalSpot(),
+        c = game.world.s.creature,
+        C = game.controls;
       this.busy = game.world.s.t;
-      if (p) game.controls.seeTo(p.x, p.z, 30);
+      if (!p) return;
+      const it = (this.goal || this.goalNow()).at === c;
+      C.seeTo(p.x, p.z, it ? 13 + 5 * c.size : 30);
+      if (it) C.follow = true; // it won't wait for you, so the view goes along with it
     };
     // On a phone the card shows the start of a long text. A tap on it shows the rest.
     $('#goal').onclick = (e) => {
