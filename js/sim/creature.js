@@ -315,6 +315,7 @@ function context(w, c) {
       for (const way of S.ways)
         if (way.good !== -1) wanted.push(...(way.do === 'deed' ? way.act : way.do === 'did' ? way.id : []));
   }
+  if (w.wants?.vid === near.id) wanted.push(...w.wants.acts); // and anything a letter is
   return {
     v: near,
     hunger: c.hunger,

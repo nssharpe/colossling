@@ -29,7 +29,7 @@ export function dry(w, x, z) {
   }
   return best || { x, z };
 }
-function place(w, at, v) {
+export function place(w, at, v) {
   if (Array.isArray(at)) return dry(w, at[0], at[1]);
   if (at && at.x !== undefined) return at;
   if (at === 'crater') return { x: w.isle.crater.x, z: w.isle.crater.z };
@@ -78,7 +78,7 @@ const spawn = (w, way, p, i, v) => {
 
 // ---- the kinds of thing a story can ask for ------------------------------------------------------
 // Each: start(w, way, v) makes its state, check(w, way, st, v, d) says when it's done, `at` is where to point.
-const KINDS = {
+export const KINDS = {
   // Carry something somewhere.
   carry: {
     start(w, way, v) {
@@ -1213,12 +1213,12 @@ export const TALES = {
 // ---- running them ------------------------------------------------------------------------------------
 const stepsOf = (T) => T.steps || [{ text: T.text, ways: T.ways }];
 export const stepOf = (T, d) => stepsOf(T)[d.step || 0];
-const knows = (w, way) => way.do !== 'cast' || way.m.some((m) => w.s.god.skills[m]);
+const knows = (w, way) => !Array.isArray(way.m) || way.m.some((m) => w.s.god.skills[m]);
 // Offered only once there's a way to do it that isn't wicked.
 export const doable = (w, T) =>
   (!T.ready || T.ready(w)) && stepsOf(T).every((s) => s.ways.some((way) => way.good !== -1 && knows(w, way)));
 
-function open(w, T, d) {
+export function open(w, T, d) {
   const v = villageOf(w, T.vid);
   d.st = [];
   for (const way of stepOf(T, d).ways) d.st.push(way.twin === undefined ? KINDS[way.do].start(w, way, v) : null);
@@ -1230,15 +1230,17 @@ function open(w, T, d) {
     }
   });
 }
+// A story goes by its name here; a letter (letters.js) hands itself over whole.
+const tale = (id) => (typeof id === 'string' ? TALES[id] : id);
 export function startTale(w, id) {
   const d = { since: w.s.t, step: 0 };
-  open(w, TALES[id], d);
+  open(w, tale(id), d);
   return d;
 }
 
 // Returns null while it's going, or { good, end } when it's settled.
 export function checkTale(w, id, d, dt) {
-  const T = TALES[id],
+  const T = tale(id),
     v = villageOf(w, T.vid),
     S = stepOf(T, d);
   for (let i = 0; i < S.ways.length; i++) {
@@ -1267,16 +1269,18 @@ export function checkTale(w, id, d, dt) {
         good: way.good,
         end: way.end.replaceAll('{n}', w.s.creature.name),
         alone: (way.do === 'deed' || way.do === 'cast') && d.st[i].who === 'creature',
+        way: i,
       };
     d.step++;
     open(w, T, d);
-    w.emit('wish', { id, more: true });
+    if (typeof id === 'string') w.emit('wish', { id, more: true });
+    else w.emit('letter', { st: 'more' });
     return null;
   }
   return null;
 }
 export function taleAt(w, id, d) {
-  const T = TALES[id],
+  const T = tale(id),
     S = stepOf(T, d),
     v = villageOf(w, T.vid);
   for (let i = 0; i < S.ways.length; i++) {
@@ -1288,7 +1292,7 @@ export function taleAt(w, id, d) {
   return null;
 }
 export function taleText(w, id, d) {
-  const T = TALES[id],
+  const T = tale(id),
     S = stepOf(T, d),
     v = villageOf(w, T.vid);
   let count = '';

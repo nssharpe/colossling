@@ -10,6 +10,7 @@ import { shiftAlign, opinion, SPECIES } from './brain.js';
 import { newWishes, stepWishes } from './wishes.js';
 import { noticeChanges } from './changes.js';
 import { MIRACLES, DEEDS, castMiracle, arrived, stepCharms } from './miracles.js';
+import { stepLetters, packLetter, tidyPost, homecoming } from './letters.js';
 import { fresh, sail, squeeze, unsqueeze, flock, progress } from './voyage.js';
 import { makeTitan, stepTitan, titanGets, hitTitan, awake } from './titans.js';
 import { stepPeril, stepMurk, perilHears } from './perils.js';
@@ -143,7 +144,9 @@ export class World {
   }
   // Off to another island. Returns the new World; this one is finished with.
   sail(id) {
-    const [s, isNew] = sail(this.save(), id),
+    packLetter(this);
+    const left = this.s.atlas[id]?.left,
+      [s, isNew] = sail(this.save(), id),
       w = new World(s);
     w.thaw();
     if (isNew) {
@@ -151,6 +154,7 @@ export class World {
       s.sun = (DAY - (s.t % DAY)) % DAY;
     } // nobody should meet a new island in the dark
     w.arrived = isNew;
+    w.news = isNew ? [] : homecoming(w, s.t - (left ?? s.t));
     return w;
   }
 
@@ -870,6 +874,7 @@ export class World {
     stepTussle(this, dt);
     stepRival(this, dt);
     stepWishes(this, dt);
+    stepLetters(this, dt);
     stepOwn(this, dt);
     stepEver(this, dt);
     if (this.dirty) {
@@ -1254,6 +1259,7 @@ function upgrade(s) {
   tidyEver(s);
   tidyTiny(s);
   tidyTune(s);
+  tidyPost(s);
   if (s.isle === 'own' && !s.own) s.own = newOwn();
   // Names of places come from the game, never from the file.
   for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas)])
