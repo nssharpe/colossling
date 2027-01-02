@@ -3,13 +3,13 @@
    the other way round for dark text on buttons). On --ink2: --cream 9.2, --soft 6.8. On button hover:
    --cream 7.0, --soft 5.2. Unknown miracles 7.2, input placeholder 4.7. */
 @font-face {
-  font-family: Andika;
-  src: url(../fonts/andika-latin-400-normal.woff2) format('woff2');
+  font-family: 'Colossling Text';
+  src: url(../fonts/colossling-text-400.woff2) format('woff2');
   font-weight: 400;
 }
 @font-face {
-  font-family: Andika;
-  src: url(../fonts/andika-latin-700-normal.woff2) format('woff2');
+  font-family: 'Colossling Text';
+  src: url(../fonts/colossling-text-700.woff2) format('woff2');
   font-weight: 700;
 }
 @font-face {
@@ -37,7 +37,7 @@ body {
   overflow: hidden;
   background: #9fd0d2;
   font:
-    16px/1.4 Andika,
+    16px/1.4 'Colossling Text',
     'Segoe UI',
     sans-serif;
   color: var(--cream);
@@ -114,7 +114,7 @@ button.link:hover {
 }
 kbd {
   font:
-    700 12px/1 Andika,
+    700 12px/1 'Colossling Text',
     sans-serif;
   background: var(--cream);
   color: var(--ink);
@@ -2331,7 +2331,7 @@ i.new {
 }
 #knot h2 small {
   font:
-    400 14px/1.2 Andika,
+    400 14px/1.2 'Colossling Text',
     sans-serif;
   color: var(--soft);
   margin-left: 9px;
@@ -2365,7 +2365,7 @@ i.new {
 }
 #knot h1 small {
   font:
-    400 15px/1.2 Andika,
+    400 15px/1.2 'Colossling Text',
     sans-serif;
   color: var(--soft);
   margin-left: 10px;
@@ -2386,7 +2386,7 @@ i.new {
 }
 #knot .steps i {
   font:
-    400 12px/1.3 Andika,
+    400 12px/1.3 'Colossling Text',
     sans-serif;
   color: var(--soft);
 }
@@ -2826,7 +2826,7 @@ i.new {
 }
 .sofar h2 {
   font:
-    700 16px/1.3 Andika,
+    700 16px/1.3 'Colossling Text',
     sans-serif;
   display: flex;
   justify-content: space-between;
@@ -2848,7 +2848,7 @@ i.new {
 }
 #isleinfo small {
   font:
-    700 14px/1 Andika,
+    700 14px/1 'Colossling Text',
     sans-serif;
   color: var(--sun);
   margin-left: 8px;

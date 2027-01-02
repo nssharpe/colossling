@@ -24,7 +24,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-==== Fonts: Andika, by SIL International, and Caprasimo, by the Caprasimo Project Authors ====
+==== Fonts: Colossling Text, cut down from Andika by SIL International, and Caprasimo, by the Caprasimo Project Authors ====
+
+Colossling Text is a modified version: fewer letters, and a new name because "Andika" is reserved for the original.
 
 Copyright (c) 2004-2022 SIL International  (http://www.sil.org/)
 with Reserved Font Names "Andika" and "SIL".
