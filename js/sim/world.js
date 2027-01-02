@@ -26,6 +26,7 @@ import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } fro
 import { stepSmall, newTiny, tidyTiny, tidyTune } from './small.js';
 import { newRavel, tidyRavel, roomFor } from './ravel.js';
 import { stepLittle, tidyLittle, littlePicks, woodToNest, woodToCoat } from './little.js';
+import { forKin, kinLand } from './kin.js';
 
 export const SAVE_VERSION = 7;
 export const DAY = 360; // seconds
@@ -620,7 +621,7 @@ export class World {
     const { type, e } = hit;
     if (type === 'shell') return findShell(this, e);
     if (type === 'titan' || type === 'trial' || type === 'door' || type === 'want' || type === 'statue') return false;
-    if (type === 'nest' || type === 'little' || type === 'kin') return false;
+    if (type === 'nest' || type === 'little' || type === 'kin' || type === 'left') return false;
     if (e.kind !== 'ball' && e.kind !== 'whelk' && !this.canTouch(e.x, e.z)) {
       this.emit('outOfReach', e);
       return false;
@@ -711,8 +712,11 @@ export class World {
         e.vx *= f;
         e.vz *= f;
         e.vy = Math.min(e.vy, 11);
-        ballThrown(this, e); // it's light: a game of catch, not a cannon
-        playBall(this, e, 'you threw it');
+        // it's light: a game of catch, not a cannon
+        if (!forKin(this, e)) {
+          ballThrown(this, e);
+          playBall(this, e, 'you threw it');
+        }
       } else if (e.diver) this.emit('sfx', { name: 'cheer', x: e.x, z: e.z });
       else if (e.kind === 'folk') {
         this.s.stats.thrown++;
@@ -722,6 +726,7 @@ export class World {
       this.emit('sfx', { name: 'whoosh' });
     } else {
       // Clicking on somebody isn't offering them up: they have to be carried over.
+      if (e.kind === 'ball' && forKin(this, e)) return;
       if (offer && e.kind === 'ball') playBall(this, e, 'you brought it');
       else if (offer && !e.trial && !woodToCoat(this, e) && (e.kind !== 'folk' || (!e.lost && h.far > 4)))
         feedCreature(this, e);
@@ -1186,6 +1191,7 @@ export class World {
   }
   land(e, sea, speed) {
     e.vx = e.vy = e.vz = 0;
+    if (kinLand(this, e, sea)) return;
     if (e.kind === 'folk') {
       e.mode = 'walk';
       e.st = null;

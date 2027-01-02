@@ -5,11 +5,13 @@ import * as THREE from 'three';
 import { merge } from './models.js';
 import { at, ball, lathe, lump, tube } from './scenery.js';
 import { CreatureView } from './creatureView.js';
+import { KinView } from './kinView.js';
 import { reveal } from './rivalView.js';
 import { eggColors } from './island.js';
 import { clamp, damp, makeRng, smoothstep } from '../util.js';
 import { kid, nest, inside, soon, pockets, STICKS } from '../sim/little.js';
 import { TINTS } from '../sim/play.js';
+import { visiting } from '../sim/kin.js';
 
 const C = (c) => new THREE.Color(c),
   PER = 7, // twigs to a stick, once it's been sat on
@@ -269,6 +271,7 @@ export class LittleView {
     this.twigs = this.bed = this.shell = null;
     this.n = 0;
     this.makeBubble();
+    this.home = new KinView(x, w);
     this.ready();
   }
   // Whatever this game is going to need, built before it's wanted.
@@ -278,6 +281,7 @@ export class LittleView {
     if (L?.species) this.body('me', L.species);
     else if (soon(this.w.s)) this.body('me', inside(this.w));
     if (home) this.body('kin', home.species);
+    if (visiting(this.w.s)) this.body('guest', visiting(this.w.s).species);
     if (L && ['sticks', 'nest', 'egg'].includes(L.st)) this.makeNest();
     if (L?.st === 'egg') this.makeEgg(L);
   }
@@ -330,9 +334,9 @@ export class LittleView {
     this.root.add(this.bubble);
   }
   // Somebody is on the way. Their body is built while they're still in the egg, and every paint mixed, so hatching doesn't stall.
-  expect(L) {
-    if (this.bodies.me?.species === L.species) return;
-    const v = this.body('me', L.species);
+  expect(L, k = 'me') {
+    if (this.bodies[k]?.species === L.species) return;
+    const v = this.body(k, L.species);
     this.v.r.compileAsync(v.group, this.v.camera, this.v.scene).catch(() => {});
   }
   makeNest() {
@@ -408,6 +412,11 @@ export class LittleView {
     const me = kid(w) && R.me;
     this.one('me', me, dt, t);
     this.one('kin', R.kin, dt, t);
+    // Somebody's been asked over. Their body is built while they're still on their way.
+    const G = visiting(w.s);
+    if (G && this.bodies.guest?.species !== G.species) this.expect(G, 'guest');
+    this.one('guest', R.guest, dt, t);
+    this.home.update(dt, t);
     this.props(R, dt, t);
   }
   // The stick in your creature's mouth.
@@ -511,7 +520,7 @@ export class LittleView {
       h = w.hand,
       near = Math.hypot(h.x - b.x, h.z - b.z) < 20;
     this.eye ||= new THREE.Vector3();
-    if (near || !c || key === 'kin') this.eye.set(h.x, h.y, h.z);
+    if (near || !c || key !== 'me') this.eye.set(h.x, h.y, h.z);
     else this.eye.set(c.x, c.y + c.size * (c.big || 1) * 2, c.z);
     v.update(
       {
@@ -531,7 +540,7 @@ export class LittleView {
         hold: b.item === 'berry' && b.trick?.st !== 'flop' ? 1 : null,
       },
       dt,
-      near || key !== 'kin' ? this.eye : null,
+      near || key === 'me' ? this.eye : null,
     );
     // All head, at that age.
     const young = clamp((1.5 - b.size) / 1.2);
@@ -555,7 +564,7 @@ export class LittleView {
     const run = b.anim === 'walk' && !b.swim ? Math.abs(Math.sin(t * 11)) * 0.13 * b.size : 0,
       tip = smoothstep(0, 1, b.tip || 0);
     g.position.set(b.x, b.y + lift + run + tip * 0.35 * b.size, b.z);
-    g.rotation.set(0, b.ry, tip * 1.45, 'YXZ');
+    g.rotation.set(b.roll || 0, b.ry, tip * 1.45, 'YXZ');
     this.pose(v, b, L, dt, key);
     if (b.item) this.item(v, b);
   }
@@ -685,6 +694,7 @@ export class LittleView {
     this.bubble.visible = !!bubble;
   }
   dispose() {
+    this.home.dispose();
     for (const v of Object.values(this.bodies)) v.dispose();
     this.bodies = {};
     this.dropEgg();

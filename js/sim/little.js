@@ -13,6 +13,8 @@ import { bulk } from './creature.js';
 import { awake } from './titans.js';
 import { finished, progress } from './voyage.js';
 import { dayOf, okLook, nearDoor } from './play.js';
+import { stepKinfolk, newKin, kinPicks, kinHears, boutOver, tidyKin, tidyGuest } from './kin.js';
+export { family, kinHere } from './kin.js';
 
 export const GROWN = 3.2, // how big yours has to be before it gets ideas
   STICKS = 6,
@@ -276,18 +278,18 @@ export const copyOf = (id) => COPIES[id] || null;
 
 // ---- small helpers ---------------------------------------------------------------------------------
 // Its own dice, started from how this game stands, so it never changes how anything else turns out.
-const die = (R) => R.rng();
-const setAnim = (b, name) => {
+export const die = (R) => R.rng();
+export const setAnim = (b, name) => {
   if (b.anim !== name) {
     b.anim = name;
     b.animT = 0;
   }
 };
 const voice = (L) => ({ species: L.species, size: Math.max(0.5, L.size * 1.3), creature: L.align });
-const noise = (w, who, name, o = {}) =>
+export const noise = (w, who, name, o = {}) =>
   w.emit('sfx', { name, x: who.b.x, z: who.b.z, as: voice(who.L), v: 0.6, rate: 1.15, ...o });
-const tell = (w, st, o = {}) => w.emit('little', { st, ...o });
-const body = (x, z, size) => ({
+export const tell = (w, st, o = {}) => w.emit('little', { st, ...o });
+export const body = (x, z, size) => ({
   x,
   z,
   y: 0,
@@ -304,7 +306,6 @@ const body = (x, z, size) => ({
 });
 export const kid = (w) => (w.s.little && (w.s.little.st === 'up' || w.s.little.st === 'leave') ? w.s.little : null);
 export const kidBody = (w) => (kid(w) && w.little?.me?.b) || null;
-export const kinHere = (w) => w.little?.kin || null;
 export const nest = (w) => {
   const L = w.s.little;
   return L && ['sticks', 'nest', 'egg'].includes(L.st) && L.isle === w.s.isle && L.n > 0 ? L : null;
@@ -321,15 +322,9 @@ export function littlePicks(w) {
   if (!c || w.s.trial || w.hand.hold || w.hand.charge) return out;
   // While the egg's in your creature's coat there's only an empty nest, so a stroke is for your creature.
   if (L && !L.tuck) out.push(['nest', L, L.x, w.h(L.x, L.z) + 0.8, L.z, L.st === 'egg' ? 1.25 : 1, 1]);
-  for (const [type, who] of [
-    ['little', kid(w) && R?.me],
-    ['kin', R?.kin],
-  ])
-    if (who) {
-      const b = who.b;
-      out.push([type, b, b.x, b.y + (b.lift || 0) + 1.35 * b.size, b.z, 0.45 + b.size * 1.1, 1]);
-    }
-  return out;
+  const b = kid(w) && R?.me?.b;
+  if (b) out.push(['little', b, b.x, b.y + (b.lift || 0) + 1.35 * b.size, b.z, 0.45 + b.size * 1.1, 1]);
+  return [...out, ...kinPicks(w)];
 }
 
 // ---- starting ---------------------------------------------------------------------------------------
@@ -387,38 +382,18 @@ function start(w) {
       work: s.creature && { x: s.creature.x, z: s.creature.z, t: s.t },
     };
   w.on('did', ({ id }) => saw(w, id));
-  w.on('cast', (e) => e.who === 'god' && work(w, R, e.x, e.z));
+  w.on('cast', (e) => {
+    if (e.who === 'god') work(w, R, e.x, e.z);
+    kinHears(w, e);
+  });
+  w.on('tussle', (e) => boutOver(w, e));
   // You've reached for something and couldn't. It drops what it's doing about sticks and lets you get on.
   w.on('outOfReach', () => {
     if (s.creature?.plan?.kid && s.little?.st !== 'up') s.creature.plan = null;
   });
   const here = (s.little?.kin || []).find((k) => k.isle === s.isle);
-  if (here) {
-    // It heard you coming, and is on its way down to meet you.
-    const at = homeSpot(w);
-    R.kin = {
-      L: here,
-      home: at,
-      kin: true,
-      b: Object.assign(body(at.x, at.z, here.size), { greet: 30, idle: 30 + die(R) * 30 }),
-    };
-  }
+  if (here) R.kin = newKin(w, here); // it heard you coming
   return R;
-}
-// Where a grown one has made itself at home: a quiet spot between the Spire and the first village.
-function homeSpot(w) {
-  const S = w.isle.spire,
-    v = w.s.villages[0] || S,
-    a = angleTo(S.x, S.z, v.x, v.z) + 0.9;
-  for (let i = 0; i < 60; i++) {
-    const r = 20 + (i % 6) * 3,
-      q = a + Math.ceil(i / 2) * 0.35 * (i % 2 ? 1 : -1),
-      x = S.x + Math.sin(q) * r,
-      z = S.z + Math.cos(q) * r;
-    if (w.h(x, z) > 1 && w.terrain.slopeAt(x, z) < 0.5 && !w.nearest(w.s.buildings, x, z, undefined, 5))
-      return { x, z };
-  }
-  return w.ashore(S.x + 14, S.z);
 }
 
 // ---- every step -------------------------------------------------------------------------------------
@@ -435,7 +410,7 @@ export function stepLittle(w, dt) {
     lookAround(w, R);
   }
   const L = s.little;
-  if (R.kin) stepKin(w, R, dt);
+  if (R.kin || L?.guest) stepKinfolk(w, R, dt);
   if (!L) return;
   errands(w, R, L, dt);
   if (L.st === 'up') stepKid(w, R, L, dt);
@@ -465,7 +440,7 @@ function lookAround(w, R) {
   }
 }
 // Nothing going on that matters more.
-const calm = (w) => {
+export const calm = (w) => {
   const s = w.s;
   return !(
     s.tussle ||
@@ -479,7 +454,7 @@ const calm = (w) => {
 // Nobody left to win over here, so there's no hurry about anything.
 const settled = (w) => !!w.s.won || w.s.isle === 'own';
 // Could the big one spare a moment? Never instead of something you've asked for, or something it's in the middle of.
-function spare(w) {
+export function spare(w) {
   const c = w.s.creature,
     p = c.plan;
   return (
@@ -520,7 +495,7 @@ const tether = (c) => clamp(reachOf(c) * 0.45, 8, 13);
 const NEARBY = 26; // a nest this close to your work is as good as there
 // An errand for the big one. To the rest of the rules it's only out for a wander: nothing you could praise it for, and it teaches it
 // nothing. `say` is what its card says.
-const errand = (w, kid, say, steps) => {
+export const errand = (w, kid, say, steps) => {
   w.s.creature.order = null;
   return (w.s.creature.plan = {
     id: 'explore',
@@ -534,7 +509,7 @@ const errand = (w, kid, say, steps) => {
     say,
   });
 };
-const near = (c, extra = 0) => 0.7 + bulk(c) * 0.55 + extra;
+export const near = (c, extra = 0) => 0.7 + bulk(c) * 0.55 + extra;
 
 const NOTHING = { do: 'anim', name: 'idle', t: 0.05 };
 // A good moment for somebody to be born: nobody's hands are full, and it isn't on its way anywhere.
@@ -784,6 +759,10 @@ function mindPlan(w, R, L, p, dt) {
     }
     // Nowhere near home, it doesn't leave its egg lying about.
     if (p.kid === 'brood' && p.i === 1 && p.t > 11 && !L.tuck && busyAt(w, R)) tuck(w, L);
+  } else if (p.kid === 'show') {
+    const o = [R.kin, R.guest].find((k) => k?.b.lesson);
+    if (!o) c.plan = null;
+    else if (p.i >= 1) face(o.b.x, o.b.z);
   } else if (!me) c.plan = null;
   else if (p.kid === 'scruff') {
     if (p.i === 0) Object.assign(p.steps[0], { x: me.x, z: me.z });
@@ -905,7 +884,7 @@ export function rubNest(w, dt) {
 
 // ---- its days ---------------------------------------------------------------------------------------
 // Scampers, faster the further behind it has fallen.
-function scamper(w, b, x, z, stop, dt, k = 1) {
+export function scamper(w, b, x, z, stop, dt, k = 1) {
   const d = dist2(b.x, b.z, x, z);
   if (d <= stop) {
     b.move = 0;
@@ -922,10 +901,10 @@ function scamper(w, b, x, z, stop, dt, k = 1) {
   setAnim(b, 'walk');
   return false;
 }
-const faceTo = (b, x, z, dt) => {
+export const faceTo = (b, x, z, dt) => {
   b.ry = dampAngle(b.ry, angleTo(b.x, b.z, x, z), 6, dt);
 };
-function pass(w, b, L, dt) {
+export function pass(w, b, L, dt) {
   b.size = L.size;
   b.animT += dt;
   b.move = 0;
@@ -936,7 +915,7 @@ function pass(w, b, L, dt) {
   b.y = Math.max(-0.3 * b.size, w.h(b.x, b.z));
 }
 // Something loud or enormous? Returns where from.
-function fright(w, b) {
+export function fright(w, b) {
   const s = w.s,
     F = s.wishes.lastFire,
     Z = w.dangerZone,
@@ -1201,7 +1180,7 @@ export function begin(w, R, who, k, copy) {
   b.sea = 0;
   return true;
 }
-function prop(w, R, k, x, z, life, extra = {}) {
+export function prop(w, R, k, x, z, life, extra = {}) {
   if (R.props.length > 24) R.props.shift();
   const p = { k, x, z, y: Math.max(0, w.h(x, z)), t: 0, life, ry: die(R) * 6.28, ...extra };
   R.props.push(p);
@@ -1209,7 +1188,7 @@ function prop(w, R, k, x, z, life, extra = {}) {
 }
 const alive = (e) => !e.gone && (!e.mode || e.mode === 'walk' || e.mode === 'rest');
 
-function doTrick(w, R, who, dt) {
+export function doTrick(w, R, who, dt) {
   const { b } = who,
     q = b.trick,
     T = TRICKS[q.k],
@@ -1311,7 +1290,7 @@ function effect(w, R, who, q) {
     T = TRICKS[q.k],
     x = b.x + Math.sin(b.ry) * (0.5 + b.size * 0.4),
     z = b.z + Math.cos(b.ry) * (0.5 + b.size * 0.4),
-    daily = who.kin && !!w.s.won && w.s.t - (L.at ?? -1e9) > 360,
+    daily = who.kin && !who.guest && !!w.s.won && w.s.t - (L.at ?? -1e9) > 360,
     many = 4,
     v = daily ? impress(w, R, b.x, b.z, T.moral) : null;
   if (daily) L.at = w.s.t;
@@ -1653,15 +1632,19 @@ function stepLeaving(w, R, L, dt) {
       paint: L.paint,
       align: L.align,
       size: L.size,
-      like: L.like,
+      like: Object.fromEntries(
+        Object.entries(L.like)
+          .filter(([, v]) => Math.abs(v) > 0.05)
+          .map(([k, v]) => [k, Math.round(v * 100) / 100]),
+      ),
       isle: L.to,
       day: dayOf(s),
       from: L.day,
     },
     at = { x: b.x, z: b.z };
-  s.little = { st: 'rest', t: 1200, n: 0, kin: [...L.kin, K] };
+  s.little = { st: 'rest', t: 1200, n: 0, kin: [...L.kin, K], ...(L.guest ? { guest: L.guest } : {}) };
   R.me = null;
-  if (here) R.kin = { L: K, home: homeSpot(w), kin: true, b: Object.assign(body(at.x, at.z, K.size), { idle: 20 }) };
+  if (here) R.kin = newKin(w, K, at);
   tell(w, 'settled', { name: K.name, isle: K.isle, n: s.little.kin.length });
 }
 // What it does most: the thing it likes best. A tie goes to whatever suits it.
@@ -1670,72 +1653,6 @@ export const favorite = (K) =>
     (a, b) => score(K, b) - score(K, a) || TRICK_IDS.indexOf(a) - TRICK_IDS.indexOf(b),
   )[0];
 const score = (K, k) => (K.like?.[k] || 0) + TRICKS[k].moral * (K.align || 0) * 0.3;
-function stepKin(w, R, dt) {
-  const K = R.kin,
-    { b, L } = K,
-    c = w.s.creature,
-    big = bulk(c);
-  pass(w, b, L, dt);
-  const from = fright(w, b);
-  if (from && !b.trick) b.scare = 2.5;
-  if (b.scare > 0) {
-    b.trick = null;
-    return setAnim(b, 'cower');
-  }
-  if (b.fall > 0) {
-    b.fall -= dt;
-    return setAnim(b, 'sit');
-  }
-  if (b.greet > 0) {
-    b.greet -= dt;
-    const d = dist2(b.x, b.z, c.x, c.z);
-    if (!b.met) {
-      if (!scamper(w, b, c.x, c.z, big * 0.8 + b.size + 0.6, dt, 0.8) && b.greet > 1) return;
-      b.met = true;
-      b.greet = 9;
-      b.glad = 6;
-      w.fx('hearts', b.x, b.z, { y: b.y + b.size * 2.6 });
-      noise(w, K, 'hello', { v: 1 });
-      tell(w, 'greet', { name: L.name, k: favorite(L) });
-    }
-    if (d > big * 1.4 + 3) scamper(w, b, c.x, c.z, big + b.size + 0.8, dt);
-    else {
-      faceTo(b, c.x, c.z, dt);
-      setAnim(b, 'idle');
-    }
-    return;
-  }
-  if (b.trick) {
-    if (w.s.trial || w.s.tussle) b.trick = null;
-    else return doTrick(w, R, K, dt);
-  }
-  if (w.night && !(w.s.isle === 'gloam')) {
-    if (scamper(w, b, K.home.x, K.home.z, 0.6, dt, 0.5)) setAnim(b, 'sleep');
-    return;
-  }
-  const far = dist2(b.x, b.z, K.home.x, K.home.z);
-  b.idle -= dt;
-  if (b.go) {
-    if (scamper(w, b, b.go.x, b.go.z, 0.5, dt, 0.45) || (b.go.t -= dt) < 0) b.go = null;
-    return;
-  }
-  setAnim(b, 'idle');
-  const h = w.hand;
-  if (dist2(h.x, h.z, b.x, b.z) < 16) faceTo(b, h.x, h.z, dt);
-  if (b.idle > 0) {
-    if (die(R) < dt / 9) {
-      const a = die(R) * 6.28,
-        r = far > 16 ? 0 : 3 + die(R) * 7,
-        x = K.home.x + Math.cos(a) * r,
-        z = K.home.z + Math.sin(a) * r;
-      if (w.h(x, z) > 0.6) b.go = { x, z, t: 14 };
-    }
-    return;
-  }
-  if (w.s.trial || w.s.tussle) return;
-  b.idle = 45 + die(R) * 40;
-  begin(w, R, K, favorite(L), false);
-}
 
 // ---- what a saved file is allowed to say ----------------------------------------------------------
 export function tidyLittle(s) {
@@ -1769,12 +1686,19 @@ export function tidyLittle(s) {
         (k) => k && known(k.species) && isle(k.isle) && k.isle !== 'own' && !homes.has(k.isle) && homes.add(k.isle),
       )
       .slice(0, MOST)
-      .map((k) => ({ ...who(k), isle: k.isle, from: num(k.from, 1, 1), ...(k.at ? { at: num(k.at) } : {}) }));
+      .map((k) => ({
+        ...who(k),
+        isle: k.isle,
+        from: num(k.from, 1, 1),
+        ...(k.at ? { at: num(k.at) } : {}),
+        ...tidyKin(s, k, num),
+      })),
+    guest = tidyGuest(L.guest, kin, num);
   const st = ['sticks', 'nest', 'egg', 'up', 'leave', 'rest'].includes(L.st) ? L.st : 'rest',
     born = st === 'up' || st === 'leave',
-    out = { st, t: num(L.t, 0, -1e6, 1e6), n: num(L.n, 0, 0, STICKS), kin };
+    out = { st, t: num(L.t, 0, -1e6, 1e6), n: num(L.n, 0, 0, STICKS), kin, ...(guest ? { guest } : {}) };
   if (['egg', 'up', 'leave'].includes(st) && !known(L.species)) {
-    s.little = { st: 'rest', t: 60, n: 0, kin };
+    s.little = { st: 'rest', t: 60, n: 0, kin, ...(guest ? { guest } : {}) };
     return;
   }
   if (!born && st !== 'rest') {
