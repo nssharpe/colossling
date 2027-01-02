@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { World } from '../js/sim/world.js';
 import { ISLES, VILLAGE } from '../js/sim/isles.js';
-import { TALES, KINDS } from '../js/sim/tales.js';
+import { TALES, KINDS, place } from '../js/sim/tales.js';
+import { startAt } from '../tools/pace.mjs';
 import { WISHES } from '../js/sim/wishes.js';
 import { tally, extras } from '../js/sim/tally.js';
 import { clean } from '../js/store.js';
@@ -413,4 +414,27 @@ test('once you’re small, nothing tells you to go small', () => {
       }
     }
   assert.ok(n > 8);
+});
+test('a very small lake is put down on ground that’s level all the way across, and stays where it was put', () => {
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const w = startAt('sand', 'puddlefin', seed),
+      v = w.s.villages.find((v) => v.id === 'dunmarrow'),
+      p = place(w, 'level', v);
+    for (let a = 0; a < 6.28; a += 0.5)
+      for (const r of [2, 4])
+        assert.ok(
+          Math.abs(w.h(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r) - w.h(p.x, p.z)) < 0.7,
+          `seed ${seed}, ${a}`,
+        );
+    w.addThing('item', p.x, p.z, { look: 'smalllake', item: true, fixture: true, size: 3.2 });
+    const again = World.load(JSON.stringify(w.save()));
+    assert.deepEqual(
+      place(
+        again,
+        'level',
+        again.s.villages.find((v) => v.id === 'dunmarrow'),
+      ),
+      p,
+    );
+  }
 });

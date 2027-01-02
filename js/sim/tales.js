@@ -3,6 +3,7 @@
 import { dist2 } from '../util.js';
 import { newFolk, villageOf } from './village.js';
 import { VILLAGE } from './isles.js';
+import { nearDoor } from './play.js';
 
 // ---- places ------------------------------------------------------------------------------------
 // The nearest dry, level, empty spot to where a story wants something to be.
@@ -46,8 +47,40 @@ export function place(w, at, v) {
     const a = Math.atan2(v.z, v.x) + 3.3;
     return dry(w, v.x + Math.cos(a) * 32, v.z + Math.sin(a) * 32);
   }
+  if (at === 'level') return level(w, place(w, 'wild', v));
   const o = VILLAGE[at] || v;
   return { x: o.x, z: o.z };
+}
+// The most level patch about, for something wide. The top of a ridge is level at one point only, so this looks all the way around.
+// It goes by the ground and the villages alone, so the answer is the same before and after something's been put there. Stories ask
+// again in every picture, so it's worked out once for each island.
+const LEVEL = new WeakMap();
+function level(w, p, wide = 6) {
+  const was = LEVEL.get(w)?.[p.x];
+  if (was) return was;
+  let best = p,
+    score = 1e9;
+  for (let i = 0; i < 400; i++) {
+    const a = i * 2.4,
+      r = Math.sqrt(i) * 1.8,
+      x = p.x + Math.cos(a) * r,
+      z = p.z + Math.sin(a) * r,
+      h = w.h(x, z);
+    if (h < 1.2 || w.s.villages.some((v) => dist2(v.x, v.z, x, z) < 22) || nearDoor(w, x, z, 9)) continue;
+    let most = 0;
+    for (let k = 0; k < 16; k++) {
+      const b = k * 0.785,
+        far = k < 8 ? wide : wide / 2;
+      most = Math.max(most, Math.abs(w.h(x + Math.cos(b) * far, z + Math.sin(b) * far) - h));
+    }
+    const n = most * 12 + r * 0.25;
+    if (n < score) {
+      score = n;
+      best = { x, z };
+    }
+  }
+  LEVEL.set(w, { ...LEVEL.get(w), [p.x]: best });
+  return best;
 }
 const all = (w, st) => st.ids.map((id) => w.get(id)).filter((e) => e && !e.gone);
 const spawn = (w, way, p, i, v) => {

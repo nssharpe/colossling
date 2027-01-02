@@ -15,7 +15,7 @@
 //     prop            something to look at while it's going on: { look, at, size }
 //     named           somebody in the village turns out to be called this
 // Every version needs a kind way and a wicked way, and the two versions should ask for different things.
-// A place is [x, z], or one of the words in tales.js: edge, wild, shore, crater, a village. Or sea, just off the shore.
+// A place is [x, z], or one of the words in tales.js: edge, wild, level, shore, crater, a village. Or sea, just off the shore.
 import { dist2 } from '../util.js';
 import { KINDS, TALES, place, dry, open, checkTale, taleAt, taleText, stepOf, doable } from './tales.js';
 import { ISLES, VILLAGE } from './isles.js';
@@ -948,28 +948,28 @@ export const LETTERS = {
       letter:
         'Dear Hand,\nOld Pemble went out on his lake in that little boat, and he’s been gone three weeks.\nIt’s four steps across. We can see him. We’ve shouted. He shouts back that there’s no land in any direction, and would we like a postcard?\nHis supper’s cold. Could you fetch him in?',
       text: 'Old Pemble has rowed out onto his very small lake, and he can’t find land because he won’t turn around. Carry him home to Dunmarrow. Or send him some weather: a Gust ought to do it.',
-      prop: { look: 'smalllake', at: 'wild', size: 3.2 },
+      prop: { look: 'smalllake', at: 'level', size: 3.2 },
       ways: [
         {
           do: 'carry',
           what: 'folk',
           who: 'Old Pemble',
           grown: true,
-          from: 'wild',
+          from: 'level',
           good: 1,
           end: '“There was a storm,” says Pemble. “There were monsters. One of them picked me up.”',
           keeps: 'rowboat',
-          where: 'wild',
+          where: 'level',
         },
         {
           do: 'cast',
           m: ['gust', 'quake', 'skyfall', 'lightning', 'fireball'],
-          at: 'wild',
+          at: 'level',
           r: 13,
           good: -1,
           end: 'Pemble has sailed off the edge of the lake. Nobody’s ever done that before. He’s walking back to tell everyone.',
           keeps: 'boatdune',
-          where: 'wild',
+          where: 'level',
         },
       ],
     },
