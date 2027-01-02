@@ -18,6 +18,8 @@ import { stopWith, knackText } from '../js/panels.js';
 import { PERILS } from '../js/sim/perils.js';
 import { News, Habits, stay } from '../js/news.js';
 import { startTussle, strawFoe } from '../js/sim/tussle.js';
+import { openLetter, putBack } from '../js/sim/letters.js';
+import { withLetter } from './lib/answer.js';
 
 // A tussle with the straw one, at the moment when a call has to be made.
 function fight(w) {
@@ -346,6 +348,45 @@ test('a remark doesn’t take your story off the goal card while you’re busy w
   ui.suggest('strays');
   ui.hud(true);
   assert.notEqual(ui.goal.title, first, 'after a quiet minute it may');
+});
+test('a letter doesn’t take your wish off the goal card while you’re busy with it, and has its turn afterward', () => {
+  const start = () => {
+    const w = withLetter('shop', 'kind');
+    putBack(w, true);
+    w.s.wishes.lesson = 99;
+    w.s.wishes.open = { strays: { ids: [] } };
+    const { ui } = play(w);
+    ui.enter();
+    ui.post.listen(w);
+    assert.equal(ui.story, 'strays');
+    return { w, ui, wish: ui.goal.title };
+  };
+  let { w, ui, wish } = start();
+  $('#showme').onclick(); // busy with it
+  openLetter(w, 'shop');
+  ui.hud(true);
+  assert.equal(ui.goal.title, wish);
+  assert.equal($('#turnover').hidden, false);
+  assert.equal($('#turnover').textContent, 'See the letter');
+  $('#turnover').onclick();
+  assert.match(ui.goal.title, /^A letter from/, 'unless you ask');
+  $('#turnover').onclick();
+  assert.equal(ui.goal.title, wish);
+
+  ({ w, ui, wish } = start());
+  $('#showme').onclick();
+  openLetter(w, 'shop');
+  ui.hud(true);
+  assert.equal(ui.goal.title, wish);
+  w.s.t += 61;
+  ui.hud(true);
+  assert.match(ui.goal.title, /^A letter from/, 'after a quiet minute it’s the letter’s turn');
+
+  ({ w, ui, wish } = start());
+  ui.busy = undefined; // not doing anything about it
+  openLetter(w, 'shop');
+  ui.hud(true);
+  assert.match(ui.goal.title, /^A letter from/);
 });
 test('how to win a village can be looked up while a wish is on the card', () => {
   const w = wishes(),
