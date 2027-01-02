@@ -33,7 +33,7 @@ from existing games.
   `handwearView.js` the small hand and what it wears, `dreamView.js` the dreams.
 - `controls.js` mouse, touch and keys. `shapes.js` reads drawn miracles. `ui.js`, `panels.js` (sea chart, village, challenge,
   wardrobe, scrapbook), `bouts.js` (the fight bar, the rival's card, the strip of whelks and their news), `home.js` (going inside the Spire),
-  `knots.js` (the puzzle screen: a door, the Ravel or the box of tangles), `shaper.js` (the Unmade Isle's tools and field guide), `store.js`. `small.js` (going small), `smalltalk.js` (what giants and rivals say to somebody that size), `dream.js` (inside a dream),
+  `knots.js` (the puzzle screen: a door, the Ravel or the box of tangles), `shaper.js` (the Unmade Isle's tools and field guide), `store.js` (the save slots), `shelf.js` (how they're put away in the browser), `keeping.js` (what the player is told when saving goes wrong). `small.js` (going small), `smalltalk.js` (what giants and rivals say to somebody that size), `dream.js` (inside a dream),
   `thumb.js` (the thumb piano), `album.js` (small copies of pictures, kept in the browser one album per game).
 - `audio.js` plays everything. `js/sound/` is what it plays: `band.js` the instruments, `score.js` the tunes for each island and mood, `effects.js`
   the noises. `node tools/listen.mjs` renders them to files and measures how loud they are. `helpers.js` is when Posset and Urk speak, `talk.js` is every line they say,
@@ -59,8 +59,10 @@ from existing games.
 - `tests/review.test.js` has one test per mistake found in review and playtesting. Add to it when a bug turns up.
 - A throw needs a real flick (`controls.js`, `up`). The view sliding under a held item must never count.
 - The browser's copy is the one being played. The server never blocks a game, and when two devices have both played on, the player picks.
-- Saves live under the localStorage key `colossling:v1`, and a signed-in player's under `colossling:v1:<id>`. If the save shape changes, raise `SAVE_VERSION`
-  and convert old saves instead of dropping them. The store's own outer `v` must stay 1. `tests/saves/` holds real old saves.
+- Saves live in localStorage under `colossling:2:here` (a signed-in player's under `colossling:2:<id>`): a record for each slot, `:0` to `:2`, and `:all` for the
+  rest. Until January 2027 it was one record, `colossling:v1`; `shelf.js` collects what older copies of the game leave there and puts a note in its place. A record that
+  can't be read is set aside (`:torn1`), never written over. If the save shape changes, raise `SAVE_VERSION` and convert old saves instead of dropping them.
+  `tests/saves/` holds real old saves.
 - Save files can come from anyone: `clean()` in `store.js` and the checks in `World.load` guard the page. Escape names in HTML.
 - Never call `view.setWorld` twice on one World. Travel makes a new one: `w.sail(id)`.
 

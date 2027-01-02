@@ -15,6 +15,7 @@ import { eggColors } from './view/island.js';
 import { World } from './sim/world.js';
 import { SHAPES } from './shapes.js';
 import { loadAll, sync, clearSlot, pack, unpack } from './store.js';
+import * as keeping from './keeping.js';
 import * as cloud from './cloud.js';
 import * as fresh from './fresh.js';
 import { Account } from './account.js';
@@ -119,7 +120,7 @@ export class UI {
   <svg id="demo" viewBox="0 0 200 200" hidden aria-hidden="true"><circle cx="100" cy="100" r="78"/><circle class="go" cx="100" cy="100" r="78"/><g><circle class="tip" cx="100" cy="22" r="11"/></g></svg>
 </div>
 <div id="screen" hidden></div>
-<div id="fresh" class="panel" role="status" hidden><span>A newer Colossling is ready. Your game is saved first.</span><button>Update now</button><button class="link" data-later>Later</button></div>`;
+<div id="fresh" class="panel" role="status" hidden><span>A newer Colossling is ready. Your game is saved first.</span><button>Update now</button><button class="link" data-later>Later</button></div>${keeping.BAR}`;
     this.watchForNews();
     $('#seestorm').onclick = () => {
       const p = PERILS[game.world.isle.hazard]?.at?.(game.world);
@@ -252,7 +253,7 @@ export class UI {
     $('#hud').hidden = true;
     const d = sync();
     const s = this
-      .show(`<div class="card title"><h1>Colossling</h1><p class="lead">You are the hand over a scatter of small islands. Raise something enormous.</p>${problem ? `<p class="problem">${problem}</p>` : ''}
+      .show(`<div class="card title"><h1>Colossling</h1><p class="lead">You are the hand over a scatter of small islands. Raise something enormous.</p>${problem ? `<p class="problem">${problem}</p>` : ''}${keeping.notes()}
 <div class="slots">${d.slots.map((x, i) => (x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${cloud.cloud.clash[i] ? 'Played on two computers. Choose which to keep' : `${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min${x.state?.creature ? ` · ${doneIn(x.state)}% done` : ''}`}</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Start over</button></span></div>` : !cloud.ready() ? `<div class="slot"><button class="big new" disabled><strong>Slot ${i + 1}</strong><span>Waiting for your games</span></button></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`)).join('')}</div>
 ${this.account.line()}
 <div class="row"><button class="link" id="snd"></button><button class="link" id="full">Full screen</button>${fresh.canInstall() ? '<button class="link" id="install">Install</button>' : ''}</div></div>`);
@@ -279,7 +280,7 @@ ${this.account.line()}
     };
     s.onclick = (e) => {
       const b = e.target.closest('button');
-      if (!b) return;
+      if (!b || (b.dataset.keep && keeping.act(b, this))) return;
       if (b.dataset.load) this.g.load(+b.dataset.load);
       else if (b.dataset.a) this.account.act(b.dataset.a);
       else if (b.dataset.new) this.pickEgg(+b.dataset.new);
@@ -290,12 +291,8 @@ ${this.account.line()}
     this.account.opened();
   }
   saveFile(i) {
-    const x = sync().slots[i],
-      a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([pack(i)], { type: 'application/json' }));
-    a.download = `Colossling ${x.name.replace(/[^\p{L}\p{N} _-]/gu, '') || 'save'}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    const x = sync().slots[i];
+    if (x) keeping.toFile(pack(i), `Colossling ${x.name || 'save'}`);
   }
   openFile(i) {
     const f = document.createElement('input');

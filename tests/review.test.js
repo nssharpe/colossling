@@ -52,7 +52,7 @@ test('two windows do not erase each other’s islands', async () => {
   b.writeSlot(1, state('Bea', 60));
   a.writeSlot(0, state('Ada', 6));
   assert.deepEqual(
-    JSON.parse(kept['colossling:v1']).slots.map((s) => s && s.name),
+    (await import('../js/store.js?c')).loadAll().slots.map((s) => s && s.name),
     ['Ada', 'Bea', null],
   );
   a.clearSlot(0);

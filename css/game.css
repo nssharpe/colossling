@@ -1208,6 +1208,50 @@ body:has(#screen:not([hidden])) #hud,
   background: #a9c4bf;
   color: var(--ink);
 }
+/* js/keeping.js: what was set aside, and a game that can't be saved. --ink on --ember 5.9, on --sun 8.8. */
+.keepnote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-left: 6px solid var(--sun);
+  border-radius: 10px;
+  background: var(--ink2);
+}
+.keepnote p {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 15px;
+}
+#unsaved {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 61;
+  display: grid;
+  gap: 10px;
+  width: 244px;
+  background: var(--ember);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.3;
+  pointer-events: auto;
+}
+@media (max-width: 1240px) {
+  #unsaved {
+    bottom: 124px;
+  }
+}
+#unsaved button {
+  flex: none;
+  background: var(--ink);
+  color: var(--cream);
+}
+#fresh:has(~ #unsaved:not([hidden])) {
+  display: none;
+}
 .problem {
   background: var(--ember);
   color: var(--ink);

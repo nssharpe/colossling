@@ -44,7 +44,8 @@ test('signing in shows that player’s islands and leaves this computer’s own 
   S.useBox(null, 'p2');
   assert.equal(S.sync().slots[0].name, 'Moss');
   assert.equal(S.sync().slots[1], null);
-  assert.ok(!shelf['colossling:v1:p2'] && shelf['colossling:v1:p1']);
+  const left = Object.keys(shelf).join(' ');
+  assert.ok(!/:p2/.test(left) && /:p1/.test(left), left);
 });
 
 test('a save made while the last one was on its way still counts as unsent', async () => {

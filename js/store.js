@@ -1,12 +1,9 @@
-// Save slots. Everything lives under one key because sites on the same web address share storage.
+// Save slots. What's in them, and when they may change. shelf.js puts them away in the browser.
 // Each signed-in player (cloud.js) has a box of their own next to it, so people sharing a computer don't share islands.
-const DEVICE = 'colossling:v1',
-  ALBUM = 'colossling:album';
-let KEY = DEVICE,
-  box = null;
-// `v` must stay 1: older copies of the game throw away anything else.
+import { Shelf, pack as asFile, albumKey as albumOf } from './shelf.js';
+let box = null,
+  shelf = new Shelf(null);
 const blank = () => ({
-  v: 1,
   slots: [null, null, null],
   settings: { sound: true, music: true },
   eggs: [],
@@ -21,73 +18,32 @@ let seen = {}; // how new each slot was when this window last read or wrote it
 // Whose saves these are: a player's id, or nothing for the ones that only live on this computer. `drop` forgets a box for good.
 export function useBox(id, drop) {
   const was = mem?.settings;
-  if (drop)
-    try {
-      localStorage.removeItem(`${DEVICE}:${drop}`);
-      localStorage.removeItem(`${ALBUM}:${drop}`);
-    } catch {
-      /* nothing kept */
-    }
+  if (drop) new Shelf(drop).clear();
   box = id || null;
-  KEY = box ? `${DEVICE}:${box}` : DEVICE;
+  shelf = new Shelf(box);
   mem = null;
   seen = {};
   const m = loadAll();
   if (was) m.settings = { ...was };
 }
-export function loadAll() {
-  if (mem) return mem;
-  try {
-    const d = JSON.parse(localStorage.getItem(KEY));
-    mem =
-      d && d.v === 1 && Array.isArray(d.slots)
-        ? { ...blank(), ...d, settings: { ...blank().settings, ...d.settings } }
-        : blank();
-  } catch {
-    mem = blank();
-  }
-  return mem;
-}
+export const loadAll = () => mem || (mem = shelf.read(blank()));
 // Another window may have saved since we last looked, so take its slots before writing ours.
 export function sync() {
-  const m = loadAll();
-  try {
-    const d = JSON.parse(localStorage.getItem(KEY));
-    if (d && d.v === 1 && Array.isArray(d.slots)) {
-      m.slots = d.slots;
-      for (const k of ['revs', 'cleared', 'want', 'got', 'mark']) if (d[k]) m[k] = d[k];
-      m.eggs = [...new Set([...m.eggs, ...(d.eggs || [])])];
-    }
-  } catch {
-    /* keep what we have */
-  }
-  return m;
+  return mem ? shelf.read(mem) : loadAll();
 }
-// The game matters more than the pictures: when there isn't room for both, the pictures go.
-export function saveAll() {
-  const put = () => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(mem));
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  if (put()) return true;
-  try {
-    if (!localStorage.getItem(albumKey())) return false;
-    localStorage.removeItem(albumKey());
-  } catch {
-    return false;
-  }
-  return put();
-}
-export const albumKey = () => (box ? `${ALBUM}:${box}` : ALBUM);
+// False when the browser won't allow it. Whatever couldn't be saved stays in memory and is tried again next time.
+export const saveAll = () => shelf.save(loadAll());
+export const albumKey = () => albumOf(box);
+// What couldn't be read and has been set aside: [{ kind, key, text }]. It stays until the player throws it away.
+export const aside = () => (loadAll(), shelf.kept());
+export const throwAway = (key) => shelf.forget(key);
+// How many pictures have had to make room for the games since this page was opened.
+export const letGo = () => shelf.let;
 // What this window is about to play. After this, a newer save in the slot can only have come from another window.
 export function openSlot(i) {
   const s = sync().slots[i];
   seen[i] = s?.at || 0;
-  return s?.state;
+  return s && structuredClone(s.state); // the game changes its copy as it goes along
 }
 // True when saved, false when the browser won't allow it, 'elsewhere' when another window has played on since.
 export function writeSlot(i, state) {
@@ -129,7 +85,7 @@ export function keepSafe() {
 // One island set as a file, for moving to another computer or keeping a copy.
 export const pack = (i) => {
   const s = sync().slots[i];
-  return s && JSON.stringify({ game: 'colossling', v: 1, slot: s });
+  return s && asFile(s);
 };
 // A file could come from anywhere, so nothing in it may carry markup into the page, and numbers must be numbers.
 const plain = (s) => s.replace(/[<>"`]/g, '').slice(0, 400);
@@ -253,24 +209,12 @@ export function addEggs(list) {
   if (m.eggs.length > n) saveAll();
 }
 // Games played on this computer before signing in.
-export function deviceSlots() {
-  try {
-    const d = JSON.parse(localStorage.getItem(DEVICE));
-    return box && d?.v === 1 && Array.isArray(d.slots) ? d.slots : [];
-  } catch {
-    return [];
-  }
-}
+export const deviceSlots = () => (box ? Shelf.peek(null).slots : []);
 export function bringIn(from, i) {
-  const s = deviceSlots()[from],
+  const { slots, eggs } = Shelf.peek(null),
+    s = box && slots[from],
     m = sync();
   if (!s || m.slots[i]) return false;
-  let eggs = [];
-  try {
-    eggs = JSON.parse(localStorage.getItem(DEVICE)).eggs || [];
-  } catch {
-    /* none */
-  }
   m.slots[i] = { ...s, at: Date.now(), dirty: true };
   m.cleared[i] = false;
   m.eggs = [...new Set([...m.eggs, ...eggs])];
