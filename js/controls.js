@@ -185,6 +185,7 @@ export class Controls {
       this.mode = 'egg';
       return;
     }
+    if (this.g.ui.little.down(hit, this)) return;
     if (hit?.type === 'rival' || hit?.type === 'pet') {
       this.g.ui.bouts.about();
       this.mode = 'none';
@@ -321,7 +322,8 @@ export class Controls {
           'good',
         );
       }
-    } else if (mode === 'stroke') {
+    } else if (mode === 'little') this.g.ui.little.up(this, e);
+    else if (mode === 'stroke') {
       // One short, straight flick is a swat. Anything longer was petting, however lively.
       const p = this.press,
         net = Math.hypot(e.clientX - p.x, e.clientY - p.y);
@@ -508,8 +510,10 @@ export class Controls {
     else if (e.code === 'KeyT') this.g.ui.panels.chart();
     else if (e.code === 'KeyH') this.g.ui.home.enter();
     else if (e.code === 'KeyP') this.g.ui.panels.sofar();
-    else if (e.code === 'KeyG') this.judge(1);
-    else if (e.code === 'KeyB') this.judge(-1);
+    else if (e.code === 'KeyG' || e.code === 'KeyB') {
+      const sign = e.code === 'KeyG' ? 1 : -1;
+      if (this.hit?.type !== 'little' || !this.active || !this.g.ui.little.judge(sign)) this.judge(sign);
+    }
   }
   // Where the pointer is. Pointing at a giant means the giant, not the ground behind it.
   spot() {
@@ -749,10 +753,11 @@ export class Controls {
       reach;
     const grabbable = hit && ['thing', 'folk', 'store', 'glyph', 'shell', 'trial'].includes(hit.type),
       far = this.ground?.t ?? (d.y < 0 ? -o.y / d.y : 120);
-    if (!held && (hit?.type === 'creature' || hit?.type === 'egg') && !this.casting && !w.hand.charge) {
-      const e = hit.e,
-        cy = hit.type === 'egg' ? w.h(e.x, e.z) + 1.5 : e.y + 1.6 * e.size * (e.big || 1),
-        R = hit.type === 'egg' ? 1.3 : 0.9 * e.size * (e.big || 1);
+    const small = !held && !this.casting && !w.hand.charge && this.g.ui.little.soft(hit);
+    if (small || (!held && (hit?.type === 'creature' || hit?.type === 'egg') && !this.casting && !w.hand.charge)) {
+      const e = small || hit.e,
+        cy = small ? small.y : hit.type === 'egg' ? w.h(e.x, e.z) + 1.5 : e.y + 1.6 * e.size * (e.big || 1),
+        R = small ? small.r : hit.type === 'egg' ? 1.3 : 0.9 * e.size * (e.big || 1);
       const t = (reach = Math.max(1, (e.x - o.x) * d.x + (cy - o.y) * d.y + (e.z - o.z) * d.z - R));
       tx = o.x + d.x * t;
       ty = o.y + d.y * t;
@@ -811,6 +816,7 @@ export class Controls {
         if (Math.random() < 0.35) w.fx('spark', w.s.egg.x, w.s.egg.z, { y: h.y });
       } else this.mode = 'none';
     }
+    this.g.ui.little.drag(this, dt);
     if (this.mode === 'stroke' && this.active && w.s.creature) {
       const cr = w.s.creature,
         near = hit?.type === 'creature' || dist2(h.x, h.z, cr.x, cr.z) < cr.size * 2;

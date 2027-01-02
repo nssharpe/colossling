@@ -509,6 +509,7 @@ test('the fun extras are counted apart, so the number at the top stays where it 
   for (const k of ASK_IDS) w.s.tiny.asks[k] = 1;
   for (const k of DREAM_IDS) w.s.tiny.winks[k] = 255;
   Object.assign(w.s.ravel, { n: 40, gold: Array.from({ length: 60 }, (_, i) => i + 1) });
+  w.s.little = { st: 'rest', t: 0, n: 0, kin: IDS.slice(0, 7).map((isle) => ({ name: 'A', isle })) };
   assert.ok(extras(w.s).every((e) => e.n === e.of));
   assert.equal(tally(w.s).pct, before.pct);
   assert.equal(tally(w.s).of, before.of);

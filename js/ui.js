@@ -29,6 +29,7 @@ import { KnotRoom, KNOT_HTML, knotsOn } from './knots.js';
 import { Small, SMALL_HTML } from './small.js';
 import { DreamRoom, DREAM_HTML } from './dream.js';
 import { Shaper, SHAPER_HTML } from './shaper.js';
+import { LittleCard } from './little.js';
 import { WILD_IDS } from './sim/unmade.js';
 import { tally } from './sim/tally.js';
 import { RIVALS, rivalHere } from './sim/rivals.js';
@@ -87,6 +88,7 @@ export class UI {
     this.small = new Small(this, game);
     this.dream = new DreamRoom(this, game);
     this.shaper = new Shaper(this, game);
+    this.little = new LittleCard(this, game);
     this.root = $('#ui');
     this.lastHud = 0;
     this.toasts = [];
@@ -157,6 +159,7 @@ export class UI {
     this.small.hook();
     this.dream.hook();
     this.shaper.hook();
+    this.little.hook();
     $('#skip').onclick = () => {
       game.world.s.wishes.quick = true;
       this.hud(true);
@@ -619,6 +622,7 @@ ${this.account.line()}
     }
     this.panels.hud();
     this.bouts.hud();
+    this.little.hud();
     $('#donebtn').hidden = $('#homebtn').hidden;
     this.put('#donebtn', `${this.g.done?.pct ?? 0}%`);
     if (this.held?.length && !s.tussle) {
@@ -730,6 +734,7 @@ ${this.account.line()}
         w = this.g.world,
         Y = w.s.creature?.name || 'your creature';
       if (hit.type === 'folk') t = `<b>${esc(e.name)}</b> ${esc(folkThought(w, e))}`;
+      else if (hit.type === 'nest' || hit.type === 'little' || hit.type === 'kin') t = this.little.label(hit);
       else if (hit.type === 'wild' || hit.type === 'deco') t = this.shaper.label(hit);
       else if (hit.type === 'store') {
         const v = w.s.villages.find((o) => o.id === e.vid);
@@ -918,6 +923,7 @@ ${this.account.line()}
       c = this.g.world.s.creature,
       tabs = `<div class="mindtop"><header><h2>${esc(c.name)}</h2><button class="link" id="mindx">Close</button></header><div class="tabs" role="tablist">${[
         ['learned', 'Learned'],
+        ...this.little.tab(),
         ['wardrobe', 'Wardrobe'],
         ['album', 'Scrapbook'],
         ['journal', 'Journal'],
@@ -935,12 +941,14 @@ ${this.account.line()}
             ? P.journal()
             : P.tab === 'album'
               ? P.album()
-              : this.learned(c));
+              : P.tab === 'little'
+                ? this.little.page()
+                : this.learned(c));
     if (html === this.mh) return;
     this.mh = html;
     const m = $('#mind');
     m.innerHTML = html;
-    if (P.tab === 'wardrobe' || P.tab === 'album') P.fill(m);
+    if (['wardrobe', 'album', 'little'].includes(P.tab)) P.fill(m);
     m.onclick = (e) => {
       const b = e.target.closest('button');
       if (!b) return;

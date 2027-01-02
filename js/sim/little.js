@@ -316,7 +316,7 @@ export function littlePicks(w) {
     L = nest(w),
     R = w.little,
     c = w.s.creature;
-  if (!c || w.s.trial) return out;
+  if (!c || w.s.trial || w.hand.hold || w.hand.charge) return out;
   const over = 1 + bulk(c) * 2.2;
   if (L) out.push(['nest', L, L.x, w.h(L.x, L.z) + 0.8, L.z, L.st === 'egg' ? 1.25 : 1, over]);
   for (const [type, who] of [
@@ -325,7 +325,7 @@ export function littlePicks(w) {
   ])
     if (who) {
       const b = who.b;
-      out.push([type, who, b.x, b.y + (b.lift || 0) + 1.35 * b.size, b.z, 0.45 + b.size * 1.1, over]);
+      out.push([type, b, b.x, b.y + (b.lift || 0) + 1.35 * b.size, b.z, 0.45 + b.size * 1.1, over]);
     }
   return out;
 }
@@ -508,7 +508,8 @@ const near = (c, extra = 0) => 0.7 + bulk(c) * 0.55 + extra;
 function errands(w, R, L, dt) {
   const c = w.s.creature,
     p = c.plan?.kid ? c.plan : null;
-  if (p) mindPlan(w, R, L, p, dt);
+  if (p && !calm(w)) c.plan = null; // sticks can wait
+  else if (p) mindPlan(w, R, L, p, dt);
   R.stick = !!(p?.kid === 'stick' && p.i >= 2 && !p.put);
   if (p?.put && p.i === 4) p.say = 'on its way back to you';
   if (L.st === 'rest') {
@@ -671,16 +672,6 @@ function warm(w, R, L, n, by) {
 export function rubNest(w, dt) {
   const L = nest(w);
   if (L?.st === 'egg') warm(w, w.little || (w.little = start(w)), L, dt * 0.36, 'you');
-}
-// It's curled round the egg, and it's staying there. Called twice, it comes.
-export function stays(w) {
-  const p = w.s.creature?.plan,
-    R = w.little;
-  if (p?.kid !== 'brood' || !R) return false;
-  if (w.s.t - (R.asked ?? -99) < 8) return false;
-  R.asked = w.s.t;
-  tell(w, 'stays');
-  return true;
 }
 
 // ---- its days ---------------------------------------------------------------------------------------

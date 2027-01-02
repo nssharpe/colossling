@@ -452,7 +452,7 @@ ${all
       room = Math.max(1.6, Math.ceil(s.creature.size));
     if (!list.length)
       return '<p>Nothing yet. Big moments get their picture kept here, so you can look back at how it has changed.</p>';
-    return `<p>How ${esc(s.creature.name)} has changed, newest first.</p><div class="album">${list.map((m) => `<figure>${this.pic({ str: 0.1, ...m.look }, { px: 150, room: Math.max(room, m.look.size) }, 150)}<figcaption><b>Day ${Number(m.day)}</b>${esc(m.text)}</figcaption></figure>`).join('')}</div>`;
+    return `<p>How ${esc(s.creature.name)} has changed, newest first.</p><div class="album">${list.map((m) => `<figure>${this.pic({ str: 0.1, ...m.look }, { px: 150, room: Math.max(room, m.look.size) }, 150)}<figcaption><b>Day ${Number(m.day)}</b>${esc(m.text)}</figcaption></figure>`).join('')}</div>${this.ui.little.family()}`;
   }
   // No spoiling islands that are still a question mark on the chart.
   whence(from) {

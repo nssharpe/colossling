@@ -13,6 +13,7 @@ import { glowTexture } from './creatureView.js';
 import { itemGeometry } from './items.js';
 import { ballGeometry, DoorView, plinthGeometry, PLINTH } from './toys.js';
 import { RivalView, whelkGeometry, CORK } from './rivalView.js';
+import { LittleView } from './littleView.js';
 
 const C = (c) => new THREE.Color(c),
   tmpC = C('#fff');
@@ -72,6 +73,7 @@ export class Extras {
       return { g, m };
     });
     this.rivals = new RivalView(w, this.group, v.fx);
+    this.little = new LittleView(this, w);
     this.door?.dispose();
     this.door = s.spots.door ? new DoorView(w, this.plain) : null;
     if (this.door) this.group.add(this.door.holder);
@@ -126,6 +128,7 @@ export class Extras {
     this.trial(dt, t, fx);
     this.door?.update(dt, t, fx);
     this.rivals.update(dt, t);
+    this.little.update(dt, t);
     const T = s.titan,
       V = this.titan;
     if (V && T) {
@@ -923,6 +926,8 @@ export class Extras {
     this.titan = null;
     this.rivals?.dispose();
     this.rivals = null;
+    this.little?.dispose();
+    this.little = null;
   }
 }
 const tmpV = new THREE.Vector3();
