@@ -428,7 +428,9 @@ export function ringInfo(c, i) {
   const when = !dated
     ? 'From before anybody was counting.'
     : `Day ${day}, on ${ISLES[isle].name}${BROUGHT[by] ? `, when ${BROUGHT[by]}` : ''}.`;
-  return { n: i + 1, kind: k, name: KINDS[k].name, text: `Mostly ${sayDeed(deed)}.`, when };
+  // A kind can be owed a ring for what was done before the last one, and then no deed since then explains it.
+  const text = deed === 'wait' && k !== 's' ? 'Left over from earlier.' : `Mostly ${sayDeed(deed)}.`;
+  return { n: i + 1, kind: k, name: KINDS[k].name, text, when };
 }
 // What the next one is waiting for. { n, of: how much of it there is so far, text }, or null when it has them all.
 export function nextRing(s) {

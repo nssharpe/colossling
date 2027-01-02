@@ -500,3 +500,10 @@ test('what changes about its looks is told the way it looks, with a mane or a ga
   assert.match(turn('', -0.3), /Something sharp/);
   assert.match(turn('tttt', -0.3), /thorns coming up in the moss/);
 });
+test('a ring never claims a deed of another kind, whatever the save says', () => {
+  const c = { rings: ['t wait', 'w wait 4 tide', 's wait', 'h dance'] };
+  assert.equal(ringInfo(c, 0).text, 'Left over from earlier.');
+  assert.equal(ringInfo(c, 1).text, 'Left over from earlier.');
+  assert.equal(ringInfo(c, 2).text, 'Mostly waiting for you.');
+  assert.equal(ringInfo(c, 3).text, 'Mostly dancing for villagers.');
+});

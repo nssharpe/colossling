@@ -1208,6 +1208,7 @@ details.keys {
 }
 .ringgo button {
   flex: 1;
+  min-height: 40px;
   font-size: 14px;
   padding: 6px 4px;
 }
