@@ -827,7 +827,10 @@ test('answering a letter from the rack in the Spire takes you outside and can sh
   press('pick');
   assert.equal(ui.home.on, false);
   assert.equal(ui.home.back, null);
+  ui.news.add('Back on Amberglass.');
+  ui.news.tick(0.1);
   press('on');
+  assert.ok(!ui.news.up.some((n) => n.text === 'Back on Amberglass.'), 'nothing’s left in front of what it shows you');
   assert.equal(ui.home.on, false, 'and it stays outside when the letter’s put down');
   assert.equal(shown.length, 1);
 });

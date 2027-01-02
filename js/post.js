@@ -245,7 +245,10 @@ export class Post {
         g.paused = false;
         this.read(id);
       }
-      if (k === 'on' && G?.at) g.controls.seeTo(G.at.x, G.at.z, 30);
+      if (k === 'on' && G?.at) {
+        this.ui.clearView();
+        g.controls.seeTo(G.at.x, G.at.z, 30);
+      }
     };
   }
   // ---- the rack in the Spire
