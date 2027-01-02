@@ -32,10 +32,12 @@ import { DOORS, WANTS, paint } from './sim/play.js';
 import { ravelOpen } from './sim/ravel.js';
 import { Bouts, HTML as BOUT } from './bouts.js';
 import { Home, HOME_HTML } from './home.js';
+import { Post } from './post.js';
 import { KnotRoom, KNOT_HTML, knotsOn } from './knots.js';
 import { Small, SMALL_HTML } from './small.js';
 import { DreamRoom, DREAM_HTML } from './dream.js';
 import { Shaper, SHAPER_HTML } from './shaper.js';
+import { LittleCard, LITTLE_HTML } from './little.js';
 import { WILD_IDS, ownOpen } from './sim/unmade.js';
 import { ISLES } from './sim/isles.js';
 import { tally } from './sim/tally.js';
@@ -71,6 +73,18 @@ const ITEM_NAMES = {
   spring: 'Hot spring',
   springfull: 'Hot spring',
   sixlegs: 'Somebody with six legs',
+  lockpie: 'A pie with a lock on it',
+  block: 'A block with nobody on it',
+  smalllake: 'A very small lake',
+  teacup: 'A house, mostly cup',
+  ladder: 'A long ladder',
+  wool: 'More wool',
+  flag: 'A racing flag',
+  boots: 'Somebody’s boots',
+  bighat: 'A hat for a whale',
+  bigbook: 'A book with a cookie for a cover',
+  crookedtree: 'Somebody important',
+  bonfire: 'An unlit bonfire',
 };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
@@ -182,10 +196,12 @@ export class UI {
     this.why = new Why(this, game);
     this.bouts = new Bouts(this, game);
     this.home = new Home(this, game);
+    this.post = new Post(this, game);
     this.knots = new KnotRoom(this, game);
     this.small = new Small(this, game);
     this.dream = new DreamRoom(this, game);
     this.shaper = new Shaper(this, game);
+    this.little = new LittleCard(this, game);
     this.settings = new Settings(this, game);
     this.root = $('#ui');
     this.lastHud = 0;
@@ -207,7 +223,7 @@ export class UI {
     <div id="judge" hidden><p></p><div class="row"><button id="good">Good! <kbd>G</kbd></button><button id="bad">Bad! <kbd>B</kbd></button></div></div>
     <button id="dreambtn" hidden>Visit its dream</button>
     <div class="row"><button class="quiet" id="callbtn">Call <kbd>C</kbd></button><button class="quiet" id="findbtn">Follow <kbd>V</kbd></button></div>
-    <button id="knackbtn" hidden>Pick a new knack</button>
+    <button id="knackbtn" hidden>Pick a new knack</button>${LITTLE_HTML}
   </section>
   <section id="mind" class="panel" hidden></section>
   <div id="bottom"><div id="toasts" aria-live="polite"></div><div id="drawhint" class="panel" hidden></div><div id="about" class="panel" role="tooltip" hidden></div>${BOUT.bar}${BOUT.shelf}${SHAPER_HTML}
@@ -276,10 +292,12 @@ export class UI {
     this.why.hook();
     this.bouts.hook();
     this.home.hook();
+    this.post.hook();
     this.knots.hook();
     this.small.hook();
     this.dream.hook();
     this.shaper.hook();
+    this.little.hook();
     this.settings.hook();
     $('#skip').onclick = () => {
       game.world.s.wishes.quick = true;
@@ -709,6 +727,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       else if (!m.matches(':hover') && !m.contains?.(document.activeElement) && (this.momentLeft -= dt) < 0)
         m.hidden = true;
     }
+    this.little.tick(dt);
     // The first knack isn't a button to notice. The creature comes up close, and then it's the player's choice.
     if (
       c?.choices?.length &&
@@ -839,6 +858,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     return (this.goal = next);
   }
   goalNow() {
+    if (this.post.up) return this.post.goal();
     if (this.shaper.here) return this.shaper.goal();
     const w = this.g.world,
       q = w.s.wishes,
@@ -965,7 +985,9 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     }
     this.villages(s);
     this.panels.hud();
+    this.post.hud();
     this.bouts.hud();
+    this.little.hud();
     this.put('#donebtn b', `${this.g.done?.pct ?? 0}%`);
     const busy = !!s.trial || !!s.tussle;
     $('#homebtn').hidden = !this.home.ready || busy || !met(s, 'spire');
@@ -1140,6 +1162,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
         w = this.g.world,
         Y = w.s.creature?.name || 'your creature';
       if (hit.type === 'folk') t = `<b>${esc(e.name)}</b> ${esc(folkThought(w, e))}`;
+      else if (hit.type === 'nest' || hit.type === 'little' || hit.type === 'kin') t = this.little.label(hit);
       else if (hit.type === 'wild' || hit.type === 'deco') t = this.shaper.label(hit);
       else if (hit.type === 'store') {
         const v = w.s.villages.find((o) => o.id === e.vid);
@@ -1194,6 +1217,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
           }[e.kind] || (e.kind === 'item' ? `<b>${ITEM_NAMES[e.look] || 'Something interesting'}</b>` : '');
       if (e.look === 'mumblefish') t = '<b>Mumblefish</b> Far too heavy for you. Not for a bubble';
       if (e.look === 'bigshroom') t = '<b>Very large mushroom</b> Too heavy for you';
+      if (hit.type === 'thing') t = this.post.label(e) || t;
     }
     l.hidden = !t;
     if (t) {
@@ -1381,6 +1405,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       c = this.g.world.s.creature,
       tabs = `<div class="mindtop"><header><h2>${esc(c.name)}</h2><button class="link" id="mindx">Close</button></header><div class="tabs" role="tablist">${[
         ['learned', 'Learned'],
+        ...this.little.tab(),
         ['wardrobe', 'Wardrobe'],
         ['album', 'Scrapbook'],
         ['journal', 'Journal'],
@@ -1398,12 +1423,14 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
             ? P.journal()
             : P.tab === 'album'
               ? P.album()
-              : this.learned(c));
+              : P.tab === 'little'
+                ? this.little.page()
+                : this.learned(c));
     if (html === this.mh) return;
     this.mh = html;
     const m = $('#mind');
     m.innerHTML = words(html);
-    if (P.tab === 'wardrobe' || P.tab === 'album') P.fill(m);
+    if (['wardrobe', 'album', 'little'].includes(P.tab)) P.fill(m);
     m.onclick = (e) => {
       const b = e.target.closest('button');
       if (!b) return;

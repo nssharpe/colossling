@@ -1805,12 +1805,14 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     const R = this.extras.rivals,
       own = this.creature.group;
     R?.warm(true);
+    this.extras.little?.warm(true);
     reveal(own, true);
     try {
       await Promise.race([this.r.compileAsync(this.scene, this.camera), new Promise((r) => setTimeout(r, 30000))]);
     } finally {
       reveal(own, false);
       R?.warm(false);
+      this.extras.little?.warm(false);
     }
   }
   // The same from the title, where the island is on show: everything is hidden again before the next picture, and the graphics
@@ -1830,11 +1832,13 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     const R = this.extras.rivals,
       own = this.creature.group;
     R?.warm(true);
+    this.extras.little?.warm(true);
     reveal(own, true);
     this.r.compile(this.scene, this.camera);
     this.r.render(this.scene, this.camera);
     reveal(own, false);
     R?.warm(false);
+    this.extras.little?.warm(false);
   }
 
   updateCreature(dt) {

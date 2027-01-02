@@ -1,5 +1,6 @@
 // How much of everything has been done. Works on any saved game, whichever island it's on and however old it is.
 // Each thing counts once, and either way of settling it counts: a giant made happy and a giant beaten are both a giant settled.
+import { LETTER_IDS, answered } from './letters.js';
 import { ISLES } from './isles.js';
 import { MIRACLES } from './miracles.js';
 import { TITANS } from './titans.js';
@@ -12,6 +13,7 @@ import { WILD_IDS } from './unmade.js';
 import { ASK_IDS } from './snaps.js';
 import { winksAll } from './winks.js';
 import { FLOORS, goldCount, ravelOpen } from './ravel.js';
+import { littleExtra } from './little.js';
 
 const IDS = Object.keys(ISLES),
   MEDALS = ['bronze', 'silver', 'gold'];
@@ -193,7 +195,9 @@ export function extras(s) {
       n: Math.min(FLOORS, s.ravel?.n || 0),
       of: FLOORS,
     },
+    { id: 'letters', name: 'Letters answered', n: answered(s), of: LETTER_IDS.length },
     { id: 'gold', name: 'Gold thread, for Knots undone without a hint', n: Math.min(53, goldCount(s)), of: 53 },
+    littleExtra(s),
   ];
 }
 

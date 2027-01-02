@@ -355,6 +355,7 @@ function context(w, c) {
       for (const way of S.ways)
         if (way.good !== -1) wanted.push(...(way.do === 'deed' ? way.act : way.do === 'did' ? way.id : []));
   }
+  if (w.wants?.vid === near.id) wanted.push(...w.wants.acts); // and anything a letter is
   return {
     v: near,
     hunger: c.hunger,
@@ -1272,7 +1273,7 @@ export function creatureThought(c) {
   if (c.sad > 0) return 'is sorry';
   if (c.anim === 'sleep') return dream(c);
   if (c.order) return c.order.there ? 'is waiting for you' : 'is coming when called';
-  if (c.plan) return `is ${ACTIONS[c.plan.id].doing}`;
+  if (c.plan) return `is ${c.plan.say || ACTIONS[c.plan.id].doing}`;
   if (c.hunger > 0.8) return 'is very hungry';
   return 'is thinking';
 }

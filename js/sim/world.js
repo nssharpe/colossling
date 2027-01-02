@@ -11,6 +11,7 @@ import { tidyWhen } from './when.js';
 import { newWishes, stepWishes } from './wishes.js';
 import { noticeChanges } from './changes.js';
 import { MIRACLES, DEEDS, castMiracle, arrived, stepCharms } from './miracles.js';
+import { stepLetters, packLetter, tidyPost, homecoming } from './letters.js';
 import { fresh, sail, squeeze, unsqueeze, flock, progress } from './voyage.js';
 import { makeTitan, stepTitan, titanGets, hitTitan, awake } from './titans.js';
 import { stepPeril, stepMurk, perilHears } from './perils.js';
@@ -24,6 +25,7 @@ import { ownLand, layLand, packLand, newOwn, stepOwn, tidyOwn } from './unmade.j
 import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } from './whelks.js';
 import { stepSmall, newTiny, tidyTiny, tidyTune } from './small.js';
 import { newRavel, tidyRavel, roomFor } from './ravel.js';
+import { stepLittle, tidyLittle, littlePicks } from './little.js';
 
 export const SAVE_VERSION = 7;
 export const DAY = 360; // seconds
@@ -145,7 +147,9 @@ export class World {
   }
   // Off to another island. Returns the new World; this one is finished with.
   sail(id) {
-    const [s, isNew] = sail(this.save(), id),
+    packLetter(this);
+    const left = this.s.atlas[id]?.left,
+      [s, isNew] = sail(this.save(), id),
       w = new World(s);
     w.thaw();
     if (isNew) {
@@ -153,6 +157,7 @@ export class World {
       s.sun = (DAY - (s.t % DAY)) % DAY;
     } // nobody should meet a new island in the dark
     w.arrived = isNew;
+    w.news = isNew ? [] : homecoming(w, s.t - (left ?? s.t));
     return w;
   }
 
@@ -522,7 +527,8 @@ export class World {
       if (t.gone || (t.mode !== 'rest' && t.mode !== 'fly')) continue;
       if (t.kind === 'glim') continue;
       if (t.kind === 'tree') test('thing', t, t.x, t.y + 1.9 * t.size, t.z, 1.35 * t.size);
-      else if (t.item) test('thing', t, t.x, t.y + 0.7 * t.size, t.z, 0.9 * t.size, 3);
+      else if (t.item)
+        test('thing', t, t.x, t.y + 0.7 * t.size, t.z, 0.9 * t.size, t.fixture ? -2 : 3); // what stays put never hides what doesn’t
       else if (t.kind === 'boulder') test('thing', t, t.x, t.y + 1.4, t.z, 2.4);
       else test('thing', t, t.x, t.y + 0.5, t.z, t.kind === 'ball' ? 1.1 : 0.9, t.kind === 'ball' ? 5 : 1);
     }
@@ -544,6 +550,20 @@ export class World {
       const k = c.size * (c.big || 1);
       test('creature', c, c.x, c.y + 0.9 * k, c.z, 0.8 * k, 1);
       test('creature', c, c.x, c.y + 2.0 * k, c.z, 0.75 * k, 1);
+    }
+    // The little one and its nest win over your creature, which is nearly always standing in the way.
+    for (const p of littlePicks(this)) {
+      const was = best,
+        at = bt;
+      if (was?.type === 'creature') {
+        best = null;
+        bt = 1e9;
+      }
+      test(...p);
+      if (!best) {
+        best = was;
+        bt = at;
+      }
     }
     const R = this.s.rival;
     if (R && R.st === 'here') {
@@ -600,6 +620,7 @@ export class World {
     const { type, e } = hit;
     if (type === 'shell') return findShell(this, e);
     if (type === 'titan' || type === 'trial' || type === 'door' || type === 'want' || type === 'statue') return false;
+    if (type === 'nest' || type === 'little' || type === 'kin') return false;
     if (e.kind !== 'ball' && e.kind !== 'whelk' && !this.canTouch(e.x, e.z)) {
       this.emit('outOfReach', e);
       return false;
@@ -871,7 +892,9 @@ export class World {
     stepSmall(this, dt);
     stepTussle(this, dt);
     stepRival(this, dt);
+    stepLittle(this, dt);
     stepWishes(this, dt);
+    stepLetters(this, dt);
     stepOwn(this, dt);
     stepEver(this, dt);
     if (this.dirty) {
@@ -1263,8 +1286,10 @@ function upgrade(s) {
   tidyRivals(s);
   tidyOwn(s);
   tidyEver(s);
+  tidyPost(s);
   tidyTiny(s);
   tidyTune(s);
+  tidyLittle(s);
   if (s.isle === 'own' && !s.own) s.own = newOwn();
   // Names of places come from the game, never from the file.
   for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas)])

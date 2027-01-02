@@ -279,7 +279,7 @@ export function stepWishes(w, dt) {
 export function homeOf(w, e) {
   const o = w.s.wishes.open;
   if (o.child?.fid === e.id) return villageOf(w, 'cocklebay');
-  for (const d of Object.values(o))
+  for (const d of [...Object.values(o), w.s.post?.open?.d || {}])
     for (const st of d.st || [])
       if (st?.to && st.ids?.includes(e.id))
         return w.s.villages.find((v) => dist2(v.x, v.z, st.to.x, st.to.z) < 8) || null;
