@@ -67,6 +67,7 @@ itself, and hard to mistake for the others.
 - Add a test when you fix a mistake, so it stays fixed.
 - **Don't include anything in `docs/`.** It's the built game, and it's remade from the source when a new version goes out.
 - Say so if an AI helped. That's fine, as long as you've checked the result and it's original.
+- What you send goes out under the same [MIT License](LICENSE) as the rest of the game.
 - One family looks after this in its spare time, so a reply may take a while.
 
 GitHub accounts are for people aged 13 and over. If you're younger, ask a grown-up to send your idea, and leave out your name and age.

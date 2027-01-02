@@ -54,7 +54,11 @@ html = put(
   '<script type="module" src="./js/main.js"></script>',
   `<script type="module">${js.replace(/<\/script/g, '<\\/script')}</script>`,
 );
-html = put(html, '<head>\n', `<head>\n<!--\n${read('THIRD-PARTY.txt').trim()}\n-->\n`);
+html = put(
+  html,
+  '<head>\n',
+  `<head>\n<!--\nColossling\n\n${read('LICENSE').trim()}\n\n${read('THIRD-PARTY.txt').trim()}\n-->\n`,
+);
 
 // What only a website needs: a picture for when somebody shares the link, and being installable.
 const site = `<link rel="canonical" href="${SITE}">

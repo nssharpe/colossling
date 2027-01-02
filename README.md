@@ -46,3 +46,8 @@ It began as a game for two children, and children play it. Please keep that in m
 
 The game uses [three.js](https://threejs.org) and two fonts, each under its own license: see [THIRD-PARTY.txt](THIRD-PARTY.txt).
 Much of the code was written with Claude, an AI model made by Anthropic.
+
+## License
+
+Colossling is under the [MIT License](LICENSE): use it, change it and share it, as long as the license and the copyright line stay with it.
+three.js and the fonts keep their own licenses.
