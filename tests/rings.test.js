@@ -23,6 +23,7 @@ import {
   ringInfo,
   nextRing,
 } from '../js/sim/rings.js';
+import { Rings } from '../js/rings.js';
 import { noticeChanges } from '../js/sim/changes.js';
 import { maxSize } from '../js/sim/growth.js';
 import { ACTIONS, SPECIES } from '../js/sim/brain.js';
@@ -235,6 +236,7 @@ test('never in a fight, a challenge, a lesson, a game or its sleep', () => {
     giant: (w) => (w.s.titan = { st: 'walk' }),
     riding: (w) => (w.small = { ride: {} }),
     asleep: (w) => (w.s.creature.anim = 'sleep'),
+    title: (w) => (w.title = true),
   };
   for (const [what, go] of Object.entries(busy)) {
     const w = hatched();
@@ -506,4 +508,15 @@ test('a ring never claims a deed of another kind, whatever the save says', () =>
   assert.equal(ringInfo(c, 1).text, 'Left over from earlier.');
   assert.equal(ringInfo(c, 2).text, 'Mostly waiting for you.');
   assert.equal(ringInfo(c, 3).text, 'Mostly dancing for villagers.');
+});
+test('the page about its rings says what each was, and prints nothing a save file made up', () => {
+  const s = clone(saves().find(([f]) => f === 'v6-tide.json')[1]);
+  s.creature.rings = ['h dance 4 tide medals', 't <img> 9 tide <b>', 's wait'];
+  const w = World.load(s),
+    page = new Rings().page(w.s);
+  assert.match(page, /3 of 40/);
+  for (const k of ['Showy', 'Tender', 'Steady']) assert.match(page, new RegExp(`<b>${k}</b><span>1</span>`));
+  assert.doesNotMatch(page, /Wild|<img|undefined|NaN/);
+  assert.equal(new Rings().page({ creature: { rings: undefined } }), '');
+  assert.match(new Rings().page({ ...w.s, creature: { ...w.s.creature, rings: [] } }), /No rings yet/);
 });
