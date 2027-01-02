@@ -19,6 +19,7 @@ import { World } from './sim/world.js';
 import { SHAPES } from './shapes.js';
 import { loadAll, sync, pack, unpack, stamp, changed } from './store.js';
 import { News } from './news.js';
+import { byFinger, mark, tight } from './screen.js';
 import * as cloud from './cloud.js';
 import * as fresh from './fresh.js';
 import { Account } from './account.js';
@@ -125,8 +126,36 @@ const SHAPING = [
   '[,] and [.] to turn what you’re placing',
   '[Z] to take the last thing back',
 ];
+// The same for fingers. Most of it has a button of its own, so this is mainly the gestures.
+const FINGERS = [
+  [
+    'Looking around',
+    'Drag bare ground with one finger to move',
+    'Put two fingers down and twist to turn. Slide them up or down to tilt',
+    'Pinch to zoom',
+  ],
+  [
+    'Your hand',
+    'Hold something to pick it up. Let go to put it down, or flick it to throw',
+    'Carry it to the edge of the screen to go farther. A second finger still turns and zooms',
+    'Flick a flat rock across the water, and it skips',
+    'Tap a whelk to use the miracle in it',
+  ],
+  ['Miracles', 'Tap Draw, then draw a shape with one finger', 'Or tap a miracle you know, then tap where you want it'],
+  [
+    'Your creature',
+    'Call brings it to the middle of the screen, and Follow stays with it',
+    'Stroke it for good. Swipe across it for bad',
+  ],
+  ['Places', 'Tap a village’s card to build there, and the old stone door to see what it wants'],
+];
+const FINGER_SHAPING = [
+  'Shaping your island',
+  'Tap a tool, then hold or rub the ground with one finger',
+  'Undo takes the last thing back. Miracles puts the tools away',
+];
 export const controlsHtml = (s) =>
-  [...KEYS, ...(s.isle === 'own' ? [SHAPING] : [])]
+  [...(byFinger() ? FINGERS : KEYS), ...(s.isle === 'own' ? [byFinger() ? FINGER_SHAPING : SHAPING] : [])]
     .map(([name, ...rows]) => `<h3>${name}</h3><ul>${rows.map((r) => `<li>${keys(r)}</li>`).join('')}</ul>`)
     .join('');
 
@@ -160,7 +189,7 @@ export class UI {
     this.root.innerHTML = `
 <div id="hud" hidden>
   <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div><div id="toward" class="panel" hidden aria-hidden="true"><b></b><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 9h9V3l10 9-10 9v-6H3z" fill="currentColor"/></svg></div>
-  <p id="newgoal" class="unseen" aria-live="polite"></p><section id="goal" class="panel"><h2></h2><p></p><button class="link" id="main" hidden></button><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
+  <p id="newgoal" class="unseen" aria-live="polite"></p><section id="goal" class="panel"><h2></h2><p></p><button class="link" id="ideas" aria-label="Ask Posset or Urk for an idea">Ideas</button><button class="link" id="main" hidden></button><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
   <div id="top"><div id="villages"></div>
     <section id="storm" class="panel" hidden aria-live="polite"><b></b> <span></span> <button class="link" id="seestorm" hidden>Show me</button></section>
     <section id="giant" class="panel" hidden><header><b></b><button class="link" id="seegiant">Show me</button></header><div class="gauge"><i class="calm"></i><i class="hurt"></i></div><div class="ends"><span id="gc"></span><span id="gh"></span></div><p></p></section>
@@ -187,6 +216,7 @@ export class UI {
 </div>
 <div id="screen" hidden></div>${SETTINGS_HTML}
 <div id="fresh" class="panel" role="status" hidden><span>A newer Colossling is ready. Your game is saved first.</span><button>Update now</button><button class="link" data-later>Later</button></div>`;
+    mark();
     this.watchForNews();
     $('#seestorm').onclick = () => {
       const p = PERILS[game.world.isle.hazard]?.at?.(game.world);
@@ -196,6 +226,14 @@ export class UI {
       const p = this.goalSpot();
       this.busy = game.world.s.t;
       if (p) game.controls.seeTo(p.x, p.z, 30);
+    };
+    // On a phone the card shows the start of a long text. A tap on it shows the rest.
+    $('#goal').onclick = (e) => {
+      if (!e.target.closest('button')) $('#goal').classList.toggle('open');
+    };
+    $('#ideas').onclick = () => {
+      game.wake();
+      this.helpers.poke((this.asked = this.asked === 'p' ? 'u' : 'p'));
     };
     $('#main').onclick = () => {
       if (this.goal?.mainIs === 'chart') return this.panels.chart();
@@ -578,7 +616,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     if (!$('#screen').hidden) return;
     this.tickMoment(dt);
     const st = this.g.world?.s.tussle?.st,
-      up = this.news.tick(dt, innerHeight <= 700 ? 1 : 3, !!st && st !== 'after'),
+      up = this.news.tick(dt, innerHeight <= 700 || tight() ? 1 : 3, !!st && st !== 'after'),
       box = $('#toasts'),
       fresh = up.filter((n) => !this.lines.includes(n));
     for (const { el } of this.lines.filter((n) => !up.includes(n)))
@@ -883,9 +921,11 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
             : `See ${goal.more} ${on ? 'other ' : ''}wishes`,
       );
     }
+    if (tight()) this.measure();
     // Read out once when it's a new goal, and not again each time a number in it goes up.
     if (goal.title !== this.goalWas) {
       this.goalWas = goal.title;
+      $('#goal').classList.remove('open');
       this.put('#newgoal', `${goal.title}. ${goal.text}`);
     }
     this.villages(s);
@@ -997,6 +1037,19 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       this.write(b, '.mix .fear', fear ? `Fear ${fear}` : '');
       if (look) b.querySelector('.todo').hidden = !canBuild(this.g.world, v) || !met(s, 'build');
     });
+  }
+  // How tall the parts are just now, so the style sheet can stack them on a phone.
+  measure() {
+    const size = {
+      '--head': $('#top').offsetHeight,
+      '--goal': $('#goal').offsetHeight,
+      '--beast': $('#beast').offsetHeight,
+      '--foot': $('#bottom').offsetHeight,
+      '--nav': $('#nav').offsetWidth,
+    };
+    const to = $('#hud').style;
+    for (const k in size) if (this.sizes?.[k] !== size[k]) to.setProperty(k, `${size[k]}px`);
+    this.sizes = size;
   }
   write(box, sel, text) {
     const e = box.querySelector(sel);
@@ -1141,11 +1194,22 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       const p = this.g.onScreen(v.x, w.h(v.x, v.z) + 6.5, v.z),
         low = this.g.onScreen(v.x, w.h(v.x, v.z), v.z),
         b = box.children[i],
-        ok = p && low && low.y > 150 && p.y < innerHeight - 130 && p.x > 60 && p.x < innerWidth - 60;
+        [x0, x1, y0, y1] = this.clear() || [0, innerWidth, 142, innerHeight - 130],
+        ok = p && low && low.y > y0 + 8 && p.y < y1 && p.x > x0 + 60 && p.x < x1 - 60;
       b.hidden = !ok;
-      if (ok) p.y = Math.max(p.y, 142); // below the cards along the top
+      if (ok) p.y = Math.max(p.y, y0); // below the cards along the top
       if (ok) b.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
     });
+  }
+  // The part of a phone's screen that the panels leave free: left, right, top, bottom. Nothing on bigger screens.
+  clear() {
+    if (!tight()) return null;
+    const z = this.sizes || {},
+      n = (k, or) => z[k] ?? or,
+      foot = innerHeight - n('--foot', 70) - 14;
+    return innerWidth > 640
+      ? [264, innerWidth - 190, n('--head', 44) + 44, foot]
+      : [8, innerWidth - 8, n('--head', 44) + n('--goal', 120) + 90, foot - n('--beast', 110) - 6];
   }
   // Carrying something that belongs somewhere: when that's off the screen, a sign at the edge points the way.
   toward() {
@@ -1157,7 +1221,12 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       H = innerHeight,
       wide = W > 900,
       // Inside the panels at the sides, the top and the bottom.
-      [l, r, t, b] = wide ? [400, W - 360, 190, H - 150] : [90, W - 90, 200, H - 190],
+      free = this.clear(),
+      [l, r, t, b] = free
+        ? [free[0] + 62, free[1] - 62, free[2] + 20, free[3] - 20]
+        : wide
+          ? [400, W - 360, 190, H - 150]
+          : [90, W - 90, 200, H - 190],
       p = to && g.onScreen(to.x, w.h(to.x, to.z) + 2, to.z);
     if (!to || (p && p.x > l - 80 && p.x < r + 80 && p.y > t - 40 && p.y < b + 20)) {
       e.hidden = true;
