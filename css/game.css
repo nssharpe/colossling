@@ -3,13 +3,13 @@
    the other way round for dark text on buttons). On --ink2: --cream 9.2, --soft 6.8. On button hover:
    --cream 7.0, --soft 5.2. Unknown miracles 7.2, input placeholder 4.7. */
 @font-face {
-  font-family: Andika;
-  src: url(../fonts/andika-latin-400-normal.woff2) format('woff2');
+  font-family: 'Colossling Text';
+  src: url(../fonts/colossling-text-400.woff2) format('woff2');
   font-weight: 400;
 }
 @font-face {
-  font-family: Andika;
-  src: url(../fonts/andika-latin-700-normal.woff2) format('woff2');
+  font-family: 'Colossling Text';
+  src: url(../fonts/colossling-text-700.woff2) format('woff2');
   font-weight: 700;
 }
 @font-face {
@@ -37,7 +37,7 @@ body {
   overflow: hidden;
   background: #9fd0d2;
   font:
-    16px/1.4 Andika,
+    16px/1.4 'Colossling Text',
     'Segoe UI',
     sans-serif;
   color: var(--cream);
@@ -127,7 +127,7 @@ button.link:hover {
 }
 kbd {
   font:
-    700 12px/1 Andika,
+    700 12px/1 'Colossling Text',
     sans-serif;
   background: var(--cream);
   color: var(--ink);
@@ -2808,7 +2808,7 @@ i.new {
 }
 #knot h2 small {
   font:
-    400 14px/1.2 Andika,
+    400 14px/1.2 'Colossling Text',
     sans-serif;
   color: var(--soft);
   margin-left: 9px;
@@ -2842,7 +2842,7 @@ i.new {
 }
 #knot h1 small {
   font:
-    400 15px/1.2 Andika,
+    400 15px/1.2 'Colossling Text',
     sans-serif;
   color: var(--soft);
   margin-left: 10px;
@@ -2863,7 +2863,7 @@ i.new {
 }
 #knot .steps i {
   font:
-    400 12px/1.3 Andika,
+    400 12px/1.3 'Colossling Text',
     sans-serif;
   color: var(--soft);
 }
@@ -3303,7 +3303,7 @@ i.new {
 }
 .sofar h2 {
   font:
-    700 16px/1.3 Andika,
+    700 16px/1.3 'Colossling Text',
     sans-serif;
   display: flex;
   justify-content: space-between;
@@ -3325,7 +3325,7 @@ i.new {
 }
 #isleinfo small {
   font:
-    700 14px/1 Andika,
+    700 14px/1 'Colossling Text',
     sans-serif;
   color: var(--sun);
   margin-left: 8px;
@@ -3957,6 +3957,62 @@ i.new {
   display: none;
 }
 
+/* "More dancing… at night, in Reedmere, any time." Cream on --ink 12.6:1. */
+#why {
+  position: absolute;
+  z-index: 6;
+  padding: 10px 12px 12px;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  pointer-events: auto;
+}
+#why[hidden] {
+  display: none;
+}
+#why p {
+  font-size: 15px;
+  font-weight: 700;
+}
+#why > div {
+  display: flex;
+  gap: 8px;
+}
+#why button {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 4px;
+  min-width: 92px;
+  max-width: 130px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+#why .all {
+  display: flex;
+  align-items: end;
+}
+body.wondering #bubble {
+  display: none;
+}
+#mind li .except {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13px;
+}
+#mind li .except svg {
+  vertical-align: -4px;
+  margin-right: 3px;
+}
+#mind .except .yes {
+  color: var(--leaf);
+}
+#mind .except .no {
+  color: var(--ember);
+}
+
 /* ---- Fingers ----------------------------------------------------------------------------------
    js/screen.js puts "fingers" on the page when that's how it's being played. No key to press, and bigger targets. */
 .fingers kbd {
@@ -4451,6 +4507,9 @@ html:not(.fingers) #shaper [data-a='turn'] {
     flex-wrap: wrap;
   }
 }
+.fingers #tussle .calls button {
+  padding-left: 8px; /* no key to make room for */
+}
 .fingers #small .keys button,
 .fingers #dream .keys button,
 .fingers #home .tag {
@@ -4460,6 +4519,9 @@ html:not(.fingers) #shaper [data-a='turn'] {
   display: none; /* "Run" is only the name of a key */
 }
 @media (max-width: 640px), (max-height: 520px) {
+  .tussling #hud #miracles {
+    display: none;
+  }
   #small .chat,
   #dream .chat {
     width: min(320px, calc(100vw - 28px));
@@ -4577,5 +4639,45 @@ html:not(.fingers) #shaper [data-a='turn'] {
   }
   .card.title h1 {
     font-size: 40px;
+  }
+}
+/* Tussles on a phone held sideways: low enough to watch the two of them over the top of it. */
+@media (max-height: 520px) and (min-width: 641px) {
+  #tussle {
+    gap: 5px;
+    padding: 6px 12px 8px;
+  }
+  #cue {
+    font-size: 16px;
+    line-height: 1.2;
+    min-height: 0;
+  }
+  #tussle .calls button {
+    padding: 4px 6px;
+  }
+  #tussle .calls b {
+    font-size: 17px;
+  }
+  #tussle .puff {
+    height: 10px;
+    margin-top: 2px;
+  }
+  .tussling #hud #says {
+    top: var(--edge);
+    right: 84px;
+  }
+}
+/* The gear has the corner to itself. */
+@media (max-width: 640px) {
+  #small footer,
+  #dream footer {
+    left: 8px;
+    right: 66px;
+    justify-content: flex-start;
+  }
+  #dream header {
+    left: 8px;
+    max-width: calc(100vw - 16px);
+    flex-wrap: wrap;
   }
 }

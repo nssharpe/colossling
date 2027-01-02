@@ -223,6 +223,8 @@ export class Helpers {
     on('faithful', (v) => this.say('believer', { v: v.name }));
     on('lostFaith', (v) => this.say('lost', { v: v.name }));
     on('creatureLearned', () => this.say('copied'));
+    on('wonders', () => this.say('wonders'));
+    on('kept', (e) => e.first && this.say('exception'));
     on('knack', () => this.say('knack'));
     on('finery', () => this.say('finery'));
     on('shell', () => this.say('shell'));

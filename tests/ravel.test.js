@@ -454,8 +454,7 @@ test('a save from before the Ravel keeps every Knot it had undone, forgets how m
   const was = raw('v5-tide.json'),
     w = World.load(clone(was));
   assert.equal(was.v, 5);
-  assert.equal(SAVE_VERSION, 6);
-  assert.equal(w.s.v, 6);
+  assert.equal(w.s.v, SAVE_VERSION);
   assert.deepEqual(Object.keys(w.s.knots).sort(), Object.keys(was.knots).sort());
   assert.ok(Object.values(w.s.knots).every((k) => k.n === 0 && !k.gold));
   assert.deepEqual(w.s.ravel, newRavel());
@@ -478,6 +477,7 @@ test('nobody’s percentage has moved, and going down the Ravel never moves it',
     'v2-ember.json': [11, 242, 4],
     'v4-snow.json': [15, 242, 6],
     'v5-tide.json': [22, 242, 9],
+    'v6-tide.json': [22, 242, 9],
   };
   for (const f of readdirSync(new URL('./saves/', import.meta.url))) {
     const t = tally(World.load(raw(f)).s);

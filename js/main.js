@@ -33,6 +33,7 @@ import { PAINTS, theBall } from './sim/play.js';
 import { knotsOn } from './knots.js';
 import { clamp, dist2 } from './util.js';
 import { Jolt } from './jolt.js';
+import { meantText, keptText } from './why.js';
 
 const DEV = typeof __BUILD__ === 'undefined', // tools/build.mjs sets it
   STEP = 1 / 60,
@@ -541,6 +542,11 @@ class Game {
         e.good ? 'good' : 'bad',
       );
     });
+    w.on('meant', (e) => {
+      this.sound('learned');
+      rich(meantText(e, esc(me())), 'good');
+    });
+    w.on('kept', (e) => rich(keptText(e, esc(me())), e.first ? 'good' : 'plain'));
     w.on('noticed', ({ id }) => rich(`${esc(me())} saw you, and is thinking about <b>${ui.doing(id)}</b>.`, 'plain'));
     w.on('creatureLearned', ({ m }) => {
       this.sound('learned');
@@ -906,6 +912,7 @@ class Game {
     if (small.on) small.develop(this.renderer.domElement);
     this.ui.bubble();
     this.ui.toward();
+    this.ui.why.update();
     this.ui.names();
     this.ui.helpers.update(dt);
     this.ui.helpers.draw(dt);

@@ -48,7 +48,7 @@ function label(text, color = '#fff6e4', bg = null) {
     x.fill();
   }
   x.fillStyle = color;
-  x.font = '700 62px Andika, sans-serif';
+  x.font = '700 62px "Colossling Text", sans-serif';
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   x.fillText(text, 48, 52);

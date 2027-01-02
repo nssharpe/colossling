@@ -155,7 +155,7 @@ export const TRIALS = {
     medals: [120, 80, 48],
     pace: 8,
     prize: 'scarf',
-    text: 'Ten hoops, the long way round. A well-rested creature with long legs has an advantage.',
+    text: 'Ten hoops, the long way around. A well-rested creature with long legs has an advantage.',
     ...course(10, 18, 42),
   },
   snowballs: {

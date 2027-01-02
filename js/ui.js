@@ -40,6 +40,7 @@ import { WILD_IDS, ownOpen } from './sim/unmade.js';
 import { ISLES } from './sim/isles.js';
 import { tally } from './sim/tally.js';
 import { RIVALS, rivalHere } from './sim/rivals.js';
+import { Why, WHY_HTML, exceptText } from './why.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -178,6 +179,7 @@ export class UI {
     this.panels = new Panels(this, game);
     this.account = new Account(this, game);
     this.helpers = new Helpers(this, game);
+    this.why = new Why(this, game);
     this.bouts = new Bouts(this, game);
     this.home = new Home(this, game);
     this.knots = new KnotRoom(this, game);
@@ -190,7 +192,7 @@ export class UI {
     this.toasts = [];
     this.root.innerHTML = words(`
 <div id="hud" hidden>
-  <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div><div id="toward" class="panel" hidden aria-hidden="true"><b></b><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 9h9V3l10 9-10 9v-6H3z" fill="currentColor"/></svg></div>
+  <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div>${WHY_HTML}<div id="toward" class="panel" hidden aria-hidden="true"><b></b><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 9h9V3l10 9-10 9v-6H3z" fill="currentColor"/></svg></div>
   <p id="newgoal" class="unseen" aria-live="polite"></p><section id="goal" class="panel"><h2></h2><p></p><button class="link" id="ideas" aria-label="Ask Posset or Urk for an idea">Ideas</button><button class="link" id="main" hidden></button><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
   <div id="top"><div id="villages"></div>
     <section id="storm" class="panel" hidden aria-live="polite"><b></b> <span></span> <button class="link" id="seestorm" hidden>Show me</button></section>
@@ -271,6 +273,7 @@ export class UI {
       else if (e.target.closest('[data-guide]')) this.shaper.guide();
     };
     this.helpers.hook();
+    this.why.hook();
     this.bouts.hook();
     this.home.hook();
     this.knots.hook();
@@ -1430,7 +1433,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     const rows = Object.keys(ACTIONS)
       .filter((id) => !ACTIONS[id].quiet)
       .map((id) => [id, opinion(c.mind, id)])
-      .filter(([, o]) => Math.abs(o) > 0.06)
+      .filter(([id, o]) => Math.abs(o) > 0.06 || exceptText(c.mind, id))
       .sort((a, b) => b[1] - a[1]);
     const word = (o) =>
       o > 0.7
@@ -1452,7 +1455,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
           return `<span class="${v >= 1 ? 'known' : ''}">${glyph(m.shape, 26)}${m.name}<em>${v >= 1 ? 'knows it' : v > 0 ? `${Math.round(v * 100)}% learned` : 'not yet'}</em></span>`;
         })
         .join('');
-    return `${rows.length ? `<ul>${rows.map(([id, o]) => `<li><span>${cap(ACTIONS[id].say)}</span><span class="op"><i style="${o > 0 ? `left:50%;width:${o * 50}%` : `right:50%;width:${-o * 50}%`}" class="${o > 0 ? 'yes' : 'no'}"></i></span><em>${word(o)}</em></li>`).join('')}</ul>` : '<p>Nothing yet. Praise or scold it right after it does something, or let it watch you.</p>'}<h3>Miracles it has picked up by watching</h3><div class="skills">${skills}</div>`;
+    return `${rows.length ? `<ul>${rows.map(([id, o]) => `<li><span>${cap(ACTIONS[id].say)}</span><span class="op"><i style="${o > 0 ? `left:50%;width:${o * 50}%` : `right:50%;width:${-o * 50}%`}" class="${o > 0 ? 'yes' : 'no'}"></i></span><em>${word(o)}</em>${exceptText(c.mind, id)}</li>`).join('')}</ul>` : '<p>Nothing yet. Praise or scold it right after it does something, or let it watch you.</p>'}<h3>Miracles it has picked up by watching</h3><div class="skills">${skills}</div>`;
   }
 }
 export { esc, glyph };

@@ -63,7 +63,7 @@ export const HANDWEAR = {
   },
   reminder: {
     slot: 'ring',
-    name: 'String round your finger',
+    name: 'String around your finger',
     text: 'To help you remember something. You’ll think of it.',
     ...gold(12),
   },

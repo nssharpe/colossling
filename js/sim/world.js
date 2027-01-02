@@ -6,7 +6,8 @@ import { ISLES, VILLAGE } from './isles.js';
 import { newCreature, stepCreature, creatureSees, feedCreature, dropHeld, playBall } from './creature.js';
 import { stepPlay, placeDoor, doorHit, skip, skipped, ballThrown, MOMENTS, tidyPlay } from './play.js';
 import { makeVillage, stepVillages, newFolk, villageOf, assignJob } from './village.js';
-import { shiftAlign, opinion, SPECIES } from './brain.js';
+import { shiftAlign, SPECIES } from './brain.js';
+import { tidyWhen } from './when.js';
 import { newWishes, stepWishes } from './wishes.js';
 import { noticeChanges } from './changes.js';
 import { MIRACLES, DEEDS, castMiracle, arrived, stepCharms } from './miracles.js';
@@ -24,7 +25,7 @@ import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } fro
 import { stepSmall, newTiny, tidyTiny, tidyTune } from './small.js';
 import { newRavel, tidyRavel, roomFor } from './ravel.js';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const DAY = 360; // seconds
 export const FAITH = 60; // belief needed for a village to be yours
 
@@ -103,6 +104,7 @@ export class World {
     if (!s || !upgrade(s)) return null;
     const w = new World(s);
     w.thaw();
+    tidyWhen(s.creature);
     // Prizes added to a challenge since it was won.
     for (const [id, M] of Object.entries(s.medals || {}))
       if (M?.medal >= 1 && TRIALS[id]?.prize) giveFinery(w, TRIALS[id].prize, true);
@@ -432,9 +434,9 @@ export class World {
     rivalHears(this, who, type, x, z);
     if (d.moral) {
       const holder = byCreature ? this.s.creature : this.s.god;
-      // Habits it has been taught shape a creature more than passing whims do.
-      const habit = byCreature && holder.last ? clamp(Math.abs(opinion(holder.mind, holder.last.id)) / 0.3) : 1;
-      holder.align = shiftAlign(holder.align, d.moral * Math.min(1.5, scale), byCreature ? 0.03 + 0.035 * habit : 0.05);
+      // What you've told it about, either way, shapes a creature three times as much as its own whims.
+      const habit = byCreature && !(holder.last && holder.mind.told?.[holder.last.id]) ? 0 : 1;
+      holder.align = shiftAlign(holder.align, d.moral * Math.min(1.5, scale), byCreature ? 0.02 + 0.045 * habit : 0.05);
     }
     // A creature is more of a sight the bigger it is, and the further it leans either way.
     const c = this.s.creature,
@@ -712,11 +714,11 @@ export class World {
     const g = this.s.god;
     this.hand.whelk = null;
     if (!g.skills[m]) {
-      this.toast(`You haven't learned ${MIRACLES[m].name} yet. Look for a carved stone.`);
+      this.toast(`You haven’t learned ${MIRACLES[m].name} yet. Look for a carved stone.`);
       return false;
     }
     if (g.wonder < this.costOf(m)) {
-      this.toast('Not enough Wonder yet. It refills as people believe in you.', 'bad');
+      this.toast('Not enough Wonder yet. It fills up by itself, and faster when more people believe in you.', 'bad');
       return false;
     }
     this.hand.charge = m;
@@ -1245,6 +1247,7 @@ function upgrade(s) {
     for (const k of Object.values(s.knots && typeof s.knots === 'object' ? s.knots : {}))
       if (k && typeof k === 'object') k.n = 0;
   } // the doors were tied again, harder: undone stays undone, but the old counts of moves are for other Knots
+  if (s.v === 6) s.v = 7; // lessons for only some of the time, letters and the little one: all of it begins empty
   if (
     s.v !== SAVE_VERSION ||
     !Object.hasOwn(ISLES, s.isle) ||
