@@ -3,6 +3,7 @@
 //   node invite.mjs "for whom" 1 "path/to/save.json"  a new player who starts with that saved game
 //   node invite.mjs --forgot "Player name"            lets that player choose a new secret word
 // Add --local to use the test database.
+import { SITE } from '../js/config.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
@@ -71,7 +72,7 @@ if (forgot) {
   }
 }
 const code = raw.match(/.{4}/g).join('-'),
-  link = `${local ? 'http://localhost:8784/' : 'https://nssharpe.github.io/colossling/'}#join=${code}`;
+  link = `${local ? 'http://localhost:8784/' : SITE}#join=${code}`;
 if (!local) {
   mkdirSync(`${here}/../dist/family-saves`, { recursive: true });
   appendFileSync(

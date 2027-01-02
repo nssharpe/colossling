@@ -10,3 +10,6 @@ package-lock.json
 server/.wrangler/
 *.md
 *.html
+web/*.png
+web/*.jpg
+THIRD-PARTY.txt

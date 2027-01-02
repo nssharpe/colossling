@@ -5,13 +5,13 @@
 // server hasn't got yet (`dirty`). If two devices have both played on, neither copy is thrown away: the player picks.
 import { SAVE_VERSION, World } from './sim/world.js';
 import * as store from './store.js';
+import { SAVES, canSign } from './config.js';
 
-const HOME = 'https://colossling-saves.nssharpe.workers.dev',
-  ME = 'colossling:me';
+const ME = 'colossling:me';
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 // `?saves=http://127.0.0.1:8790` tries things out against a test server, but only from this computer.
 const SERVER =
-  (local && /^http:\/\/127\.0\.0\.1:\d+$/.exec(new URLSearchParams(location.search).get('saves') || '')?.[0]) || HOME;
+  (local && /^http:\/\/127\.0\.0\.1:\d+$/.exec(new URLSearchParams(location.search).get('saves') || '')?.[0]) || SAVES;
 const GAP = 90000; // at most one upload this often while playing
 let me = null;
 try {
@@ -19,10 +19,11 @@ try {
 } catch {
   /* not signed in */
 }
-if (!me?.token || !me.id) me = null;
+if (!me?.token || !me.id || !canSign()) me = null;
 store.useBox(me?.id);
 
 export const player = () => me;
+export const offered = canSign();
 // status: 'idle' | 'busy' | 'offline' | 'old' (this page needs reloading). clash: slot -> what the server has instead.
 export const cloud = { status: 'idle', saved: 0, clash: {}, onchange: null };
 const tell = () => cloud.onchange?.();

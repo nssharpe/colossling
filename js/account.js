@@ -1,4 +1,5 @@
 // The screens for signing in, joining with an invitation, and choosing between two copies of a game.
+import { update } from './fresh.js';
 import * as cloud from './cloud.js';
 import { sync, deviceSlots, bringIn } from './store.js';
 import { SPECIES, alignWord } from './sim/brain.js';
@@ -31,7 +32,7 @@ export class Account {
   }
   // Opened from an invitation link?
   start() {
-    const code = /[#&]join=([a-z0-9-]+)/i.exec(location.hash)?.[1];
+    const code = cloud.offered && /[#&]join=([a-z0-9-]+)/i.exec(location.hash)?.[1];
     if (code) this.join(code);
     return !!code;
   }
@@ -43,7 +44,7 @@ export class Account {
   line() {
     const me = cloud.player();
     if (!me)
-      return '<p class="soft">Your progress saves by itself in this browser. <button class="link" data-a="signin">Sign in</button> to play it on any computer.</p>';
+      return `<p class="soft">No account needed. Your progress saves by itself in this browser.${cloud.offered ? ' <button class="link" data-a="signin">Sign in</button>' : ''}</p>`;
     return `<p class="soft who"><b>Playing as ${esc(me.name)}</b><span id="cloudsay">${this.say()}</span><button class="link" data-a="account">Your account</button></p>`;
   }
   say() {
@@ -100,7 +101,7 @@ export class Account {
   act(a) {
     if (a === 'signin') this.signIn();
     else if (a === 'account') this.menu();
-    else if (a === 'reload') location.reload();
+    else if (a === 'reload') update();
     else if (a === 'retry') cloud.pull();
   }
 

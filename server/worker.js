@@ -1,7 +1,9 @@
 // Keeps Colossling saves so a player can carry on from any device. Free Cloudflare plan: 10 ms of work a request, so the
 // slow scrambling of the secret word happens in the browser (js/cloud.js) and only its result ever gets here.
 // New players need an invitation. Nothing about a player is stored except the name they typed and their saves.
-const OK = /^(https:\/\/nssharpe\.github\.io|http:\/\/(localhost|127\.0\.0\.1):\d+|null)$/;
+// Which pages may talk to it: the game's own address (SITE in wrangler.jsonc), and the computer it's being written on.
+const LOCAL = /^(http:\/\/(localhost|127\.0\.0\.1):\d+|null)$/;
+const allowed = (origin, env) => origin === (env.SITE || 'https://nssharpe.github.io') || LOCAL.test(origin);
 const SLOTS = 3,
   MAX = 700000,
   RECENT = 6,
@@ -309,7 +311,7 @@ const api = {
 export default {
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || '',
-      fine = OK.test(origin),
+      fine = allowed(origin, env),
       url = new URL(req.url);
     const head = {
       'Content-Type': 'application/json; charset=utf-8',

@@ -1525,6 +1525,28 @@ function garment(species, id) {
 }
 
 const QUICK = new Set(['rush', 'swing', 'shove', 'brace', 'dodge', 'special', 'reel']);
+// How far forward the front of the face comes at this x, at the furthest of these heights.
+function faceFront(geometry, x, ys) {
+  const p = geometry.attributes.position.array,
+    ix = geometry.index.array;
+  let out = -Infinity;
+  for (let i = 0; i < ix.length; i += 3) {
+    const a = ix[i] * 3,
+      b = ix[i + 1] * 3,
+      c = ix[i + 2] * 3;
+    if (Math.max(p[a + 2], p[b + 2], p[c + 2]) <= out) continue;
+    if ((p[a] > x && p[b] > x && p[c] > x) || (p[a] < x && p[b] < x && p[c] < x)) continue;
+    const d = (p[b + 1] - p[c + 1]) * (p[a] - p[c]) + (p[c] - p[b]) * (p[a + 1] - p[c + 1]);
+    if (Math.abs(d) < 1e-9) continue;
+    for (const y of ys) {
+      const u = ((p[b + 1] - p[c + 1]) * (x - p[c]) + (p[c] - p[b]) * (y - p[c + 1])) / d,
+        v = ((p[c + 1] - p[a + 1]) * (x - p[c]) + (p[a] - p[c]) * (y - p[c + 1])) / d;
+      if (u >= 0 && v >= 0 && u + v <= 1) out = Math.max(out, u * p[a + 2] + v * p[b + 2] + (1 - u - v) * p[c + 2]);
+    }
+  }
+  return out;
+}
+
 export class CreatureView {
   // `pal` gives it colors of its own that don't follow its alignment: { main, belly, accent, horn, glow, eye, lit }.
   constructor(species, pal = null) {
@@ -1811,9 +1833,12 @@ export class CreatureView {
       new THREE.SphereGeometry(w, 18, 12),
       new THREE.MeshStandardMaterial({ color: '#4a1420', roughness: 0.6 }),
     );
-    const arc = [...Array(9)].map((_, i) => {
-      const x = (i / 8) * 2 - 1;
-      return [x * w * 1.25, x * x * w * 0.55, -Math.abs(x) * w * 0.35];
+    // The line of the mouth lies on the face, whatever shape the snout is, and however far it's turned up or down.
+    const arc = [...Array(13)].map((_, i) => {
+      const x = (i / 12) * 2 - 1,
+        up = x * x * w * 0.55,
+        ys = [-0.9, -0.3, 0.4, 1, 1.5].map((k) => sp.mouth[1] + up * k);
+      return [x * w * 1.25, up, faceFront(this.mesh.geometry, x * w * 1.25, ys) - sp.mouth[2] + w * 0.04];
     });
     this.smile = new THREE.Mesh(
       twig(arc, w * 0.1, w * 0.1),

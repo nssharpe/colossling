@@ -1,6 +1,6 @@
 // Starts everything and runs the clock.
 import * as THREE from 'three';
-import { World, MIRACLES } from './sim/world.js';
+import { World, MIRACLES, SAVE_VERSION } from './sim/world.js';
 import { ACTIONS, SPECIES } from './sim/brain.js';
 import { ISLES } from './sim/isles.js';
 import { TITANS } from './sim/titans.js';
@@ -20,6 +20,7 @@ import { UI, esc, TAKEN } from './ui.js';
 import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe } from './store.js';
 import * as cloud from './cloud.js';
+import * as fresh from './fresh.js';
 import { readShape, SHAPES } from './shapes.js';
 import { tally } from './sim/tally.js';
 import { portrait, warmPortrait, snapshot } from './view/portrait.js';
@@ -30,6 +31,7 @@ import { clamp } from './util.js';
 const STEP = 1 / 60,
   spotV = new THREE.Vector3();
 const canvas = document.getElementById('scene');
+const NEWER = 'That game was saved by a newer Colossling than this page. Reload the page and it will open.';
 
 class Game {
   constructor() {
@@ -243,7 +245,9 @@ class Game {
     }
     setTimeout(async () => {
       try {
-        const w = World.load(openSlot(slot));
+        const state = openSlot(slot);
+        if (state?.v > SAVE_VERSION) return this.ui.title(NEWER);
+        const w = World.load(state);
         if (!w) throw new Error('unknown save');
         this.slot = slot;
         this.attach(w);
@@ -812,6 +816,7 @@ class Game {
 }
 
 const game = new Game();
+fresh.start();
 // For playtesting: run the game forward without waiting for the screen.
 window.colossling = {
   game,

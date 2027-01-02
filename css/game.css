@@ -3462,3 +3462,20 @@ i.new {
     animation: none;
   }
 }
+
+/* A newer copy of the game has been put online. */
+#fresh {
+  position: fixed;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 24px);
+  pointer-events: auto;
+}
+#fresh[hidden] {
+  display: none;
+}

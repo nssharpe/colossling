@@ -92,7 +92,7 @@ export function device(srv) {
 }
 export function page(d) {
   const module = { exports: {} },
-    location = { hostname: 'nssharpe.github.io', search: '', hash: '', pathname: '/' };
+    location = { protocol: 'https:', hostname: 'nssharpe.github.io', search: '', hash: '', pathname: '/' };
   // `d.down(what)` says whether the connection drops: true before the server hears it, 'after' once it has.
   const fetch = async (url, o = {}) => {
     const u = new URL(url),
