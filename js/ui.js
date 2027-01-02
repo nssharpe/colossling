@@ -107,7 +107,7 @@ const KEYS = [
     '[C] to call it to your hand',
     '[V] to follow it',
     '[G] for good, [B] for bad. Or stroke it, or swat it',
-    '[M] for its mind, wardrobe, scrapbook and journal',
+    '[M] for more about it: what it has learned, its wardrobe, scrapbook and journal',
     '[1] to [4] in a tussle',
   ],
   [
@@ -197,7 +197,7 @@ export class UI {
     <section id="trial" class="panel" hidden><h2></h2><div class="time"></div><div class="score"></div><p></p><button class="link" id="quittrial">Give up</button></section>${BOUT.top}</div>
   <section id="moment" class="panel" role="status" hidden></section><div id="ask" class="panel" hidden></div>
   <section id="beast" class="panel" hidden>
-    <header><h2></h2><button class="link" id="mindbtn" title="What it has learned (M)">Mind</button></header>
+    <header><h2></h2><button class="link" id="mindbtn" title="What it has learned, its wardrobe, scrapbook and journal (M)">More</button></header>
     <p id="thought"></p>
     <div id="alignment"><div class="scale" role="img"><i></i></div><div class="ends"><span>← Crueler</span><b></b><span>Kinder →</span></div></div>
     <div class="needs"><label>Fed<span class="bar"><i id="nh"></i></span></label><label>Energy<span class="bar"><i id="ne"></i></span></label></div>
@@ -207,9 +207,9 @@ export class UI {
     <button id="knackbtn" hidden>Pick a new knack</button>
   </section>
   <section id="mind" class="panel" hidden></section>
-  <div id="bottom"><div id="toasts" aria-live="polite"></div><div id="drawhint" class="panel" hidden></div>${BOUT.bar}${BOUT.shelf}${SHAPER_HTML}
+  <div id="bottom"><div id="toasts" aria-live="polite"></div><div id="drawhint" class="panel" hidden></div><div id="about" class="panel" role="tooltip" hidden></div>${BOUT.bar}${BOUT.shelf}${SHAPER_HTML}
     <section id="miracles" class="panel"><button id="castbtn" title="Draw a miracle (Space)">Draw<kbd>Space</kbd></button><div id="slots"></div><div id="wonder" title="Wonder powers miracles. More believers, more Wonder."><span>Wonder</span><span class="bar"><i></i></span><b></b></div></section></div>
-  <nav id="nav"><button id="donebtn" class="panel" title="How much you’ve done (P)" hidden></button><button id="homebtn" class="panel" title="Inside the Spire (H)" hidden>Spire <kbd>H</kbd></button><button id="smallbtn" class="panel" title="Go small and walk about (X)" hidden>Go small <kbd>X</kbd></button><button id="chartbtn" class="panel" title="Sea chart (T)" hidden>Sea chart <kbd>T</kbd></button><button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button></nav>
+  <nav id="nav"><button id="donebtn" class="panel" title="How much you’ve done (P)" hidden><b></b><span> done</span></button><button id="homebtn" class="panel" title="Inside the Spire (H)" hidden>Spire <kbd>H</kbd></button><button id="smallbtn" class="panel" title="Go small and walk around (X)" hidden>Go small <kbd>X</kbd></button><button id="chartbtn" class="panel" title="Sea chart (T)" hidden>Sea chart <kbd>T</kbd></button><button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button></nav>
   <div id="label" class="panel" hidden></div>
   <section id="helpers" hidden><button id="hp" aria-label="Ask Posset for a gentle idea" title="Posset: click for an idea, or fling"></button><button id="hu" aria-label="Ask Urk for a quick idea" title="Urk: click for an idea, or fling"></button><div id="says" class="panel" role="status" hidden><b></b><p></p><button class="link" id="sayshow" hidden>Show me</button></div></section>
   <canvas id="trail"></canvas>${HOME_HTML}${KNOT_HTML}${SMALL_HTML}${DREAM_HTML}
@@ -308,9 +308,24 @@ export class UI {
     $('#slots').innerHTML = Object.entries(MIRACLES)
       .map(
         ([k, m], i) =>
-          `<button data-m="${k}" title="${m.name}: ${m.text}. Costs ${m.cost} Wonder.">${glyph(m.shape)}<span>${m.name}</span><kbd${i < 9 ? '' : ' class="shift" title="Shift and this number"'}>${i < 9 ? i + 1 : i - 8}</kbd></button>`,
+          `<button data-m="${k}" aria-describedby="about">${glyph(m.shape)}<span>${m.name}</span><kbd${i < 9 ? '' : ' class="shift" title="Shift and this number"'}>${i < 9 ? i + 1 : i - 8}</kbd></button>`,
       )
       .join('');
+    // What a miracle does and what it takes, as soon as it's pointed at or reached with Tab.
+    const about = (e) => {
+      const k = e.type === 'mouseleave' || e.type === 'focusout' ? null : e.target.closest?.('[data-m]')?.dataset.m,
+        m = MIRACLES[k],
+        a = $('#about');
+      if (k && a.dataset.m === k && !a.hidden) return;
+      a.dataset.m = k || '';
+      a.hidden = !k || game.controls.casting;
+      if (!k) return;
+      const knows = game.world?.s.god.skills[k];
+      a.innerHTML = knows
+        ? `<b>${m.name}.</b> ${m.text}. Takes ${game.world.costOf(k)} Wonder.`
+        : `<b>${m.name}.</b> You haven’t learned this one yet. Carved stones teach new miracles.`;
+    };
+    for (const t of ['mouseover', 'mouseleave', 'focusin', 'focusout']) $('#slots').addEventListener(t, about);
     $('#slots').onclick = (e) => {
       const b = e.target.closest('button');
       if (b) game.pickMiracle(b.dataset.m);
@@ -722,8 +737,8 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       const k = this.g.world.s.god.skills;
       h.innerHTML = `<b>${words('Hold the mouse button and draw a shape')}</b><div>${Object.entries(MIRACLES)
         .filter(([m]) => k[m])
-        .map(([, m]) => `<span>${glyph(m.shape, 30)}${m.name}</span>`)
-        .join('')}</div>`;
+        .map(([id, m]) => `<span>${glyph(m.shape, 30)}${m.name}<em>${this.g.world.costOf(id)}</em></span>`)
+        .join('')}</div><p>The numbers are how much Wonder each one takes.</p>`;
     }
     if (on) $('#mind').hidden = true;
     this.drawTrail([]);
@@ -932,13 +947,13 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     // Read out once when it's a new goal, and not again each time a number in it goes up.
     if (goal.title !== this.goalWas) {
       this.goalWas = goal.title;
-      $('#goal').classList.remove('open');
+      $('#goal').classList.toggle('open', s.wishes.lesson < LESSONS.length && !s.won); // a lesson is always shown whole
       this.put('#newgoal', `${goal.title}. ${goal.text}`);
     }
     this.villages(s);
     this.panels.hud();
     this.bouts.hud();
-    this.put('#donebtn', `${this.g.done?.pct ?? 0}%`);
+    this.put('#donebtn b', `${this.g.done?.pct ?? 0}%`);
     const busy = !!s.trial || !!s.tussle;
     $('#homebtn').hidden = !this.home.ready || busy || !met(s, 'spire');
     $('#smallbtn').hidden = !this.small.ready || !this.home.ready || busy || !(met(s, 'small') || s.tiny.been);
@@ -948,6 +963,8 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     $('#beast').hidden = !c;
     if (c) {
       this.put('#beast h2', c.name);
+      if ($('#mindbtn').getAttribute('aria-label') !== `More about ${c.name}`)
+        $('#mindbtn').setAttribute('aria-label', `More about ${c.name}`);
       this.put(
         '#thought',
         `${cap(creatureThought(c).replace(/^is /, ''))}${c.plan?.why && !c.order ? ` (${c.plan.why})` : ''}`,
@@ -1128,7 +1145,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
           ? `<b>${MIRACLES[e.m].name}</b> You know this one`
           : '<b>A carved stone</b> Click to learn its miracle';
       else if (hit.type === 'shell') t = '<b>Singing shell</b> Click to hear it';
-      else if (hit.type === 'trial') t = `<b>${TRIALS[e.id].name}</b> Click to have a go`;
+      else if (hit.type === 'trial') t = `<b>${TRIALS[e.id].name}</b> Click to try it`;
       else if (hit.type === 'door')
         t = e.open
           ? `<b>The old door</b> ${knotsOn(w.s.isle).filter((id) => w.s.knots[id]).length} of 3 Knots undone${ravelOpen(w.s) ? `, and the Long Ravel from floor ${w.s.ravel.n + 1}` : ''}. Click to go down`

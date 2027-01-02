@@ -55,7 +55,7 @@ const HOW = {
   slide: 'Click where to go, or use the arrow keys.',
   bells: 'Point at a bell to see what it’s roped to.',
   shade:
-    'Click to add a block, right-click to take one off. Dark squares on the walls still need a shadow. Red ones shouldn’t have one.',
+    'Click to add a block, right-click to take one off. Dark squares on the walls still need a shadow. Squares with a cross shouldn’t have one.',
   stitch: 'Drag from peg to peg, or use the arrow keys. Go back to a peg to unpick.',
 };
 // What's different about this one, in a line each. Only what's really in it.
@@ -456,10 +456,10 @@ export class KnotRoom {
         this.status();
       };
     if (a === false)
-      return no('It’s too tangled to see from here. Undo a few moves and ask again. That didn’t cost a hint.');
+      return no('It’s too tangled to see from here. Step back a few moves and ask again. That didn’t cost a hint.');
     if (!a?.length)
       return no(
-        `It can’t be finished from here. Undo a few moves, or start over.${this.box ? '' : ' That didn’t cost a hint.'}`,
+        `It can’t be finished from here. Step back a few moves, or reset it.${this.box ? '' : ' That didn’t cost a hint.'}`,
       );
     if (!this.box && !useHint(s, this.id, this.run, JSON.stringify(this.s)))
       return no(`No hints left. One comes back in ${this.wait()}.${this.deep ? ' Or try the other rope.' : ''}`);
@@ -614,7 +614,7 @@ export class KnotRoom {
         P = PRIZES[next];
       const gift = P
         ? `${this.face(P, 54)}<p><b>Floor ${next}: ${P.name}</b><span>${P.what}</span></p>`
-        : `<p><b>Floor ${next}</b><span>${next === 40 && !HANDWEAR.candle.got(s) ? 'A candle hat, for your own hand.' : 'Two shells with miracles in, and more room for Wonder.'}</span></p>`;
+        : `<p><b>Floor ${next}</b><span>${next === 40 && !HANDWEAR.candle.got(s) ? 'A candle hat, for your own hand.' : 'Two whelks, each with a miracle in it, and more room for Wonder.'}</span></p>`;
       top = `<div><p class="soft over">The Long Ravel</p><h1>Floor ${f}<small>${stretch(f)}</small></h1></div>${R.n ? '' : '<p class="soft">All the Knots are tied to one rope, and it goes down. There are two on every floor. Undo either one to go lower.</p>'}<div class="steps"><button data-k="floor" data-v="${f - 1}" ${f > 1 ? '' : 'disabled'} aria-label="Up a floor">↑</button>${[
         0, 1, 2, 3,
       ]
@@ -642,7 +642,7 @@ ${done ? '' : `<div class="prize">${gift}</div>`}<div class="tabs two">${two.map
       foot = `${!done && ravelOpen(s) ? go('down', null, `Down the Long Ravel, floor ${this.next().f}`, false) : ''}<p class="soft total">${all} of ${IDS.length} Knots undone, over ${Object.keys(ISLES).length} islands.${ravelOpen(s) ? '' : ' Undo all three here, and see where the rope goes.'}</p>`;
     }
     if (!done)
-      B = `<button data-k="hint"></button><button data-k="undo">Undo <kbd>Z</kbd></button><button data-k="again">Start over</button>${this.def.f === 'shade' ? `<button data-k="take" aria-pressed="${!!this.view.stage.take}">Take off</button>` : ''}`;
+      B = `<button data-k="hint"></button><button data-k="undo">Step back <kbd>Z</kbd></button><button data-k="again">Reset</button>${this.def.f === 'shade' ? `<button data-k="take" aria-pressed="${!!this.view.stage.take}">Take off</button>` : ''}`;
     el.innerHTML = `${top}<div class="one"><h2>${k ? k.name : `${K.name}${this.deep ? `<small>${LEVELS[this.at.lv]}</small>` : ''}`}</h2>${done ? '' : rules.length > 1 ? `<ul>${rules.map((t) => `<li>${t}</li>`).join('')}</ul>` : `<p>${rules[0]}</p>`}${done || (this.deep && this.at.f > 8 && this.def.f !== 'shade') ? '' : `<p class="soft">${words(HOW[this.def.f])}</p>`}</div>${done ? this.ending(k) : ''}<div class="row ${done ? 'end' : ''}">${B}</div>${done ? '' : `<p class="status" aria-live="polite"></p>${this.box ? '' : '<p class="soft rule"></p>'}`}${foot}${this.deep ? '' : this.exit()}`;
     if (done) this.run.seen = true;
     if (!done) {
@@ -671,10 +671,10 @@ ${done ? '' : `<div class="prize">${gift}</div>`}<div class="tabs two">${two.map
     if (k && E.fresh) get.push(giftName(k.gift));
     if (G?.fresh) {
       get.push(`room for ${G.room} more Wonder, for good`);
-      for (const m of G.shells) get.push(`a shell with ${MIRACLES[m].name} in it`);
+      for (const m of G.shells) get.push(`a whelk with ${MIRACLES[m].name} in it`);
     }
     return words(
-      `<div class="undone"><h2>${E.fresh || this.box ? 'It’s come undone!' : 'Undone again!'}</h2>${P ? `<div class="prize won">${this.face(P, 120)}<p><b>${P.name}</b><span>${P.text}</span><span>${P.deco ? 'You can put one on the island you’re shaping.' : P.paint ? 'It’s with the paints, under Mind, then Wardrobe.' : `It’s under Mind, then Wardrobe.${f === FLOORS ? ' There’s one on the shelf in the Spire, too.' : ''}`}</span></p></div>` : ''}<p>${n} move${n === 1 ? '' : 's'}${this.run.helped ? ', with a little help' : ''}.${E.gold ? ` No hints, so it left you a <b class="au">gold thread</b>. That’s ${E.threads}.` : this.run.helped && !this.box ? ' Do it again without a hint and it’ll leave you a gold thread.' : ''}</p>${get.length ? `<p><b>You got:</b> ${get.join(', ').replace(/, (?=[^,]*$)/, get.length > 1 ? ', and ' : ', ')}.${G?.full ? ' You’re full to the brim again.' : ''}</p>` : ''}${(E.earned || []).map((id) => `<p><b>For your own hand:</b> ${HANDWEAR[id].name}. ${HANDWEAR[id].text} Press X outside to go small and put it on.</p>`).join('')}${note ? `<blockquote><p>${note}</p><footer>A note, tied into the rope</footer></blockquote>` : ''}${E.opened ? '<p>Out at sea, something is coming up. There’s a new place on the sea chart, and it’s yours to shape.</p>' : ''}${E.newRope ? '<p>All three undone, and the rope they were tied to doesn’t stop at the floor. It goes on down.</p>' : ''}</div>`,
+      `<div class="undone"><h2>${E.fresh || this.box ? 'It’s come undone!' : 'Undone again!'}</h2>${P ? `<div class="prize won">${this.face(P, 120)}<p><b>${P.name}</b><span>${P.text}</span><span>${P.deco ? 'You can put one on the island you’re shaping.' : P.paint ? 'It’s with the paints, under More, then Wardrobe.' : `It’s under More, then Wardrobe.${f === FLOORS ? ' There’s one on the shelf in the Spire, too.' : ''}`}</span></p></div>` : ''}<p>${n} move${n === 1 ? '' : 's'}${this.run.helped ? ', with a little help' : ''}.${E.gold ? ` No hints, so it left you a <b class="au">gold thread</b>. That’s ${E.threads}.` : this.run.helped && !this.box ? ' Do it again without a hint and it’ll leave you a gold thread.' : ''}</p>${get.length ? `<p><b>You got:</b> ${get.join(', ').replace(/, (?=[^,]*$)/, get.length > 1 ? ', and ' : ', ')}.${G?.full ? ' You’re full to the brim again.' : ''}</p>` : ''}${(E.earned || []).map((id) => `<p><b>For your own hand:</b> ${HANDWEAR[id].name}. ${HANDWEAR[id].text} Press X outside to go small and put it on.</p>`).join('')}${note ? `<blockquote><p>${note}</p><footer>A note, tied into the rope</footer></blockquote>` : ''}${E.opened ? '<p>Out at sea, something is coming up. There’s a new place on the sea chart, and it’s yours to shape.</p>' : ''}${E.newRope ? '<p>All three undone, and the rope they were tied to doesn’t stop at the floor. It goes on down.</p>' : ''}</div>`,
     );
   }
   // The hint button, and the rule about it in plain words.

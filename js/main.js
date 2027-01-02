@@ -19,6 +19,7 @@ import { Controls } from './controls.js';
 import { UI, esc, TAKEN } from './ui.js';
 import { knackText } from './panels.js';
 import { startPace } from './pace.js';
+import { noPicture, watchPicture } from './sorry.js';
 import { Habits } from './news.js';
 import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe, changed, giveUp } from './store.js';
@@ -625,7 +626,7 @@ class Game {
     w.on('finery', ({ id }) => {
       this.sound('learned');
       setTimeout(
-        () => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under Mind, then Wardrobe.`, 'good'),
+        () => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under More, then Wardrobe.`, 'good'),
         900,
       );
     });
@@ -691,7 +692,7 @@ class Game {
         setTimeout(
           () =>
             say(
-              `The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under Mind, then Wardrobe.`,
+              `The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under More, then Wardrobe.`,
               'good',
             ),
           2600,
@@ -848,7 +849,14 @@ class Game {
   }
 }
 
-const game = new Game();
+let game;
+try {
+  game = new Game();
+} catch (e) {
+  if (!canvas.getContext('webgl2')) noPicture(); // it's this computer, not the game
+  throw e;
+}
+watchPicture(canvas, game);
 fresh.start();
 // For playtesting: run the game forward without waiting for the screen.
 window.colossling = {

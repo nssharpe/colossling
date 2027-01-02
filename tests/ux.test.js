@@ -1,6 +1,7 @@
 // What the screens, keys and words do. One test for each mistake found reviewing the interface.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { play, save, open, el } from './lib/page.js';
 import { two } from './lib/cloudlab.js';
 import * as store from '../js/store.js';
@@ -617,4 +618,78 @@ test('the list of controls has every key the game answers to', () => {
   for (const k of [...'WASDQERFGBCVMHXTPLZ', 'Space', 'Shift', '&#91;', '&#93;', ',', '.'])
     assert.ok(html.includes(`<kbd>${k}</kbd>`), k);
   assert.doesNotMatch(controlsHtml({ isle: 'home' }), /Shaping/);
+});
+test('no British turns of phrase, and “undo” only ever means a Knot down there', () => {
+  const bad =
+      /\b(have (a|another) go|got round to|just the once|(walk|walking|lying|knock it) about|came round|comes round)\b/,
+    lines = (f) =>
+      readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8')
+        .split('\n')
+        .filter((l) => !/^\s*(\/\/|\*)/.test(l))
+        .map((l) => l.replace(/ \/\/ .*$/, ''));
+  for (const f of [
+    'talk',
+    'smalltalk',
+    'ui',
+    'panels',
+    'shaper',
+    'bouts',
+    'knots',
+    'home',
+    'small',
+    'dream',
+    'cloud',
+    'account',
+  ])
+    for (const l of lines(f)) assert.doesNotMatch(l, bad, `${f}: ${l.trim().slice(0, 90)}`);
+  assert.doesNotMatch(lines('knots').join('\n'), />Undo <kbd>|Undo a few moves|start over/i);
+});
+test('each game is told how to walk the first time it goes small, not each computer', () => {
+  const src = readFileSync(new URL('../js/small.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /localStorage/);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const s of [
+    '<head>\n',
+    '<link rel="stylesheet" href="./css/game.css">',
+    '<script type="module" src="./js/main.js"></script>',
+  ])
+    assert.ok(html.replace(/\r\n/g, '\n').includes(s), 'the build looks for this line');
+  assert.match(html, /<noscript>/);
+});
+test('when the picture stops, the game is saved and says so, and it clears if the picture comes back', async () => {
+  const on = {},
+    made = [],
+    g = { playing: true, still: false, saved: 0, save: () => g.saved++ },
+    make = document.createElement;
+  document.createElement = () => (made.push(el()), made.at(-1));
+  const now = globalThis.setTimeout;
+  globalThis.setTimeout = (f) => (f(), 1);
+  try {
+    const { watchPicture } = await import('../js/sorry.js');
+    watchPicture({ addEventListener: (k, f) => (on[k] = f) }, g);
+    on.webglcontextlost({ preventDefault() {} });
+    assert.equal(g.saved, 1);
+    assert.equal(g.still, true);
+    assert.match(made[0].querySelector('p').textContent, /Your game is saved/);
+    on.webglcontextrestored();
+    assert.equal(g.still, false);
+  } finally {
+    globalThis.setTimeout = now;
+    document.createElement = make;
+  }
+});
+test('pointing at a miracle says what it does and what it takes', () => {
+  const w = open(save('v1-won'));
+  play(w);
+  const slots = $('#slots'),
+    about = $('#about'),
+    at = (k) => slots.ears.mouseover.at(-1)({ type: 'mouseover', target: { closest: () => ({ dataset: { m: k } }) } });
+  w.s.god.skills.rain = 1;
+  delete w.s.god.skills.quake;
+  at('rain');
+  assert.match(about.innerHTML, /Rain\..*Takes 30 Wonder/);
+  at('quake');
+  assert.match(about.innerHTML, /haven’t learned/);
+  slots.ears.mouseleave.at(-1)({ type: 'mouseleave' });
+  assert.equal(about.hidden, true);
 });

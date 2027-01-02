@@ -124,7 +124,7 @@ export const TALK = {
   ],
   finery: [
     'u:You found something for it to wear. We’ve raised a giant, and the giant has an outfit.',
-    'p:It’s in the Wardrobe, under Mind. Please, please try it on.',
+    'p:It’s in the Wardrobe. Press M, and you’ll see it. Please, please try it on.',
   ],
   shell: [
     'p:Did you hear that? There’s a line of a song in every shell.',
@@ -234,7 +234,7 @@ export const TALK = {
   ],
   whelk: [
     'p:A whelk has washed up! Somebody corked a miracle inside. Pick it up and throw it, and out it comes.',
-    'u:Or set it down by the Spire and keep it for an emergency. You only get one go.',
+    'u:Or set it down by the Spire and keep it for an emergency. You only get to use it once.',
   ],
   kept: [
     'p:You can see your whelks just above your miracles. Click one when you need it.',
@@ -245,12 +245,12 @@ export const TALK = {
     'u:There’s a straw animal in there you’re allowed to hit. Best thing in it.',
   ],
   small: [
-    'p:Have you ever wanted to be our size? Press X. Your hand goes small, and you can walk about down here.',
+    'p:Have you ever wanted to be our size? Press X. Your hand goes small, and you can walk around down here.',
     'u:On two fingers. Bring {n}. You can ride it.',
   ],
   smallBack: [
     'p:You’re back! You were so little. I could nearly have carried you.',
-    'u:There are beads lying about down there. Very small, and they hum. I’m not saying whose bracelet they fell off.',
+    'u:There are beads lying around down there. Very small, and they hum. I’m not saying whose bracelet they fell off.',
   ],
   asleep: [
     'p:Shh. {n} is dreaming. If you went small and walked up very quietly, you could climb in by its ear.',

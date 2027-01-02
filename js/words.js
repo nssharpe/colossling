@@ -75,6 +75,7 @@ const SAY = [
     'Press L to put the tools away, and L to get them back.',
     'Tap Miracles to put the tools away, and Shape the island to get them back.',
   ],
+  ['Press M, and', 'Tap More, and'],
   ['Press X again', 'Tap Grow back again'],
   ['Press X on any island to go small', 'Tap Go small on any island'],
   ['Press X.', 'Tap Go small.'],
