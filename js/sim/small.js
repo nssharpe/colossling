@@ -545,7 +545,7 @@ function stepBeads(w, m, dt) {
   for (const b of beadsOf(w)) {
     if (hasBead(w.s, w.s.isle, b.i)) continue;
     const d = dist2(b.x, b.z, m.x, m.z);
-    if (d < 1.1 && Math.abs(m.y - b.y) < 2) {
+    if (d < 1.3 && Math.abs(m.y - b.y) < 2) {
       const T = w.s.tiny;
       T.beads[w.s.isle] = (T.beads[w.s.isle] || 0) | (1 << b.i);
       w.fx('party', b.x, b.z, { y: b.y + 1 });
@@ -572,7 +572,7 @@ export function startHide(w, vid) {
     return null;
   }
   const c = w.s.creature,
-    keen = c.anim !== 'sleep' && !c.order && !w.s.titan?.awake && dist2(c.x, c.z, v.x, v.z) < 70 && c.hunger < 0.85,
+    keen = c.anim !== 'sleep' && !c.order && !awake(w.s.titan) && dist2(c.x, c.z, v.x, v.z) < 70 && c.hunger < 0.85,
     pet = keen ? petSpot(w, v, c) : null;
   m.game = {
     vid,

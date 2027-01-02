@@ -26,7 +26,7 @@ import { tally } from './sim/tally.js';
 import { portrait, warmPortrait, snapshot } from './view/portrait.js';
 import { PAINTS, theBall } from './sim/play.js';
 import { knotsOn } from './knots.js';
-import { clamp } from './util.js';
+import { clamp, dist2 } from './util.js';
 
 const STEP = 1 / 60,
   spotV = new THREE.Vector3();

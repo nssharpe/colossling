@@ -5,6 +5,7 @@ import { titanFeels } from './titans.js';
 import { perilFeels } from './perils.js';
 import { doorFeels, nearDoor } from './play.js';
 import { rivalFeels } from './rivals.js';
+import { dropHeld } from './creature.js';
 
 // The order is the order of the number keys, so new ones only ever go at the end. `spread` is how wide the ring on
 // the ground is while you aim.
@@ -273,6 +274,7 @@ export const CASTS = {
     if (c && who === 'god' && dist2(c.x, c.z, x, z) < 9) {
       c.anger = 0;
       if (c.energy < 0.7) {
+        if (c.hold) dropHeld(w, c); // it doesn't nod off with somebody still in its hand
         c.order = null;
         c.plan = null;
         c.napNow = true;

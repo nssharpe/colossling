@@ -857,6 +857,7 @@ function runPlan(w, c, dt) {
       if (!e) return fail();
       if (e.kind === 'food') w.s.wishes.fed = true;
       if (e.item) w.s.wishes.ate = { look: e.look, t: w.s.t };
+      w.s.wishes.victim = { id: e.id, t: w.s.t };
       if (e.kind === 'folk') {
         w.s.stats.eaten++;
         w.emit('sfx', { name: 'gulp' });
@@ -919,6 +920,7 @@ function runPlan(w, c, dt) {
         note(w, c);
       } else {
         if (e.kind === 'folk') w.s.stats.thrown++;
+        w.s.wishes.victim = { id: e.id, t: w.s.t };
         done(w, c, st.deed);
       }
       w.emit('sfx', { name: 'whoosh' });
@@ -1036,7 +1038,9 @@ function runPlan(w, c, dt) {
         )
           w.addThing('tree', x, z, { size: 0.06, grow: 0.6 + w.rand() * 0.3, type: Math.floor(w.rand() * 3), hp: 1 });
       }
-      if (c.energy >= 0.99 || (c.energy > 0.7 && !w.night && p.t > 25) || c.hunger > 0.97) endPlan(w, c);
+      if (c.energy >= 0.99 || (c.energy > 0.7 && !w.night && p.t > 25) || (c.hunger > 0.97 && c.energy > 0.5))
+        endPlan(w, c);
+      // (an empty stomach only wakes it once it has had some rest, or it would never sleep at all)
       else p.total = 0;
       return;
   }

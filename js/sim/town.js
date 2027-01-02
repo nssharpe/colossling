@@ -41,14 +41,18 @@ export function onHomes(v, x, z, r) {
   return false;
 }
 function freeSpot(w, v) {
-  for (let r = 13; r < 25; r += 2.2)
+  // Mountain villages are short of flat ground, so they may have to look further up the hill.
+  return spotWithin(w, v, 13, 25, 0.45) || spotWithin(w, v, 15, 36, 0.7);
+}
+function spotWithin(w, v, from, to, steep) {
+  for (let r = from; r < to; r += 2.2)
     for (let i = 0; i < 16; i++) {
       const a = i * 0.3927 + r * 0.4,
         x = v.x + Math.cos(a) * r,
         z = v.z + Math.sin(a) * r;
       if (
         w.h(x, z) < 1 ||
-        w.terrain.slopeAt(x, z) > 0.45 ||
+        w.terrain.slopeAt(x, z) > steep ||
         w.s.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < 4.6) ||
         w.s.fields.some((f) => Math.hypot(f.x - x, f.z - z) < 6.4)
       )

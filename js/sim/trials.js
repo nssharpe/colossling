@@ -506,8 +506,10 @@ export function startTrial(w, id) {
   TRIALS[id].start(w, T);
   // Somebody has to be near enough for your hand to work there.
   if (!w.canTouch(at.x, at.z) || TRIALS[id].timed) {
-    c.x += (at.x + 5 - c.x) * (dist2(c.x, c.z, at.x, at.z) > 40 ? 1 : 0);
-    c.z += (at.z + 5 - c.z) * (dist2(c.x, c.z, at.x, at.z) > 40 ? 1 : 0);
+    if (dist2(c.x, c.z, at.x, at.z) > 40) {
+      c.x = at.x + 5;
+      c.z = at.z + 5;
+    }
   }
   if (c.hold) dropHeld(w, c);
   c.plan = null;

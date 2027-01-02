@@ -420,6 +420,9 @@ export function appeal(mind, id, ctx) {
   }
   if (ctx.wanted?.includes(id)) parts.wanted = 0.42;
   parts.lesson = opinion(mind, id) * 1.35;
+  // However well it was taught to help, it can't think about that on an empty stomach. What it was told never to do still counts.
+  if (parts.lesson > 0 && a.kind !== 'eat' && ctx.hunger > 0.8)
+    parts.lesson *= 1 - 0.75 * clamp((ctx.hunger - 0.8) / 0.15);
   parts.nature = a.moral * ctx.align * 0.3;
   parts.recent = -0.55 * (ctx.recent[id] || 0);
   let total = 0;

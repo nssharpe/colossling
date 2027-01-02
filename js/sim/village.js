@@ -114,6 +114,23 @@ export function stepVillages(w, dt) {
     if (!f.gone && f.mode !== 'fly' && f.mode !== 'held' && f.mode !== 'float') stepFolk(w, f, dt);
 }
 
+// A village that believes in you, with plenty put by, won't watch your creature starve: somebody walks out with a basket.
+function feedCreature(w, v, folk) {
+  const c = w.s.creature;
+  if (!c || c.hunger < 0.85 || c.align < -0.6 || !v.faithful || v.food < 60 || w.night || w.s.tussle) return;
+  if (w.s.t < (v.basket || 0) || dist2(v.x, v.z, c.x, c.z) > 80 || folk.some((f) => f.st === 'basket')) return;
+  if (w.nearest(w.s.things, c.x, c.z, (t) => t.kind === 'food' && t.mode === 'rest', 20)) return;
+  const f = w.nearest(
+    folk,
+    c.x,
+    c.z,
+    (f) => f.mode === 'walk' && !f.child && !f.lost && !f.swim && !(f.dizzy > 0) && f.st !== 'flee',
+  );
+  if (!f) return;
+  v.basket = w.s.t + 45;
+  v.food -= 14;
+  setState(f, 'basket', { carry: { k: 'food', n: 14 } });
+}
 function stepVillage(w, v, dt) {
   const s = w.s;
   v.tick = (v.tick || 0) - dt;
@@ -127,6 +144,7 @@ function stepVillage(w, v, dt) {
   const homes = s.buildings.filter((b) => b.vid === v.id && b.kind === 'house');
   const built = homes.filter((b) => b.progress >= 1).length * HOME_SIZE;
   v.pop = folk.length;
+  feedCreature(w, v, folk);
   v.room = built;
   // When woods close in on the houses, people cut them back, one tree at a time, so a village never disappears under them.
   if (v.pop && s.t > (v.axe || 0)) {
@@ -451,6 +469,17 @@ function stepFolk(w, f, dt) {
       }
       break;
     }
+    case 'basket': {
+      // Dinner for somebody a great deal bigger.
+      const c = w.s.creature;
+      if (!c || (!walk(w, f, c.x, c.z, dt, 3.6) && dist2(f.x, f.z, c.x, c.z) > 2.4 + c.size * 1.1 && f.tt < 70)) break;
+      w.addThing('food', f.x + Math.sin(f.ry) * 1.2, f.z + Math.cos(f.ry) * 1.2, { amount: f.carry?.n || 10 });
+      f.carry = null;
+      w.emit('sfx', { name: 'store', x: f.x, z: f.z });
+      w.emit('basket', { e: f, v });
+      setState(f, 'gawk', { tt: 0 });
+      break;
+    }
     case 'loiter':
       if (walk(w, f, f.tx, f.tz, dt, f.child ? 3.4 : 1.5)) {
         if (f.tt > 5 + (f.look % 6)) setState(f, null);
@@ -594,6 +623,7 @@ export function folkThought(w, f) {
   if (f.lost) return 'I want to go home!';
   if (f.dizzy > 0) return f.st === 'nap' ? 'Zzz…' : f.st === 'frozen' ? 'B-b-brrr!' : 'Everything is spinning…';
   if (f.st === 'flee') return 'Run!';
+  if (f.st === 'basket') return `Coming, ${w.s.creature.name}! Mind your feet!`;
   if (f.st === 'gawk') return f.scared ? 'Please, not me…' : 'Did you see that?!';
   if (f.hp < 0.5) return "I'm hurt.";
   if (f.hunger > 0.85) return "I'm starving.";

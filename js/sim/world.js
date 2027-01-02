@@ -13,8 +13,8 @@ import { MIRACLES, DEEDS, castMiracle, arrived, stepCharms } from './miracles.js
 import { fresh, sail, squeeze, unsqueeze, flock, progress } from './voyage.js';
 import { makeTitan, stepTitan, titanGets, hitTitan, awake } from './titans.js';
 import { stepPeril, stepMurk, perilHears } from './perils.js';
-import { stepGrowth, hideShells, findShell, offerKnack, has } from './growth.js';
-import { placeTrials, stepTrial, trialTake, trialFree } from './trials.js';
+import { stepGrowth, hideShells, findShell, offerKnack, giveFinery, has } from './growth.js';
+import { TRIALS, placeTrials, stepTrial, trialTake, trialFree } from './trials.js';
 import { townOf } from './town.js';
 import { stepTussle, tidyBouts } from './tussle.js';
 import { makeRival, stepRival, rivalGets, rivalHears, tidyRivals } from './rivals.js';
@@ -103,6 +103,9 @@ export class World {
     if (!s || !upgrade(s)) return null;
     const w = new World(s);
     w.thaw();
+    // Prizes added to a challenge since it was won.
+    for (const [id, M] of Object.entries(s.medals || {}))
+      if (M?.medal >= 1 && TRIALS[id]?.prize) giveFinery(w, TRIALS[id].prize, true);
     return w;
   }
   // People, houses, trees and rocks for an island nobody has visited yet.
@@ -121,6 +124,9 @@ export class World {
     if (!s.titan && this.isle.titan) s.titan = makeTitan(this);
     if (!s.spots.door) placeDoor(this);
     if (!s.rival) s.rival = makeRival(this);
+    // Stones added to the game since this island was first visited.
+    for (const g of this.isle.glyphs)
+      if (!s.glyphs.some((o) => o.m === g.m)) s.glyphs.push({ ...g, found: !!s.god.skills[g.m] });
   }
   // Older saves have trees standing on the frozen lake. They move to its shore.
   thaw() {
@@ -160,6 +166,12 @@ export class World {
         e.mode = e.kind === 'folk' ? 'walk' : 'rest';
         e.y = Math.max(0, this.h(e.x, e.z));
         if (e.kind === 'folk' && this.h(e.x, e.z) < 0) e.swim = true;
+        if (e.item && this.h(e.x, e.z) < 0.2) {
+          const p = this.ashore(e.x, e.z); // or it would be lying on the sea bed when you come back
+          e.x = p.x;
+          e.z = p.z;
+          e.y = Math.max(0, this.h(p.x, p.z));
+        }
       }
     }
     // Challenges start over, and half a snowball isn't worth keeping.
@@ -224,6 +236,13 @@ export class World {
     this.emit('sfx', { name: 'giggle', x: t.x, z: t.z });
   }
   crack(t, who) {
+    // Somebody very large and half asleep doesn't go to pieces. It minds, though.
+    if (t.look === 'mumblefish') {
+      this.fx('dust', t.x, t.z);
+      if (!(t.cross > this.s.t)) this.toast('It opened one eye. That was all.');
+      t.cross = this.s.t + 20;
+      return;
+    }
     this.fx('dust', t.x, t.z, { big: true });
     this.emit('sfx', { name: 'crack', x: t.x, z: t.z });
     this.remove(t);

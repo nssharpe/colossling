@@ -337,6 +337,29 @@ export function doorHit(w, e) {
   if (!D || D.open || e.kind !== 'rock' || !e.thrown) return;
   for (const p of D.spots) if (!p.lit && p.want === 'thump' && dist2(p.x, p.z, e.x, e.z) < 3) light(w, D, p);
 }
+// Rocks get thrown into the sea and woollops get eaten, and doors and stories need both. So they're never quite gone:
+// with hardly any left another turns up straight away, and otherwise about one a day until there are enough.
+const ENOUGH = { rock: [3, 12], woollop: [2, 6] };
+function restock(w) {
+  const s = w.s;
+  if (s.isle === 'own' || !w.isle.scatter) return;
+  for (const kind in ENOUGH) {
+    const have = s.things.filter((t) => t.kind === kind && !t.gone && !t.trial && !t.stray).length,
+      [few, some] = ENOUGH[kind];
+    if (have >= some || (have >= few && w.rand() > 1 / 180)) continue;
+    const a = w.rand() * 6.28,
+      p = w.ashore(Math.cos(a) * 75, Math.sin(a) * 75);
+    w.addThing(kind, p.x, p.z, { size: 0.7 + w.rand() * 0.4, hop: a });
+    w.fx('splash', p.x, p.z);
+    if (have < few)
+      w.toast(
+        kind === 'rock'
+          ? 'The tide has rolled a rock up the beach.'
+          : 'A woollop has washed up on the beach. It’s very wet and very cross.',
+      );
+  }
+}
+
 export function stepPlay(w, dt) {
   const s = w.s,
     D = s.spots.door;
@@ -347,7 +370,10 @@ export function stepPlay(w, dt) {
     if (!b && canPlay(w) && placeBall(w)) w.emit('ball', { st: 'new' });
     if (b?.mode === 'rest' && w.h(b.x, b.z) < 0.4) Object.assign(b, { mode: 'fly', vx: 0, vy: 0, vz: 0, out: 0 });
   } // put down in the sea: let it float home
-  if (s.t % 2 < dt) stepStatues(w);
+  if (s.t % 2 < dt) {
+    stepStatues(w);
+    restock(w);
+  }
   if (!D || !s.creature) return;
   if (!D.open) {
     const h = w.hand,

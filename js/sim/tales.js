@@ -93,11 +93,12 @@ const KINDS = {
     },
     check(w, way, st, v, d, dt) {
       const left = all(w, st),
+        brought = (e) => e.brought || (e.kind !== 'folk' && e.home === true), // (older saves said `home`)
         r = way.r || (way.to && way.to !== v.id && !VILLAGE[way.to] ? 7 : 17),
         n = way.n || 1;
       for (const e of left)
-        if (!e.home && (e.mode === 'rest' || e.mode === 'walk') && dist2(e.x, e.z, st.to.x, st.to.z) < r) {
-          e.home = true;
+        if (!brought(e) && (e.mode === 'rest' || e.mode === 'walk') && dist2(e.x, e.z, st.to.x, st.to.z) < r) {
+          e.brought = true;
           st.home++;
           w.fx('hearts', e.x, e.z, { y: e.y + 1.4 });
           w.emit('sfx', { name: 'store', x: e.x, z: e.z });
@@ -112,7 +113,7 @@ const KINDS = {
         return true;
       }
       // Lost at sea, or eaten: before long another turns up, so nobody gets stuck.
-      if (!st.twin && left.filter((e) => !e.home).length < n - st.home && (st.back = (st.back || 0) + dt) > 8) {
+      if (!st.twin && left.filter((e) => !brought(e)).length < n - st.home && (st.back = (st.back || 0) + dt) > 8) {
         st.back = 0;
         st.ids = st.ids.filter((id) => w.get(id));
         st.ids.push(spawn(w, way, st.p, st.ids.length, v).id);
@@ -122,7 +123,7 @@ const KINDS = {
     at(w, way, st) {
       const held = w.get(w.hand.hold);
       if (held && st.ids.includes(held.id)) return st.to;
-      return all(w, st).find((e) => !e.home) || st.to;
+      return all(w, st).find((e) => !e.brought && e.home !== true) || st.to;
     },
     count: (w, way, st) => (way.n > 1 ? `${st.home} of ${way.n}` : ''),
     props: (st) => st.ids,
@@ -228,7 +229,16 @@ const KINDS = {
   // The creature does this of its own accord.
   did: {
     start: (w, way) => ({ did: way.id, from: way.id.reduce((n, id) => n + (w.s.creature.did?.[id] || 0), 0) }),
-    check: (w, way, st) => way.id.reduce((n, id) => n + (w.s.creature.did?.[id] || 0), 0) - st.from >= (way.n || 1),
+    check(w, way, st, v, d) {
+      if (!way.own) return way.id.reduce((n, id) => n + (w.s.creature.did?.[id] || 0), 0) - st.from >= (way.n || 1);
+      // Only the ones this story is about, not somebody it met on the other side of the island.
+      const got = w.s.wishes.victim;
+      if (got && st.last !== got.id && d.st.some((o) => o?.ids?.includes(got.id))) {
+        st.last = got.id;
+        st.hits = (st.hits || 0) + 1;
+      }
+      return (st.hits || 0) >= (way.n || 1);
+    },
     at: (w) => w.s.creature,
   },
   // Something far too heavy for you.
@@ -449,7 +459,7 @@ export const TALES = {
         good: 1,
         end: 'The woollops are home. They still hop now and then, out of habit.',
       },
-      { do: 'did', id: ['eat_woollop'], n: 2, good: -1, end: 'They came pre-toasted. {n} regrets nothing.' },
+      { do: 'did', id: ['eat_woollop'], own: true, n: 2, good: -1, end: 'They came pre-toasted. {n} regrets nothing.' },
     ],
   },
   ashfall: {
@@ -898,7 +908,7 @@ export const TALES = {
         good: 1,
         end: 'They’ve arrived, and they’re both claiming it was the other one’s idea.',
       },
-      { do: 'did', id: ['eat_folk', 'throw_folk'], good: -1, end: 'The short cut got shorter.' },
+      { do: 'did', id: ['eat_folk', 'throw_folk'], own: true, good: -1, end: 'The short cut got shorter.' },
     ],
   },
   buried: {

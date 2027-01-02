@@ -19,11 +19,11 @@ try {
 } catch {
   /* not signed in */
 }
-if (!me?.token || !me.id || !canSign()) me = null;
+if (!me?.token || !me.id || !canSign(location)) me = null;
 store.useBox(me?.id);
 
 export const player = () => me;
-export const offered = canSign();
+export const offered = canSign(location);
 // status: 'idle' | 'busy' | 'offline' | 'old' (this page needs reloading). clash: slot -> what the server has instead.
 export const cloud = { status: 'idle', saved: 0, clash: {}, onchange: null };
 const tell = () => cloud.onchange?.();
