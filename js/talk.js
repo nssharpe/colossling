@@ -124,7 +124,7 @@ export const TALK = {
   ],
   finery: [
     'u:You found something for it to wear. We’ve raised a giant, and the giant has an outfit.',
-    'p:It’s in the Wardrobe, under Mind. Please, please try it on.',
+    'p:It’s in the Wardrobe. Press M, and you’ll see it. Please, please try it on.',
   ],
   shell: [
     'p:Did you hear that? There’s a line of a song in every shell.',

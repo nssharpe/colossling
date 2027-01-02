@@ -678,3 +678,18 @@ test('when the picture stops, the game is saved and says so, and it clears if th
     document.createElement = make;
   }
 });
+test('pointing at a miracle says what it does and what it takes', () => {
+  const w = open(save('v1-won'));
+  play(w);
+  const slots = $('#slots'),
+    about = $('#about'),
+    at = (k) => slots.ears.mouseover.at(-1)({ type: 'mouseover', target: { closest: () => ({ dataset: { m: k } }) } });
+  w.s.god.skills.rain = 1;
+  delete w.s.god.skills.quake;
+  at('rain');
+  assert.match(about.innerHTML, /Rain\..*Takes 30 Wonder/);
+  at('quake');
+  assert.match(about.innerHTML, /haven’t learned/);
+  slots.ears.mouseleave.at(-1)({ type: 'mouseleave' });
+  assert.equal(about.hidden, true);
+});

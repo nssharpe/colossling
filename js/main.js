@@ -626,7 +626,7 @@ class Game {
     w.on('finery', ({ id }) => {
       this.sound('learned');
       setTimeout(
-        () => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under Mind, then Wardrobe.`, 'good'),
+        () => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under More, then Wardrobe.`, 'good'),
         900,
       );
     });
@@ -692,7 +692,7 @@ class Game {
         setTimeout(
           () =>
             say(
-              `The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under Mind, then Wardrobe.`,
+              `The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under More, then Wardrobe.`,
               'good',
             ),
           2600,

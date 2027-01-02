@@ -298,6 +298,37 @@ span.fear {
   padding: 16px;
   background: var(--ink2);
 }
+/* Less at once when there's less room: nothing here is the only way to find something out. */
+@media (max-height: 700px) {
+  #shelf:not(:has([data-i])),
+  #top:has(#storm:not([hidden])) #rival {
+    display: none;
+  }
+}
+#about {
+  width: fit-content;
+  max-width: min(560px, 90vw);
+  padding: 8px 14px;
+  font-size: 15px;
+  pointer-events: none;
+}
+#about b {
+  color: var(--sun);
+}
+.casting #about {
+  display: none;
+}
+#hud:has(#mind:not([hidden])) #about {
+  max-width: 360px;
+  transform: translateX(-210px);
+}
+#small .bits .shutbag {
+  position: sticky;
+  top: 0;
+  justify-self: end;
+  margin-bottom: -42px;
+  z-index: 1;
+}
 /* Settings, on top of everything else. */
 #gear {
   position: fixed;

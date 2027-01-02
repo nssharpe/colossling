@@ -880,7 +880,7 @@ export class Small {
         ok = have.includes(id);
       return `<button data-s="wear" data-v="${id}" aria-pressed="${wears(s, id)}" ${ok ? '' : 'disabled'}><b>${esc(H.name)}${this.isNew === id ? ' <i class="new">New</i>' : ''}</b><span>${ok ? esc(H.text) : esc(H.how(s))}</span></button>`;
     };
-    el.innerHTML = `<h2>For your hand</h2><p>${have.length ? 'Click something to put it on or take it off.' : 'Nothing yet. Beads, pictures and hide and seek all earn you something.'}</p>${Object.entries(
+    el.innerHTML = `<button class="shutbag" data-s="bits">Close</button><h2>For your hand</h2><p>${have.length ? 'Click something to put it on or take it off.' : 'Nothing yet. Beads, pictures and hide and seek all earn you something.'}</p>${Object.entries(
       SLOTS,
     )
       .map(
