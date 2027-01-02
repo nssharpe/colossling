@@ -808,6 +808,17 @@ details.keys {
 #lkbad:hover {
   background: var(--cream);
 }
+.fingers #little :is(#lkgood, #lkbad, #lkname, #lksea) {
+  min-height: 44px;
+}
+.fingers #lkmore {
+  padding: 8px 0;
+  margin: -8px 0;
+}
+/* One at a time, so the card never reaches the miracles below it. */
+#little:has(#lkname:not([hidden])) #lksea {
+  display: none;
+}
 .lktop {
   display: flex;
   gap: 14px;
@@ -4738,5 +4749,40 @@ html:not(.fingers) #shaper [data-a='turn'] {
   #hud:has(#says:not([hidden])) #goal:not(.open) p,
   #hud:has(#says:not([hidden])) #goal:not(.open) #main {
     display: none;
+  }
+}
+/* The little one's card on small screens: one line of news, and its buttons beside it where there's the width. */
+@media (max-width: 640px), (max-height: 520px) {
+  #hud #little {
+    padding: 6px 8px;
+    gap: 2px 8px;
+  }
+  #hud #little p {
+    font-size: 13px;
+    min-height: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #little:has(#lkjudge:not([hidden])) :is(#lkname, #lksea) {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  #beast > #little {
+    grid-column: 1 / 3;
+    grid-template-columns: 1fr 170px;
+    align-items: center;
+  }
+  #little > :is(header, p) {
+    grid-column: 1;
+    min-width: 0;
+  }
+  #little > :is(#lkjudge, #lkname, #lksea) {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  #little:not(:has(:is(#lkjudge, #lkname, #lksea):not([hidden]))) > :is(header, p) {
+    grid-column: 1 / 3;
   }
 }
