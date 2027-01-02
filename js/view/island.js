@@ -17,6 +17,14 @@ import { noiseTexture, cloudTexture, Patches } from './air.js';
 
 const C = (c) => new THREE.Color(c),
   T2 = C('#000');
+// What the big things do to whatever stands close by: how hard trees and houses rock and how far that reaches, how much your creature
+// jumps and how near it has to be.
+const SHOCK = {
+  quake: { tilt: 1, far: 48, fright: 0.9, near: 30 },
+  slam: { tilt: 0.6, far: 30, fright: 0.7, near: 16 },
+  explode: { tilt: 0.45, far: 17, fright: 1, near: 20 },
+  bolt: { tilt: 0.3, far: 11, fright: 1, near: 20 },
+};
 const SKIN = ['#f0c9a4', '#d9a67c', '#b97f56', '#8d5a3b', '#6b4029', '#f6d9bd'].map(C),
   HAIR = ['#2a1c1a', '#5a3825', '#a5652e', '#d9b25c', '#8c8c94', '#7a2f25'].map(C);
 export const EGG = {
@@ -199,6 +207,7 @@ export class IslandView {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.05;
     this.flash = 0;
+    this.tip = [0, 0];
     this.scene.add(this.hemi, this.sun, this.sun.target);
     this.fx = new Particles(this.scene);
     this.world = null;
@@ -729,11 +738,21 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       this.dyn.add(m);
       return m;
     });
-    this.bolt = new THREE.LineSegments(
+    // Lightning: two ribbons turned to the camera, a white one inside a violet glow.
+    this.bolt = new THREE.Mesh(
       new THREE.BufferGeometry(),
-      new THREE.LineBasicMaterial({ color: '#f2ecff', transparent: true }),
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+        side: THREE.DoubleSide,
+      }),
     );
     this.bolt.frustumCulled = false;
+    this.bolt.renderOrder = 6;
+    this.bolt.visible = false;
     this.dyn.add(this.bolt);
     this.boltT = 0;
   }
@@ -961,30 +980,107 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
   }
 
   onFx(e) {
-    this.fx.play(e);
+    if (e.kind === 'clash') {
+      // The two of them are in the way of it, so it's drawn on the side you're watching from.
+      const p = this.tmp.p.copy(this.camera.position).sub({ x: e.x, y: e.y, z: e.z }).normalize();
+      this.fx.play({ ...e, x: e.x + p.x * 1.7 * e.r, y: e.y + p.y * 1.7 * e.r, z: e.z + p.z * 1.7 * e.r });
+      if (e.ouch) this.creature?.wince();
+    } else this.fx.play(e);
     if (e.kind === 'bolt') {
-      this.flash = 1;
-      this.boltT = 0.32;
-      const p = [];
-      let x = e.x + 6,
-        y = e.y + 60,
-        z = e.z - 4;
-      for (let i = 0; i < 16; i++) {
-        const t = (i + 1) / 16,
-          nx = lerp(e.x + 6, e.x, t) + (Math.random() - 0.5) * 5 * (1 - t),
-          ny = lerp(e.y + 60, e.y, t),
-          nz = lerp(e.z - 4, e.z, t) + (Math.random() - 0.5) * 5 * (1 - t);
-        for (const o of [0, 0.12, -0.12, 0.22]) p.push(x + o, y, z + o, nx + o, ny, nz + o);
-        if (i % 4 === 2) p.push(nx, ny, nz, nx + (Math.random() - 0.5) * 12, ny - 7, nz + (Math.random() - 0.5) * 12);
-        x = nx;
-        y = ny;
-        z = nz;
-      }
-      this.bolt.geometry.dispose();
-      this.bolt.geometry = new THREE.BufferGeometry();
-      this.bolt.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      this.flash = this.calm ? 0.3 : 0.9;
+      this.boltT = 0.46;
+      this.boltAt = e;
+      this.strike();
     }
-    if (e.kind === 'explode') this.flash = Math.max(this.flash, 0.4);
+    const S = SHOCK[e.kind];
+    if (S) {
+      this.tremble(e.x, e.z, S.tilt, S.far);
+      this.startle(e, S.fright, S.near);
+    }
+    if (e.kind === 'explode') this.flash = Math.max(this.flash, this.calm ? 0.15 : 0.4);
+  }
+  // A new path for the lightning, from the clouds to where it strikes.
+  strike() {
+    const e = this.boltAt,
+      eye = this.camera.position,
+      pos = [],
+      col = [],
+      idx = [],
+      far = Math.max(0.7, eye.distanceTo(this.tmp.p.set(e.x, e.y, e.z)) / 42),
+      A = new THREE.Vector3(),
+      B = new THREE.Vector3(),
+      side = new THREE.Vector3();
+    const run = (pts, k) => {
+      for (const [w, a, [r, g, b]] of [
+        [0.95, 0.5, [0.5, 0.36, 1]],
+        [0.2, 1, [1, 1, 1]],
+      ])
+        pts.forEach((p, i) => {
+          A.copy(pts[Math.min(i + 1, pts.length - 1)]).sub(pts[Math.max(0, i - 1)]);
+          side
+            .crossVectors(A, B.copy(eye).sub(p))
+            .normalize()
+            .multiplyScalar(w * far * k * (0.75 + 0.5 * Math.random()));
+          const n = pos.length / 3,
+            sharp = w < 0.5 ? 1 : 0;
+          pos.push(p.x - side.x, p.y - side.y, p.z - side.z, p.x, p.y, p.z, p.x + side.x, p.y + side.y, p.z + side.z);
+          col.push(r, g, b, sharp * 0.9, r, g, b, a, r, g, b, sharp * 0.9);
+          if (i < pts.length - 1)
+            idx.push(n, n + 3, n + 1, n + 1, n + 3, n + 4, n + 1, n + 4, n + 2, n + 2, n + 4, n + 5);
+        });
+    };
+    const jag = (from, to, n, wide) =>
+      [...Array(n + 1)].map((_, i) => {
+        const t = i / n,
+          loose = wide * (i && i < n ? 1 - t * 0.7 : 0);
+        return new THREE.Vector3(
+          lerp(from.x, to.x, t) + (Math.random() - 0.5) * loose,
+          lerp(from.y, to.y, t) + (Math.random() - 0.5) * loose * 0.5,
+          lerp(from.z, to.z, t) + (Math.random() - 0.5) * loose,
+        );
+      });
+    const main = jag({ x: e.x + 8, y: e.y + 62, z: e.z - 6 }, e, 17, 7);
+    run(main, 1);
+    for (const i of [4, 7, 10, 12]) {
+      const p = main[i],
+        q = Math.random() * 6.283,
+        r = 7 + Math.random() * 7;
+      run(jag(p, { x: p.x + Math.cos(q) * r, y: p.y - r * 0.9, z: p.z + Math.sin(q) * r }, 5, 3), 0.45);
+    }
+    const g = this.bolt.geometry;
+    g.dispose();
+    this.bolt.geometry = new THREE.BufferGeometry();
+    this.bolt.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    this.bolt.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    this.bolt.geometry.setIndex(idx);
+  }
+  // The ground jumps here, and everything standing on it rocks as the wave goes by.
+  tremble(x, z, k, far) {
+    const Q = this.tremor;
+    if (Q && Q.k * Math.exp(-2 * Q.t) > k) return;
+    this.tremor = { x, z, k: this.calm ? k * 0.5 : k, far, t: 0 };
+  }
+  // How far something here leans because of that, as [x, z]. high: how far its top swings.
+  rock(x, z, high = 1) {
+    const Q = this.tremor,
+      L = this.tip;
+    L[0] = L[1] = 0;
+    if (!Q) return L;
+    const d = dist2(x, z, Q.x, Q.z),
+      s = Q.t - d / 45,
+      a = s > 0 && d < Q.far ? high * Q.k * 0.19 * Math.exp(-2.3 * s) * Math.min(1, s * 9) * (1 - d / Q.far) : 0;
+    if (a > 0.001) {
+      L[0] = Math.sin(s * 21 + x) * a;
+      L[1] = Math.cos(s * 17 + z) * a;
+    }
+    return L;
+  }
+  // Your creature jumps at a bang close by, and looks to see what it was.
+  startle(e, k, near) {
+    const c = this.world.s.creature;
+    if (!c || !k || !this.creature || c.anim === 'sleep' || c.anim === 'cast' || this.world.s.tussle) return;
+    const d = dist2(c.x, c.z, e.x, e.z) - 1.5 * c.size;
+    if (d < near) this.creature.flinch(e, k * (1 - 0.6 * clamp(d / near)));
   }
 
   // ---- every frame ------------------------------------------------------------------------------
@@ -1143,8 +1239,15 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     this.waterU.uShallow.value.copy(this.waterC[0]).lerp(T.set('#7a5a5e'), bad * 0.7);
     this.waterU.uDeep.value.copy(this.waterC[1]).lerp(T.set('#2b1a2e'), bad * 0.75);
     this.flash = Math.max(0, this.flash - dt * 3.5);
-    this.boltT -= dt;
+    // It strikes, and strikes again a moment later along a new path. Only the lightning flickers, never the whole picture.
+    if (this.boltT > 0) {
+      const was = this.boltT;
+      this.boltT -= dt;
+      if (was > 0.3 && this.boltT <= 0.3) this.strike();
+      this.bolt.material.opacity = this.boltT > 0.34 ? 1 : this.boltT > 0.3 ? 0.25 : clamp(this.boltT / 0.26);
+    }
     this.bolt.visible = this.boltT > 0;
+    if (this.tremor && (this.tremor.t += dt) > 3) this.tremor = null;
     this.sun.color
       .set('#9bb0f2')
       .lerp(T.set('#fff0cf'), day)
@@ -1318,7 +1421,8 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
         const m = (this.trees[e.type] ||= this.own.tree(e.type)),
           i = n.t[e.type]++;
         if (i >= 420) continue;
-        const k = e.size * 1.05 * this.aside(e);
+        const k = e.size * 1.05 * this.aside(e),
+          L = this.rock(e.x, e.z);
         this.put(
           m,
           i,
@@ -1329,8 +1433,8 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
           k,
           k * (0.92 + (e.id % 5) * 0.05),
           k,
-          tumble * 0.5,
-          e.mode === 'held' ? 0.35 : 0,
+          tumble * 0.5 + L[0],
+          (e.mode === 'held' ? 0.35 : 0) + L[1],
         );
         m.setColorAt(
           i,
@@ -1351,7 +1455,8 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
             e.size * (e.kind === 'boulder' ? 1.7 : 1) * this.aside(e),
             undefined,
             undefined,
-            tumble,
+            tumble + this.rock(e.x, e.z, 0.7)[0],
+            this.tip[1],
           );
       } else if (e.kind === 'food') {
         if (n.food < 80) this.put(this.food, n.food++, e.x, e.y, e.z, e.ry, 0.7 + e.amount * 0.045);
@@ -1425,8 +1530,9 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       if (b.kind !== 'house' || h >= 70) continue;
       const k = 0.25 + 0.75 * b.progress,
         v = 0.92 + (b.id % 4) * 0.04;
-      for (const m of [this.houses, this.windows])
-        this.put(m, h, b.x, b.y - 0.08, b.z, b.ry, v, v * k, v, b.hp < 0.6 ? (0.6 - b.hp) * 0.3 : 0);
+      const L = this.rock(b.x, b.z, 0.5),
+        tip = L[0] + (b.hp < 0.6 ? (0.6 - b.hp) * 0.3 : 0);
+      for (const m of [this.houses, this.windows]) this.put(m, h, b.x, b.y - 0.08, b.z, b.ry, v, v * k, v, tip, L[1]);
       T.set(VILLAGE[b.vid].hue[2]).offsetHSL(((b.id * 13) % 7) * 0.006 - 0.02, 0.12, -0.04);
       if (b.burn > 0 || b.hp < 0.6) T.lerp(tmpDark, clamp(1 - b.hp) * 0.7);
       this.houses.setColorAt(h, T);

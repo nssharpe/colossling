@@ -2401,8 +2401,19 @@ export class CreatureView {
     this.setMarks(c.aspect, dt, t, sp);
     for (const m of this.outfit) if (m.morphTargetInfluences) m.morphTargetInfluences[0] = e ** 0.9;
     if (this.lamp?.drop) this.lamp.mesh.position.set(...this.lamp.drop).multiplyScalar(e ** 0.9);
+    this.fright = Math.max(0, (this.fright || 0) - dt * 1.15);
+    this.ouch = Math.max(0, (this.ouch || 0) - dt);
+    // A bang makes the wicked jump like anybody else. Then they like it.
+    if (this.fright > 0) this.treat = e > 0.5 ? 1.4 : 0;
+    else this.treat = Math.max(0, (this.treat || 0) - dt);
+    // You see the beam best once your hand has lifted, so stroking it ends in one.
+    if (this.stroked && !c.touch && c.glad > 0) {
+      this.treat = Math.max(this.treat, 1.9);
+      this.joyT = 0;
+    }
+    this.stroked = !!c.touch;
+    if (this.treat > 0 && !(c.sad > 0) && !(this.fright > 0)) c = { ...c, glad: Math.max(c.glad || 0, this.treat) };
     this.setPose(c, dt, g, e, look);
-    this.fright = Math.max(0, (this.fright || 0) - dt * 1.5);
 
     // Face.
     this.blink -= dt;
@@ -2418,7 +2429,7 @@ export class CreatureView {
     const nice = 1 - smoothstep(0.25, 0.5, e),
       squeeze = happy && this.joyT % 2.3 < 1.35 ? this.joy : 0,
       doze = this.pet * (0.62 + 0.5 * Math.sin(t * 1.5)),
-      hurt = c.anim === 'reel' && c.animT < 0.6 ? 1 : 0;
+      hurt = this.ouch > 0 || (c.anim === 'reel' && c.animT < 0.6) ? 1 : 0;
     for (const y of this.eyes) {
       const wide = J.eyes === 'wide' && !this.pet ? 1 : 0,
         merry = Math.max(wide || (J.eyes === 'wink' && y.k < 0) ? 0 : squeeze, doze) * nice;
@@ -2523,6 +2534,14 @@ export class CreatureView {
       });
   }
 
+  // Something went bang over there. k: how much it jumps, 0 to 1.
+  flinch(at, k) {
+    (this.scare ||= new THREE.Vector3()).set(at.x, at.y + 1, at.z);
+    this.fright = Math.max(this.fright || 0, 0.35 + 0.75 * k);
+  }
+  wince() {
+    this.ouch = 0.55;
+  }
   setPose(c, dt, g, e, look) {
     const b = this.b,
       t = this.t,
@@ -2913,6 +2932,27 @@ export class CreatureView {
       }
       P.chest[0] += bad * (0.12 + wave(19, 0.06)); // a chuckle
       P.head[0] += bad * wave(19, 0.05);
+    }
+
+    // Startled: it drops into a crouch with its hands up, and looks for what did that.
+    const fr = Math.min(1, this.fright * 1.6) * (n === 'reel' || n === 'sleep' ? 0 : 1);
+    if (fr > 0) {
+      const k = smoothstep(0, 1, fr),
+        shiver = wave(38, 0.03) * k;
+      squash = Math.max(squash, 0.13 * k);
+      lean -= 0.1 * k;
+      P.spine[0] = lerp(P.spine[0], 0.22, k);
+      P.head[0] = lerp(P.head[0], -0.12, k);
+      P.head[2] = lerp(P.head[2], shiver, k);
+      if (!c.hold)
+        for (const [s, q] of [
+          ['L', 1],
+          ['R', -1],
+        ]) {
+          P['arm' + s] = [lerp(P['arm' + s][0], -1.25 + shiver, k), 0, lerp(P['arm' + s][2], q * 0.25, k)];
+          P['fore' + s] = [lerp(P['fore' + s][0], -1.3, k), 0, 0];
+        }
+      look = this.scare;
     }
 
     // Eyes and head follow whatever has its attention.
