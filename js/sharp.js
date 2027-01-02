@@ -30,7 +30,6 @@ export class Sharp {
   }
   // One picture took `dt` seconds. The new step when it's time to change, or null.
   frame(dt) {
-    if (dt > 0.25) return null; // that was a hitch, or another window
     this.times.push(dt);
     this.sum += dt;
     if (this.sum < 1) return null;

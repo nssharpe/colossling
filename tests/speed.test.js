@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { Sharp, STEPS } from '../js/sharp.js';
 
@@ -88,4 +89,40 @@ test('a slow graphics chip finds the sharpest step it can manage, and doesn’t 
   }
   // One that can't manage 60 at any step, but does better the less there is to draw.
   assert.equal(looks([200, (q) => [0.06, 0.05, 0.042, 0.035, 0.029, 0.058][q]])[0].end, 4);
+});
+test('it draws every time while you play, thirty times a second on the title, and ten behind a card', async () => {
+  const main = readFileSync(`${root}js/main.js`, 'utf8'),
+    body = (name) => new RegExp(`\\n  ${name} \\{\\n([\\s\\S]*?)\\n  \\}\\n`).exec(main)[1],
+    G = {
+      ui: { home: {}, knots: {}, dream: {} },
+      last: 0,
+      stood: 0,
+      drawn: 0,
+      tune() {},
+      tick: () => G.drawn++,
+      gap: new Function(body('gap\\(\\)')),
+      frame: new Function('performance', body('frame\\(\\)')),
+    };
+  Object.defineProperty(G, 'inside', { get: new Function(body('get inside\\(\\)')) });
+  let now = 0;
+  const seconds = (n, hz) => {
+    G.drawn = 0;
+    for (let i = 0; i < n * hz; i++) G.frame({ now: () => (now += 1000 / hz) });
+    return G.drawn / n;
+  };
+  for (const hz of [60, 120]) {
+    Object.assign(G, { playing: false, paused: false });
+    assert.ok(Math.abs(seconds(10, hz) - 30) <= 1, 'the title');
+    G.playing = true;
+    assert.ok(seconds(10, hz) >= hz - 1, 'playing');
+    G.paused = true;
+    assert.ok(seconds(1, hz) >= hz - 1, 'while the view settles');
+    seconds(1, hz);
+    assert.ok(Math.abs(seconds(10, hz) - 10) <= 1, 'behind a card');
+    G.ui.dream.on = true;
+    assert.ok(seconds(10, hz) >= hz - 1, 'a dream holds the island still, but moves itself');
+    G.ui.dream.on = false;
+    G.paused = false;
+    assert.ok(seconds(1, hz) >= hz - 1, 'playing again');
+  }
 });
