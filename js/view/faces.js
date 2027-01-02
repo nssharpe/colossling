@@ -23,7 +23,7 @@ export class Faces {
     this.glint = inst(
       merge(both((s) => [ball(0.08 * s + 0.008, 0.011, 0.222, 0.0075, 0.0075, 0.004, 5, 4), '#fff'])),
       MOST,
-      new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+      (this.spark = new THREE.MeshBasicMaterial({ color: '#ffffff' })),
       false,
     );
     this.brow = inst(
@@ -39,7 +39,16 @@ export class Faces {
       new THREE.MeshLambertMaterial({ color: '#6a2430' }),
       false,
     );
-    this.all = [this.eyes, this.glint, this.brow, this.lips, this.gape];
+    // A laugh: flat on top, round underneath, which is what makes it a smile and not a shout.
+    this.laugh = inst(
+      merge([
+        [new THREE.SphereGeometry(1, 12, 5, 0, 6.2832, Math.PI / 2, Math.PI / 2).scale(0.055, 0.058, 0.014), '#fff'],
+      ]),
+      MOST,
+      new THREE.MeshLambertMaterial({ color: '#6a2430', side: THREE.DoubleSide }),
+      false,
+    );
+    this.all = [this.eyes, this.glint, this.brow, this.lips, this.gape, this.laugh];
     this.seen = new Map();
     this.M = new THREE.Matrix4();
     this.L = new THREE.Matrix4();
@@ -48,8 +57,9 @@ export class Faces {
     this.p = new THREE.Vector3();
     this.s = new THREE.Vector3();
   }
-  begin(eye, dt, t) {
-    Object.assign(this, { eye, dt, t, n: 0, k: 0, b: 0, l: 0, g: 0 });
+  begin(eye, dt, t, day = 1) {
+    this.spark.color.setScalar(0.45 + 0.55 * day);
+    Object.assign(this, { eye, dt, t, n: 0, k: 0, b: 0, l: 0, g: 0, h: 0 });
     if (this.seen.size > 60) this.seen.clear();
   }
   // How far somebody has their head turned, to look at `who` if they're close by.
@@ -108,11 +118,11 @@ export class Faces {
         Math.max(0.18, c) * k * shut,
       );
     }
-    if (o.open > 0.15)
-      this.part(this.gape, this.g++, 0, y - 0.006, 0.197, 0.35, 0, k * (0.7 + 0.6 * Math.max(0, o.smile)), k * o.open);
+    if (o.open > 0.15 && o.smile > 0) this.part(this.laugh, this.h++, 0, y + 0.022, 0.196, 0.3, 0, k, k * o.open);
+    else if (o.open > 0.15) this.part(this.gape, this.g++, 0, y - 0.006, 0.197, 0.35, 0, 0.7 * k, k * o.open);
   }
   end() {
-    [this.n, this.k, this.b, this.l, this.g].forEach((n, i) => {
+    [this.n, this.k, this.b, this.l, this.g, this.h].forEach((n, i) => {
       const m = this.all[i];
       m.count = n;
       m.visible = n > 0;

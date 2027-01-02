@@ -3917,12 +3917,12 @@ const hush = {
       arms(1.0 + m * 0.2, 0.15, 0.3 + Math.sin(w * 2) * 0.12);
       P.r('yoke', 0, 0, -m * 0.22);
       eye(1.25, -1);
-      both((s, q) => P.r('eye' + s, 0, 0, -q * 0.5));
+      both((s, q) => P.r('eye' + s, 0, 0, -q * 0.95));
       return;
     }
     arms(g * 0.3 - e * 0.05, e * 0.2, g * 0.1);
     eye(blink * (1 + e * 0.35), lerp(1, -1.2, glad));
-    both((s, q) => P.r('eye' + s, 0, 0, q * (e * 0.25 - glad * 0.5)));
+    both((s, q) => P.r('eye' + s, 0, 0, q * (e * 0.25 - glad * 0.95)));
     P.r('head', -g * 0.08);
   },
   fx(v, c, dt) {

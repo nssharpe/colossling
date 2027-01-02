@@ -137,7 +137,7 @@ export const FX = {
     },
   ],
   crack: [
-    0.42,
+    0.34,
     2,
     (r) => {
       const o = buf(1.2);

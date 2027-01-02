@@ -33,6 +33,43 @@ const birdGeometry = () => {
   g.setIndex([0, 1, 2, 3, 4, 5]);
   return g;
 };
+// A gull: a body with a tail, and wings that bend in the middle and are dark at the tips. Height is how far the wings are through a beat.
+const gullGeometry = () => {
+  const pos = [],
+    col = [],
+    face = (c, ...p) => {
+      pos.push(...p.flat());
+      for (let i = 0; i < 3; i++) col.push(...(Array.isArray(c[0]) ? c[i] : c));
+    },
+    W = [1, 1, 1],
+    G = [0.72, 0.76, 0.82],
+    K = [0.2, 0.21, 0.26];
+  face(W, [0, 0, 0.62], [0.13, 0, 0.12], [-0.13, 0, 0.12]);
+  face(W, [0.13, 0, 0.12], [0, 0, -0.5], [-0.13, 0, 0.12]);
+  face(W, [0, 0, -0.34], [0.15, 0, -0.72], [-0.15, 0, -0.72]);
+  face(W, [0, -0.14, 0.15], [0, 0.07, 0.5], [0, 0, -0.5]);
+  for (const s of [1, -1]) {
+    const a = [0.08 * s, 0.02, 0.26],
+      b = [0.08 * s, 0.02, -0.12],
+      c = [0.62 * s, 0.4, 0.34],
+      d = [0.62 * s, 0.38, -0.02],
+      e = [1.34 * s, 0.26, -0.16];
+    face(W, a, b, c);
+    face([W, G, W], b, d, c);
+    face([W, G, K], c, d, e);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute(
+    'normal',
+    new THREE.Float32BufferAttribute(
+      pos.map((_, i) => (i % 3 === 1 ? 1 : 0)),
+      3,
+    ),
+  );
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+};
 
 // The wave that comes with high water: a ring around the island that closes on the shore, curls over and runs up the beach. It follows
 // the coast, so it arrives everywhere at once. Nothing is drawn or worked out while there isn't one.
@@ -555,7 +592,7 @@ export class Extras {
           'bird',
           birdGeometry,
           40,
-          (this.feathers ||= new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide })),
+          (this.feathers ||= new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true })),
           false,
         );
         for (let i = 0; i < 13; i++) {
@@ -728,9 +765,12 @@ export class Extras {
     const calm = 1 - this.storm,
       green = !L.snowy && !L.grey && w.s.isle !== 'sand',
       kind = w.s.god.align;
-    this.feathers ||= new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide });
+    this.feathers ||= new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true });
     if (day > 0.25 && calm > 0.4 && !w.isle.dusk) {
-      const b = this.bunch('gull', birdGeometry, 16, this.feathers, false),
+      // Lit evenly: a bird this thin would be white from one side and brown from the other.
+      this.plumes ||= new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true });
+      this.plumes.color.set('#ffffff').multiplyScalar(0.45 + 0.5 * day);
+      const b = this.bunch('gull', gullGeometry, 16, this.plumes, false),
         crow = kind < -0.4,
         n = 11;
       for (let i = 0; i < n; i++) {
@@ -825,7 +865,7 @@ export class Extras {
           any = (n) => (Math.random() - 0.5) * n;
         if (now(0.35 + k)) fx.flame(cr.x + any(5), y, cr.z + any(5), 1.6 + k * 2.2);
         // Smoke, lit from underneath while it's close to the fire.
-        if (now(0.1 + k * 0.5 * (quality < 1 ? 0.5 : 1)))
+        if (now(0.1 + k * 0.22))
           fx.solid.add({
             x: cr.x + any(3 + 4 * k),
             y: y + 4,
@@ -834,13 +874,13 @@ export class Extras {
             vx: 1.4 + k * 1.2,
             vz: any(1 + 2 * k),
             drag: 0.12 * k,
-            size: 2.2 + Math.random() * (1 + 2.4 * k),
+            size: 2.2 + Math.random() * (1 + 3 * k),
             grow: 1.5 + k * 1.3,
             life: 5 + k * 2 + Math.random() * 2,
             c: k > 0.3 ? C('#ff9a4a') : C('#5a4e52'),
             to: k > 0.3 ? C(Math.random() < 0.5 ? '#4a3c42' : '#6a5a5c') : null,
             turn: 4.5,
-            a: 0.35 + k * 0.3,
+            a: 0.35 + k * 0.42,
           });
         if (k > 0.45) {
           // Gobs of lava, up and over and down the slopes.
