@@ -7,6 +7,7 @@ import { startTussle, stepTussle, call } from '../js/sim/tussle.js';
 import { stepCreature, feedbackTarget } from '../js/sim/creature.js';
 import { Jolt } from '../js/jolt.js';
 import { MIRACLES } from '../js/sim/miracles.js';
+import { mood } from '../js/view/mood.js';
 
 const base = (() => {
   const w = World.create({ seed: 7 });
@@ -141,4 +142,14 @@ test('the big news is heard as well as read', () => {
   // Every miracle has a sound of its own, or shares the usual one on purpose.
   const own = part("on('cast'");
   for (const m of Object.keys(MIRACLES)) assert.ok(own.includes(`${m}: '`), `${m} sounds like any other miracle`);
+});
+test('a villager’s face says how they feel', () => {
+  const w = grown(),
+    v = { love: 60, fear: 0 },
+    f = { ...w.s.folk.find((o) => !o.child), mode: 'walk', st: 'idle', dizzy: 0, hunger: 0.1, hp: 1, lost: false };
+  assert.ok(mood(f, v).smile > 0.5, 'they love you and don’t smile');
+  assert.ok(mood(f, { love: 5, fear: 60 }).smile < -0.3, 'they fear you and smile');
+  for (const o of [{ st: 'flee' }, { mode: 'fly' }, { st: 'gawk', scared: true }, { hunger: 0.95 }])
+    assert.ok(mood({ ...f, ...o }, v).smile < 0, JSON.stringify(o));
+  assert.ok(mood({ ...f, st: 'sleep' }, v).lid < 0.2, 'asleep with their eyes open');
 });

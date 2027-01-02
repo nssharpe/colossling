@@ -435,7 +435,8 @@ ${
         H.say('kept');
       } else if (e.st === 'prize')
         setTimeout(() => {
-          if (this.w === w) say(`You’ve been given a whelk: ${N}, corked up and good for one go.`, 'good');
+          if (this.w === w)
+            say(`You’ve been given a whelk: ${N}, a miracle corked up in a seashell. It works once.`, 'good');
         }, 1600);
       else if (e.st === 'present') say(`${e.from} has left you a whelk, and is pretending not to have.`, 'good');
       else if (e.st === 'popped' && !w.s.god.skills[e.m])

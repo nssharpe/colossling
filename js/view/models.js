@@ -454,11 +454,7 @@ export const folkParts = () => ({
     ],
     [at(new THREE.TorusGeometry(0.262, 0.035, 5, 12), 0, 0.52, 0, 1, 1, 1, Math.PI / 2), '#d8c8a8'],
   ]),
-  head: merge([
-    [at(ball(11, 8), 0, 1.16, 0, 0.215, 0.225, 0.21), '#fff'],
-    [at(ball(5, 4), 0.08, 1.18, 0.195, 0.028), '#221a20'],
-    [at(ball(5, 4), -0.08, 1.18, 0.195, 0.028), '#221a20'],
-  ]),
+  head: merge([[at(ball(11, 8), 0, 1.16, 0, 0.215, 0.225, 0.21), '#fff']]), // its face is in faces.js
   hair: merge([
     [at(new THREE.SphereGeometry(1, 11, 6, 0, 6.2832, 0, 1.75), 0, 1.2, -0.025, 0.24, 0.235, 0.235, -0.35), '#fff'],
     [at(ball(7, 5), 0, 1.41, -0.06, 0.09), '#fff'],

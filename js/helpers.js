@@ -1,6 +1,7 @@
 // Posset and Urk: when they speak, what about, and being thrown across the screen. Their lines are in talk.js.
 // Each line is said once in a game (`s.heard`), so they never nag. Tips can come back, but not often.
 import { WILD } from './sim/unmade.js';
+import { tight } from './screen.js';
 import {
   IDEAS,
   TROUBLE_TALK,
@@ -698,14 +699,14 @@ export class Helpers {
     const b = $('#says');
     if (!b.hidden) {
       const up = ring && innerWidth < 800;
-      b.style.top = up ? '64px' : '';
-      b.style.bottom = up ? 'auto' : `${low + size * 1.62}px`;
+      b.style.top = up && !tight() ? '64px' : '';
+      b.style.bottom = tight() ? '' : up ? 'auto' : `${low + size * 1.62}px`; // on a phone the style sheet says where
       b.classList.toggle('loose', !!up);
       b.style.setProperty('--tail', `${clamp(this.at[this.now?.lines[this.now.i]?.who || 'p'].x - 14, 22, 260)}px`);
     }
   }
   draw(dt) {
-    if ($('#helpers')?.hidden !== false || !this.view) return;
+    if ($('#helpers')?.hidden !== false || !this.view || tight()) return;
     const w = this.w,
       m = this.g.controls.mouse;
     this.view.render(
