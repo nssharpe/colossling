@@ -551,6 +551,24 @@ export class Particles {
       case 'ring':
         this.circle(x, y, z, 1.4, 22, ['#ffe27a', '#ffffff'], { out: 4, vy: 1.4, drag: 1.8, size: 0.6, life: 0.9 });
         break;
+      case 'ringed': // one more ring for the creature, k times as big as a new one, in color c
+        for (let i = 0; i < 3; i++)
+          this.circle(x, y + i * 0.85 * e.k, z, (e.big ? 0.8 : 1.15) * e.k, 22, [e.c, '#ffffff'], {
+            out: (e.big ? 3.6 : 1.8) * e.k,
+            vy: 1.2,
+            drag: 1.8,
+            size: 0.3 + 0.13 * e.k,
+            life: 1.1,
+          });
+        if (e.big)
+          this.burst('glow', 60, x, y + 1.2 * e.k, z, [e.c, '#ffffff', e.c], {
+            speed: 3 + 1.6 * e.k,
+            up: 4,
+            drag: 1.5,
+            size: [0.3, 0.5 + 0.12 * e.k],
+            life: [0.9, 2.2],
+          });
+        break;
       case 'shell':
         this.burst('glow', 60, x, y + 0.6, z, ['#ffb8d0', '#fff2b8', '#8ff0ff'], {
           speed: 4,

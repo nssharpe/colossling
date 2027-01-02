@@ -1002,6 +1002,17 @@ export const TUNELETS = {
     [0.13, 'wood', 0, 0.4, 0.8],
   ],
   sprout: [[0, 'thumb', 'any', 0.6, 0.35]],
+  ring: [
+    [0, 'wood', 4, 0.5, 0.6],
+    [0.1, 'wood', 9, 0.5, 0.6],
+    [0.24, 'glass', 14, 1.1, 0.4],
+  ], // the creature has one more ring
+  grown: [
+    ...up('wood', [0, 2, 4, 7, 9, 11, 14], 0.075, 0.6, 0.6),
+    ...up('glass', [14, 16, 18], 0.13, 1.1, 0.4, 0.5),
+    [0.5, 'string', 7, 1.5, 0.6],
+    [0.5, 'string', 11, 1.5, 0.5],
+  ], // and something has come up because of it
   solved: [
     ...up('string', [0, 2, 4, 7, 9, 11], 0.09, 1.4, 0.7),
     ...up('thumb', [14, 16, 18, 21], 0.1, 1.2, 0.6, 0.5),

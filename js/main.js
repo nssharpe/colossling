@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { World, MIRACLES, SAVE_VERSION } from './sim/world.js';
 import { ACTIONS, SPECIES } from './sim/brain.js';
+import { ringInfo } from './sim/rings.js';
+import { RING_COLORS } from './rings.js';
 import { ISLES } from './sim/isles.js';
 import { TITANS } from './sim/titans.js';
 import { PERILS } from './sim/perils.js';
@@ -644,6 +646,36 @@ class Game {
       say(text, tone);
       w.fx(tone === 'bad' ? 'cross' : 'mend', c.x, c.z, { y: c.y + 1.4 * c.size });
     });
+    // A ring is mostly a sound and a sparkle. Somebody owed a whole lot of them only hears about the first and the last.
+    w.on('ring', ({ n, kind, left, first, past }) => {
+      const c = w.s.creature,
+        k = c.size * (c.big || 1),
+        o = ringInfo(c, n - 1);
+      this.sound('ring');
+      w.fx('ringed', c.x, c.z, { y: c.y + 0.3 * k, k, c: RING_COLORS[kind] });
+      if (first) {
+        if (left > 2)
+          say(
+            `${me()} is owed some rings, for what you two did before anybody was counting. Here’s the first.`,
+            'good',
+          );
+        ui.helpers.say('rings');
+      } else if (past && !left) say(`That’s ${me()} all caught up, with ${n} rings.`, 'good');
+      else if (!past && left < 3) say(`Ring ${n} for ${me()}: ${o.name}. ${o.text}`, 'good');
+    });
+    // Something new has grown out of it.
+    w.on('ringstage', ({ stage, text, tone }) => {
+      const c = w.s.creature,
+        k = c.size * (c.big || 1);
+      this.sound(stage > 3 ? 'faithful' : 'grown');
+      say(text, tone);
+      w.fx('ringed', c.x, c.z, { y: c.y + 0.3 * k, k, c: tone === 'bad' ? '#b46cff' : '#ffe27a', big: true });
+      // The last of each kind is once in a game, so it's worth a look, if you aren't in the middle of something.
+      if (stage > 3 && this.playing && !w.hand.hold && !w.small && !this.controls.fitting) {
+        this.controls.flyTo(c.x, c.z, 9 + k * 4.5);
+        if (stage > 4) w.fx('party', c.x, c.z, { y: c.y + 2.4 * k });
+      }
+    });
     w.on('won', () => {
       this.sound('faithful');
       const egg = Object.keys(SPECIES).find((k) => SPECIES[k].from === w.s.isle);
@@ -822,6 +854,7 @@ class Game {
   }
 
   simulate(dt) {
+    this.world.title = !this.playing; // nothing anybody would want to have seen happens behind the title
     this.acc = Math.min(this.acc + dt, 0.12);
     while (this.acc >= STEP) {
       this.world.step(STEP);

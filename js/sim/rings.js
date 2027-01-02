@@ -170,6 +170,7 @@ export function ringsCanCome(w) {
     c = s.creature;
   return !(
     !c ||
+    w.title ||
     s.egg ||
     s.wishes?.lesson < LESSONS.length ||
     s.tussle ||
@@ -246,6 +247,7 @@ function give(w, C, due) {
     B.from = n;
   }
   const now = stagesOf(c.rings);
+  if (!(c.sad > 0)) c.glad = Math.max(c.glad || 0, now[kind] > was[kind] ? 3 : 1.4);
   w.emit('ring', { n, kind, deed, left: due - n, first: n === 1, past });
   if (now[kind] > was[kind]) w.emit('ringstage', { kind, stage: now[kind], n, ...tellStage(c, kind, now[kind]) });
   if (now.all && !was.all) w.emit('ringstage', { kind: 'all', stage: 5, n, ...tellStage(c, 'all', 1) });

@@ -202,6 +202,11 @@ export const TALK = {
     'p:How far?',
     'u:I dropped a pebble. I’m still listening.',
   ],
+  rings: [
+    'p:{n} got a ring! Not one to wear. On the inside, like a tree has.',
+    'u:It gets one when you two do something you’ve never done before. Doing it twice doesn’t count. I checked.',
+    'p:And what kind it gets depends on what it’s been up to! Press M, and you’ll see all of them.',
+  ],
   unmade: [
     'p:Did you feel that? Something just came up out of the sea!',
     'u:A sandbank. Empty. Looks like somebody packed it all away. It’s on the sea chart, if you want a whole island to mess up.',

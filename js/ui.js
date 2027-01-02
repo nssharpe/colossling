@@ -14,6 +14,7 @@ import { TRIALS } from './sim/trials.js';
 import { TOWN, canBuild } from './sim/town.js';
 import { ageName, wear } from './sim/growth.js';
 import { Panels } from './panels.js';
+import { Rings } from './rings.js';
 import { eggColors } from './view/island.js';
 import { World } from './sim/world.js';
 import { SHAPES } from './shapes.js';
@@ -191,6 +192,7 @@ export class UI {
     this.lines = [];
     this.glyph = glyph;
     this.panels = new Panels(this, game);
+    this.rings = new Rings();
     this.account = new Account(this, game);
     this.helpers = new Helpers(this, game);
     this.why = new Why(this, game);
@@ -1443,6 +1445,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     const m = $('#mind');
     m.innerHTML = words(html);
     if (['wardrobe', 'album', 'little'].includes(P.tab)) P.fill(m);
+    if (P.tab === 'learned') this.rings.wire(m, c);
     m.onclick = (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -1454,7 +1457,8 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
         m.scrollTop = 0;
         this.mind();
         this.fit();
-      } else if (b.dataset.w && !b.getAttribute('aria-disabled')) {
+      } else if (b.dataset.ring) this.rings.step(Number(b.dataset.ring));
+      else if (b.dataset.w && !b.getAttribute('aria-disabled')) {
         wear(this.g.world, b.dataset.w);
         this.mind();
       } else if (b.dataset.p !== undefined) {
@@ -1494,7 +1498,8 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
           return `<span class="${v >= 1 ? 'known' : ''}">${glyph(m.shape, 26)}${m.name}<em>${v >= 1 ? 'knows it' : v > 0 ? `${Math.round(v * 100)}% learned` : 'not yet'}</em></span>`;
         })
         .join('');
-    return `${rows.length ? `<ul>${rows.map(([id, o]) => `<li><span>${cap(ACTIONS[id].say)}</span><span class="op"><i style="${o > 0 ? `left:50%;width:${o * 50}%` : `right:50%;width:${-o * 50}%`}" class="${o > 0 ? 'yes' : 'no'}"></i></span><em>${word(o)}</em>${exceptText(c.mind, id)}</li>`).join('')}</ul>` : '<p>Nothing yet. Praise or scold it right after it does something, or let it watch you.</p>'}<h3>Miracles it has picked up by watching</h3><div class="skills">${skills}</div>`;
+    const rings = this.rings.page(this.g.world.s);
+    return `${rings}${rings ? '<h3>What it likes doing</h3>' : ''}${rows.length ? `<ul>${rows.map(([id, o]) => `<li><span>${cap(ACTIONS[id].say)}</span><span class="op"><i style="${o > 0 ? `left:50%;width:${o * 50}%` : `right:50%;width:${-o * 50}%`}" class="${o > 0 ? 'yes' : 'no'}"></i></span><em>${word(o)}</em>${exceptText(c.mind, id)}</li>`).join('')}</ul>` : '<p>Nothing yet. Praise or scold it right after it does something, or let it watch you.</p>'}<h3>Miracles it has picked up by watching</h3><div class="skills">${skills}</div>`;
   }
 }
 export { esc, glyph };

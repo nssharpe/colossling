@@ -586,6 +586,8 @@ const N = (w) => w.s.creature?.name || 'Your creature';
 export const MOMENTS = {
   hatched: (w) => remember(w, 'hatched', `${N(w)} hatched`),
   changed: (w, { text }) => remember(w, `look_${text}`, text),
+  // Only the last thing of each kind gets a page, or there'd be no room for anything else.
+  ringstage: (w, { kind, stage, text }) => stage > 3 && remember(w, `ring_${kind}`, text),
   faithful: (w, v) => remember(w, `faith_${v.id}`, `${v.name} began to believe`),
   won: (w) => remember(w, `won_${w.s.isle}`, `All of ${w.isle.name} believed`),
   titan: (w, { id, st }) => {

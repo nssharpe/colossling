@@ -1157,6 +1157,75 @@ details.keys {
   margin-top: 10px;
   color: var(--soft);
 }
+.rings {
+  padding-bottom: 4px;
+}
+.rings h3 em {
+  font-weight: 400;
+}
+.ringtop {
+  display: grid;
+  grid-template-columns: 148px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+.ringtop > div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: 148px;
+}
+#ringlog {
+  display: block;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+#ringlog .pick {
+  stroke: #fff;
+  stroke-width: 2;
+  pointer-events: none;
+}
+#mind .ringtop p {
+  margin: 0;
+  font-size: 14px;
+}
+#ringsay b {
+  display: block;
+  color: var(--cream);
+  font-size: 16px;
+}
+#ringsay i,
+.ringkinds i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 7px;
+}
+.ringgo {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ringgo button {
+  flex: 1;
+  font-size: 14px;
+  padding: 6px 4px;
+}
+.ringgo [aria-disabled='true'] {
+  background: #0f262d;
+  color: var(--soft);
+}
+.ringkinds {
+  display: grid;
+  gap: 3px;
+  margin-top: 10px;
+}
+.ringkinds div {
+  display: grid;
+  grid-template-columns: 19px 86px 28px 1fr;
+  align-items: baseline;
+  font-size: 14px;
+}
 .op {
   position: relative;
   height: 10px;
