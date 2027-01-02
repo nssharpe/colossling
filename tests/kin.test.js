@@ -179,6 +179,8 @@ test('somebody who moved out before there was any of this has a yard, a job and 
     assert.ok(w.h(x, z) > 0.7, `${isle}: on dry land`);
     for (const b of w.s.buildings) assert.ok(dist2(b.x, b.z, x, z) > kin.ROOM, `${isle}: clear of the houses`);
     for (const g of w.s.glyphs) assert.ok(dist2(g.x, g.z, x, z) > kin.ROOM, `${isle}: clear of the symbols`);
+    for (const p of [w.isle.lake, w.isle.crater])
+      if (p) assert.ok(dist2(p.x, p.z, x, z) > p.r + kin.ROOM - 1, `${isle}: not on the ice, or in the crater`);
     assert.equal(kin.workOf(K).id, 'garden');
     assert.ok(kin.stageOf(w.s, K) > 0, 'it has been there a while, so it isn’t living in a nest');
     callCreature(w, w.little.kin.b.x + 3, w.little.kin.b.z + 3);

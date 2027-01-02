@@ -10,6 +10,7 @@ import { awake } from './titans.js';
 import { startTussle, whyNoTussle } from './tussle.js';
 import { nearDoor, theBall, placeBall } from './play.js';
 import { SHELF, corked } from './whelks.js';
+import { place as storyPlace } from './tales.js';
 import { WANTS, WANT_IDS } from './wants.js';
 import {
   TRICKS,
@@ -155,7 +156,10 @@ function findYard(w) {
   const s = w.s,
     S = w.isle.spire,
     T = s.titan,
-    keep = [...s.glyphs, ...(s.spots.trials || []), ...s.shells.filter((g) => !g.found)];
+    keep = [...s.glyphs, ...(s.spots.trials || []), ...s.shells.filter((g) => !g.found)],
+    pit = [w.isle.lake, w.isle.crater].filter(Boolean),
+    // where stories and letters put things out
+    tales = s.villages.flatMap((v) => ['edge', 'wild', 'level'].map((at) => storyPlace(w, at, v)));
   let best = null,
     score = 1e9;
   for (let i = 0; i < 420; i++) {
@@ -173,6 +177,8 @@ function findYard(w) {
         q += Math.max(0, Math.abs(o - h) - 0.5) * 1.6;
       }
     for (const g of keep) if (dist2(g.x, g.z, x, z) < ROOM + 2) q += 60;
+    for (const p of pit) if (dist2(p.x, p.z, x, z) < ROOM + p.r) q += 200;
+    for (const p of tales) if (dist2(p.x, p.z, x, z) < ROOM) q += 20;
     for (const b of s.buildings) q += dist2(b.x, b.z, x, z) < ROOM + 5 ? 60 : 0;
     for (const v of s.villages) q += dist2(v.x, v.z, x, z) < 27 ? 25 : 0; // leave them room to build
     for (const f of s.fields) if (dist2(f.x, f.z, x, z) < ROOM + 3) q += 40;
