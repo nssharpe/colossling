@@ -1,0 +1,19 @@
+name: A new story
+description: Somebody in a village has a problem
+body:
+  - type: textarea
+    attributes:
+      label: Who has what problem?
+      description: One or two sentences. It must be your own idea, not from a game, book or film.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: How would a kind god settle it?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: How would a wicked one?
+    validations:
+      required: true
