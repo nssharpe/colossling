@@ -15,9 +15,7 @@ export class Jolt {
     this.v = [0, 0, 0];
     this.shake = { t: 0, k: 0 };
     this.was = null;
-    const less = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-    controls.calm ??= !!less?.matches;
-    less?.addEventListener?.('change', () => (controls.calm = less.matches));
+    controls.calm ??= !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; // settings.js keeps it up to date
   }
   // k: how hard, 0 to 1. far: how many steps away. Knocks don't pile up into something bigger than one whole one.
   hit(k, far = 0) {

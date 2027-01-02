@@ -108,6 +108,7 @@ export class Helpers {
     this.quiet();
     this.rest = 1.2;
     this.stuck = 0;
+    this.ateAt = undefined; // that was another game
     this.snap = this.count();
     const s = this.w.s;
     for (const k of ['p', 'u'])

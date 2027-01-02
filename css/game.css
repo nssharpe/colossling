@@ -319,6 +319,13 @@ span.fear {
 .gosmall #gear {
   display: grid;
 }
+/* The warning about saving sits above it. */
+.athome #unsaved,
+.knotting #unsaved,
+.dreaming #unsaved,
+.gosmall #unsaved {
+  bottom: 70px;
+}
 #settings {
   position: fixed;
   inset: 0;
