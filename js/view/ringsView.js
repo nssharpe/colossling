@@ -782,7 +782,7 @@ const WAYS = {
         }
       }
     });
-    // Old scars, lying flat in its hide: one down its cheek, and three raked across its front.
+    // Old scars, lying flat in its hide: three of them, raked across its front.
     const scar = (from, to, aim, w, bone, max) => {
       const rows = [];
       for (let i = 0; i <= 8; i++) {
@@ -811,7 +811,6 @@ const WAYS = {
       );
     };
     const fur = S.sp === 'drowsel';
-    scar([ex * 1.2, ey - R * 1.25, 0], [ex * 0.78, ey - R * 2.9, 0], [0.16, 0, 1], 0.03, 'head', 2);
     if (!fur)
       for (let i = 0; i < 3; i++) {
         const y = S.W.chest[1] - 0.02 - i * 0.075,
@@ -1007,24 +1006,32 @@ const WAYS = {
           len = (0.5 + 0.2 * bk + rnd() * 0.16) * [1.08, 1, 0.86][ring] * s * S.mane,
           up = [0.95, 0.42, -0.1][ring] + 0.25 * bk,
           wave = (rnd() - 0.5) * 0.5,
-          path = (k) =>
-            [
+          // A wicked one stoops, so what's blown back from it stands up already. The others need it lifted.
+          path = (k, lift, curl) => {
+            const c = Math.cos(lift * bk),
+              n = Math.sin(lift * bk);
+            return [
               [0, 0, 0],
               [d[0] * 0.42 + wave * d[2] * 0.2, up * 0.24 + 0.03, d[2] * 0.42 - 0.03],
               [d[0] * 0.8 - wave * d[2] * 0.3, up * 0.42 + 0.04, d[2] * 0.68 - 0.2],
-              [d[0] * 0.98 + wave * d[2] * 0.5, up * 0.42 + 0.14, d[2] * 0.72 - 0.52],
-            ].map((p) => p.map((v) => v * len * k)),
+              [
+                d[0] * (0.98 + curl * 0.2) + wave * d[2] * 0.5,
+                up * 0.42 + 0.14 - curl * 0.1,
+                d[2] * 0.72 - 0.52 + curl * 0.3,
+              ],
+            ].map(([x, y, z]) => [x * len * k, (y * c - z * n) * len * k, (z * c + y * n) * len * k]);
+          },
           spec = { bone: ring ? 'ribs' : 'chest', at: q.p, under: 'mane' };
-        for (const [side, c0, c1, k, fat] of [
-          ['mid', ['#4a586c', '#61718a', '#53627a'][(i + ring) % 3], '#dbe4ec', 1, 0.108],
-          ['good', ['#dc9440', '#f0b85e', '#e6a84e'][(i + ring) % 3], '#fff6de', 1, 0.118],
-          ['evil', ['#15131f', '#26213a', '#1c1930'][(i + ring) % 3], '#7468b0', 1.12, 0.1],
+        for (const [side, c0, c1, k, fat, lift, curl] of [
+          ['mid', ['#4a586c', '#61718a', '#53627a'][(i + ring) % 3], '#dbe4ec', 0.95, 0.118, 1.05, 0.35],
+          ['good', ['#dc9440', '#f0b85e', '#e6a84e'][(i + ring) % 3], '#fff6de', 0.9, 0.132, 1.1, 1],
+          ['evil', ['#15131f', '#26213a', '#1c1930'][(i + ring) % 3], '#7468b0', 1.12, 0.1, 0, 0],
         ])
           put(
             4,
             { ...spec, side },
             strand(
-              path(k),
+              path(k, lift, curl),
               (v) =>
                 fat *
                 s *
@@ -1039,10 +1046,7 @@ const WAYS = {
             ),
           );
         if (i % 5 === 1 && ring < 2)
-          for (const [side, c] of [
-            ['evil', '#cdb6ff'],
-            ['mid', '#e6f4ff'],
-          ])
+          for (const [side, c] of [['evil', '#cdb6ff']])
             put(
               4,
               { ...spec, at: plus(q.p, d, 0.16), side },
@@ -1057,60 +1061,78 @@ const WAYS = {
       W0 = S.fit.rib[0],
       MARK = [-1.5, 0, 0.3];
     both((q, k) => {
-      for (const [bone, turns, t0, t1] of [
-        ['armF', 0.8, 0.25, 0.9],
-        ['foreF', 1.25, 0.06, 0.82],
-        ['leg', 0.7, 0.35, 0.95],
-        ['shin', 1.1, 0.12, 0.74],
+      for (const [bone, t0, t1, under] of [
+        ['foreF', 0.1, 0.78, 'arms'],
+        ['shin', 0.14, 0.72, 'legs'],
       ]) {
         const F = S.limb(bone + q);
         if (!F?.b) continue;
         const d = unit(plus(F.b, F.a, -1)),
           e1 = unit([d[1], -d[0], 0]),
           e2 = [d[1] * e1[2] - d[2] * e1[1], d[2] * e1[0] - d[0] * e1[2], d[0] * e1[1] - d[1] * e1[0]],
-          // On the skin itself, all the way around.
-          on = (t, a) => {
-            const c = mixed(F.a, F.b, t),
-              r = lerp(F.r, F.r2 ?? F.r, t),
-              w = plus(
-                e1.map((v) => v * Math.cos(a)),
-                e2,
-                Math.sin(a),
-              );
-            return S.cast(c, w, 0.003, 0.05, r * 1.25 + S.thick * 2).p;
+          way = (a) =>
+            plus(
+              e1.map((v) => v * Math.cos(a)),
+              e2,
+              Math.sin(a),
+            ),
+          // How far out its skin is, evened out so that a line on it neither sinks in nor wobbles.
+          T = 6,
+          A = 12;
+        let far = Array.from({ length: T * A }, (_, n) => {
+          const c = mixed(F.a, F.b, lerp(t0, t1, Math.floor(n / A) / (T - 1))),
+            w = way(((n % A) / A) * TAU),
+            p = S.cast(c, w, 0, 0.05, lerp(F.r, F.r2 ?? F.r, 0.5) * 1.3 + S.thick * 2).p;
+          return Math.hypot(...plus(p, c, -1));
+        });
+        for (let n = 0; n < 2; n++)
+          far = far.map((v, i) => {
+            const j = Math.floor(i / A),
+              a = i % A,
+              of = (jj, aa) => far[Math.max(0, Math.min(T - 1, jj)) * A + ((aa + A) % A)];
+            return Math.max(v, (of(j, a - 1) + of(j, a + 1) + of(j - 1, a) + of(j + 1, a) + v * 2) / 6);
+          });
+        const on = (v, a) => {
+            const x = Math.max(0, Math.min(T - 1.001, v * (T - 1))),
+              y = ((((a / TAU) * A) % A) + A) % A,
+              j = Math.floor(x),
+              i = Math.floor(y),
+              of = (jj, ii) => far[jj * A + (ii % A)],
+              r = lerp(lerp(of(j, i), of(j, i + 1), y - i), lerp(of(j + 1, i), of(j + 1, i + 1), y - i), x - j);
+            return plus(mixed(F.a, F.b, lerp(t0, t1, v)), way(a), r + 0.006);
           },
-          under = bone === 'foreF' ? 'arms' : bone === 'shin' ? 'legs' : undefined,
           at = mixed(F.a, F.b, (t0 + t1) / 2),
           spec = { bone: bone + q, at, under },
-          line = (fn, n, w0, w1) =>
-            strand(
-              smooth(Array.from({ length: n + 1 }, (_, i) => plus(fn(i / n), at, -1))),
-              (v) => lerp(w0, w1, v),
-              n * 2,
-              '#ffffff',
-              '#ffffff',
-              0,
-              0.8,
+          lit = (m) => ((m.userData.tone = TONES.indexOf('magic')), lightUp(m, MARK)),
+          line = (fn, n, w0, w1 = w0) =>
+            lit(
+              strand(
+                Array.from({ length: n + 1 }, (_, i) => plus(fn(i / n), at, -1)),
+                (v) => lerp(w0, w1, v),
+                n * 2,
+                '#ffffff',
+                '#ffffff',
+                0,
+                0.9,
+              ),
             ),
-          lit = (...a) => a.map((m) => ((m.userData.tone = TONES.indexOf('magic')), lightUp(m, MARK))),
-          spin = (t) => t * turns * TAU * k + 0.6;
-        // Kind ones end in a curl, wicked ones jag, and the rest wind around between two bands.
+          hoop = (v, w, jag = 0) => line((t) => on(v + (jag && Math.round(t * 12) % 2 ? jag : 0), t * TAU), 12, w),
+          dot = (v, a, r) => set(bit(new THREE.SphereGeometry(r, 8, 6), 'magic', MARK), plus(on(v, a), at, -1));
+        // Kind ones wind up and end in a curl. Wicked ones jag. The rest are two neat bands with beads between.
         put(
           1,
           { ...spec, side: 'good' },
           group(
-            lit(
-              line((t) => on(lerp(t0, t1, t), spin(t)), 11, 0.02, 0.014),
-              line(
-                (t) =>
-                  on(
-                    t1 - 0.1 + Math.cos(t * 5.5) * 0.12 * (1 - t * 0.7),
-                    spin(1) + 2.4 + Math.sin(t * 5.5) * 0.62 * (1 - t * 0.7),
-                  ),
-                9,
-                0.017,
-                0.012,
-              ),
+            line((t) => on(1 - t * 0.55, (0.5 + t * 6.6) * k), 14, 0.024, 0.017),
+            line(
+              (t) =>
+                on(
+                  0.3 - Math.sin(t * 5) * 0.3 * (1 - t * 0.6),
+                  (7.5 + (1 - Math.cos(t * 5)) * 0.5 * (1 - t * 0.5)) * k,
+                ),
+              9,
+              0.019,
+              0.012,
             ),
           ),
         );
@@ -1118,23 +1140,12 @@ const WAYS = {
           1,
           { ...spec, side: 'mid' },
           group(
-            lit(
-              line((t) => on(lerp(t0 + 0.1, t1 - 0.1, t), spin(t)), 10, 0.018, 0.018),
-              line((t) => on(t1, t * TAU), 10, 0.017, 0.017),
-              line((t) => on(t0, t * TAU), 10, 0.017, 0.017),
-            ),
+            hoop(1, 0.022),
+            hoop(0.2, 0.022),
+            [0, 1, 2, 3, 4, 5].map((i) => dot(0.6, (i / 6) * TAU, i % 2 ? 0.026 : 0.04)),
           ),
         );
-        put(
-          1,
-          { ...spec, side: 'evil' },
-          group(
-            lit(
-              line((t) => on(lerp(t0, t1, t) + (Math.round(t * 12) % 2 ? 0.07 : -0.07), spin(t)), 12, 0.022, 0.01),
-              line((t) => on(t1 + (Math.round(t * 10) % 2 ? 0.07 : -0.03), t * TAU), 10, 0.018, 0.018),
-            ),
-          ),
-        );
+        put(1, { ...spec, side: 'evil' }, group(hoop(0.7, 0.026, 0.3), hoop(0.1, 0.02), hoop(0.3, 0.014, 0.2)));
       }
     });
     // And one on its chest: a curl, a sun or an eye.
@@ -1372,14 +1383,14 @@ const WAYS = {
     const [tb, tp, td] = S.tail;
     for (let i = 0; i < 9; i++) {
       const t = (i - 4) / 4,
-        long = (1.06 - 0.26 * Math.abs(t)) * S.plume,
+        long = (1.12 - 0.3 * Math.abs(t)) * (i % 2 ? 0.86 : 1) * S.plume,
         at = plus(tp, [t * 0.04, 0.01 * (i % 2), 0]),
-        x = (v) => t * long * 0.62 * v ** 0.8,
+        x = (v) => t * long * 0.9 * v ** 1.1,
         path = [
           [0, 0, 0],
-          [x(0.35), long * (0.36 + td[1] * 0.1), -long * 0.16],
-          [x(0.75), long * (0.5 + td[1] * 0.12 - 0.14 * Math.abs(t)), -long * 0.5],
-          [x(1), long * (0.26 - 0.16 * Math.abs(t)), -long * 0.86],
+          [x(0.35), long * (0.42 + td[1] * 0.1), -long * 0.14],
+          [x(0.75), long * (0.68 + td[1] * 0.12 - 0.2 * Math.abs(t)), -long * 0.42],
+          [x(1), long * (0.52 - 0.3 * Math.abs(t)), -long * 0.84],
         ],
         across = unit([1, -0.45 * t, 0.2 * t]);
       for (const side of ['mid', 'good', 'evil']) {
@@ -1397,22 +1408,21 @@ const WAYS = {
                     (0.3 + 0.9 * Math.sin(Math.PI * v) ** 0.8) *
                     (Math.round(v * 12) % 2 ? 1 : 0.55) *
                     (1 - v ** 6)
-                : (v) => 0.125 * s * (0.16 + 0.84 * Math.sin(Math.PI * Math.min(1, v ** 1.9 * 0.97)) ** 0.7),
+                : (v) =>
+                    0.098 *
+                    s *
+                    (0.14 + 0.86 * smoothstep(0.1, 0.72, v)) *
+                    Math.sqrt(Math.max(0, 1 - (Math.max(0, v - 0.78) / 0.22) ** 2)),
               across,
               12,
-              shade(bad ? '#8a8088' : '#bdb4ae', '#ffffff'),
-              { tone: i % 2 ? 'accent' : 'main', cup: -0.25, fx: (u, v) => [0, 0.45 * v * v, 0.1] },
-            ),
-            lid(
-              0.072 * s,
               bad
-                ? ['#1a1420', 'glow', '#1a1420']
-                : side === 'good'
-                  ? ['#fff6dc', '#ffb84d', '#4bb3c4']
-                  : ['belly', '#d98d4a', '#3c6f86'],
-              mixed(path[2], path[3], 0.42),
-              [0, 0.62, -0.78],
+                ? shade('#8a8088', '#ffffff')
+                : (u, v) => (v > 0.72 && u > 0.1 && u < 0.9 ? '#fff6e6' : shade('#9a928c', '#ffffff')(u, v)),
+              { tone: i % 2 && !bad ? 'belly' : 'accent', cup: -0.25, fx: (u, v) => [0, 0.45 * v * v, 0.1], over: 4 },
             ),
+            bad
+              ? lid(0.072 * s, ['#1a1420', 'glow', '#1a1420'], mixed(path[2], path[3], 0.42), [0, 0.62, -0.78])
+              : null,
           ),
         );
       }
@@ -1543,150 +1553,159 @@ const WAYS = {
       const F = S.limb('armF' + q),
         joint = S.W['arm' + q],
         d = unit(plus(F.b, F.a, -1)),
-        r = F.r + S.thick,
+        r = Math.max(F.r + S.thick, 0.15), // somebody thin gets a good coat of it all the same
         up = unit([0.62 * k, 1, -0.05]),
         out = unit(plus(up, d, -(up[0] * d[0] + up[1] * d[1] + up[2] * d[2]))), // straight off the top of the arm
         fore = unit([d[1] * out[2] - d[2] * out[1], d[2] * out[0] - d[0] * out[2], d[0] * out[1] - d[1] * out[0]]),
-        MAX = 0.75;
-      // Bark comes in shingles. Each row starts under the one above it, and the ends stand off a little.
-      const shingle = (side, len, w, seed) => {
-        const bad = side === 'evil',
-          thick = (bad ? 0.05 : 0.034) * s,
-          [c1, c2, c3] = {
-            mid: ['#5d4430', '#a07f5a', '#3f2d20'],
-            good: ['#efe2cd', '#fffaf0', '#8d7862'],
-            evil: ['#3d3a43', '#5b5662', '#25222a'],
-          }[side],
-          nu = 12,
-          m = loft(
-            nu,
-            5,
-            (u, v) => {
-              const a = u * TAU,
-                wide =
-                  w *
-                  (bad
-                    ? (1 - 0.72 * v ** 1.6) * (0.9 + 0.1 * Math.sin(seed + v * 9))
-                    : 0.86 + 0.14 * Math.sin(Math.PI * v) - 0.12 * v),
-                x = Math.cos(a),
-                torn = bad ? 1 : 1 - 0.13 * (0.5 + 0.5 * Math.sin(x * 7 + seed * 2)) * v,
-                groove = bad ? 0 : 0.011 * s * Math.sin(x * 13 + seed) * (Math.sin(a) < 0 ? 1 : 0);
-              return v === 1 && false
-                ? [0, len, 0]
-                : [
-                    x * wide,
-                    len * v * torn,
-                    Math.sin(a) * thick * (v > 0.9 ? 0.5 : 1) + groove - 0.28 * len * v * v + 0.35 * x * x * wide,
-                  ];
-            },
-            (u, v, i) =>
-              v > 0.95
-                ? c3
-                : bad
-                  ? i % 3
-                    ? c1
-                    : c2
-                  : Math.sin(Math.cos(u * TAU) * 13 + seed) > 0.25
-                    ? c2
-                    : side === 'good' && (i + Math.round(v * 5) * 5 + seed) % 7 === 0
-                      ? c3
-                      : c1,
-            {},
-          );
-        return m;
-      };
-      const row = (stage, t, n, len, w, lift, flare, spread = 1.15) => {
-        for (let i = 0; i < n; i++) {
-          const a = n > 1 ? lerp(-spread, spread, i / (n - 1)) : 0,
-            way = unit(
-              plus(
-                out.map((v) => v * Math.cos(a)),
+        MAX = 0.75,
+        LOOK = {
+          mid: ['#6b4f38', '#8d6d4e', '#4a3526', '#b08c64'],
+          good: ['#e9dcc6', '#f8efdf', '#a8927a', '#8f7a63'],
+          evil: ['#3a3740', '#4d4955', '#1d1b21', '#6d6778'],
+        };
+      // Bark grows in bands, like a beetle's back: a cap over the joint, and then each one comes out from under the last.
+      const band = (side, t0, len, r0, r1, seed, cap) => {
+        const [c0, c1, lip, fleck] = LOOK[side],
+          bad = side === 'evil',
+          nu = 18,
+          nv = 7;
+        return loft(
+          nu,
+          nv,
+          (u, v) => {
+            const a = u * TAU + Math.PI, // the seam is underneath
+              way = plus(
+                out.map((x) => x * Math.cos(a)),
                 fore,
                 Math.sin(a),
               ),
-            ),
-            p = plus(plus(plus(joint, d, t), way, r * lift), d, 0.03 * Math.cos(a)),
-            dir = unit(plus(d, way, flare)),
-            spec = {
-              bone: t < 0.1 ? 'arm' + q : 'armF' + q,
-              to: t < 0.1 ? 'chest' : 'arm' + q,
-              share: t < 0.1 ? 0.35 : 0.25,
-              at: p,
-            };
-          for (const side of ['mid', 'good', 'evil']) {
-            const g = group(
-              shingle(
-                side,
-                len * s * (side === 'evil' ? 1.18 : 1) * (0.92 + 0.16 * ((i * 7 + stage) % 3)),
-                w * s,
-                i * 1.7 + stage,
-              ),
+              w = Math.min(1, v / 0.86),
+              tuck = v > 0.86 ? (v - 0.86) / 0.14 : 0, // the edge is rolled under
+              above = 0.5 + 0.5 * Math.cos(a),
+              ragged = bad
+                ? 0.09 * Math.abs(Math.sin(a * 3.5 + seed))
+                : 0.03 * Math.sin(a * 5 + seed) + 0.02 * Math.sin(a * 11),
+              R =
+                (cap ? r1 * Math.sin((0.06 + 0.94 * w) * Math.PI * 0.5) : lerp(r0, r1, w ** 0.8)) *
+                (1 - 0.13 * tuck) *
+                (0.86 + 0.14 * above),
+              along1 = cap ? -r1 * 0.8 * Math.cos(w * Math.PI * 0.5) + len * w * w : lerp(0, len, w);
+            return plus(
+              way.map((x) => x * R * r),
+              d,
+              (t0 + along1 * (0.62 + 0.38 * above) + (ragged * w - 0.05 * tuck) * (cap ? 1 : 1)) * r,
             );
-            // Long way down the arm, flat side against it.
-            const X1 = new THREE.Vector3(...dir),
-              Z1 = new THREE.Vector3(...way).negate();
-            Z1.addScaledVector(X1, -Z1.dot(X1)).normalize();
-            g.quaternion.setFromRotationMatrix(
-              new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(X1, Z1), X1, Z1),
-            );
-            put(stage, { ...spec, side }, g);
-          }
-        }
-      };
-      // What it's all growing on: a good broad shoulder.
-      const dome = S.cast(plus(joint, d, 0.02), up, -0.1, 0.08, MAX),
-        pad = { bone: 'arm' + q, to: 'chest', share: 0.4, at: dome.p };
-      for (const [side, c] of [
-        ['mid', '#6f5339'],
-        ['good', '#e5d6bf'],
-        ['evil', '#45414c'],
-      ])
-        put(
-          1,
-          { ...pad, side },
-          along(
-            set(
-              bit(side === 'evil' ? rock(0.2 * s, 2, 0.1) : lump(0.2 * s, 1, 0.05, 11, 8), c),
-              [0, 0, 0],
-              [1.04, 0.72, 1.16],
-            ),
-            up,
-          ),
+          },
+          (u, v, i) => {
+            if (v > 0.8) return lip;
+            const grain = Math.sin(i * 2.4 + seed * 3);
+            if (bad) return grain > 0.5 ? c1 : c0;
+            if (side === 'good') return grain > 0.86 && Math.round(v * 7) % 3 === 1 ? fleck : grain > 0 ? c1 : c0;
+            return grain > 0.55 ? c1 : v > 0.55 && grain < -0.7 ? fleck : c0;
+          },
+          { fx: [0, 0, bad ? 0.35 : 0.1] },
         );
+      };
+      const ORDER = [
+        // stage, from, how long, how wide at the top and at the edge, is it the cap
+        [1, 0.02, 0.5, 0, 1.7, true],
+        [1, 0.34, 0.66, 1.15, 1.6, false],
+        [2, 0.84, 0.66, 1.05, 1.5, false],
+        [2, 1.34, 0.6, 1, 1.36, false],
+      ];
+      ORDER.forEach(([stage, t0, len, r0, r1, cap], i) => {
+        for (const side of ['mid', 'good', 'evil']) {
+          const g = group(band(side, t0, len, r0, r1, i * 1.3 + 1, cap));
+          if (side === 'evil')
+            for (const a of cap ? [-0.75, 0, 0.75] : [-0.45, 0.45]) {
+              const way = unit(
+                plus(
+                  plus(
+                    out.map((x) => x * Math.cos(a)),
+                    fore,
+                    Math.sin(a),
+                  ),
+                  d,
+                  cap ? -0.25 : 0.1,
+                ),
+              );
+              g.add(
+                along(
+                  set(
+                    bit(spike(0.062 * s, (cap ? 0.24 : 0.17) * s, 0.25), '#cfc4ae', [0, 0, 0.4]),
+                    plus(
+                      way.map((x) => x * r * (cap ? 1.42 : r1 * 0.9)),
+                      d,
+                      (t0 + (cap ? 0 : len * 0.5)) * r,
+                    ),
+                  ),
+                  plus(way, d, 0.25),
+                ),
+              );
+            }
+          put(
+            stage,
+            {
+              bone: i < 2 ? 'arm' + q : 'armF' + q,
+              to: i < 2 ? 'chest' : 'arm' + q,
+              share: i < 2 ? 0.3 : 0.2,
+              at: joint,
+              side,
+            },
+            g,
+          );
+        }
+      });
+      const peak = plus(plus(joint, d, -1.28 * r), up, 0.14 * r),
+        pad = { bone: 'arm' + q, to: 'chest', share: 0.3, at: peak };
       put(
         1,
-        { ...pad, at: plus(dome.p, up, 0.11 * s), side: 'good' },
+        { ...pad, side: 'good' },
         group(
-          along(set(bit(lump(0.105 * s, 3, 0.1, 8, 5), '#9bd06b'), [0, 0, 0], [1.25, 0.42, 1.15]), up),
+          along(set(bit(lump(0.115 * s, 3, 0.1, 9, 6), '#9bd06b'), [0, 0, 0], [1.3, 0.42, 1.2]), up),
           [-1, 1].map((j) =>
-            along(blade(0.17 * s, 0.055 * s, { bend: 0.05, color: '#a8dc74' }), plus(up, [0.5 * j, 0, 0.3])),
+            along(blade(0.18 * s, 0.058 * s, { bend: 0.05, color: '#a8dc74' }), plus(up, [0.55 * j, 0, 0.3])),
           ),
         ),
       );
       put(
         1,
-        { ...pad, at: plus(dome.p, up, 0.1 * s), side: 'mid' },
-        group(along(set(bit(lump(0.085 * s, 3, 0.1, 8, 5), '#7fae52'), [0.03, 0, 0.02], [1.2, 0.4, 1]), up)),
+        { ...pad, side: 'mid' },
+        along(set(bit(lump(0.1 * s, 3, 0.1, 9, 6), '#7fae52'), [0.03, 0, 0.02], [1.25, 0.36, 1.05]), up),
       );
-      row(1, -0.04, 5, 0.22, 0.095, 0.92, 0.34);
-      row(1, 0.1, 5, 0.2, 0.09, 0.86, 0.3, 1.3);
-      // A second coat, and a broken-off edge that stands up behind its neck.
-      row(2, 0.24, 5, 0.2, 0.085, 0.84, 0.34, 1.35);
-      row(2, -0.07, 4, 0.25, 0.105, 1.16, 0.5, 0.95);
-      for (let i = 0; i < 4; i++) {
-        const a = lerp(-0.15, 1.35, i / 3),
-          h = [0.24, 0.34, 0.3, 0.2][i] * s,
+      // And slabs of it stand up around the back of its neck, like a fence.
+      for (let i = 0; i < 3; i++) {
+        const a = [0.2, 0.6, 1.05][i],
+          h = [0.42, 0.52, 0.56][i] * s,
           at = S.cast(
-            [joint[0] * (0.98 - i * 0.16), joint[1] - 0.02, joint[2]],
-            [0.3 * k * (1 - i * 0.3), 1, -0.42 - a * 0.5],
-            -0.05,
+            [joint[0] * (0.84 - i * 0.33), joint[1] - 0.06, joint[2] - 0.02],
+            [0.12 * k * (2 - i), 0.5, -1],
+            -0.07,
             0.08,
             MAX,
           ).p,
-          way = unit([0.5 * k * (1 - i * 0.22), 1, -0.42 - 0.1 * i]);
+          way = unit([0.3 * k * (2 - i), 1, -0.55]);
         for (const side of ['mid', 'good', 'evil']) {
-          const g = group(shingle(side, h * (side === 'evil' ? 1.35 : 1.1), 0.092 * s, i * 2.3));
-          put(2, { bone: 'chest', to: 'arm' + q, share: 0.2, at, side }, along(g, way, k * (0.5 - i * 0.35)));
+          const [c0, c1, lip] = LOOK[side],
+            bad = side === 'evil';
+          put(
+            2,
+            { bone: 'chest', at, side, under: 'mane' },
+            along(
+              group(
+                plate(h * (bad ? 1.25 : 1), h * (bad ? 0.34 : 0.36), 0.05 * s, {
+                  shape: bad
+                    ? (v) => (1 - v ** 1.8) * (0.9 + 0.3 * v)
+                    : (v) => Math.sqrt(Math.max(0, 1 - v ** 3.2)) * (0.78 + 0.26 * v),
+                  bend: -0.1 * s,
+                  color: (u, v) => (v > 0.78 ? lip : Math.sin(u * 31) > 0.3 ? c1 : c0),
+                  fx: [0, 0, bad ? 0.35 : 0.1],
+                }),
+              ),
+              way,
+              k * (0.28 - a * 0.12),
+            ),
+          );
         }
       }
 
@@ -1776,7 +1795,8 @@ const WAYS = {
 
     // The cairn, on its right shoulder. It has never fallen off. Nobody knows why.
     const sh = S.W.armR,
-      q = S.cast([sh[0] * 1.02, sh[1] - 0.05, sh[2] - 0.03], [-0.12, 1, 0], 0.03 * s, 0.1, 0.6),
+      arm = S.limb('armFR'),
+      q = { p: plus(sh, [-0.07 * s, Math.max(arm.r + S.thick, 0.15) * 1.2, -0.1 * s]) },
       spec = { bone: 'chest', to: 'armR', share: 0.3, at: q.p };
     const stones = (cols, lean, jag) => {
       let y = 0;
@@ -1865,10 +1885,10 @@ const WAYS = {
               ])
             : null,
         ]);
-    const body = (c) => bit(puffy(0.24, 0.5), c, [0.72, 0, 0]);
-    put(1, { bone: 'star', at, side: 'good' }, group(body('#ffe07a'), face()));
-    put(1, { bone: 'star', at, side: 'mid' }, group(body('#fff0b8'), face()));
-    put(1, { bone: 'star', at, side: 'evil' }, group(body('#ffc25a'), face(true)));
+    const body = (c, lit) => bit(puffy(0.25, 0.5), c, [lit, 0, 0.2]);
+    put(1, { bone: 'star', at, side: 'good' }, group(body('#ffcf4f', 0.34), face()));
+    put(1, { bone: 'star', at, side: 'mid' }, group(body('#f6c445', 0.3), face()));
+    put(1, { bone: 'star', at, side: 'evil' }, group(body('#ffb640', 0.5), face(true)));
     // The chain runs from the star to a cuff on its left wrist, and stretches between them.
     put(1, { chain: true, side: 'evil' }, null);
   },
@@ -1994,7 +2014,7 @@ const lid = (r, cols, at, n) => {
       return set(
         bit(new THREE.SphereGeometry(r * k, 10, 5), c, c === 'glow' ? [0.7, 0, 0] : [0.06, 0, 0.3]),
         [0, 0, r * i * 0.1],
-        [1, 0.16 + i * 0.1, 1.25],
+        [1, 0.34 + i * 0.1, 1.25],
       );
     }),
   );
@@ -2321,7 +2341,11 @@ function geometryFor(view, now) {
   if (!g) {
     g = weave(view, now);
     woven.set(key, g);
-    if (woven.size > 8) woven.delete(woven.keys().next().value);
+    if (woven.size > 8) {
+      const [old, was] = woven.entries().next().value;
+      woven.delete(old);
+      was.dispose(); // if somebody is still wearing it, it's only sent to the graphics card again
+    }
   }
   return g;
 }
@@ -2551,7 +2575,7 @@ export class RingsView {
     if (now.all) {
       const p = b.star.position,
         k = this.born.all1 === undefined ? 1 : clamp(rise(t - this.born.all1));
-      glows.put(p.x, p.y, p.z, 0.95 * k, STAR, 0.55 * k);
+      glows.put(p.x, p.y, p.z, 0.85 * k, STAR, 0.34 * k);
       for (let i = 1; i < 5; i++) {
         const o1 = o - i * 0.13;
         glows.put(
@@ -2574,7 +2598,7 @@ export class RingsView {
           p.y - 0.14 - f * 0.75,
           p.z + Math.cos(i * 1.7) * 0.16,
           0.085,
-          C1.copy(MIST).lerp(STAR, e * 0),
+          MIST,
           rain * 0.75 * Math.min(1, f * 6, (1 - f) * 3),
         );
       }
