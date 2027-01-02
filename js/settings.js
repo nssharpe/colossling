@@ -69,7 +69,7 @@ export class Settings {
   open() {
     if (this.on) return;
     this.on = true;
-    this.from = document.activeElement;
+    this.from = this.ui.byKey ? document.activeElement : null; // a mouse click leaves nothing behind for Space to press
     this.was = this.g.paused;
     this.g.paused = true;
     this.g.controls.cancel();
@@ -122,6 +122,7 @@ export class Settings {
     $('#settings').innerHTML = '';
     this.g.paused = this.was;
     if (this.from?.isConnected) this.from.focus?.({ preventScroll: true });
+    else document.activeElement?.blur?.();
   }
   // Keys while it's open belong to it, and Esc only ever closes the card, never what's behind it.
   key(e) {

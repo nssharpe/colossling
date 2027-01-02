@@ -7,7 +7,7 @@ import { two } from './lib/cloudlab.js';
 import * as store from '../js/store.js';
 import { startAt } from '../tools/pace.mjs';
 import { IDEAS } from '../js/talk.js';
-import { met, startPace } from '../js/pace.js';
+import { met, roomy, startPace } from '../js/pace.js';
 import { wayTo, takeTo } from '../js/ways.js';
 import { tally, extras } from '../js/sim/tally.js';
 import { canSail } from '../js/sim/voyage.js';
@@ -643,4 +643,84 @@ test('no British turns of phrase, and “undo” only ever means a Knot down the
   ])
     for (const l of lines(f)) assert.doesNotMatch(l, bad, `${f}: ${l.trim().slice(0, 90)}`);
   assert.doesNotMatch(lines('knots').join('\n'), />Undo <kbd>|Undo a few moves|start over/i);
+});
+test('each game is told how to walk the first time it goes small, not each computer', () => {
+  const src = readFileSync(new URL('../js/small.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /localStorage/);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const s of [
+    '<head>\n',
+    '<link rel="stylesheet" href="./css/game.css">',
+    '<script type="module" src="./js/main.js"></script>',
+  ])
+    assert.ok(html.replace(/\r\n/g, '\n').includes(s), 'the build looks for this line');
+  assert.match(html, /<noscript>/);
+});
+test('when the picture stops, the game is saved and says so, and it clears if the picture comes back', async () => {
+  const on = {},
+    made = [],
+    g = { playing: true, still: false, saved: 0, save: () => g.saved++ },
+    make = document.createElement;
+  document.createElement = () => (made.push(el()), made.at(-1));
+  const now = globalThis.setTimeout;
+  globalThis.setTimeout = (f) => (f(), 1);
+  try {
+    const { watchPicture } = await import('../js/sorry.js');
+    watchPicture({ addEventListener: (k, f) => (on[k] = f) }, g);
+    on.webglcontextlost({ preventDefault() {} });
+    assert.equal(g.saved, 1);
+    assert.equal(g.still, true);
+    assert.match(made[0].querySelector('p').textContent, /Your game is saved/);
+    on.webglcontextrestored();
+    assert.equal(g.still, false);
+  } finally {
+    globalThis.setTimeout = now;
+    document.createElement = make;
+  }
+});
+test('pointing at a miracle says what it does and what it takes', () => {
+  const w = open(save('v1-won'));
+  play(w);
+  const slots = $('#slots'),
+    about = $('#about'),
+    at = (k) => slots.ears.mouseover.at(-1)({ type: 'mouseover', target: { closest: () => ({ dataset: { m: k } }) } });
+  w.s.god.skills.rain = 1;
+  delete w.s.god.skills.quake;
+  at('rain');
+  assert.match(about.innerHTML, /Rain\..*Takes 30 Wonder/);
+  at('quake');
+  assert.match(about.innerHTML, /haven’t learned/);
+  slots.ears.mouseleave.at(-1)({ type: 'mouseleave' });
+  assert.equal(about.hidden, true);
+});
+test('a new game isn’t told about whelks, the ball or dreams before their turn', () => {
+  const w = open(save('v1-won')),
+    { ui } = play(w),
+    s = w.s;
+  s.won = null;
+  s.heard = {};
+  s.wishes.quick = false;
+  startPace(s);
+  s.t += 120;
+  ui.news.clear();
+  ui.news.log = [];
+  ui.bouts.listen(w);
+  w.emit('whelk', { st: 'ashore', m: 'rain' });
+  assert.equal(s.heard.whelk, undefined);
+  assert.doesNotMatch(JSON.stringify(ui.news.log), /washed up/);
+  s.t += 400;
+  assert.ok(met(s, 'whelks'));
+  w.emit('whelk', { st: 'ashore', m: 'rain' });
+  assert.match(JSON.stringify(ui.news.log), /washed up/);
+});
+test('the first knack waits until the last new thing has had its half minute', () => {
+  const s = { t: 1000, isle: 'home', heard: { pace: 1000, goalup: 1000 }, wishes: {} };
+  const at = (t) => roomy({ ...s, t: 1000 + t });
+  assert.equal(at(10), false, 'the goal is showing');
+  assert.equal(at(45), true);
+  assert.equal(at(70), false, 'the Spire is about to be shown');
+  assert.equal(at(80), false, 'and has just been');
+  assert.equal(at(110), true);
+  assert.equal(at(5000), true);
+  assert.equal(roomy({ ...s, heard: {} }), true, 'old games wait for nothing');
 });

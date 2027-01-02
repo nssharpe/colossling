@@ -208,6 +208,8 @@ kbd {
   gap: 8px;
 }
 #villages .village {
+  display: grid;
+  align-content: start;
   width: 186px;
   padding: 8px 12px 9px;
   border-bottom: 4px solid var(--line);
@@ -291,6 +293,47 @@ span.fear {
 }
 .slots[hidden] {
   display: none;
+}
+/* No picture: over everything, whatever state it was in. */
+#sorry {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--ink2);
+}
+/* Less at once when there's less room: nothing here is the only way to find something out. */
+@media (max-height: 700px) {
+  #shelf:not(:has([data-i])),
+  #top:has(#storm:not([hidden])) #rival {
+    display: none;
+  }
+}
+#about {
+  width: fit-content;
+  max-width: min(560px, 90vw);
+  padding: 8px 14px;
+  font-size: 15px;
+  pointer-events: none;
+}
+#about b {
+  color: var(--sun);
+}
+.casting #about {
+  display: none;
+}
+#hud:has(#mind:not([hidden])) #about {
+  max-width: 360px;
+  transform: translateX(-210px);
+}
+#small .bits .shutbag {
+  position: sticky;
+  top: 0;
+  justify-self: end;
+  margin-bottom: -42px;
+  z-index: 1;
 }
 /* Settings, on top of everything else. */
 #gear {
@@ -436,6 +479,7 @@ body.calm *::after {
 @media (max-height: 760px) {
   .bigtext #hud {
     --text: min(1.15, var(--asked));
+    font-size: calc(16px * var(--text));
   }
   .bigtext #says {
     left: 318px; /* beside the goal card, which now comes down to where Posset is */
@@ -451,7 +495,7 @@ body.calm *::after {
 #goal .row button {
   white-space: nowrap;
 }
-.menu .row {
+.card.menu .row {
   justify-content: start;
 }
 /* Points to where the thing in your hand should go. */
@@ -990,6 +1034,15 @@ body.calm *::after {
 }
 .trialing #drawhint {
   display: none;
+}
+#drawhint em {
+  font-style: normal;
+  color: var(--sun);
+}
+#drawhint p {
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--soft);
 }
 #drawhint span {
   display: grid;
@@ -1797,10 +1850,18 @@ input::placeholder {
     top: 64px;
   }
 } /* three villages and the buttons don't fit side by side */
-@media (max-width: 1280px) {
+@media (max-width: 1500px) {
+  #donebtn span,
+  .bigtext #nav kbd {
+    display: none;
+  }
+}
+@media (max-width: 1260px) {
   #nav kbd {
     display: none;
   }
+}
+@media (max-width: 1280px) {
   #chartbtn.new::after {
     content: '';
     display: inline-block;
