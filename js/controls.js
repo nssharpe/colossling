@@ -348,6 +348,7 @@ export class Controls {
   // A close look at the creature, then back to a comfortable height unless the player has taken over.
   closeUp(c, dist, secs) {
     this.flyTo(c.x, c.z, dist);
+    this.follow = false;
     this.want.pitch = 0.3;
     const low = this.want.pitch;
     if (secs) setTimeout(() => this.easeBack(low), secs * 1000);
@@ -462,7 +463,8 @@ export class Controls {
     return false;
   }
   flyTo(x, z, dist) {
-    this.follow = false;
+    const c = this.world?.s.creature;
+    this.follow = !!c && c.x === x && c.z === z; // it may walk on before you get there, so go with it
     this.want.x = x;
     this.want.z = z;
     if (dist) this.want.dist = dist;
@@ -811,7 +813,12 @@ export class Controls {
         if (Math.random() < 0.35) w.fx('spark', w.s.egg.x, w.s.egg.z, { y: h.y });
       } else this.mode = 'none';
     }
-    if (this.mode === 'stroke' && this.active && w.s.creature) {
+    // It waits for an open hand, and holds still under one that strokes it. The first moment could still turn out to be a swat.
+    const pat = this.mode === 'stroke' && this.active && w.s.creature;
+    if (pat) w.hand.touch = w.s.t + 0.35;
+    else if (mode === 'stroke' && hit?.type === 'creature' && !this.mode) w.hand.over = w.s.t + 0.35;
+    w.hand.pat = pat && this.press.t > 0.35;
+    if (pat) {
       const cr = w.s.creature,
         near = hit?.type === 'creature' || dist2(h.x, h.z, cr.x, cr.z) < cr.size * 2;
       if (this.press.t > 0.35 && near && m.speed > 18) {

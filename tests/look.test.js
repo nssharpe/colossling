@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../js/sim/world.js';
 import { startTussle, stepTussle, call } from '../js/sim/tussle.js';
-import { stepCreature } from '../js/sim/creature.js';
+import { stepCreature, feedbackTarget } from '../js/sim/creature.js';
 import { Jolt } from '../js/jolt.js';
 
 const base = (() => {
@@ -67,4 +67,45 @@ test('the camera feels a bang, less from far away, never too much, and not at al
   assert.ok(near > 0.004 && far < near / 2, `${near} ${far}`);
   assert.ok(lots < 0.02, `a dozen at once turn it by ${lots}`);
   assert.equal(most(new Jolt({ calm: true }), { x: 5, y: 0, z: 0 }), 0);
+});
+
+// Off to the far side of the village, with a deed it has just done still fresh in its mind.
+function walking() {
+  const w = grown(),
+    c = w.s.creature;
+  c.last = { id: 'dance', at: w.s.t, credit: 0 };
+  c.plan = { id: 'dance', steps: [{ do: 'goto', x: c.x + 40, z: c.z, near: 1 }], i: 0, t: 0, total: 0, why: '' };
+  return [w, c];
+}
+const go = (w, secs, each) => {
+  for (let i = 0; i < secs * 20; i++) {
+    each?.();
+    w.s.t += 0.05;
+    stepCreature(w, 0.05);
+  }
+};
+test('stroking your creature holds it still, and changes neither its plans nor what you’re praising', () => {
+  const [w, c] = walking();
+  go(w, 1);
+  const { x, z } = c,
+    plan = c.plan,
+    was = feedbackTarget(w).id;
+  Object.assign(w.hand, { x: x - 2, z });
+  go(w, 2, () => (w.hand.touch = w.s.t + 0.35));
+  assert.ok(Math.hypot(c.x - x, c.z - z) < 0.3, 'it walked off under your hand');
+  assert.ok(Math.sin(c.ry) < -0.95, 'it has its back to you');
+  assert.equal(c.plan, plan);
+  assert.equal(feedbackTarget(w).id, was);
+  go(w, 5);
+  assert.ok(Math.hypot(c.x - x, c.z - z) > 2, 'it never went on');
+});
+test('it waits for an open hand held over it, but not for ever', () => {
+  const [w, c] = walking();
+  go(w, 1);
+  const { x, z } = c,
+    hold = () => (w.hand.over = w.s.t + 0.35);
+  go(w, 4, hold);
+  assert.ok(Math.hypot(c.x - x, c.z - z) < 0.3, 'it walked off before you could stroke it');
+  go(w, 8, hold);
+  assert.ok(Math.hypot(c.x - x, c.z - z) > 2, 'a mouse left lying on it would stop it for good');
 });

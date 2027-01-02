@@ -2435,7 +2435,14 @@ export class CreatureView {
         merry = Math.max(wide || (J.eyes === 'wink' && y.k < 0) ? 0 : squeeze, doze) * nice;
       const shut = fresh
         ? 0
-        : Math.max(sleepy, this.blink < 0 ? 1 : 0, c.sad > 0 ? 0.35 : 0, merry, hurt, this.joy * (1 - nice) * 0.34);
+        : Math.max(
+            sleepy,
+            this.blink < 0 ? 1 : 0,
+            c.sad > 0 ? 0.35 : 0,
+            merry,
+            hurt,
+            Math.max(this.joy * 0.34, this.pet * 0.42) * (1 - nice),
+          );
       y.shut = damp(y.shut || 0, clamp(shut), 22, dt);
       y.lid.rotation.x =
         lerp(-1.36 + e * 0.85 + g * 0.05 + (sp.droop || 0) * (1 - e - g * 0.45), 0.62, y.shut) -
@@ -2934,6 +2941,21 @@ export class CreatureView {
       P.head[0] += bad * wave(19, 0.05);
     }
 
+    // Stroked: it leans into your hand, and pushes its head up at it.
+    if (this.pet > 0.01 && look) {
+      const q = this.hand || (this.hand = new THREE.Vector3());
+      q.copy(look);
+      this.group.worldToLocal(q);
+      const side = clamp(q.x / 1.1, -1, 1) * this.pet,
+        fore = clamp(q.z / 1.1, -1, 1) * this.pet,
+        rub = wave(3.1, 0.05) * this.pet;
+      roll -= side * 0.1;
+      lean += fore * 0.07;
+      P.chest[0] -= 0.05 * this.pet;
+      P.neck[2] = -side * 0.1;
+      P.head[2] += -side * 0.22 + rub;
+      P.head[0] -= 0.14 * this.pet * (fore > -0.4 ? 1 : -0.6) - rub * 0.5;
+    }
     // Startled: it drops into a crouch with its hands up, and looks for what did that.
     const fr = Math.min(1, this.fright * 1.6) * (n === 'reel' || n === 'sleep' ? 0 : 1);
     if (fr > 0) {

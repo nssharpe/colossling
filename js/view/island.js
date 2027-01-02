@@ -1823,7 +1823,9 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       const o = this.world.get(c.plan.steps[c.plan.i].tid);
       this.look.set(o.x, o.y + 1, o.z);
     } else this.look.set(h.x, h.y, h.z);
-    v.update({ ...c, size: c.size * (1 - (1 - this.pop) ** 3) }, dt, held || near || c.plan ? this.look : null);
+    const touch = h.pat && h.touch > this.world.s.t;
+    if (touch) this.look.set(h.x, h.y, h.z);
+    v.update({ ...c, size: c.size * (1 - (1 - this.pop) ** 3), touch }, dt, held || near || c.plan ? this.look : null);
     const was = this.clear ?? 1;
     this.clear = damp(was, this.veil ? 0.22 : 1, 9, dt);
     if (this.clear > 0.985) this.clear = 1;
