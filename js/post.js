@@ -89,7 +89,8 @@ export class Post {
       if (e.st === 'new') {
         this.front = null;
         this.g.sound('call');
-        say(`A letter for you, from ${low(L.from)} in ${VILLAGE[L.vid].name}.`);
+        const at = VILLAGE[L.vid].name;
+        say(`A letter for you, from ${low(L.from)}${L.from.includes(at) ? '' : ` in ${at}`}.`);
       } else if (e.st === 'later') say('Back in the pile. They don’t mind waiting.', 'plain', 'reply');
       else if (e.st === 'more') {
         this.g.sound('call');
@@ -235,7 +236,7 @@ export class Post {
         const L = readLetter(this.w, id);
         return `<button data-letter="${id}" class="${cls}">${cls === 'open' ? LANTERN : `<svg viewBox="0 0 44 32" width="34" height="25" aria-hidden="true"><path d="M2 2h40v28H2z" class="env"/><path d="${cls === 'done' ? 'M2 30 22 12 42 30' : 'M2 2 22 19 42 2'}" class="flap"/></svg>`}<b>${esc(L.title)}</b><span>${note(L)}</span></button>`;
       },
-      from = (L) => `${L.from}, ${L.where}`,
+      from = (L) => `${L.from}, on ${low(ISLES[L.isle].name)}`,
       waiting = pile(s),
       done = Object.keys(P.done || {}).reverse();
     this.ui.home.tell(
@@ -267,7 +268,7 @@ export class Post {
   ashore(w) {
     if (!w.news?.length) return false;
     const [a, ...rest] = w.news;
-    this.ui.toast(`<b>Back on ${w.isle.name}.</b><br>${[a, ...rest].map(esc).join('<br>')}`, 'good', 'plain', {
+    this.ui.toast(`<b>Back on ${w.isle.name}.</b> <br>${[a, ...rest].map(esc).join(' <br>')}`, 'good', 'plain', {
       html: true,
     });
     w.news = null;

@@ -3960,6 +3960,7 @@ i.new {
   color: var(--pen);
   font-size: 29px;
   margin: 0 62px 12px 0;
+  text-wrap: balance;
 }
 .paper .stamp {
   position: absolute;

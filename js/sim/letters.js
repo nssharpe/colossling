@@ -281,7 +281,7 @@ export const LETTERS = {
     kind: {
       title: 'Somebody’s in your cup',
       letter:
-        'Dear Hand,\nWe’ve kept the big cup out for you, like we said. We wash it on Sundays.\nLast Sunday it had a door in it.\nSomebody has moved in. We can hear them pottering about. We don’t like to knock, because then we’d have to think of what to say.\nYou’re good with small things, when you’re small.',
+        'Dear Hand,\nWe’ve kept the big cup out for you, like we said. We wash it on Sundays.\nLast Sunday it had a door in it.\nSomebody has moved in. We can hear them puttering around. We don’t like to knock, because then we’d have to think of what to say.\nYou’re good with small things, when you’re small.',
       text: 'Somebody has moved into the big teacup Kettlerock was keeping for you. Go small (X), walk up to its front door, and wait to be let in.',
       ways: [
         {
@@ -508,7 +508,7 @@ export const LETTERS = {
     wicked: {
       title: 'Halvar’s race',
       letter:
-        'Dear Hand,\nI swim every day now. I’m blue, but it’s a healthy blue.\nI’ve got so quick that nobody will race me. They say it’s too cold. They’re very dry people.\nI’d like to race your animal. I’ll swim. It can run. You’ll have to steer, because I don’t think it knows what a lake is.',
+        'Dear Hand,\nI swim every day now. I’m blue, but it’s a healthy blue.\nI’ve gotten so fast that nobody will race me. They say it’s too cold. They’re very dry people.\nI’d like to race your animal. I’ll swim. It can run. You’ll have to steer, because I don’t think it knows what a lake is.',
       text: 'Halvar wants a race across the frozen lake. Go small (X), climb on {n} (E), and ride to the first flag and then the one on the far side.',
       ways: [
         {
@@ -948,7 +948,7 @@ export const LETTERS = {
       letter:
         'Dear Hand,\nOld Pemble went out on his lake in that little boat, and he’s been gone three weeks.\nIt’s four steps across. We can see him. We’ve shouted. He shouts back that there’s no land in any direction, and would we like a postcard?\nHis supper’s cold. Could you fetch him in?',
       text: 'Old Pemble has rowed out onto his very small lake, and he can’t find land because he won’t turn around. Carry him home to Dunmarrow. Or send him some weather: a Gust ought to do it.',
-      prop: { look: 'springfull', at: 'wild', size: 3.2 },
+      prop: { look: 'smalllake', at: 'wild', size: 3.2 },
       ways: [
         {
           do: 'carry',

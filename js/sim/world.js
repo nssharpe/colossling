@@ -526,7 +526,8 @@ export class World {
       if (t.gone || (t.mode !== 'rest' && t.mode !== 'fly')) continue;
       if (t.kind === 'glim') continue;
       if (t.kind === 'tree') test('thing', t, t.x, t.y + 1.9 * t.size, t.z, 1.35 * t.size);
-      else if (t.item) test('thing', t, t.x, t.y + 0.7 * t.size, t.z, 0.9 * t.size, 3);
+      else if (t.item)
+        test('thing', t, t.x, t.y + 0.7 * t.size, t.z, 0.9 * t.size, t.fixture ? -2 : 3); // what stays put never hides what doesn’t
       else if (t.kind === 'boulder') test('thing', t, t.x, t.y + 1.4, t.z, 2.4);
       else test('thing', t, t.x, t.y + 0.5, t.z, t.kind === 'ball' ? 1.1 : 0.9, t.kind === 'ball' ? 5 : 1);
     }

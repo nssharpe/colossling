@@ -74,6 +74,7 @@ const ITEM_NAMES = {
   sixlegs: 'Somebody with six legs',
   lockpie: 'A pie with a lock on it',
   block: 'A block with nobody on it',
+  smalllake: 'A very small lake',
   teacup: 'A house, mostly cup',
   ladder: 'A long ladder',
   wool: 'More wool',

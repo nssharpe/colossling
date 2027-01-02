@@ -820,6 +820,16 @@ export function keepsakes({ at, ball, box, cyl, ring, cone, lathe, round }) {
       ...[0.5, 0.1].map((z, i) => slab(0.4, 0.02, 0.06, -0.4, 0.5 - z * 0.1, z * 0.6, [INK], 0.1, 0, -0.14)),
     ],
     rowboat: () => boat(0, 0.3, 0.16, 0),
+    smalllake: () => [
+      [at(cyl(1.02, 1.1, 0.05, 22), 0, 0.02, 0), '#c98f4e', '#e8bf7d'],
+      [at(cyl(0.94, 0.94, 0.03, 22), 0, 0.045, 0), '#3f8fb0', '#6fc0d4'],
+      ...[0.5, 0.72].map((r, i) => [at(ring(r, 0.008), 0, 0.064, 0, 1, 1, 1, 1.57), ['#a9dfe8', '#8fd0dc'][i]]),
+      ...boat(0, 0.5, 0, 0).map(([g, ...c]) => [at(g, 0, 0.03, 0, 0.46), ...c]),
+      ...[2.3, 2.5, 2.75].flatMap((a, i) => [
+        post(Math.cos(a) * 0.86, 0.34 + i * 0.07, Math.sin(a) * 0.86, 0.012, LEAF),
+        dot(Math.cos(a) * 0.86, 0.36 + i * 0.07, Math.sin(a) * 0.86, 0.03, DARK, 0.08),
+      ]),
+    ],
     boatdune: () => [dot(0, 0, 0, 1.1, ['#d9a55c', '#f4d08a'], 0.42), ...boat(-1.3, 0.2, 0.1, 0.75)],
     champion: () => [
       ...plinth(1.1, 0.4),

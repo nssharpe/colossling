@@ -377,3 +377,23 @@ test('the progress list leads to the letter that’s waiting, and a thing in you
   assert.ok(Math.hypot(to.x - st.to.x, to.z - st.to.z) < 0.1);
   assert.ok(to.name);
 });
+
+test('whatever a letter wants carried can be picked up where it stands, from wherever you look', () => {
+  const hidden = [];
+  for (const id of LETTER_IDS)
+    for (const past of PASTS) {
+      const w = withLetter(id, past);
+      for (const st of w.s.post.open.d.st)
+        for (const e of (st.ids || []).map((i) => w.get(i)).filter((e) => e && !e.fixture))
+          for (const turn of [0, 1.6, 3.1, 4.7]) {
+            const up = e.kind ? 0.5 * (e.item ? e.size : 1) : 0.7,
+              from = [Math.sin(turn) * 20, 18, Math.cos(turn) * 20],
+              far = Math.hypot(...from),
+              o = [e.x + from[0], e.y + up + from[1], e.z + from[2]];
+            const { hit } = w.pick(...o, ...from.map((n) => -n / far));
+            if (hit?.id !== e.id && !['tree', 'rock'].includes(hit?.e.kind))
+              hidden.push(`${id} ${past}: ${e.look || e.name || e.kind} is behind ${hit?.type} ${hit?.e.look || ''}`);
+          }
+    }
+  assert.deepEqual([...new Set(hidden)], []);
+});
