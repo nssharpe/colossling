@@ -3467,7 +3467,7 @@ i.new {
 #fresh {
   position: fixed;
   left: 50%;
-  top: 12px;
+  bottom: 124px; /* above the miracles, clear of the goal and the villages */
   transform: translateX(-50%);
   z-index: 60;
   display: flex;

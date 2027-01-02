@@ -2,7 +2,7 @@
 // go on being the old game, and an old game can't open what a newer one has saved.
 // It also lets the browser keep a copy, so the game opens with no internet and can be installed like an app.
 const BUILD = typeof __BUILD__ === 'undefined' ? '' : __BUILD__, // set by tools/build.mjs; empty while writing the game
-  online = !!BUILD && location.protocol === 'https:',
+  online = !!BUILD && (location.protocol === 'https:' || location.hostname === 'localhost'),
   EVERY = 20 * 60000;
 let asked = 0,
   found = false,
