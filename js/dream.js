@@ -39,7 +39,6 @@ export class DreamRoom {
     this.keys = new Set();
     this.ptr = null;
     this.cam = { yaw: 0, pitch: 0.36, dist: 8.5, x: 0, y: 0, z: 0 };
-    this.calm = matchMedia('(prefers-reduced-motion: reduce)');
   }
   hook() {
     const el = $('#dream'),
@@ -478,7 +477,7 @@ export class DreamRoom {
       worn: w.s.tiny.hand,
       had: this.had,
       plain: !g.renderer.shadowMap.autoUpdate,
-      calm: this.calm.matches,
+      calm: this.ui.settings.calm,
     });
     g.renderer.render(V.scene, V.camera);
     if (D.done && this.out < 0) this.leave();

@@ -67,6 +67,7 @@ class Game {
     this.jolt = new Jolt(this.controls);
     audio.mood.on = loadAll().settings.sound;
     audio.mood.music = loadAll().settings.music;
+    this.ui.settings.apply();
     audio.setEar((x, z) => {
       const v = spotV.set(x, 0, z).applyMatrix4(this.view.camera.matrixWorldInverse),
         d = v.length() || 1;
@@ -817,7 +818,7 @@ class Game {
     if (this.playing) this.ui.tickNews(dt);
     if (this.ui.home.on) return this.ui.home.tick(dt); // indoors: the island waits
     if (this.ui.knots.on) return this.ui.knots.tick(dt);
-    if (this.ui.dream.on) return this.ui.dream.tick(dt);
+    if (this.ui.dream.on) return this.ui.dream.tick(this.ui.settings.on ? 0 : dt); // nothing else holds a dream still
     if (!this.playing) {
       this.controls.want.yaw += dt * 0.04;
       Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 });
