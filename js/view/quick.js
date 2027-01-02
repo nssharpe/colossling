@@ -51,11 +51,13 @@ Object.defineProperty(
 );
 
 // Shaders take the graphics card seconds to make, and three.js throws each away with the last thing that used it, which is all of
-// them whenever one island makes way for the next. So they're counted as used once more than they are. There are only so many.
+// them whenever one island makes way for the next. So they're counted as used once more than they are. There are only so many of
+// three.js's own sorts. Our hand-written ones get a new number each time they're made, which is how their key starts, so an old one
+// would never be found again: those are let go, or they'd pile up with every trip.
 const kept = new WeakSet();
 export function keepShaders(renderer) {
   for (const p of renderer.info.programs || [])
-    if (!kept.has(p)) {
+    if (!kept.has(p) && !/^\d/.test(p.cacheKey)) {
       kept.add(p);
       p.usedTimes++;
     }
