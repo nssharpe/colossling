@@ -29,7 +29,7 @@ import { met, pacing } from './pace.js';
 import { awake } from './sim/titans.js';
 import { TITANS } from './sim/titans.js';
 import { loadAll, sync, saveAll } from './store.js';
-import { HelpersView } from './view/helpersView.js';
+import { HelpersView, sculptPair } from './view/helpersView.js';
 import { clamp } from './util.js';
 import { DOORS, theBall, record } from './sim/play.js';
 import { ravelOpen } from './sim/ravel.js';
@@ -95,14 +95,19 @@ export class Helpers {
     return (this.w.s.heard ||= {});
   }
 
-  // Gets the pair ready to draw in the background, while a card is up.
+  // Gets the pair ready a little at a time, from the title on. A game that's opened before they're done starts without them,
+  // and they walk on when they are.
   prepare() {
     if (this.level === 'off' || this.view) return;
-    this.view = new HelpersView();
-    return Promise.race([
-      this.g.renderer.compileAsync(this.view.scene, this.view.cam),
-      new Promise((r) => setTimeout(r, 30000)),
-    ]);
+    return (this.coming ||= this.make().catch((e) => {
+      console.warn(e);
+      this.coming = null;
+    }));
+  }
+  async make() {
+    const pair = new HelpersView(await sculptPair());
+    await Promise.race([this.g.renderer.compileAsync(pair.scene, pair.cam), new Promise((r) => setTimeout(r, 30000))]);
+    this.view = pair;
   }
   // A game has just been opened.
   enter() {
@@ -115,9 +120,9 @@ export class Helpers {
     for (const k of ['p', 'u'])
       Object.assign(this.at[k], { gone: 0, x: k === 'p' ? -90 : -190, vx: 0, vy: 0, spin: 0, held: false });
     if (this.level === 'off') return;
-    if (!this.drawn) {
+    if (!this.view) this.prepare();
+    else if (!this.drawn) {
       this.drawn = true;
-      this.view ||= new HelpersView();
       const a = { y: 300, size: 66 };
       this.view.render(this.g.renderer, 0.01, { p: { ...a, x: 300 }, u: { ...a, x: 500 } }, { x: 0, y: 0 });
     } // drawn once behind the loading card, so walking on doesn't stall the game

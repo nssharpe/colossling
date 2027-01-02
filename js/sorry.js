@@ -25,6 +25,12 @@ export const noPicture = () =>
     'Colossling can’t draw on this computer',
     'It needs something called WebGL 2, and this browser doesn’t have it, or has it turned off. Try Chrome, Edge or Firefox, or a different computer. Your saved games are safe.',
   );
+export const wentWrong = () =>
+  sorry(
+    'Something has gone wrong',
+    'That’s our mistake, not yours. Your last save is safe. Reload the page to carry on from there.',
+    true,
+  );
 // The graphics can stop if the computer runs short of memory or its drivers restart. Often they come back by themselves in a moment.
 export function watchPicture(canvas, game) {
   let wait;

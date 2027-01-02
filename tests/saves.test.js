@@ -25,7 +25,11 @@ for (const name of names)
     if (raw.creature) {
       assert.equal(w.s.creature.name, raw.creature.name);
       assert.equal(w.s.creature.size, raw.creature.size);
-      assert.deepEqual(w.s.creature.mind, raw.creature.mind);
+      // Everything it had learned is exactly as it was. Kinds of lesson that came later start empty. `told` is worked out from the rest.
+      for (const [k, v] of Object.entries(raw.creature.mind)) assert.deepEqual(w.s.creature.mind[k], v, k);
+      for (const [k, v] of Object.entries(w.s.creature.mind))
+        if (!(k in raw.creature.mind) && k !== 'told') assert.equal(Object.keys(v).length, 0, k);
+      for (const id of Object.keys(w.s.creature.mind.told)) assert.ok(id in raw.creature.mind.act, id);
     }
     for (let i = 0; i < 60 * 20; i++) w.step(1 / 20);
     for (const v of w.s.villages) assert.ok(Number.isFinite(v.love + v.fear + v.food + v.wood), v.name);

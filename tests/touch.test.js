@@ -240,3 +240,45 @@ test('on an upright phone, Show me stands far enough back to see what’s around
     [globalThis.innerWidth, globalThis.innerHeight] = was;
   }
 });
+
+test('a flick is still a flick on a phone so slow that it draws only one picture of it', () => {
+  const { w, c, at, touch } = touchscreen();
+  let went = null;
+  w.cast = (who, m, x, z, vel) => (went = { x, z, vel });
+  w.hand.charge = 'fireball';
+  const [x, y] = at(c.want.x, c.want.z);
+  touch('down', [x, y]);
+  for (let i = 1; i <= 5; i++) touch('move', [x + i * 40, y]);
+  c.update(0.05);
+  touch('up', [x + 200, y]);
+  assert.ok(went?.vel && Math.hypot(went.vel.vx, went.vel.vz) > 6, 'it was thrown');
+});
+
+test('a flick that fits between two pictures is thrown, and the same path taken slowly is not', () => {
+  for (const [gap, thrown] of [
+    [12, true],
+    [200, false],
+  ]) {
+    const { w, c, at } = touchscreen(),
+      [x, y] = at(c.want.x, c.want.z),
+      finger = (kind, far, t) =>
+        c[kind]({
+          pointerType: 'touch',
+          pointerId: 1,
+          clientX: x + far,
+          clientY: y,
+          button: 0,
+          type: `pointer${kind}`,
+          timeStamp: t,
+        });
+    let went = null;
+    w.cast = (who, m, x, z, vel) => (went = { vel });
+    w.hand.charge = 'fireball';
+    finger('down', 0, 1000);
+    for (let i = 1; i <= 5; i++) finger('move', i * 40, 1000 + i * gap);
+    finger('up', 200, 1000 + 5 * gap + 8);
+    assert.ok(went, 'it was cast');
+    if (thrown) assert.ok(Math.hypot(went.vel?.vx, went.vel?.vz) > 6, 'thrown');
+    else assert.equal(went.vel, null, 'put down');
+  }
+});
