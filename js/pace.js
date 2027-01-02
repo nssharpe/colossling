@@ -16,4 +16,9 @@ export function met(s, what) {
   const from = s.heard?.pace;
   return from === undefined || !!s.won || s.isle !== 'home' || s.t - from >= FIRST + GAP * ORDER.indexOf(what);
 }
+// Has the last new thing had half a minute to itself? Something that can wait (the first knack) waits for that.
+export function roomy(s) {
+  const t = s.t - (s.heard?.pace ?? -1e9) - FIRST;
+  return !pacing(s) || (t < 0 ? t < -12 && !goalFirst(s) : t % GAP > 25 && t % GAP < GAP - 12);
+}
 export const pacing = (s) => !met(s, ORDER.at(-1));

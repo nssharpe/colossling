@@ -93,6 +93,7 @@ export const PERILS = {
       for (const v of w.s.villages)
         if (!w.warded(v.x, v.z) && v.food > 4)
           (hurt(w), (v.food = Math.min(v.food, Math.max(4, v.food * (w.town(v, 'bell') ? 0.9925 : 0.985)))));
+      if ((w.s.peril?.t ?? 0) > this.secs - 4) return; // the wave is still on its way in (extras.js, Surge)
       for (const t of w.s.things)
         if (t.kind === 'food' && t.mode === 'rest' && t.y < 2 && !t.item && !w.warded(t.x, t.z)) {
           w.fx('splash', t.x, t.z, { y: 1.6 });

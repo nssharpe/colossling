@@ -1,5 +1,6 @@
 // The Settings card. It opens from the menu, and from a small button in the Spire, the Knots, dreams and when you're small.
 // It sits on top of everything and holds the game still, then gives back whatever was there before.
+import { words } from './words.js';
 import { loadAll, sync, saveAll } from './store.js';
 import { TEXT } from './prefs.js';
 import * as audio from './audio.js';
@@ -77,7 +78,7 @@ export class Settings {
   open() {
     if (this.on) return;
     this.on = true;
-    this.from = document.activeElement;
+    this.from = this.ui.byKey ? document.activeElement : null; // a mouse click leaves nothing behind for Space to press
     this.was = this.g.paused;
     this.g.paused = true;
     this.g.controls.cancel();
@@ -94,11 +95,12 @@ export class Settings {
               `<button data-k="${k}" data-v="${v}" aria-pressed="${String(now) === String(v)}"${k === 'text' ? ` style="font-size:${16 * v}px"` : ''}>${n}</button>`,
           )
           .join('')}</div>`;
-    box.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="set-head"><div class="cardhead"><h1 id="set-head">Settings</h1><button data-a="shut">Done</button></div>
+    box.innerHTML =
+      words(`<div class="card" role="dialog" aria-modal="true" aria-labelledby="set-head"><div class="cardhead"><h1 id="set-head">Settings</h1><button data-a="shut">Done</button></div>
 <section><h2>Sound</h2><div class="pair">${tick('sound', S.sound, 'Sound')}${slide('vol', S.vol, 'How loud')}</div><div class="pair">${tick('music', S.music, 'Music')}${slide('mvol', S.mvol, 'How loud')}</div></section>
 <section><h2 id="set-text">Text size</h2>${pick('text', S.text, TEXT)}</section>
 <section><h2>Movement</h2>${tick('calm', this.calm, 'Calmer motion', 'Less shaking, bouncing and sliding.')}${tick('sticky', S.sticky, 'Click once to pick up, and again to let go', 'No need to hold the button down while you carry things.')}</section>
-<section><h2 id="set-helpers">Posset and Urk</h2>${pick('helpers', this.ui.helpers.level, { all: 'Chatty', few: 'Only when it matters', off: 'Away' })}</section></div>`;
+<section><h2 id="set-helpers">Posset and Urk</h2>${pick('helpers', this.ui.helpers.level, { all: 'Chatty', few: 'Only when it matters', off: 'Away' })}</section></div>`);
     box.hidden = false;
     box.onclick = (e) => {
       const b = e.target.closest('button');
@@ -130,6 +132,7 @@ export class Settings {
     $('#settings').innerHTML = '';
     this.g.paused = this.was;
     if (this.from?.isConnected) this.from.focus?.({ preventScroll: true });
+    else document.activeElement?.blur?.();
   }
   // Keys while it's open belong to it, and Esc only ever closes the card, never what's behind it.
   key(e) {

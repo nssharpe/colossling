@@ -2,6 +2,7 @@
 // Each line is said once in a game (`s.heard`), so they never nag. Tips can come back, but not often.
 import { WILD } from './sim/unmade.js';
 import { tight } from './screen.js';
+import { words } from './words.js';
 import {
   IDEAS,
   TROUBLE_TALK,
@@ -108,6 +109,7 @@ export class Helpers {
     this.quiet();
     this.rest = 1.2;
     this.stuck = 0;
+    this.ateAt = undefined; // that was another game
     this.snap = this.count();
     const s = this.w.s;
     for (const k of ['p', 'u'])
@@ -191,7 +193,7 @@ export class Helpers {
     b.hidden = false;
     b.className = `panel ${l.who}`;
     $('#says b').textContent = NAMES[l.who];
-    $('#says p').textContent = l.text;
+    $('#says p').textContent = words(l.text);
     audio.babble(l.who, l.text.length);
   }
   next(cut) {
@@ -298,6 +300,8 @@ export class Helpers {
     const held = w.hand.hold && w.get(w.hand.hold);
     if (held?.kind === 'rock' && w.h(w.hand.x, w.hand.z) < 1.4 && !record(w).skips)
       this.say('skiphint', {}, undefined, { soon: true });
+    if (h.whelk === undefined && met(s, 'whelks') && s.things.some((t) => t.kind === 'whelk' && !t.gone))
+      this.say('whelk');
     if (h.canbuild === undefined && h.build === undefined && met(s, 'build')) {
       const v = s.villages.find((o) => canBuild(w, o));
       if (v) this.say('canbuild', { v: v.name }, undefined, { way: { village: v.id } });
@@ -314,7 +318,7 @@ export class Helpers {
     }
     if (c && c.anim !== 'sleep' && s.tiny.been && !s.tiny.slept && h.smallBack !== undefined && s.t - h.smallBack > 150)
       this.say('hum');
-    if (c?.anim === 'sleep' && s.tiny.been && !s.tiny.slept && h.smallBack !== undefined)
+    if (c?.anim === 'sleep' && s.tiny.been && !s.tiny.slept && h.smallBack !== undefined && met(s, 'dream'))
       this.say('asleep', {}, undefined, { again: 900 });
     if (!c) return;
     const g = s.god.align,

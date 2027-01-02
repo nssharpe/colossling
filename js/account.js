@@ -1,4 +1,5 @@
 // The screens for signing in, joining with an invitation, and choosing between two copies of a game.
+import { words } from './words.js';
 import { update } from './fresh.js';
 import * as cloud from './cloud.js';
 import { sync, deviceSlots, bringIn } from './store.js';
@@ -70,7 +71,7 @@ export class Account {
     const el = $('#cloudsay');
     if (el) {
       if (this.shown !== this.sign()) return this.ui.title();
-      el.innerHTML = this.say();
+      el.innerHTML = words(this.say());
     }
     if (!this.g.playing) return;
     const tell = (k, text) => {

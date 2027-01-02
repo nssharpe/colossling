@@ -119,6 +119,9 @@ export class Particles {
   frozen(on) {
     this.glow.frozen = this.solid.frozen = on;
   }
+  clear() {
+    this.glow.p.length = this.solid.p.length = 0;
+  }
   update(dt, px) {
     this.glow.mat.uniforms.uPx.value = this.solid.mat.uniforms.uPx.value = px;
     this.glow.update(dt);

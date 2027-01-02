@@ -220,6 +220,8 @@ kbd {
   gap: 8px;
 }
 #villages .village {
+  display: grid;
+  align-content: start;
   width: 186px;
   padding: 8px 12px 9px;
   border-bottom: 4px solid var(--line);
@@ -258,7 +260,7 @@ kbd {
   background: var(--cream);
 }
 .small {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
   display: block;
 }
@@ -304,6 +306,47 @@ span.fear {
 .slots[hidden] {
   display: none;
 }
+/* No picture: over everything, whatever state it was in. */
+#sorry {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--ink2);
+}
+/* Less at once when there's less room: nothing here is the only way to find something out. */
+@media (max-height: 700px) {
+  #shelf:not(:has([data-i])),
+  #top:has(#storm:not([hidden])) #rival {
+    display: none;
+  }
+}
+#about {
+  width: fit-content;
+  max-width: min(560px, 90vw);
+  padding: 8px 14px;
+  font-size: 15px;
+  pointer-events: none;
+}
+#about b {
+  color: var(--sun);
+}
+.casting #about {
+  display: none;
+}
+#hud:has(#mind:not([hidden])) #about {
+  max-width: 360px;
+  transform: translateX(-210px);
+}
+#small .bits .shutbag {
+  position: sticky;
+  top: 0;
+  justify-self: end;
+  margin-bottom: -42px;
+  z-index: 1;
+}
 /* Settings, on top of everything else. */
 #gear {
   position: fixed;
@@ -330,6 +373,13 @@ span.fear {
 .dreaming #gear,
 .gosmall #gear {
   display: grid;
+}
+/* The warning about saving sits above it. */
+.athome #unsaved,
+.knotting #unsaved,
+.dreaming #unsaved,
+.gosmall #unsaved {
+  bottom: 70px;
 }
 #settings {
   position: fixed;
@@ -414,7 +464,7 @@ body.calm *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
-.keys {
+details.keys {
   width: 100%;
   font-size: 15px;
 }
@@ -441,6 +491,7 @@ body.calm *::after {
 @media (max-height: 760px) {
   .bigtext #hud {
     --text: min(1.15, var(--asked));
+    font-size: calc(16px * var(--text));
   }
   .bigtext #says {
     left: 318px; /* beside the goal card, which now comes down to where Posset is */
@@ -456,7 +507,7 @@ body.calm *::after {
 #goal .row button {
   white-space: nowrap;
 }
-.menu .row {
+.card.menu .row {
   justify-content: start;
 }
 /* Points to where the thing in your hand should go. */
@@ -758,7 +809,7 @@ body.calm *::after {
 .ends {
   display: flex;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
   margin-top: 5px;
 }
@@ -770,7 +821,7 @@ body.calm *::after {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 .needs .bar i {
@@ -996,10 +1047,19 @@ body.calm *::after {
 .trialing #drawhint {
   display: none;
 }
+#drawhint em {
+  font-style: normal;
+  color: var(--sun);
+}
+#drawhint p {
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--soft);
+}
 #drawhint span {
   display: grid;
   justify-items: center;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.25;
 }
 #drawhint svg {
@@ -1029,7 +1089,7 @@ body.calm *::after {
 }
 #mind em {
   font-style: normal;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 #mind p {
@@ -1075,7 +1135,7 @@ body.calm *::after {
   display: grid;
   justify-items: center;
   text-align: center;
-  font-size: 13px;
+  font-size: 14px;
   background: #0f262d;
   color: var(--soft);
   border-radius: 10px;
@@ -1120,7 +1180,7 @@ body.calm *::after {
   padding: 9px 11px;
 }
 .wardrobe span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 .wardrobe [aria-pressed='true'] span {
@@ -1729,7 +1789,7 @@ figcaption {
   font-size: 19px;
 }
 .eggs.many span {
-  font-size: 13px;
+  font-size: 14px;
 }
 .egg[aria-checked='true'] {
   border-color: var(--sun);
@@ -1846,10 +1906,18 @@ input::placeholder {
     top: 64px;
   }
 } /* three villages and the buttons don't fit side by side */
-@media (max-width: 1280px) {
+@media (max-width: 1500px) {
+  #donebtn span,
+  .bigtext #nav kbd {
+    display: none;
+  }
+}
+@media (max-width: 1260px) {
   #nav kbd {
     display: none;
   }
+}
+@media (max-width: 1280px) {
   #chartbtn.new::after {
     content: '';
     display: inline-block;
@@ -2047,7 +2115,7 @@ input::placeholder {
 }
 .album figcaption {
   padding: 8px 10px 10px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.35;
   color: var(--cream);
 }
@@ -2334,7 +2402,7 @@ i.new {
     serif;
 }
 #tussle .calls span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 #tussle .calls kbd {
@@ -2424,7 +2492,7 @@ i.new {
   padding: 5px 10px;
 }
 #shelf span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
   margin-right: 3px;
 }
@@ -2693,7 +2761,7 @@ i.new {
   padding: 8px 4px;
 }
 #knot .tabs span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 #knot .kinds {
@@ -2729,7 +2797,7 @@ i.new {
   gap: 6px;
 }
 #knot blockquote footer {
-  font-size: 13px;
+  font-size: 14px;
   color: #6a4f35;
 }
 #knot ul {
@@ -3056,7 +3124,7 @@ i.new {
 #picks p {
   flex-basis: 100%;
   text-align: center;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--soft);
 }
 .fieldguide {
@@ -3093,7 +3161,7 @@ i.new {
 }
 .wildling span {
   color: var(--soft);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .wildling em {
   color: var(--sun);
@@ -3101,7 +3169,7 @@ i.new {
 }
 .wildling button {
   background: var(--ink);
-  font-size: 13.5px;
+  font-size: 14px;
   padding: 5px 12px;
   margin-top: auto;
 }
@@ -3145,7 +3213,7 @@ i.new {
   gap: 2px;
   padding: 0;
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--cream);
 }
 .wildling li.yes {
@@ -3907,7 +3975,8 @@ i.new {
 .fingers #beast header {
   margin: -4px 0 -8px;
 }
-#ideas {
+#ideas,
+html:not(.fingers) #shaper [data-a='turn'] {
   display: none;
 }
 /* A link in the middle of a sentence has its bigger target without pushing the lines apart. */
@@ -4164,8 +4233,11 @@ i.new {
   #hud #sayshow {
     margin: 0;
   }
-  #drawhint {
+  #drawhint,
+  #hud #about {
     justify-self: center;
+    transform: none;
+    max-width: 100%;
   }
   .casting #says,
   .casting #goal {
@@ -4379,7 +4451,97 @@ i.new {
     flex-wrap: wrap;
   }
 }
+.fingers #small .keys button,
+.fingers #dream .keys button,
+.fingers #home .tag {
+  min-height: 44px;
+}
+.fingers #dream .keys span {
+  display: none; /* "Run" is only the name of a key */
+}
+@media (max-width: 640px), (max-height: 520px) {
+  #small .chat,
+  #dream .chat {
+    width: min(320px, calc(100vw - 28px));
+    padding: 10px 14px;
+  }
+  #small .chat p,
+  #dream .chat p {
+    font-size: 16px;
+  }
+  #home header {
+    left: 8px;
+    top: 8px;
+    max-width: calc(100vw - 16px);
+    gap: 14px;
+    padding: 8px 8px 8px 14px;
+  }
+  #home h1 {
+    font-size: 22px;
+  }
+  #home header button {
+    white-space: nowrap;
+  }
+  #home .tag {
+    padding: 6px 12px;
+  }
+  #home .tag.on small {
+    display: none;
+  }
+  #settings {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding: 8px;
+  }
+  #settings .card {
+    padding: 14px 18px 18px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #settings section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #settings .slide {
+    flex: 1;
+    min-width: 0;
+  }
+  #settings .cardhead {
+    position: sticky;
+    top: -8px;
+    z-index: 1;
+    padding: 4px 0;
+    background: var(--ink);
+  }
+  #settings .slide {
+    white-space: nowrap;
+  }
+  #settings .slide input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    height: 44px;
+  }
+  #settings .pair {
+    gap: 14px;
+  }
+  .fingers #settings button,
+  .fingers .keys summary {
+    min-height: 44px;
+  }
+  .fingers .keys summary {
+    padding: 10px 0;
+  }
+  .card.menu > .row {
+    justify-content: flex-start;
+  }
+}
 @media (max-width: 640px) {
+  .card.menu,
+  .card.menu > .row > .big {
+    justify-items: stretch;
+  }
+  .card.menu > .row > .big {
+    flex: 1 0 100%;
+  }
   .slot {
     flex-wrap: wrap;
     gap: 0 18px;

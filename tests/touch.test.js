@@ -4,6 +4,12 @@ import assert from 'node:assert/strict';
 import { play } from './lib/page.js';
 import * as THREE from '../vendor/three.module.js';
 import { World } from '../js/sim/world.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { used } from '../js/screen.js';
+import { forFingers } from '../js/words.js';
+import { LESSONS } from '../js/sim/wishes.js';
+
+const { controlsHtml } = await import('../js/ui.js'); // after the pretend page is there
 
 // A game with a camera and a hand, and fingers to play it with. `at(x, z)` is where on the glass a place on the ground is.
 function touchscreen() {
@@ -133,4 +139,104 @@ test('a thing flicked by finger still flies', () => {
   }
   touch('up', [p[0] + 245, p[1] - 35]);
   assert.ok(t.thrown);
+});
+
+// A key to press, a mouse button, or a click.
+const KEYBOARD =
+  /\b[Cc]lick|\bmouse\b|W A S D|arrow keys|\b[Pp]ress\b(?! “)|\([A-Z]\)|(?<!\.)\b[Kk]eys\b|\bhover|\bwheel\b|[Hh]old Space|the button\b|\b[A-Z] and [A-Z]\b/;
+
+test('on a touchscreen no line in the game asks for a key, a mouse or a click', () => {
+  const home = new URL('../js/', import.meta.url),
+    left = [];
+  for (const d of ['', 'sim/'])
+    for (const f of readdirSync(new URL(d, home))) {
+      if (!f.endsWith('.js') || /^(playtest|lab|titanlab|words)\.js$/.test(f)) continue;
+      const code = readFileSync(new URL(d + f, home), 'utf8')
+        .replace(/const KEYS = \[[^]*?\n\];|const SHAPING = \[[^]*?\n\];/g, '') // the list of keys has a list of its own for fingers
+        .replace(/byFinger\(\)\s*\?[^]*?:\s*('(?:[^'\\]|\\.)*')/g, ''); // and these say both already
+      for (const line of code.split('\n'))
+        for (const [, a, b] of /^\s*\/\//.test(line) ? [] : line.matchAll(/'((?:[^'\\]|\\.)*)'|`([^`]*)/g)) {
+          const text = forFingers(a ?? b).replace(/<kbd.*?<\/kbd>|<[^>]*>|\$\{[^}]*\}/g, ' ');
+          // Words, and not code: a capital, a space, and no signs that only code has.
+          if (/^[“A-Za-z ].* .*[a-z]/.test(text) && !/=>|===|\[data|#\w/.test(text) && KEYBOARD.test(text))
+            left.push(`${d}${f}: ${text}`);
+        }
+    }
+  assert.deepEqual(left, []);
+});
+
+test('the first lesson names the gestures on a touchscreen, and the keys on a laptop', () => {
+  const w = World.create({ seed: 5, species: 'brambuck' }),
+    { ui } = play(w);
+  try {
+    used('mouse');
+    ui.hud(true);
+    assert.match(document.querySelector('#goal p').textContent, /W A S D/);
+    assert.match(controlsHtml(w.s), /<kbd>/);
+    used('touch');
+    ui.hud(true);
+    assert.match(document.querySelector('#goal p').textContent, /one finger[^]*twist[^]*pinch/);
+    assert.doesNotMatch(controlsHtml(w.s), /<kbd>/);
+    for (const l of LESSONS) {
+      const t = forFingers(typeof l.text === 'function' ? l.text(w) : l.text);
+      assert.doesNotMatch(t, KEYBOARD, l.id);
+    }
+  } finally {
+    used('mouse');
+  }
+});
+
+test('after a stroke by finger, the hand gets out of the way of the creature', () => {
+  const { w, c, g, run, at, touch } = touchscreen(),
+    cr = w.s.creature;
+  try {
+    used('touch');
+    c.closeUp(cr, 16);
+    c.follow = true;
+    run(1.5);
+    const face = at(cr.x, cr.z, 1.6 * cr.size);
+    touch('down', face);
+    for (let i = 0; i < 40; i++) {
+      touch('move', [face[0] + Math.sin(i / 3) * 20, face[1]]);
+      run(1 / 60);
+    }
+    assert.equal(c.mode, 'stroke');
+    touch('up', face);
+    run(0.8);
+    const p = g.hand.group.position.clone().project(g.view.camera),
+      feet = at(cr.x, cr.z)[1];
+    assert.ok(((1 - p.y) / 2) * innerHeight > feet, 'it waits below the creature’s feet');
+  } finally {
+    used('mouse');
+  }
+});
+
+test('“Show me” for the creature goes to where it is, and stays with it when it walks on', () => {
+  const { w, c, ui, run } = touchscreen(),
+    cr = w.s.creature;
+  w.s.wishes.lesson = LESSONS.findIndex((l) => l.id === 'teach');
+  ui.goal = null;
+  ui.hud(true);
+  document.querySelector('#showme').onclick();
+  run(0.5);
+  cr.x += 9;
+  c.update(1 / 60);
+  assert.ok(Math.hypot(c.want.x - cr.x, c.want.z - cr.z) < 0.5);
+  assert.ok(c.want.dist < 24, 'close enough to see its face');
+});
+
+test('on an upright phone, Show me stands far enough back to see what’s around the place', () => {
+  const { w, c } = touchscreen(),
+    b = w.storeOf('cocklebay'),
+    was = [innerWidth, innerHeight];
+  try {
+    c.seeTo(b.x, b.z, 30);
+    assert.equal(c.want.dist, 30, 'a wide screen stays as it was');
+    globalThis.innerWidth = 390;
+    globalThis.innerHeight = 844;
+    c.seeTo(b.x, b.z, 30);
+    assert.ok(c.want.dist > 42);
+  } finally {
+    [globalThis.innerWidth, globalThis.innerHeight] = was;
+  }
 });
