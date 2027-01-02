@@ -533,16 +533,12 @@ ${this.account.line()}
     if (!L) return this.islandGoal(this.pick || 0);
     const w = this.g.world,
       here = this.shaper.here,
-      first = here || w.s.won,
+      first = w.s.won && !here,
       wishes = here ? 0 : Object.keys(w.s.wishes.open).length,
-      n = wishes || (first ? 0 : 1),
+      n = wishes || (first && !this.islandGoal(0).at ? 0 : 1),
       at = (this.pick || 0) % (n + 1);
     if (at === (first ? 0 : n))
-      return {
-        ...L,
-        more: n,
-        other: n === 1 && !wishes ? 'See the main goal' : n === 1 ? 'See the other wish' : 'See the wishes',
-      };
+      return { ...L, more: n, other: !wishes ? 'See the main goal' : n === 1 ? 'See the wish' : 'See the wishes' };
     const last = first ? at === n : at === n - 1;
     return { ...this.islandGoal(first ? at - 1 : at), more: n, other: last ? 'See the letter' : 'See the next one' };
   }

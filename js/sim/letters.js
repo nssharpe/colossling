@@ -1339,7 +1339,7 @@ export const LETTERS = {
       title: 'Is there another one?',
       letter:
         'Dear Hand,\nWe’ve been enjoying green. We go and look at it most days.\nWe don’t want to be greedy, but somebody said there might be another one.\nWe’d only need to see it for a minute. You could bring it on something.',
-      text: 'Stillwater has got the hang of green, and wonders if there’s another color. Paint {n} (press M, then Paint), call it to the village, and let them look.',
+      text: 'Stillwater has got the hang of green, and wonders if there’s another color. Paint {n} (press M, then Wardrobe), call it to the village, and let them look.',
       ways: [
         {
           do: 'wears',
@@ -1968,7 +1968,7 @@ function keep(w, id, D) {
     fixture: true,
     post: id,
     size: KEEPSAKES[k][2] || 1.7,
-    ry: Math.atan2(v.x - q.x, v.z - q.z) + Math.PI, // its back to the houses, so it faces whoever's coming
+    ry: 0.15 + (mix(w.s, id) % 50) / 100, // more or less facing the way you usually look
   });
 }
 // Level ground with nothing on it, as near as possible.

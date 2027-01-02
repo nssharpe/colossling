@@ -153,7 +153,15 @@ export class Post {
         : `<p>${away ? `${VILLAGE[LETTERS[id].vid].name} is on ${ISLES[L.isle].name}. ${esc(s.creature?.name || 'Your creature')} knows the way.` : 'You’re on the right island already.'}</p>`;
     const el = this.ui.panels.card(
       `<article class="paper ${L.hand}"><span class="stamp" aria-hidden="true"><svg viewBox="0 0 80 70" width="46" height="40"><path d="${BLOBS[L.isle]}" fill="${ISLES[L.isle].look.land[1]}" fill-rule="evenodd" stroke="#17333b" stroke-width="3"/></svg></span><h1>${esc(L.title)}</h1><div class="ink">${body.map(p).join('')}<p class="sign">${ink(L.from, L.hand)}</p>${after.map(p).join('')}</div></article><div class="asks">${text}</div><div class="row"><button class="big go" data-p="${over ? 'shut' : open ? (away ? 'sail' : 'on') : 'pick'}">${
-        over ? 'Close' : open ? (away ? `Sail to ${ISLES[L.isle].name}` : 'Right') : 'Answer this one'
+        over
+          ? 'Close'
+          : open
+            ? away
+              ? `Sail to ${ISLES[L.isle].name}`
+              : G.at
+                ? 'Show me where'
+                : 'All right'
+            : 'Answer this one'
       }</button>${open ? '<button data-p="later">Not now</button>' : ''}${over ? '' : '<button data-a="close">Close</button>'}</div>`,
       { cls: 'post' },
     );
