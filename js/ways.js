@@ -2,6 +2,7 @@
 //   { at: { x, z } }   somewhere on this island        { isle }   another island, on the sea chart
 //   { village: id }    a village's card                { guide }  the field guide
 //   { small: true }    something you have to be small for      { mind: tab }  the panel about your creature
+//   { letter: id }     a letter that's waiting
 // Nothing here touches the page.
 import { ISLES } from './sim/isles.js';
 import { progress, canSail } from './sim/voyage.js';
@@ -14,6 +15,7 @@ import { awake } from './sim/titans.js';
 import { wishInfo, LESSONS, WISHES } from './sim/wishes.js';
 import { FINERY } from './sim/growth.js';
 import { TRIALS } from './sim/trials.js';
+import { pile } from './sim/letters.js';
 
 const IDS = Object.keys(ISLES),
   tied = (s, id) => Object.keys(KNOTS).some((k) => KNOTS[k].isle === id && !s.knots?.[k]);
@@ -36,7 +38,7 @@ export function takeTo(w) {
   }
   if (q.open.child?.fid === e.id) return village('cocklebay');
   if (q.open.strays?.ids?.includes(e.id) && !e.pen) return village(WISHES.strays.vid);
-  for (const d of Object.values(q.open))
+  for (const d of [...Object.values(q.open), s.post?.open?.d || {}])
     for (const st of d.st || [])
       if (st?.to && st.ids?.includes(e.id) && !e.home) {
         const v = s.villages.find((o) => Math.hypot(o.x - st.to.x, o.z - st.to.z) < 20);
@@ -109,6 +111,10 @@ export function wayTo(w, part, from = { x: 0, z: 0 }) {
     case 'ravel':
     case 'gold':
       return ravelOpen(s) || part === 'gold' ? door && spot([door]) : wayTo(w, 'doors', from);
+    case 'letters': {
+      const id = s.post?.open?.id || pile(s)[0];
+      return id ? { letter: id } : null; // they come by themselves, from islands that are finished
+    }
     default:
       return null;
   }

@@ -113,6 +113,13 @@ const SAY = [
   ['Press X outside to go small', 'Tap Go small outside'],
   ['Press and hold', 'Hold a finger down'],
   ['press and hold', 'hold a finger down'],
+  // Letters.
+  ['(press M)', '(tap More)'],
+  ['(press M, then Wardrobe)', '(tap More, then Wardrobe)'],
+  [' (E)', ''],
+  [' (H)', ''],
+  [' (N)', ''],
+  [' (R)', ''],
   [' (T)', ''],
   [' (C)', ''],
   [' (X)', ''],

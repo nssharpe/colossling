@@ -71,7 +71,7 @@ export class Post {
     $('#readit').onclick = () => this.read(this.P.open?.id);
     $('#turnover').onclick = () => {
       this.front = !this.up;
-      this.ui.hud(true);
+      this.turn();
     };
     // While you're small the card in the corner is put away, so what you're there to do is written along the top.
     const p = document.createElement('p');
@@ -82,7 +82,7 @@ export class Post {
   }
   listen(w) {
     this.front = null;
-    const say = (t, tone) => this.g.playing && this.g.world === w && this.ui.toast(t, tone),
+    const say = (t, tone, kind) => this.g.playing && this.g.world === w && this.ui.toast(t, tone, kind),
       me = w.s.creature?.name || 'Your creature';
     w.on('letter', (e) => {
       const L = LETTERS[e.id];
@@ -90,13 +90,13 @@ export class Post {
         this.front = null;
         this.g.sound('call');
         say(`A letter for you, from ${low(L.from)} in ${VILLAGE[L.vid].name}.`);
-      } else if (e.st === 'later') say('Back in the pile. They don’t mind waiting.');
+      } else if (e.st === 'later') say('Back in the pile. They don’t mind waiting.', 'plain', 'reply');
       else if (e.st === 'more') {
         this.g.sound('call');
         say('That’s the first part of it. There’s more to do.', 'good');
-      } else if (e.st === 'watched') say(`${me} knows you were watching. That one doesn’t count.`);
-      else if (e.st === 'early') say('It has to be dark for this one. Wait for night.');
-      else if (e.st === 'fidget') say('That was something. Start again.');
+      } else if (e.st === 'watched') say(`${me} knows you were watching. That one doesn’t count.`, 'plain', 'reply');
+      else if (e.st === 'early') say('It has to be dark for this one. Wait for night.', 'plain', 'reply');
+      else if (e.st === 'fidget') say('That was something. Start again.', 'plain', 'reply');
       else if (e.st === 'done') {
         const bad = e.good === -1;
         this.g.sound(bad ? 'no' : 'faithful');
@@ -104,10 +104,15 @@ export class Post {
         if (e.at) {
           w.fx(bad ? 'poof' : 'mend', e.at.x, e.at.z);
           const k = KEEPSAKES[e.at.look][0].replaceAll('{n}', me);
-          setTimeout(() => say(`${VILLAGE[L.vid].name} is keeping something to remember it by: ${k}.`), 2200);
+          say(`${VILLAGE[L.vid].name} is keeping something to remember it by: ${k}.`);
         }
       }
     });
+  }
+  // The card changes now, even with the pointer on it: this time the player asked.
+  turn() {
+    this.ui.goal = null;
+    this.ui.hud(true);
   }
   // Is the letter what the card in the corner is showing? It goes first on an island you've finished, and waits its turn
   // anywhere else, until you say otherwise.
@@ -262,7 +267,9 @@ export class Post {
   ashore(w) {
     if (!w.news?.length) return false;
     const [a, ...rest] = w.news;
-    this.ui.toast(`<b>Back on ${w.isle.name}.</b><br>${[a, ...rest].map(esc).join('<br>')}`, 'good', true);
+    this.ui.toast(`<b>Back on ${w.isle.name}.</b><br>${[a, ...rest].map(esc).join('<br>')}`, 'good', 'plain', {
+      html: true,
+    });
     w.news = null;
     return true;
   }

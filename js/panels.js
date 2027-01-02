@@ -288,6 +288,7 @@ ${all
     else if (way.village) this.village(way.village);
     else if (way.guide) this.ui.shaper.guide();
     else if (way.small) this.ui.small.enter();
+    else if (way.letter) this.ui.post.read(way.letter);
     else if (way.mind) this.ui.openMind(way.mind);
   }
   // All forty winks.

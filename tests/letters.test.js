@@ -25,6 +25,7 @@ import {
   putBack,
   readLetter,
 } from '../js/sim/letters.js';
+import { takeTo, wayTo } from '../js/ways.js';
 import { answer, clone, finished, run, withLetter, ISLANDS } from './lib/answer.js';
 
 const PASTS = ['kind', 'wicked'],
@@ -364,4 +365,15 @@ test('everything a letter leaves behind, or is about, has been drawn and has a n
       `${look} has no name`,
     );
   }
+});
+
+test('the progress list leads to the letter that’s waiting, and a thing in your hand knows where the letter wants it', () => {
+  const w = withLetter('pemble', 'kind');
+  assert.deepEqual(wayTo(w, 'letters'), { letter: 'pemble' });
+  const st = w.s.post.open.d.st.find((o) => o.ids && o.to),
+    e = w.get(st.ids[0]);
+  w.hand.hold = e.id;
+  const to = takeTo(w);
+  assert.ok(Math.hypot(to.x - st.to.x, to.z - st.to.z) < 0.1);
+  assert.ok(to.name);
 });

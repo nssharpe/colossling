@@ -43,15 +43,15 @@ export const LETTERS = {
     kind: {
       title: 'The shop with your hand on it',
       letter:
-        'Dear Hand,\nI have opened a shop. It has a sign and it has a queue. What it hasn’t got is small pies. I made ONE, for everybody, and now it won’t go out of the door.\n~~It isn’t my fault.~~ It’s my fault.\nYou’d better come.\nPS The queue has started singing.',
-      text: 'The baker has made one pie for the whole queue, and nobody is strong enough to cut it. Crack the crust: call {n} right up to it, or drop something loud on it.',
+        'Dear Hand,\nI have opened a shop. It has a sign and it has a line out front. What it doesn’t have is small pies. I made ONE, for everybody, and now it won’t go out of the door.\n~~It isn’t my fault.~~ It’s my fault.\nYou’d better come.\nPS The line has started singing.',
+      text: 'The baker has made one pie for everybody in line, and nobody is strong enough to cut it. Crack the crust: call {n} right up to it, or drop something loud on it.',
       ways: [
         {
           do: 'heavy',
           look: 'hugepie',
           at: 'edge',
           good: 1,
-          end: 'Everyone got a slice. Then everyone got ten more. The queue has gone home to lie down.',
+          end: 'Everyone got a slice. Then everyone got ten more. They’ve all gone home to lie down.',
           keeps: 'shopsign',
         },
         {
@@ -59,7 +59,7 @@ export const LETTERS = {
           act: ['scare', 'throw_folk', 'smash_house'],
           at: 'cocklebay',
           good: -1,
-          end: 'There’s no queue now. The baker has one enormous pie and the whole afternoon.',
+          end: 'Nobody’s in line now. The baker has one enormous pie and the whole afternoon.',
           keeps: 'lastpie',
         },
       ],
@@ -67,7 +67,7 @@ export const LETTERS = {
     wicked: {
       title: 'A pie with a lock on it',
       letter:
-        'Dear {n},\nNot the Hand. You.\nI have built a pie with a lock on it. It’s the best lock on the island, and the second-best pie.\nCome and have a go. You won’t manage it. ~~I haven’t slept.~~ I’m very well, thank you.\nPS Bring the Hand if you must.',
+        'Dear {n},\nNot the Hand. You.\nI have built a pie with a lock on it. It’s the best lock on the island, and the second-best pie.\nCome and try it. You won’t manage it. ~~I haven’t slept.~~ I’m very well, thank you.\nPS Bring the Hand if you must.',
       text: 'The baker’s new pie has a lock on it, and it needs testing. Call {n} over to it and wait. If the pie’s still there after twenty seconds, the lock works. Or {n} has learned something.',
       ways: [
         {
@@ -157,7 +157,7 @@ export const LETTERS = {
       title: 'Odile’s patrol',
       named: 'Odile',
       letter:
-        'Dear Biggest Shape,\nI’m nine now. I have a patrol. We go round at night and look for shapes. There are six of us and one lantern.\nWe haven’t found ANY shapes. I think you sat on them.\nIt’s boring being the ones who look. Could we be the ones who hide?\nPS You have to count out loud.',
+        'Dear Biggest Shape,\nI’m nine now. I have a patrol. We go around at night and look for shapes. There are six of us and one lantern.\nWe haven’t found ANY shapes. I think you sat on them.\nIt’s boring being the ones who look. Could we be the ones who hide?\nPS You have to count out loud.',
       text: 'Odile’s patrol is tired of looking for shapes. They’d like to be the shapes. Go small (X) in Reedmere, talk to somebody, and win a game of hide and seek. Or bring {n} there after dark, and let them find something.',
       ways: [
         {
@@ -224,7 +224,7 @@ export const LETTERS = {
     kind: {
       title: 'A dance with no tune',
       letter:
-        'To whom it may concern (you),\nIt’s festival time. We’re all still doing the dance from last year, and we’ve got quite good.\nWhat we haven’t got is music. Uncle Dov claps, but he claps a different dance.\nWe hear there’s something in your Spire that plinks.\nPS There are two people on the Committee, and they’re both me.',
+        'To whom it may concern (you),\nIt’s festival time. We’re all still doing the dance from last year, and we’ve gotten pretty good.\nWhat we don’t have is music. Uncle Dov claps, but he claps a different dance.\nWe hear there’s something in your Spire that plinks.\nPS There are two people on the Committee, and they’re both me.',
       text: 'Reedmere has a dance and no tune to go with it. Go home to the Spire (H) and make one up on the thumb piano. They’ll hear it.',
       ways: [
         {
@@ -308,7 +308,7 @@ export const LETTERS = {
     wicked: {
       title: 'The iced tea place',
       letter:
-        'Dear Hand,\nAbout the iced tea. We were only being polite.\nThen the weather got hot, and now everybody wants it. There’s a queue from Sootholm. We’ve put out chairs.\nThe trouble is, we don’t know how you did it.\nCould you do it again, only harder?',
+        'Dear Hand,\nAbout the iced tea. We were only being polite.\nThen the weather got hot, and now everybody wants it. There’s a line from here to Sootholm. We’ve put out chairs.\nThe trouble is, we don’t know how you did it.\nCould you do it again, only harder?',
       text: 'Your iced tea has caught on, and Kettlerock has run out of cold. Cast Frost on the kettle twice. Nobody wants it hot now.',
       ways: [
         {
@@ -329,7 +329,7 @@ export const LETTERS = {
           at: 'edge',
           r: 9,
           good: -1,
-          end: 'Hot tea. The queue looked into its cups, sighed, and went home.',
+          end: 'Hot tea. Everybody in line looked into their cups, sighed, and went home.',
           keeps: 'chairs',
         },
       ],
@@ -442,7 +442,7 @@ export const LETTERS = {
     wicked: {
       title: 'We’re sending Uncle Brack',
       letter:
-        'Dear Hand,\nWe’ve written to Sootholm every year for eleven years. Not one answer. We’re starting to think they’re cross.\nSo we’re sending Uncle Brack. He’ll stand there until somebody talks to him.\nHe doesn’t know the way, and he won’t admit it. He’s been on the wrong beach since Monday.',
+        'Dear Hand,\nWe’ve written to Sootholm every year for eleven years. Not one answer. We’re starting to think they’re mad at us.\nSo we’re sending Uncle Brack. He’ll stand there until somebody talks to him.\nHe doesn’t know the way, and he won’t admit it. He’s been on the wrong beach since Monday.',
       text: 'Kettlerock sent Uncle Brack to make peace with Sootholm, and he’s lost. Carry him to Sootholm. Gently. He’s rehearsing.',
       ways: [
         {
@@ -453,7 +453,7 @@ export const LETTERS = {
           from: [14, 52],
           to: 'sootholm',
           good: 1,
-          end: '“It was your ladder,” said Uncle Brack. “No, it was yours,” said Sootholm. They’ve been arguing the other way round ever since. It’s lovely.',
+          end: '“It was your ladder,” said Uncle Brack. “No, it was yours,” said Sootholm. They’ve been arguing the other way around ever since. It’s lovely.',
           keeps: 'twochairs',
           where: [-46, 12],
         },
@@ -480,7 +480,7 @@ export const LETTERS = {
     kind: {
       title: 'Halvar can’t stop',
       letter:
-        'Dear Hand,\nI took up knitting, as you know. I’ve done a scarf. I haven’t finished it, and that’s the trouble.\nIt goes out of the door, twice round the village, and up the hill. This morning I found the end of it, and it was the wrong end.\nPlease come and take my wool away. Don’t listen if I ask for it back.',
+        'Dear Hand,\nI took up knitting, as you know. I’ve done a scarf. I haven’t finished it, and that’s the trouble.\nIt goes out of the door, twice around the village, and up the hill. This morning I found the end of it, and it was the wrong end.\nPlease come and take my wool away. Don’t listen if I ask for it back.',
       text: 'Halvar’s scarf is taking over Woolstead. Carry his three balls of wool over to Icicle Row. Or bring three more woollops to Woolstead, and let him get on with it.',
       ways: [
         {
@@ -630,7 +630,7 @@ export const LETTERS = {
           r: 7,
           wait: 0.2,
           good: 1,
-          end: 'You told them it was “fine”. There’s already a queue behind its knee.',
+          end: 'You told them it was “fine”. There’s already a line behind its knee.',
           keeps: 'thistall',
         },
         {
@@ -703,7 +703,7 @@ export const LETTERS = {
           do: 'sunk',
           look: 'chest',
           good: -1,
-          end: 'No rights. Stiltsby goes round in slow circles, and waves each time it passes you.',
+          end: 'No rights. Stiltsby goes around in slow circles, and waves each time it passes you.',
           keeps: 'sockflag',
         },
       ],
@@ -841,7 +841,7 @@ export const LETTERS = {
     wicked: {
       title: 'The eels’ demands',
       letter:
-        'Dear Hand,\nThe eels won’t come up. They’ve sent a list.\n1. No frying.\n2. No grilling.\n3. No lightning, which is frying from further away.\n4. Dinner. For THEM, for once. Brought to the table.\nWe’ve read it twice, and we think it’s fair.',
+        'Dear Hand,\nThe eels won’t come up. They’ve sent a list.\n1. No frying.\n2. No grilling.\n3. No lightning, which is frying from farther away.\n4. Dinner. For THEM, for once. Brought to the table.\nWe’ve read it twice, and we think it’s fair.',
       text: 'The eels would like to be brought dinner, instead of being dinner. Set down three lots of food at the marker on Eelmarket’s shore.',
       ways: [
         {
@@ -947,7 +947,7 @@ export const LETTERS = {
       title: 'Lost at sea, more or less',
       letter:
         'Dear Hand,\nOld Pemble went out on his lake in that little boat, and he’s been gone three weeks.\nIt’s four steps across. We can see him. We’ve shouted. He shouts back that there’s no land in any direction, and would we like a postcard?\nHis supper’s cold. Could you fetch him in?',
-      text: 'Old Pemble has rowed out onto his very small lake, and he can’t find land because he won’t turn round. Carry him home to Dunmarrow. Or send him some weather: a Gust ought to do it.',
+      text: 'Old Pemble has rowed out onto his very small lake, and he can’t find land because he won’t turn around. Carry him home to Dunmarrow. Or send him some weather: a Gust ought to do it.',
       prop: { look: 'springfull', at: 'wild', size: 3.2 },
       ways: [
         {
@@ -976,7 +976,7 @@ export const LETTERS = {
     wicked: {
       title: 'Pemble agrees',
       letter:
-        'Dear Hand,\nPemble agrees with everything now. It was quite restful at first.\nOn Monday somebody asked him if the sky was a biscuit. He said yes, and now there’s a committee.\nOn Tuesday somebody asked if he’d like to fight {n}. He said that would be lovely.\nHe’s eighty-one. Please come and lose.\nPS We’re sending a straw one instead of him. It was meant to look like Pemble.',
+        'Dear Hand,\nPemble agrees with everything now. It was restful at first.\nOn Monday somebody asked him if the sky was a biscuit. He said yes, and now there’s a committee.\nOn Tuesday somebody asked if he’d like to fight {n}. He said that would be lovely.\nHe’s eighty-one. Please come and lose.\nPS We’re sending a straw one instead of him. It was meant to look like Pemble.',
       text: 'A straw Pemble is waiting outside Dunmarrow to fight {n}. Call {n} to the marker to start. Then lose: make all the wrong calls. It would mean a lot to him.',
       ways: [
         {
@@ -1028,7 +1028,7 @@ export const LETTERS = {
           at: 'edge',
           r: 14,
           good: -1,
-          end: 'There was some shade, for a bit. It was smoke.',
+          end: 'There was some shade, for a minute. It was smoke.',
           keeps: 'parasol',
         },
       ],
@@ -1099,7 +1099,7 @@ export const LETTERS = {
       ],
     },
     wicked: {
-      title: 'The ones further off',
+      title: 'The ones farther off',
       letter:
         'Dear Hand,\nThe trees near us have stopped whispering, as you’ll remember. You can still smell it.\nNow the far ones have started. It isn’t about me this time. It’s about YOU. I had somebody write it down, and he won’t show me.\nPerhaps if you planted some new ones? Young ones, before they’ve learned any words.',
       text: 'The woods are whispering about you, and it isn’t kind. Plant new trees where the old ones burned: set five down gently at the marker, or grow a Grove there.',
@@ -1152,7 +1152,7 @@ export const LETTERS = {
           ],
         },
         {
-          text: 'Gasps all round. Now they’d love to see it dance.',
+          text: 'Everybody gasped. Now they’d love to see it dance.',
           ways: [
             {
               do: 'deed',
@@ -1188,7 +1188,7 @@ export const LETTERS = {
           r: 12,
           n: 2,
           good: 1,
-          end: 'They’ve gone! They’re at the light, having the time of their lives, in the mayor’s trousers.',
+          end: 'They’ve gone! They’re at the light, having the time of their lives, in the mayor’s pants.',
           keeps: 'mothlamp',
           where: 'wild',
         },
@@ -1280,7 +1280,7 @@ export const LETTERS = {
     kind: {
       title: 'Again',
       letter:
-        'Dear Hand,\nThe child says “Again!” now. It’s the only word we’ve got, so we’re all using it.\nWe had supper again. We had Tuesday again. Somebody told a joke nine days ago, and we can’t get past it.\nWe need a second word. One that means you can stop.',
+        'Dear Hand,\nThe child says “Again!” now. It’s the only word we have, so we’re all using it.\nWe had supper again. We had Tuesday again. Somebody told a joke nine days ago, and we can’t get past it.\nWe need a second word. One that means you can stop.',
       text: 'Stillwater only has the word “again”, and can’t stop doing things. Show them what stopping looks like: keep your hand near the village, and do nothing at all for one minute. No miracles, no lifting, no calling {n}.',
       ways: [
         {
@@ -1305,7 +1305,7 @@ export const LETTERS = {
     wicked: {
       title: 'Good morning, run',
       letter:
-        'Dear Hand,\nWe’ve got one word, and it’s “Run!”. We use it for everything.\nIt’s how we say good morning. It’s how we say supper’s ready. Nobody has finished a supper.\nWe’d like another one. Would you come and say something to us? Quietly. From low down.',
+        'Dear Hand,\nWe have one word, and it’s “Run!” We use it for everything.\nIt’s how we say good morning. It’s how we say supper’s ready. Nobody has finished a supper.\nWe’d like another one. Would you come and say something to us? Quietly. From low down.',
       text: 'Stillwater could do with a gentler word than “run”. Go small (X), walk right into the middle of the village, and stay a while.',
       ways: [
         {
@@ -1364,7 +1364,7 @@ export const LETTERS = {
     wicked: {
       title: 'Orange, but over there',
       letter:
-        'Dear Hand,\nYou showed us orange. It was very good. It was also the shed.\nWe’d love to see it again. We were wondering if it could be a bit further away.\nWe’ve put a heap of sticks down by the water. We’ll bring blankets. We’ll say “oooh”.',
+        'Dear Hand,\nYou showed us orange. It was very good. It was also the shed.\nWe’d love to see it again. We were wondering if it could be a little farther away.\nWe’ve put a heap of sticks down by the water. We’ll bring blankets. We’ll say “oooh”.',
       text: 'Stillwater liked orange, but not on the roof. Light their bonfire with Fireball or Lightning, at the marker by the shore. Nowhere else, please.',
       ways: [
         {
@@ -1410,7 +1410,7 @@ export const KEEPSAKES = {
   teacup: ['Mrs. Loam’s teacup', 'She’s put a mat out.', 1.7],
   brokencup: ['half a teacup', 'It was a lovely cup. It had a hallway.', 1.7],
   menu: ['the tea menu', 'Iced tea, iced tea, or a chair.'],
-  chairs: ['some empty chairs', 'They’ve kept them out, in case the queue comes back.'],
+  chairs: ['some empty chairs', 'They’ve kept them out, in case the line comes back.'],
   sticks: ['a very large heap of sticks', 'It’s saving them for you.'],
   gravel: ['a bowl of gravel', 'It’s eating indoors today.'],
   nest: ['a speckled egg', 'Nobody’s to touch it. Especially not {n}.'],
@@ -1456,10 +1456,10 @@ export const KEEPSAKES = {
   mayorhat: ['the mayor’s hat', 'As mentioned by the trees.'],
   eartrumpet: ['the mayor’s ear trumpet', 'It’s pointed at a stump. Any day now.'],
   saplings: ['some very young trees', 'They’re learning “good night”.'],
-  stumps: ['a ring of stumps', 'It’s quiet here. It’s a bit too quiet.'],
+  stumps: ['a ring of stumps', 'It’s quiet here. It’s a little too quiet.'],
   dancefloor: ['the moths’ dance floor', 'It’s swept every night, by moths, with moths.', 2.2],
   curtain: ['what’s left of the curtains', 'It’s mostly hole.'],
-  mothlamp: ['the moths’ lamp', 'Those were the mayor’s trousers.'],
+  mothlamp: ['the moths’ lamp', 'Those were the mayor’s pants.'],
   barrel: ['a barrel', 'Somebody’s in it. They’d rather you didn’t look.'],
   gong: ['the breakfast gong', 'It’s rung once a day, by whoever’s bravest.'],
   pillows: ['a great many pillows', 'Shh.'],
@@ -1496,7 +1496,7 @@ const dark = (w) => w.night || !!w.isle.dusk;
 const dressed = (c, way) => !!c.paint || (!way.paint && Object.values(c.wear || {}).some(Boolean));
 
 Object.assign(KINDS, {
-  // Go small and stand somewhere: one place, a list of them in order, or `n` of them round about. `ride` means on its back.
+  // Go small and stand somewhere: one place, a list of them in order, or `n` of them around it. `ride` means on its back.
   small: {
     start(w, way, v) {
       const c = spot(w, way.at, v),

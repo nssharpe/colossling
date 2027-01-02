@@ -395,7 +395,7 @@ test('every unfinished line of the progress list leads somewhere', () => {
       const way = wayTo(w, p.id);
       if (!way) {
         assert.ok(
-          ['rivals', 'stories', 'giants', 'ravel', 'winks', 'gold'].includes(p.id),
+          ['rivals', 'stories', 'giants', 'ravel', 'winks', 'gold', 'letters'].includes(p.id),
           `${name}: nowhere to go for ${p.id}`,
         );
         continue;
