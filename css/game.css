@@ -3848,7 +3848,8 @@ i.new {
 .fingers #beast header {
   margin: -4px 0 -8px;
 }
-#ideas {
+#ideas,
+html:not(.fingers) #shaper [data-a='turn'] {
   display: none;
 }
 /* A link in the middle of a sentence has its bigger target without pushing the lines apart. */

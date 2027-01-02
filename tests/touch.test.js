@@ -4,6 +4,12 @@ import assert from 'node:assert/strict';
 import { play } from './lib/page.js';
 import * as THREE from '../vendor/three.module.js';
 import { World } from '../js/sim/world.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { used } from '../js/screen.js';
+import { forFingers } from '../js/words.js';
+import { LESSONS } from '../js/sim/wishes.js';
+
+const { controlsHtml } = await import('../js/ui.js'); // after the pretend page is there
 
 // A game with a camera and a hand, and fingers to play it with. `at(x, z)` is where on the glass a place on the ground is.
 function touchscreen() {
@@ -133,4 +139,49 @@ test('a thing flicked by finger still flies', () => {
   }
   touch('up', [p[0] + 245, p[1] - 35]);
   assert.ok(t.thrown);
+});
+
+// A key to press, a mouse button, or a click.
+const KEYBOARD =
+  /\b[Cc]lick|\bmouse\b|W A S D|arrow keys|\b[Pp]ress\b(?! “)|\([A-Z]\)|(?<!\.)\b[Kk]eys\b|\bhover|\bwheel\b|[Hh]old Space|the button\b|\b[A-Z] and [A-Z]\b/;
+
+test('on a touchscreen no line in the game asks for a key, a mouse or a click', () => {
+  const home = new URL('../js/', import.meta.url),
+    left = [];
+  for (const d of ['', 'sim/'])
+    for (const f of readdirSync(new URL(d, home))) {
+      if (!f.endsWith('.js') || /^(playtest|lab|titanlab|words)\.js$/.test(f)) continue;
+      const code = readFileSync(new URL(d + f, home), 'utf8')
+        .replace(/const KEYS = \[[^]*?\n\];|const SHAPING = \[[^]*?\n\];/g, '') // the list of keys has a list of its own for fingers
+        .replace(/byFinger\(\)\s*\?[^]*?:\s*('(?:[^'\\]|\\.)*')/g, ''); // and these say both already
+      for (const line of code.split('\n'))
+        for (const [, a, b] of /^\s*\/\//.test(line) ? [] : line.matchAll(/'((?:[^'\\]|\\.)*)'|`([^`]*)/g)) {
+          const text = forFingers(a ?? b).replace(/<kbd.*?<\/kbd>|<[^>]*>|\$\{[^}]*\}/g, ' ');
+          // Words, and not code: a capital, a space, and no signs that only code has.
+          if (/^[“A-Za-z ].* .*[a-z]/.test(text) && !/=>|===|\[data|#\w/.test(text) && KEYBOARD.test(text))
+            left.push(`${d}${f}: ${text}`);
+        }
+    }
+  assert.deepEqual(left, []);
+});
+
+test('the first lesson names the gestures on a touchscreen, and the keys on a laptop', () => {
+  const w = World.create({ seed: 5, species: 'brambuck' }),
+    { ui } = play(w);
+  try {
+    used('mouse');
+    ui.hud(true);
+    assert.match(document.querySelector('#goal p').textContent, /W A S D/);
+    assert.match(controlsHtml(w.s), /<kbd>/);
+    used('touch');
+    ui.hud(true);
+    assert.match(document.querySelector('#goal p').textContent, /one finger[^]*twist[^]*pinch/);
+    assert.doesNotMatch(controlsHtml(w.s), /<kbd>/);
+    for (const l of LESSONS) {
+      const t = forFingers(typeof l.text === 'function' ? l.text(w) : l.text);
+      assert.doesNotMatch(t, KEYBOARD, l.id);
+    }
+  } finally {
+    used('mouse');
+  }
 });

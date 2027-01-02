@@ -2,6 +2,7 @@
 // Each line is said once in a game (`s.heard`), so they never nag. Tips can come back, but not often.
 import { WILD } from './sim/unmade.js';
 import { tight } from './screen.js';
+import { words } from './words.js';
 import {
   IDEAS,
   TROUBLE_TALK,
@@ -191,7 +192,7 @@ export class Helpers {
     b.hidden = false;
     b.className = `panel ${l.who}`;
     $('#says b').textContent = NAMES[l.who];
-    $('#says p').textContent = l.text;
+    $('#says p').textContent = words(l.text);
     audio.babble(l.who, l.text.length);
   }
   next(cut) {

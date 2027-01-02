@@ -20,6 +20,7 @@ import { SHAPES } from './shapes.js';
 import { loadAll, sync, pack, unpack, stamp, changed } from './store.js';
 import { News } from './news.js';
 import { byFinger, mark, tight } from './screen.js';
+import { words } from './words.js';
 import * as cloud from './cloud.js';
 import * as fresh from './fresh.js';
 import { Account } from './account.js';
@@ -186,7 +187,7 @@ export class UI {
     this.root = $('#ui');
     this.lastHud = 0;
     this.toasts = [];
-    this.root.innerHTML = `
+    this.root.innerHTML = words(`
 <div id="hud" hidden>
   <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div><div id="toward" class="panel" hidden aria-hidden="true"><b></b><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 9h9V3l10 9-10 9v-6H3z" fill="currentColor"/></svg></div>
   <p id="newgoal" class="unseen" aria-live="polite"></p><section id="goal" class="panel"><h2></h2><p></p><button class="link" id="ideas" aria-label="Ask Posset or Urk for an idea">Ideas</button><button class="link" id="main" hidden></button><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
@@ -215,7 +216,7 @@ export class UI {
   <svg id="demo" viewBox="0 0 200 200" hidden aria-hidden="true"><circle cx="100" cy="100" r="78"/><circle class="go" cx="100" cy="100" r="78"/><g><circle class="tip" cx="100" cy="22" r="11"/></g></svg>
 </div>
 <div id="screen" hidden></div>${SETTINGS_HTML}
-<div id="fresh" class="panel" role="status" hidden><span>A newer Colossling is ready. Your game is saved first.</span><button>Update now</button><button class="link" data-later>Later</button></div>`;
+<div id="fresh" class="panel" role="status" hidden><span>A newer Colossling is ready. Your game is saved first.</span><button>Update now</button><button class="link" data-later>Later</button></div>`);
     mark();
     this.watchForNews();
     $('#seestorm').onclick = () => {
@@ -352,7 +353,7 @@ export class UI {
   show(html, back = null) {
     const s = $('#screen');
     if (s.hidden) this.from = this.byKey ? document.activeElement : null;
-    s.innerHTML = html;
+    s.innerHTML = words(html);
     s.onclick = s.onkeydown = null;
     s.scrollTop = 0;
     s.hidden = false;
@@ -605,6 +606,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
   }
   // `kind` is how soon it has to be said: see news.js.
   toast(text, tone = 'plain', kind = 'plain', { html = false, log = false } = {}) {
+    text = words(text);
     const el = document.createElement('div');
     el.className = `toast ${tone}`;
     if (html) el.innerHTML = text;
@@ -704,7 +706,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     this.hud(true);
   }
   unsay(text) {
-    this.news.drop(text);
+    this.news.drop(words(text));
   }
   setCasting(on) {
     const h = $('#drawhint');
@@ -713,7 +715,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     $('#castbtn').setAttribute('aria-pressed', on);
     if (on) {
       const k = this.g.world.s.god.skills;
-      h.innerHTML = `<b>Hold the mouse button and draw a shape</b><div>${Object.entries(MIRACLES)
+      h.innerHTML = `<b>${words('Hold the mouse button and draw a shape')}</b><div>${Object.entries(MIRACLES)
         .filter(([m]) => k[m])
         .map(([, m]) => `<span>${glyph(m.shape, 30)}${m.name}</span>`)
         .join('')}</div>`;
@@ -1072,7 +1074,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
   }
   put(sel, text) {
     const e = $(sel);
-    text = String(text);
+    text = words(String(text));
     if (e.textContent !== text) e.textContent = text;
   }
 
@@ -1162,7 +1164,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     if (t) {
       if (this.lt !== t) {
         this.lt = t;
-        l.innerHTML = t;
+        l.innerHTML = words(t);
       }
       const B = $('#beast'),
         r = !B.hidden && B.getBoundingClientRect(),
@@ -1364,7 +1366,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     if (html === this.mh) return;
     this.mh = html;
     const m = $('#mind');
-    m.innerHTML = html;
+    m.innerHTML = words(html);
     if (P.tab === 'wardrobe' || P.tab === 'album') P.fill(m);
     m.onclick = (e) => {
       const b = e.target.closest('button');
