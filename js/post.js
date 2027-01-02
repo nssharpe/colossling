@@ -217,7 +217,7 @@ export class Post {
                 ? 'Show me where'
                 : 'All right'
             : 'Answer this one'
-      }</button>${open ? '<button data-p="later">Not now</button>' : ''}${over ? '' : '<button data-a="close">Close</button>'}</div>`,
+      }</button>${open ? '<button data-p="later">Put it back</button>' : ''}${over ? '' : '<button data-a="close">Close</button>'}</div>${open ? '<p class="soft">Close only folds it up: you’re still answering it. Put it back and it waits in the rack in the Spire, and somebody else can write.</p>' : ''}`,
       { cls: 'post' },
     );
     this.ui.panels.charting = !!this.ui.home.back; // so closing it takes you back into the Spire, if that's where you were

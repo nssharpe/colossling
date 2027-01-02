@@ -5,11 +5,13 @@ import * as THREE from 'three';
 import { merge } from './models.js';
 import { at, ball, lathe, lump, tube } from './scenery.js';
 import { CreatureView } from './creatureView.js';
+import { KinView } from './kinView.js';
 import { reveal } from './rivalView.js';
 import { eggColors } from './island.js';
 import { clamp, damp, makeRng, smoothstep } from '../util.js';
-import { kid, nest, inside, soon, STICKS } from '../sim/little.js';
+import { kid, nest, inside, soon, pockets, STICKS } from '../sim/little.js';
 import { TINTS } from '../sim/play.js';
+import { visiting } from '../sim/kin.js';
 
 const C = (c) => new THREE.Color(c),
   PER = 7, // twigs to a stick, once it's been sat on
@@ -18,8 +20,7 @@ const C = (c) => new THREE.Color(c),
 
 // ---- shapes -----------------------------------------------------------------------------------------
 // A good one: a bit bent, with a side branch and two leaves that haven't noticed yet.
-const stick = () =>
-  merge([
+const wood = () => [
     [
       tube(
         [
@@ -49,7 +50,8 @@ const stick = () =>
     ],
     [at(ball(6, 4), 0.69, 0.5, 0.15, 0.17, 0.05, 0.1, 0, 0, 0.7), '#7fae48'],
     [at(ball(6, 4), 0.5, 0.55, 0.14, 0.14, 0.045, 0.09, 0, 0, 2), '#98c25a'],
-  ]);
+  ],
+  stick = () => merge(wood());
 const twig = () =>
   merge([
     [
@@ -211,6 +213,38 @@ const swirl = () =>
     [at(ball(8, 5), 0, 0.36, 0, 0.27, 0.17, 0.27), '#64472f', '#8a6749'],
   ]);
 
+// Six sticks in a coat, three a side, poking up past the shoulders. One shape, and only as much of it is drawn as there are sticks.
+export const coatSticks = (v) => {
+  const o = v.where.chest,
+    up = new THREE.Vector3(1, 0, 0),
+    to = new THREE.Vector3(),
+    q = new THREE.Quaternion(),
+    m = new THREE.Matrix4(),
+    size = new THREE.Vector3(),
+    all = [];
+  for (let i = 0; i < STICKS; i++) {
+    const k = i % 2 ? -1 : 1,
+      row = i >> 1,
+      { p, n } = v.near(k * (0.34 + row * 0.1), o[1] + 0.12 - row * 0.13, o[2] + 0.5 - row * 0.3);
+    to.set(k * (0.42 + row * 0.16), 1, 0.12 - row * 0.22 + n[2] * 0.2).normalize();
+    m.compose(
+      new THREE.Vector3(...p.map((c, j) => c - o[j])).addScaledVector(to, 0.2),
+      q.setFromUnitVectors(up, to),
+      size.set(0.44 + row * 0.03, 0.5, 0.5),
+    );
+    for (const [g, color] of wood()) all.push([g.applyMatrix4(m), color]);
+  }
+  return merge(all);
+};
+
+// Where the egg goes: in front, high up, clear of its belly. [x, y, z] from its ribs.
+export const eggSeat = (v) => {
+  const o = v.where.ribs,
+    { p } = v.near(0, (v.where.belly[1] + o[1]) / 2 + 0.05, o[2] + 0.5);
+  return p.map((c, i) => c - o[i]);
+};
+export { egg as eggShape, lining };
+
 const ONE = { who: null };
 const from = new THREE.Vector3(),
   sphere = new THREE.Sphere(),
@@ -233,9 +267,11 @@ export class LittleView {
       emissive: '#ffb45e',
       emissiveIntensity: 0,
     });
+    this.cupMat = new THREE.MeshLambertMaterial({ vertexColors: true }); // fades with your creature, so it isn't the nest's
     this.twigs = this.bed = this.shell = null;
     this.n = 0;
     this.makeBubble();
+    this.home = new KinView(x, w);
     this.ready();
   }
   // Whatever this game is going to need, built before it's wanted.
@@ -245,6 +281,7 @@ export class LittleView {
     if (L?.species) this.body('me', L.species);
     else if (soon(this.w.s)) this.body('me', inside(this.w));
     if (home) this.body('kin', home.species);
+    if (visiting(this.w.s)) this.body('guest', visiting(this.w.s).species);
     if (L && ['sticks', 'nest', 'egg'].includes(L.st)) this.makeNest();
     if (L?.st === 'egg') this.makeEgg(L);
   }
@@ -297,9 +334,9 @@ export class LittleView {
     this.root.add(this.bubble);
   }
   // Somebody is on the way. Their body is built while they're still in the egg, and every paint mixed, so hatching doesn't stall.
-  expect(L) {
-    if (this.bodies.me?.species === L.species) return;
-    const v = this.body('me', L.species);
+  expect(L, k = 'me') {
+    if (this.bodies[k]?.species === L.species) return;
+    const v = this.body(k, L.species);
     this.v.r.compileAsync(v.group, this.v.camera, this.v.scene).catch(() => {});
   }
   makeNest() {
@@ -336,9 +373,14 @@ export class LittleView {
       g = (this.shell = new THREE.Group());
     g.userData.species = L.species;
     g.add(new THREE.Mesh(egg(base, spot, TINTS[L.paint?.c] || spot), this.eggMat));
-    this.crack = new THREE.Mesh(keep('crack', crack), this.matte);
+    this.crack = new THREE.Mesh(keep('crack', crack), this.cupMat);
     this.crack.visible = false;
-    g.add(this.crack);
+    // A handful of nest to sit in, for when it's being carried.
+    this.cup = new THREE.Mesh(keep('lining', lining), this.cupMat);
+    this.cup.scale.set(0.74, 1.1, 0.74);
+    this.cup.position.y = -0.09;
+    this.cup.visible = false;
+    g.add(this.crack, this.cup);
     g.visible = false;
     this.root.add(g);
   }
@@ -365,10 +407,16 @@ export class LittleView {
     if (!R) return;
     this.seen.setFromProjectionMatrix(lens.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     this.carried(R);
+    this.coat(dt, t, L);
     this.nesting(dt, t, L);
     const me = kid(w) && R.me;
     this.one('me', me, dt, t);
     this.one('kin', R.kin, dt, t);
+    // Somebody's been asked over. Their body is built while they're still on their way.
+    const G = visiting(w.s);
+    if (G && this.bodies.guest?.species !== G.species) this.expect(G, 'guest');
+    this.one('guest', R.guest, dt, t);
+    this.home.update(dt, t);
     this.props(R, dt, t);
   }
   // The stick in your creature's mouth.
@@ -392,12 +440,56 @@ export class LittleView {
       0.06,
     );
   }
+  // What it has in its coat: sticks at the shoulders, and the egg in front. They're its own, so they fade when it does.
+  coat(dt, t, L) {
+    const v = this.v.creature,
+      c = this.w.s.creature,
+      has = pockets(this.w.s);
+    if (!v || !c) return;
+    if (has.sticks && !this.sticks) {
+      this.sticks = new THREE.Mesh(coatSticks(v), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      this.sticks.castShadow = true;
+      v.b.chest.add(this.sticks);
+    }
+    if (this.sticks) {
+      const g = this.sticks.geometry;
+      this.sticks.visible = has.sticks > 0;
+      g.setDrawRange(0, (g.index.count / STICKS) * has.sticks);
+    }
+    if (!has.egg) return;
+    this.makeEgg(L);
+    const e = this.shell,
+      k = L.warm || 0;
+    if (e.parent !== v.b.ribs) {
+      v.b.ribs.add(e);
+      e.userData.at = eggSeat(v);
+      e.userData.in = 0;
+      e.castShadow = false;
+    }
+    const s = clamp(1.15 / (c.size * (c.big || 1)), 0.2, 0.36),
+      [x, y, z] = e.userData.at,
+      go = Math.max(0, Math.sin(t * 1.1)) ** 6;
+    e.userData.in += dt * 1.6;
+    this.warmth(dt, t, k);
+    e.visible = this.cup.visible = true;
+    e.position.set(x, y - 0.86 * s, z + 0.16 * s);
+    e.scale.setScalar(s * smoothstep(0, 1, clamp(e.userData.in)));
+    e.rotation.set(-0.12, 0, Math.sin(t * (9 + k * 9)) * (0.015 + 0.1 * k) * Math.max(go, this.rub));
+    if (L.t > 6) this.expect(L);
+  }
+  // It glows as it warms up, and while you're rubbing it.
+  warmth(dt, t, k) {
+    this.rub = damp(this.rub || 0, k > (this.was ?? k) + dt * 0.02 ? 1 : 0, 6, dt);
+    this.was = k;
+    this.eggMat.emissiveIntensity = k * 0.5 + 0.05 + 0.05 * Math.sin(t * 2.6) + this.rub * 0.15;
+    this.crack.visible = k > 0.55;
+  }
   nesting(dt, t, L) {
     const w = this.w,
       N = nest(w);
     if (L && ['sticks', 'nest', 'egg'].includes(L.st)) this.makeNest();
     if (this.nest) this.nest.visible = !!N;
-    if (!N) return this.dropEgg();
+    if (!N) return L?.tuck ? undefined : this.dropEgg();
     const y = w.h(N.x, N.z);
     this.n = damp(this.n, N.n, 5, dt);
     this.nest.position.set(N.x, y, N.z);
@@ -406,22 +498,21 @@ export class LittleView {
     this.bed.visible = this.n > STICKS - 1;
     this.bed.scale.setScalar(clamp(this.n - STICKS + 1, 0.01, 1));
     this.v.shade.add(w, N.x, N.z, 1.9, 0.35, { id: 'nest' });
-    if (L.st !== 'egg') return;
+    if (L.st !== 'egg' || L.tuck) return;
     this.makeEgg(L);
+    if (this.shell.parent !== this.root) this.root.add(this.shell);
+    this.cup.visible = false;
     if (L.t > 6) this.expect(L);
     // It rocks when it's nearly ready, and rocks harder while you're rubbing it.
     const e = this.shell,
       k = L.warm || 0,
       go = Math.max(0, Math.sin(t * 1.1)) ** 6;
-    this.rub = damp(this.rub || 0, k > (this.was ?? k) + dt * 0.02 ? 1 : 0, 6, dt);
-    this.was = k;
+    this.warmth(dt, t, k);
     e.visible = true;
     e.position.set(N.x, y + 0.26, N.z);
     e.scale.setScalar(1.15 * smoothstep(0, 1, clamp((e.userData.in = (e.userData.in || 0) + dt * 1.6))));
     e.rotation.z = Math.sin(t * (9 + k * 9)) * (0.015 + 0.1 * k) * Math.max(go, this.rub);
     e.rotation.x = Math.cos(t * 7) * 0.05 * k * Math.max(go, this.rub);
-    this.eggMat.emissiveIntensity = k * 0.5 + 0.05 + 0.05 * Math.sin(t * 2.6) + this.rub * 0.15;
-    this.crack.visible = k > 0.55;
   }
   pose(v, b, L, dt, key) {
     const w = this.w,
@@ -429,7 +520,7 @@ export class LittleView {
       h = w.hand,
       near = Math.hypot(h.x - b.x, h.z - b.z) < 20;
     this.eye ||= new THREE.Vector3();
-    if (near || !c || key === 'kin') this.eye.set(h.x, h.y, h.z);
+    if (near || !c || key !== 'me') this.eye.set(h.x, h.y, h.z);
     else this.eye.set(c.x, c.y + c.size * (c.big || 1) * 2, c.z);
     v.update(
       {
@@ -449,7 +540,7 @@ export class LittleView {
         hold: b.item === 'berry' && b.trick?.st !== 'flop' ? 1 : null,
       },
       dt,
-      near || key !== 'kin' ? this.eye : null,
+      near || key === 'me' ? this.eye : null,
     );
     // All head, at that age.
     const young = clamp((1.5 - b.size) / 1.2);
@@ -473,7 +564,7 @@ export class LittleView {
     const run = b.anim === 'walk' && !b.swim ? Math.abs(Math.sin(t * 11)) * 0.13 * b.size : 0,
       tip = smoothstep(0, 1, b.tip || 0);
     g.position.set(b.x, b.y + lift + run + tip * 0.35 * b.size, b.z);
-    g.rotation.set(0, b.ry, tip * 1.45, 'YXZ');
+    g.rotation.set(b.roll || 0, b.ry, tip * 1.45, 'YXZ');
     this.pose(v, b, L, dt, key);
     if (b.item) this.item(v, b);
   }
@@ -603,12 +694,19 @@ export class LittleView {
     this.bubble.visible = !!bubble;
   }
   dispose() {
+    this.home.dispose();
     for (const v of Object.values(this.bodies)) v.dispose();
     this.bodies = {};
     this.dropEgg();
+    if (this.sticks) {
+      this.sticks.removeFromParent();
+      this.sticks.geometry.dispose();
+      this.sticks.material.dispose();
+    }
     this.twigs?.dispose();
     this.bubble.material.dispose();
     this.matte.dispose();
+    this.cupMat.dispose();
     this.eggMat.dispose();
     this.root.removeFromParent();
   }

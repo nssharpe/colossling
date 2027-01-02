@@ -38,16 +38,17 @@ export const TALK = {
     'u:So if you want to bother people who live a long way off, bring the animal.',
   ],
   // The little one.
-  sticks: [
-    'p:{n} has put some sticks by the Spire. In a pile. Quite a neat one.',
-    'u:It’s tidying up. That’s how it starts.',
+  sticks: ['p:{n} has put some sticks down. In a pile. Quite a neat one.', 'u:It’s tidying up. That’s how it starts.'],
+  coatSticks: [
+    'p:{n} keeps picking up sticks and putting them in its coat. It only does it when you’re not asking for anything.',
+    'u:It’s not stealing if it’s sticks. I looked into it.',
   ],
   moreSticks: [
     'p:It’s turning each one around until it fits. Oh, I do hope this is what I think it is.',
     'u:If it’s a bonfire, I’d like to be told.',
   ],
   newEgg: [
-    'p:An egg! Let {n} sit with it a little. Then you can rub it, the way you did the first time.',
+    'p:An egg! {n} will keep it warm, even if you two have things to do. Rub it, or stroke {n}, and it’ll be quicker.',
     'u:So there’ll be two of them. Nobody asked the bracelet.',
   ],
   hatchling: [
@@ -61,6 +62,14 @@ export const TALK = {
   seaward: [
     'p:It’s nearly grown. It would like an island to look after, but only when you’re ready.',
     'u:Say not yet until it’s forty. It won’t mind. I would.',
+  ],
+  grownup: [
+    'p:Look how big it’s getting! Click it, and it’ll tell you how it has been. Or it can show you around.',
+    'u:It has its own place, and nobody telling it what to do. I’m not jealous. I’m a bracelet.',
+  ],
+  grownwant: [
+    'p:It wants something! There’s always more than one way to help. Look under {n}’s card.',
+    'u:And one of them’s usually funny. I’ve marked that one for you.',
   ],
   lessonsDone: [
     'p:That’s all the lessons! Reedmere and Highcairn have never heard of you. Grant their wishes, and they’ll talk of nothing else.',

@@ -346,6 +346,7 @@ ${
         w.hand.charge = w.hand.whelk = null;
         this.film(T);
         snd('call');
+        if (e.by === 'kin') say(`${T.foe.name} has wanted to do this for ages.`, 'good');
         H.say(e.by === 'straw' ? 'straw' : 'tussle', {}, undefined, { soon: true, now: true });
       } else if (e.st === 'ready') snd('medal');
       else if (e.st === 'tell') {
@@ -373,7 +374,14 @@ ${
               : `Strawbert won. Strawbert is made of straw. We won’t tell anyone.`,
             e.won ? 'good' : 'plain',
           );
-        H.say(e.won ? 'wonbout' : e.won === false ? 'lostbout' : '');
+        else if (e.by === 'kin')
+          say(
+            e.won
+              ? `${me()} won. ${e.foe.name} would like it known that it slipped.`
+              : `${e.foe.name} beat ${me()}! You’re going to be hearing about this for years.`,
+            'good',
+          );
+        H.say(e.won ? (e.by === 'kin' ? '' : 'wonbout') : e.won === false ? 'lostbout' : '');
       }
     });
     on('rival', (e) => {

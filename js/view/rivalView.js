@@ -925,7 +925,7 @@ export class RivalView {
         );
       } else p.group.visible = false;
     }
-    const F = T && T.by !== 'rival' ? T.foe : null;
+    const F = T && T.by !== 'rival' && !T.foe.kin ? T.foe : null; // one of the family is drawn as itself (littleView.js)
     if (F) {
       this.straw ||= this.make('straw', F.species);
       this.show(this.straw, F, dt);

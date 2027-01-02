@@ -336,6 +336,11 @@ export class Controls {
     if (mode === 'shape') this.g.ui.shaper.up();
     else if (mode === 'none') this.g.ui.shaper.release();
     if (!w || !this.active) return;
+    if (mode === 'pan' && this.press?.yard && this.press.far < 7 && this.press.t < 0.45) {
+      const e = this.press.yard;
+      this.press = null;
+      return this.g.ui.little.kin.read(e);
+    }
     if (mode === 'pan' && this.press?.home && this.press.far < 7 && this.press.t < 0.45) {
       this.press = null;
       return this.g.ui.home.enter();
@@ -588,7 +593,11 @@ export class Controls {
     else if (L === 'p') this.g.ui.panels.sofar();
     else if (L === 'g' || L === 'b') {
       const sign = L === 'g' ? 1 : -1;
-      if (this.hit?.type !== 'little' || !this.active || !this.g.ui.little.judge(sign)) this.judge(sign);
+      const at = this.active && this.hit,
+        little = this.g.ui.little;
+      if (at?.type === 'kin')
+        little.kin.judge(at.e, sign); // somebody else's, so yours learns nothing from it
+      else if (at?.type !== 'little' || !little.judge(sign)) this.judge(sign);
     }
   }
   // Where the pointer is. Pointing at a giant means the giant, not the ground behind it.
@@ -949,6 +958,7 @@ export class Controls {
         near = hit?.type === 'creature' || dist2(h.x, h.z, cr.x, cr.z) < cr.size * 2;
       if (this.press.t > 0.35 && near && m.speed > 18) {
         this.strokeT += dt;
+        this.g.ui.little.stroked(dt);
         if (Math.random() < 0.15) w.fx('hearts', h.x, h.z, { y: h.y });
         if (this.strokeT > 0.85) {
           this.strokeT = 0;

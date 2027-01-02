@@ -1143,6 +1143,10 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     for (const k in on) $(`#${k}`).classList.toggle('nudge', !!on[k]);
     $('#demo').toggleAttribute('hidden', !(id === 'cast' && casting && !C.mode)); // an svg has no .hidden of its own
   }
+  // The same words, for fingers or for a mouse.
+  said(html) {
+    return words(html);
+  }
   put(sel, text) {
     const e = $(sel);
     text = words(String(text));
@@ -1176,7 +1180,8 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
         w = this.g.world,
         Y = w.s.creature?.name || 'your creature';
       if (hit.type === 'folk') t = `<b>${esc(e.name)}</b> ${esc(folkThought(w, e))}`;
-      else if (hit.type === 'nest' || hit.type === 'little' || hit.type === 'kin') t = this.little.label(hit);
+      else if (['nest', 'little', 'kin', 'left'].includes(hit.type)) t = this.little.label(hit);
+      else if (hit.type === 'creature') t = this.little.coat();
       else if (hit.type === 'wild' || hit.type === 'deco') t = this.shaper.label(hit);
       else if (hit.type === 'store') {
         const v = w.s.villages.find((o) => o.id === e.vid);
@@ -1449,6 +1454,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     m.onclick = (e) => {
       const b = e.target.closest('button');
       if (!b) return;
+      if (this.little.kin.press(b)) return;
       if (b.id === 'mindx') {
         m.hidden = true;
         this.fit();

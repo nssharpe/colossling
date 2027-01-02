@@ -35,6 +35,7 @@ import {
   watched,
   stepLittle,
 } from '../js/sim/little.js';
+import { invite } from '../js/sim/kin.js';
 import { startAt } from '../tools/pace.mjs';
 
 const base = {},
@@ -384,7 +385,7 @@ const stepOnly = (w, dt) => stepLittle(w, dt);
 
 // The same game twice, from the same save and the same throw of the dice: once with somebody small in it, and once without. Somebody
 // plays both in exactly the same way, with every story on the island open.
-function twins(o, { isle = 'sand', mins = 6, kin = [], mood = 1 } = {}) {
+function twins(o, { isle = 'sand', mins = 6, kin = [], mood = 1, then } = {}) {
   const w = open(isle, { back: true });
   w.s.peril = { t: 40, n: 1, stopped: 0, passed: 0 };
   if (w.s.titan) w.s.titan.age = 0;
@@ -399,6 +400,7 @@ function twins(o, { isle = 'sand', mins = 6, kin = [], mood = 1 } = {}) {
   both.s.little = o ? born({ ...o, kin }) : { st: 'rest', t: 1e9, n: 0, kin };
   const got = listen(both),
     fresh = (k) => !got.some((e) => e.st === 'tried' && e.k === k);
+  then?.(both);
   both.step(0.1);
   alone.step(0.1);
   for (let i = 1; i < mins * 600; i++) {
@@ -453,6 +455,45 @@ test('with the same dice, your creature, the villages and every story go exactly
     assert.equal(a.creature.align, b.creature.align, `${isle}: what it is`);
     assert.deepEqual(a.wishes, b.wishes, `${isle}: stories`);
     assert.deepEqual(a, b, `${isle}: everything else`);
+  }
+});
+
+test('nor does a grown one living there, with its yard and a wish granted, or another one visiting', () => {
+  for (const mood of [1, -1]) {
+    const K = { species: 'owlmoth', align: 0.6 * mood, size: 1.6, day: 1, from: 1, paint: null, at: 1e9 },
+      kin = [
+        // at: its favorite deed is done for today. That one's allowed to be worth something, and has a test of its own.
+        {
+          ...K,
+          name: 'Zub',
+          isle: 'sand',
+          like: { [mood > 0 ? 'water' : 'kick']: 0.9, hug: 0.6 },
+          done: [['fly', mood]],
+        },
+        { ...K, name: 'Pip', isle: 'ember', like: { [mood > 0 ? 'hug' : 'boo']: 0.9, gum: 0.5 } },
+      ],
+      { both, alone, got, stories } = twins(null, {
+        mood,
+        mins: 8,
+        kin,
+        then: (w) => {
+          w.s.little.kin[0].at = w.s.t;
+          assert.ok(invite(w, 'ember'));
+        },
+      });
+    assert.ok(stories.length > 3);
+    assert.ok(
+      got.some((e) => e.st === 'greet' && e.guest),
+      'the visitor came',
+    );
+    assert.ok(both.s.little.kin[1].got?.includes('sand'), 'and went');
+    const a = rest(both),
+      b = rest(alone);
+    // What a visitor does leave is a whelk on your shelf.
+    assert.ok((a.shelf || []).length <= (b.shelf || []).length + 1);
+    delete a.shelf;
+    delete b.shelf;
+    assert.deepEqual(a, b);
   }
 });
 
