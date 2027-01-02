@@ -17,6 +17,8 @@ import { Handwear } from './view/handwearView.js';
 import { DEGREE } from './sim/small.js';
 import { Controls } from './controls.js';
 import { UI, esc, TAKEN } from './ui.js';
+import { knackText } from './panels.js';
+import { startPace } from './pace.js';
 import { Habits } from './news.js';
 import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe, changed, giveUp } from './store.js';
@@ -63,6 +65,7 @@ class Game {
     this.controls = new Controls(canvas, this);
     audio.mood.on = loadAll().settings.sound;
     audio.mood.music = loadAll().settings.music;
+    this.ui.settings.apply();
     audio.setEar((x, z) => {
       const v = spotV.set(x, 0, z).applyMatrix4(this.view.camera.matrixWorldInverse),
         d = v.length() || 1;
@@ -501,8 +504,11 @@ class Game {
     });
     w.on('faithful', (v) => {
       this.sound('faithful');
-      say(`${v.name} believes in you!`, 'good');
-      fireworks(v, 7);
+      if (this.playing && ui.won(v)) fireworks(v, 16);
+      else {
+        say(`${v.name} believes in you!`, 'good');
+        fireworks(v, 7);
+      }
     });
     w.on('answered', ({ v, want }) => {
       say(`${v.name} asked for ${want}, and got it. They won’t forget.`, 'good');
@@ -520,6 +526,7 @@ class Game {
     });
     w.on('lesson', (e) => {
       this.sound('store');
+      if (e.finished) startPace(w.s);
       if (e.finished && ui.helpers.level === 'off') say('That’s everything you need. The rest is up to you.', 'good');
     });
     w.on('wish', ({ id, more }) => {
@@ -694,11 +701,15 @@ class Game {
     w.on('marked', () => ui.helpers.say('marked'));
     w.on('knack', () => {
       this.sound('learned');
-      say(`${me()} is ready for a new knack. Pick one in its panel.`, 'good', 'first');
+      say(
+        `${me()} is ready for a new knack. Pick one in its panel.`,
+        'good',
+        w.s.heard?.firstknack ? 'first' : 'plain',
+      );
     });
     w.on('knackChosen', ({ k }) => {
       this.sound('faithful');
-      say(`${me()} now has ${KNACKS[k].name}. ${KNACKS[k].text}`, 'good');
+      say(`${me()} now has ${KNACKS[k].name}. ${knackText(k)}`, 'good');
     });
     w.on('project', ({ v, kind }) => {
       this.sound('store');
@@ -754,7 +765,7 @@ class Game {
     if (this.playing) this.ui.tickNews(dt);
     if (this.ui.home.on) return this.ui.home.tick(dt); // indoors: the island waits
     if (this.ui.knots.on) return this.ui.knots.tick(dt);
-    if (this.ui.dream.on) return this.ui.dream.tick(dt);
+    if (this.ui.dream.on) return this.ui.dream.tick(this.ui.settings.on ? 0 : dt); // nothing else holds a dream still
     if (!this.playing) {
       this.controls.want.yaw += dt * 0.04;
       Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 });
@@ -797,6 +808,7 @@ class Game {
     this.renderer.render(this.view.scene, this.view.camera);
     if (small.on) small.develop(this.renderer.domElement);
     this.ui.bubble();
+    this.ui.toward();
     this.ui.names();
     this.ui.helpers.update(dt);
     this.ui.helpers.draw(dt);

@@ -6,11 +6,14 @@ import { two } from './lib/cloudlab.js';
 import * as store from '../js/store.js';
 import { startAt } from '../tools/pace.mjs';
 import { IDEAS } from '../js/talk.js';
-import { wayTo } from '../js/ways.js';
+import { met, startPace } from '../js/pace.js';
+import { wayTo, takeTo } from '../js/ways.js';
 import { tally, extras } from '../js/sim/tally.js';
 import { canSail } from '../js/sim/voyage.js';
+import { tidy } from '../js/prefs.js';
+import { LESSONS } from '../js/sim/wishes.js';
 import { KNOTS } from '../js/sim/knots.js';
-import { stopWith } from '../js/panels.js';
+import { stopWith, knackText } from '../js/panels.js';
 import { PERILS } from '../js/sim/perils.js';
 import { News, Habits, stay } from '../js/news.js';
 import { startTussle, strawFoe } from '../js/sim/tussle.js';
@@ -22,6 +25,7 @@ function fight(w) {
   assert.equal(w.s.tussle.st, 'tell');
   return w.s.tussle;
 }
+const { controlsHtml } = await import('../js/ui.js'); // after the pretend page is there
 
 test('number keys make the call in a tussle on the Unmade Isle, and don’t change the tool', () => {
   const w = startAt('own', 'brambuck'),
@@ -430,4 +434,187 @@ test('nobody says it’s going well while a village that believes in you burns o
   assert.equal(H.queue[0].key, 'ate', 'the second time somebody is eaten counts too');
   H.poke('u');
   assert.match(H.now.lines[0].text, /one less person/);
+});
+test('a village that doesn’t believe yet says how to win it, instead of listing what it can’t build', () => {
+  const w = wishes(),
+    { ui } = play(w),
+    v = w.s.villages[1];
+  Object.assign(v, { want: 'wood', seen: { bounty: 3.4, dance: 5 } });
+  const html = ui.panels.unwon(v);
+  for (const t of [
+    /What they need now:<\/b> Wood/,
+    /Granting wishes counts most/,
+    /seen Bounty a lot/,
+    /A dance wins love/,
+  ])
+    assert.match(html, t);
+  assert.doesNotMatch(html, /undefined|data-b=/);
+});
+test('winning a village is a moment of its own, and then gets out of the way', () => {
+  const w = wishes(),
+    { ui } = play(w),
+    v = w.s.villages[1],
+    m = $('#moment');
+  ui.enter();
+  v.faithful = true;
+  w.s.villages[2].faithful = false;
+  $('#screen').hidden = true;
+  assert.equal(ui.won(v), true);
+  assert.equal(m.hidden, false);
+  assert.match(m.innerHTML, /believes in you!.*2 of 3 villages.*Choose what they build/s);
+  for (let i = 0; i < 40; i++) ui.tickNews(0.5);
+  assert.equal(m.hidden, true);
+  w.s.trial = {};
+  assert.equal(ui.won(v), false, 'not on top of a challenge');
+});
+test('the first knack opens by itself, once the player’s hand is free', () => {
+  const w = open(save('v1-won')),
+    { ui, g, c } = play(w),
+    C = w.s.creature;
+  let shown = 0;
+  ui.panels.knacks = () => {
+    shown++;
+    w.s.heard.firstknack = 1;
+  };
+  c.closeUp = () => {};
+  Object.assign(C, { choices: [['wrestler', 'spark', 'nightowl']], knacks: [] });
+  w.s.wishes.open = {};
+  w.s.heard = {};
+  ui.enter();
+  $('#screen').hidden = true;
+  w.hand.hold = 5;
+  for (let i = 0; i < 20; i++) ui.tickNews(0.5);
+  assert.equal(shown, 0, 'not while something is being carried');
+  w.hand.hold = null;
+  for (let i = 0; i < 20; i++) ui.tickNews(0.5);
+  assert.equal(shown, 1, 'and only the first time');
+  assert.equal(g.paused, false);
+  assert.match(knackText('wrestler'), /tussles/);
+  assert.match(knackText('thickhide'), /[Tt]ussle/);
+});
+test('after the lessons the main goal comes first, then the wish, and new things arrive one at a time', () => {
+  const w = wishes(),
+    { ui } = play(w),
+    s = w.s;
+  s.won = null;
+  s.heard = {};
+  s.wishes.quick = false;
+  s.wishes.open = {};
+  s.villages[1].faithful = false;
+  for (const k of ['spire', 'small', 'build', 'ball', 'dream', 'percent', 'whelks'])
+    assert.equal(met(s, k), true, `${k}: a game from before this has everything`);
+  startPace(s);
+  ui.enter();
+  const id = w.isle.tales[0];
+  s.wishes.open = { [id]: { since: s.t, ...(id === 'child' ? { fid: -1 } : {}) } };
+  assert.equal(ui.story, 'main');
+  ui.goal = null;
+  assert.match(ui.goalNow().title, /^Win over/);
+  assert.match(ui.goalNow().text, /wishes counts most.*same one again counts for less/);
+  const from = s.t,
+    seen = [];
+  for (let i = 0; i < 600; i++) {
+    s.t = from + i;
+    if (i === 31) assert.equal(ui.story, id, 'then it’s the wish’s turn');
+    for (const k of ['spire', 'small', 'build', 'ball', 'dream', 'percent', 'whelks'])
+      if (met(s, k) && !seen.some((o) => o[0] === k)) seen.push([k, i]);
+  }
+  assert.equal(seen.length, 7);
+  seen.forEach(([k, at], i) => assert.ok(at - (seen[i - 1]?.[1] ?? 0) >= 60, `${k} at ${at}`));
+  s.t = from;
+  ui.turnTo(id);
+  assert.equal(ui.story, id, 'a player who asks for the wish gets it');
+  s.heard = {};
+  s.wishes.quick = true;
+  startPace(s);
+  assert.equal(met(s, 'whelks'), true, 'skipping the lessons skips the waiting, too');
+});
+test('something carried for a wish or a lesson knows where it belongs', () => {
+  const w = wishes(),
+    s = w.s,
+    c = s.creature,
+    [v0, v1] = s.villages,
+    child = s.folk.find((f) => f.vid === v0.id) || s.folk[0];
+  s.won = null;
+  s.wishes.quick = false;
+  s.wishes.open = { child: { fid: child.id, x: 0, z: 0 } };
+  assert.equal(takeTo(w), null, 'an empty hand isn’t sent anywhere');
+  w.hand.hold = child.id;
+  assert.equal(takeTo(w).name, 'Cocklebay');
+  const t = w.addThing('food', 0, 0, { amount: 5 });
+  w.hand.hold = t.id;
+  assert.equal(takeTo(w), null, 'food is for anybody once the lessons are over');
+  s.wishes.open = { some_tale: { st: [{ ids: [t.id], to: { x: v1.x, z: v1.z } }] } };
+  assert.equal(takeTo(w).name, v1.name);
+  s.wishes.open = {};
+  s.wishes.lesson = LESSONS.findIndex((l) => l.id === 'feed');
+  assert.deepEqual(takeTo(w), { x: c.x, z: c.z, name: c.name });
+});
+test('settings are cleaned on the way in, and an old save’s choices are kept', () => {
+  assert.deepEqual(tidy({ sound: false, music: true, helpers: 'few' }), {
+    sound: false,
+    music: true,
+    vol: 1,
+    mvol: 1,
+    text: 1,
+    sticky: false,
+    helpers: 'few',
+  });
+  const odd = tidy({ vol: 7, mvol: 'loud', text: '9;} body{', calm: 'yes', sticky: 1, helpers: '<b>', more: 1 });
+  assert.deepEqual(odd, { sound: true, music: true, vol: 1, mvol: 1, text: 1, sticky: false });
+  assert.equal(tidy({ text: 1.3, calm: false }).text, 1.3);
+  assert.deepEqual(tidy(null), tidy({}));
+});
+test('settings open over anything, hold it still, and give it back as it was', () => {
+  const w = open(save('v1-won')),
+    { ui, g, key } = play(w),
+    S = ui.settings;
+  for (const was of [false, true]) {
+    g.paused = was; // the Spire, the Knots and dreams keep the island waiting already
+    S.open();
+    assert.equal(g.paused, true);
+    key('KeyH');
+    assert.equal(ui.home.on, false, 'keys don’t reach what’s behind it');
+    key('Escape');
+    assert.equal(S.on, false);
+    assert.equal(g.paused, was);
+  }
+  S.set('calm', true);
+  assert.equal(g.controls.calm, true);
+  assert.ok(document.body.classList.contains('calm'));
+  S.set('calm', false);
+  assert.equal(document.body.classList.contains('calm'), false);
+});
+test('with “click once to pick up”, a thing stays in the hand until the next click', () => {
+  const w = open(save('v1-won')),
+    { c } = play(w),
+    up = (button = 0) => c.up({ button, pointerId: 1, clientX: 5, clientY: 5, type: 'pointerup' });
+  let dropped = 0;
+  w.release = () => {
+    dropped++;
+    w.hand.hold = null;
+  };
+  const t = w.addThing('food', 0, 0, { amount: 5 });
+  document.elementFromPoint = () => null;
+  w.hand.hold = t.id;
+  c.mode = 'hold';
+  up();
+  assert.equal(dropped, 1, 'without it, letting go puts it down');
+  c.sticky = true;
+  w.hand.hold = t.id;
+  c.mode = 'hold';
+  up();
+  up(2);
+  assert.equal(dropped, 1);
+  assert.equal(c.mode, 'hold');
+  c.down({ button: 0, pointerId: 1, clientX: 5, clientY: 5, pointerType: 'mouse' });
+  up();
+  assert.equal(dropped, 2);
+  assert.equal(c.mode, null);
+});
+test('the list of controls has every key the game answers to', () => {
+  const html = controlsHtml({ isle: 'own' });
+  for (const k of [...'WASDQERFGBCVMHXTPLZ', 'Space', 'Shift', '&#91;', '&#93;', ',', '.'])
+    assert.ok(html.includes(`<kbd>${k}</kbd>`), k);
+  assert.doesNotMatch(controlsHtml({ isle: 'home' }), /Shaping/);
 });

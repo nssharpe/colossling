@@ -13,7 +13,8 @@ import { TRIALS, startTrial, endTrial, trialClock } from './sim/trials.js';
 import { TOWN, whyNot, build } from './sim/town.js';
 import { KNACKS, FINERY, LORE, chooseKnack, wear, shellPrize, ageName } from './sim/growth.js';
 import { progress, finished, canSail } from './sim/voyage.js';
-import { talesTold, talesIn } from './sim/wishes.js';
+import { talesTold, talesIn, wishInfo } from './sim/wishes.js';
+import { RIVALS, rivalHere } from './sim/rivals.js';
 import { belief, needed } from './sim/world.js';
 import { PAINTS, TINTS, paints, lookOf } from './sim/play.js';
 import { PRIZES, ravelOpen } from './sim/ravel.js';
@@ -86,6 +87,15 @@ export function stopWith(P, skills) {
     ? `${or(known)}${P.over ? ` ${P.over}` : ''} would stop it.`
     : `${or(P.stops)} would stop it, but you haven’t learned ${['that', 'either one'][P.stops.length - 1] || 'any of those'} yet. It will pass.`;
 }
+
+// What a knack does besides what its own line says.
+const ALSO = {
+  wrestler: 'It hits harder in tussles, too.',
+  thickhide: 'Tussles hurt it less, too.',
+  cleverclogs: 'In a tussle, it makes better calls of its own.',
+  longlegs: 'That goes for when you’re riding it, too.',
+};
+export const knackText = (k) => `${KNACKS[k].text}${ALSO[k] ? ` ${ALSO[k]}` : ''}`;
 
 export class Panels {
   constructor(ui, game) {
@@ -401,6 +411,32 @@ ${all
   }
 
   // ---- villages ------------------------------------------------------------------------------------
+  // One that doesn't believe yet: what would change its mind.
+  unwon(v) {
+    const w = this.w,
+      s = w.s,
+      N = esc(s.creature?.name || 'your creature'),
+      want = {
+        food: 'Food. Carry some over, or cast Bounty on them.',
+        wood: 'Wood. Set a tree down by their storehouse.',
+        rain: 'Rain on their fields.',
+        wonder: 'A miracle. Any miracle, as long as it’s one they haven’t seen too often.',
+      }[v.want],
+      story = Object.keys(s.wishes.open)
+        .map((id) => wishInfo(w, id))
+        .find((o) => o.vid === v.id),
+      bored = Object.entries(v.seen || {})
+        .filter(([k, n]) => MIRACLES[k] && n >= 2)
+        .sort((a, b) => b[1] - a[1])[0],
+      R = v.rival > 0 && rivalHere(w);
+    return `<div class="win"><h2>How to win them over</h2><ul class="facts">
+<li><b>What they need now:</b> ${want && v.pop ? `${want}${v.want === 'wonder' ? '' : ' Giving people what they ask for impresses them more.'}` : 'nothing special. Ask again in a while.'}</li>
+<li><b>Granting wishes counts most.</b> One is usually worth several miracles. ${story ? `They’re wishing now: “${esc(story.title)}.” <button class="link" data-story="${esc(story.id)}">Show me</button>` : 'They haven’t made one just now, but they will.'}</li>
+<li><b>The same miracle again counts for less.</b> ${bored ? `They’ve seen ${MIRACLES[bored[0]].name} a lot lately, so try another.` : 'Keep surprising them.'}</li>
+<li><b>${N} counts too.</b> A dance wins love, and a roar wins fear. Both are belief.</li>${R ? `<li><b>${esc(RIVALS[R.id].name)} wants them as well,</b> so you need ${needed(v)} instead of 60.</li>` : ''}
+${w.canTouch(v.x, v.z) ? '' : `<li><b>They’re out of your reach from here.</b> Point at the village and press C. Your power goes wherever ${N} goes.</li>`}</ul>
+<p class="soft">Once they believe in you, you can choose what they build: a well, a school, a storm bell and more.</p></div>`;
+  }
   village(vid) {
     if (this.g.paused || this.w.s.trial) return;
     const w = this.w,
@@ -410,13 +446,17 @@ ${all
       draw = () => {
         s.firstChild.innerHTML = `<header class="bar-head"><h1>${esc(v.name)}</h1><button data-a="close">Close</button></header><p class="lead">${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}, ${Math.floor(v.food)} food, ${Math.floor(v.wood)} wood. ${v.faithful ? 'They believe in you.' : `Belief ${Math.round(belief(v))} of ${needed(v)}.`}</p>
 <div class="feel"><span class="bar two"><i class="love" style="width:${Math.round(v.love)}%"></i><i class="fear" style="width:${Math.round(v.fear)}%"></i></span><p><span class="love">Love ${Math.round(v.love)}</span><span class="fear">Fear ${Math.round(v.fear)}</span> Both count as belief.</p></div>
-<div class="builds">${Object.entries(TOWN)
-          .map(([k, T]) => {
-            const no = whyNot(w, v, k),
-              up = w.s.buildings.find((b) => b.vid === v.id && b.kind === k);
-            return `<button data-b="${k}" ${no ? 'aria-disabled="true"' : ''} class="${up ? 'built' : ''}"><b>${T.name}</b><span>${T.text}</span><em>${up ? (up.progress < 1 ? `Going up, ${Math.round(up.progress * 100)}%` : 'Built') : no || `Build it for ${T.wood} wood`}</em></button>`;
-          })
-          .join('')}</div><button class="link" data-a="go">Fly there</button>`;
+${
+  !v.faithful
+    ? this.unwon(v)
+    : `<div class="builds">${Object.entries(TOWN)
+        .map(([k, T]) => {
+          const no = whyNot(w, v, k),
+            up = w.s.buildings.find((b) => b.vid === v.id && b.kind === k);
+          return `<button data-b="${k}" ${no ? 'aria-disabled="true"' : ''} class="${up ? 'built' : ''}"><b>${T.name}</b><span>${T.text}</span><em>${up ? (up.progress < 1 ? `Going up, ${Math.round(up.progress * 100)}%` : 'Built') : no || `Build it for ${T.wood} wood`}</em></button>`;
+        })
+        .join('')}</div>`
+}<button class="link" data-a="go">Fly there</button>`;
       };
     draw();
     this.ui.dress(s);
@@ -428,6 +468,11 @@ ${all
       else if (b.dataset.a === 'go') {
         this.close();
         this.g.controls.flyTo(v.x, v.z, 40);
+      } else if (b.dataset.story) {
+        const at = wishInfo(w, b.dataset.story).at;
+        this.close();
+        this.ui.turnTo(b.dataset.story);
+        if (at) this.g.controls.seeTo(at.x, at.z, 30);
       } else if (b.dataset.b) {
         if (build(w, v.id, b.dataset.b)) this.close();
         else this.g.sound('nope');
@@ -438,10 +483,14 @@ ${all
   // ---- the creature ----------------------------------------------------------------------------------
   knacks() {
     const c = this.w.s.creature,
-      trio = c?.choices?.[0];
+      trio = c?.choices?.[0],
+      first = !c?.knacks?.length,
+      N = esc(c?.name);
     if (!trio || this.g.paused) return;
+    this.w.s.heard ||= {};
+    this.w.s.heard.firstknack ??= Math.round(this.w.s.t);
     const s = this.card(
-      `<h1>A new knack</h1><p class="lead">${esc(c.name)} has had a growth spurt. Pick one knack for it to keep for good.</p><div class="builds three">${trio.map((k) => `<button data-k="${k}"><b>${KNACKS[k].name}</b><span>${KNACKS[k].text}</span></button>`).join('')}</div><button class="link" data-a="close">Decide later</button>`,
+      `<div class="grown"><img src="${this.g.picture(c, { px: 150, close: true })}" alt="" width="112" height="112"><div><h1>${first ? `${N} is growing up` : 'A new knack'}</h1><p class="lead">${first ? `It’s ready to be really good at something. Pick one knack, and ${N} keeps it for good.` : `${N} is ready for another knack. Pick one for it to keep for good.`}</p></div></div><div class="builds three">${trio.map((k) => `<button data-k="${k}"><b>${KNACKS[k].name}</b><span>${knackText(k)}</span></button>`).join('')}</div><button class="link" data-a="close">Decide later</button>`,
       { wide: true },
     );
     s.onclick = (e) => {
@@ -523,7 +572,7 @@ ${all
       I = this.w.isle,
       found = s.shells.filter((g) => g.found);
     const log = this.ui.news.log.map((n) => `<li class="${n.tone}">${esc(n.text)}</li>`);
-    return `<h3>What happened lately</h3>${log.length ? `<ul class="log">${log.slice(0, 6).join('')}</ul>` : '<p>Nothing much. It’s early.</p>'}<h3>${esc(c.name)}, ${ageName(c).toLowerCase()}</h3><p>${c.knacks?.length ? c.knacks.map((k) => `<b>${KNACKS[k].name}.</b> ${KNACKS[k].text}`).join('<br>') : 'No knacks yet. It gets to pick one each time it has a growth spurt.'}</p>
+    return `<h3>What happened lately</h3>${log.length ? `<ul class="log">${log.slice(0, 6).join('')}</ul>` : '<p>Nothing much. It’s early.</p>'}<h3>${esc(c.name)}, ${ageName(c).toLowerCase()}</h3><p>${c.knacks?.length ? c.knacks.map((k) => `<b>${KNACKS[k].name}.</b> ${knackText(k)}`).join('<br>') : 'No knacks yet. It gets to pick one each time it has a growth spurt.'}</p>
 ${s.isle === 'own' ? '' : `<h3>Singing shells on ${I.name}, ${found.length} of ${s.shells.length}</h3><p>${found.length ? found.map((g) => `“${LORE[s.isle][g.n % 5]}”`).join('<br>') : 'They glitter pink. Birds, or a creature with a nose for it, can point them out.'}</p>${found.length < s.shells.length ? `<p class="soft">Find all five to win the ${FINERY[shellPrize(s.isle)].name.toLowerCase()}.</p>` : ''}`}
 <h3>The giants’ song</h3><p>${s.verses?.length ? s.verses.map((id) => `“${TITANS[id].verse}”`).join('<br>') : 'Nobody remembers how it goes. Yet.'}</p><h3>Stories</h3><p>${talesTold(s)} settled so far${talesIn(s.isle) ? `, ${Object.keys(s.wishes.done).length} of ${talesIn(s.isle)} on this island` : ''}.</p>${log.length > 6 ? `<h3>Before that</h3><ul class="log">${log.slice(6).join('')}</ul>` : ''}`;
   }

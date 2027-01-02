@@ -38,8 +38,8 @@ export const TALK = {
     'u:So if you want to bother people who live a long way off, bring the animal.',
   ],
   lessonsDone: [
-    'p:That’s all the lessons! Reedmere and Highcairn have never heard of you. Isn’t that exciting?',
-    'u:Amaze them or frighten them. Both work. They just tell the story differently afterward.',
+    'p:That’s all the lessons! Reedmere and Highcairn have never heard of you. Grant their wishes, and they’ll talk of nothing else.',
+    'u:Or frighten them. Both work. Just don’t do the same trick all day. Even terror gets boring.',
     'p:Click either of us whenever you’re stuck.',
   ],
   skipped: [

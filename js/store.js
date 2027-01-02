@@ -1,5 +1,6 @@
 // Save slots. Everything lives under one key because sites on the same web address share storage.
 // Each signed-in player (cloud.js) has a box of their own next to it, so people sharing a computer don't share islands.
+import { tidy } from './prefs.js';
 const DEVICE = 'colossling:v1',
   ALBUM = 'colossling:album';
 let KEY = DEVICE,
@@ -8,7 +9,7 @@ let KEY = DEVICE,
 const blank = () => ({
   v: 1,
   slots: [null, null, null],
-  settings: { sound: true, music: true },
+  settings: tidy(),
   eggs: [],
   revs: [0, 0, 0],
   cleared: [false, false, false],
@@ -39,10 +40,7 @@ export function loadAll() {
   if (mem) return mem;
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
-    mem =
-      d && d.v === 1 && Array.isArray(d.slots)
-        ? { ...blank(), ...d, settings: { ...blank().settings, ...d.settings } }
-        : blank();
+    mem = d && d.v === 1 && Array.isArray(d.slots) ? { ...blank(), ...d, settings: tidy(d.settings) } : blank();
   } catch {
     mem = blank();
   }

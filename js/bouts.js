@@ -4,6 +4,7 @@ import { CALLS, TELLS, bigMove, call, stopTussle, whyNoTussle, startTussle, stra
 import { RIVALS, CAP, rivalHere, claimed, challenge } from './sim/rivals.js';
 import { fromShelf, usingWhelk, looseWhelks } from './sim/whelks.js';
 import { CORK } from './view/rivalView.js';
+import { met } from './pace.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -207,7 +208,7 @@ export class Bouts {
     const sh = $('#shelf'),
       list = s.shelf || [],
       ashore = !s.creature || (s.wishes.lesson < 7 && !s.won) ? 0 : looseWhelks(w).length;
-    sh.hidden = !(list.length || ashore) || on || !!s.trial;
+    sh.hidden = !(list.length || (ashore && met(s, 'whelks'))) || on || !!s.trial;
     const html =
       list
         .map(
