@@ -1815,6 +1815,18 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       this.extras.little?.warm(false);
     }
   }
+  // The same from the title, where the island is on show: everything is hidden again before the next picture, and the graphics
+  // card gets on with it by itself.
+  ahead() {
+    const R = this.extras.rivals,
+      own = this.creature?.group;
+    if (!own) return;
+    R?.warm(true);
+    reveal(own, true);
+    this.r.compile(this.scene, this.camera);
+    reveal(own, false);
+    R?.warm(false);
+  }
   warmUp(species) {
     if (!this.creature) this.makeCreature(species);
     const R = this.extras.rivals,

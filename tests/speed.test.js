@@ -150,3 +150,11 @@ test('colors remembered from the last time are the same colors, and each sort of
   a.customDepthMaterial = mine;
   assert.equal(a.customDepthMaterial, mine, 'a giant still brings its own');
 });
+test('shaders that can be used again are kept once, and those that never could be are let go', async () => {
+  const { keepShaders } = await pack(`export * from './js/view/quick.js'`),
+    ours = { cacheKey: '12,13,highp', usedTimes: 1 },
+    theirs = { cacheKey: 'physical,STANDARD,,highp', usedTimes: 1 },
+    r = { info: { programs: [ours, theirs] } };
+  for (let i = 0; i < 3; i++) keepShaders(r);
+  assert.deepEqual([ours.usedTimes, theirs.usedTimes], [1, 2]);
+});
