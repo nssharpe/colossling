@@ -727,8 +727,16 @@ export class Controls {
       q.x = clamp(q.x, -115, 115);
       q.z = clamp(q.z, -115, 115);
     }
-    c.focus.x = damp(c.focus.x, q.x, 9, dt);
-    c.focus.z = damp(c.focus.z, q.z, 9, dt);
+    // Growing back from being small, everything eases in slowly at first.
+    this.soft = Math.max(0, (this.soft || 0) - dt / 1.3);
+    const R = 1 - 0.72 * this.soft;
+    if (this.g.view.camera.fov !== 46) {
+      const v = this.g.view.camera;
+      v.fov = Math.abs(v.fov - 46) < 0.05 ? 46 : damp(v.fov, 46, 6 * R, dt);
+      v.updateProjectionMatrix();
+    }
+    c.focus.x = damp(c.focus.x, q.x, 9 * R, dt);
+    c.focus.z = damp(c.focus.z, q.z, 9 * R, dt);
     c.focus.y = damp(
       c.focus.y,
       Math.max(0, w.h(c.focus.x, c.focus.z)) +
@@ -740,9 +748,9 @@ export class Controls {
       5,
       dt,
     );
-    c.dist = damp(c.dist, q.dist, 9, dt);
+    c.dist = damp(c.dist, q.dist, 9 * R, dt);
     c.yaw = dampAngle(c.yaw, q.yaw, 12, dt);
-    c.pitch = damp(c.pitch, q.pitch, 12, dt);
+    c.pitch = damp(c.pitch, q.pitch, 12 * R, dt);
     this.placeCamera();
     m.speed = damp(m.speed, Math.hypot(m.x - m.px, m.y - m.py) / Math.max(dt, 1e-3), 26, dt);
     const sx = (m.x - m.px) / Math.max(dt, 1e-3);
