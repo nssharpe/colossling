@@ -129,7 +129,7 @@ test('copying you only goes so far, and what it was told counts for more', () =>
   const m = newMind();
   for (let i = 0; i < 60; i++) observe(m, 'cast_rain');
   assert.ok(m.act.cast_rain <= 0.41);
-  assert.equal(m.told, undefined);
+  assert.ok(!m.told.cast_rain, 'copying you isn’t being told');
   teach(m, 'cast_rain', 1);
   assert.equal(m.told.cast_rain, 1);
 });
