@@ -81,7 +81,7 @@ const ITEM_NAMES = {
   flag: 'A racing flag',
   boots: 'Somebody’s boots',
   bighat: 'A hat for a whale',
-  bigbook: 'A book about biscuits',
+  bigbook: 'A book with a cookie for a cover',
   crookedtree: 'Somebody important',
   bonfire: 'An unlit bonfire',
 };
