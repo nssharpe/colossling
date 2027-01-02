@@ -4507,6 +4507,9 @@ html:not(.fingers) #shaper [data-a='turn'] {
     flex-wrap: wrap;
   }
 }
+.fingers #tussle .calls button {
+  padding-left: 8px; /* no key to make room for */
+}
 .fingers #small .keys button,
 .fingers #dream .keys button,
 .fingers #home .tag {
@@ -4516,6 +4519,9 @@ html:not(.fingers) #shaper [data-a='turn'] {
   display: none; /* "Run" is only the name of a key */
 }
 @media (max-width: 640px), (max-height: 520px) {
+  .tussling #hud #miracles {
+    display: none;
+  }
   #small .chat,
   #dream .chat {
     width: min(320px, calc(100vw - 28px));
@@ -4633,5 +4639,45 @@ html:not(.fingers) #shaper [data-a='turn'] {
   }
   .card.title h1 {
     font-size: 40px;
+  }
+}
+/* Tussles on a phone held sideways: low enough to watch the two of them over the top of it. */
+@media (max-height: 520px) and (min-width: 641px) {
+  #tussle {
+    gap: 5px;
+    padding: 6px 12px 8px;
+  }
+  #cue {
+    font-size: 16px;
+    line-height: 1.2;
+    min-height: 0;
+  }
+  #tussle .calls button {
+    padding: 4px 6px;
+  }
+  #tussle .calls b {
+    font-size: 17px;
+  }
+  #tussle .puff {
+    height: 10px;
+    margin-top: 2px;
+  }
+  .tussling #hud #says {
+    top: var(--edge);
+    right: 84px;
+  }
+}
+/* The gear has the corner to itself. */
+@media (max-width: 640px) {
+  #small footer,
+  #dream footer {
+    left: 8px;
+    right: 66px;
+    justify-content: flex-start;
+  }
+  #dream header {
+    left: 8px;
+    max-width: calc(100vw - 16px);
+    flex-wrap: wrap;
   }
 }
