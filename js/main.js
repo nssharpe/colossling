@@ -11,6 +11,7 @@ import { FINERY, KNACKS } from './sim/growth.js';
 import { wishInfo, homeOf } from './sim/wishes.js';
 import { canSail } from './sim/voyage.js';
 import { warmTitan } from './view/titanView.js';
+import './view/quick.js';
 import { IslandView } from './view/island.js';
 import { HandView } from './view/handView.js';
 import { Handwear } from './view/handwearView.js';

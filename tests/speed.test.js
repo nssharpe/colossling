@@ -8,16 +8,17 @@ import { Sharp, STEPS } from '../js/sharp.js';
 
 const root = `${import.meta.dirname}/../`.replaceAll('\\', '/'),
   // The drawing code finds three.js by an address only the page knows, so it's packed first.
-  packed = await build({
-    entryPoints: [`${root}js/view/sculpt.js`],
-    bundle: true,
-    format: 'esm',
-    write: false,
-    alias: { three: `${root}vendor/three.module.js` },
-  }),
-  { sculpt, sculptSlowly } = await import(
-    `data:text/javascript;base64,${Buffer.from(packed.outputFiles[0].contents).toString('base64')}`
-  );
+  pack = async (contents) => {
+    const { outputFiles } = await build({
+      stdin: { contents, resolveDir: root },
+      bundle: true,
+      format: 'esm',
+      write: false,
+      alias: { three: `${root}vendor/three.module.js` },
+    });
+    return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
+  },
+  { sculpt, sculptSlowly } = await pack(`export * from './js/view/sculpt.js'`);
 
 const BLOBS = [
     { bone: 0, tone: 0, a: [0, 0, 0], r: [0.5, 0.3, 0.2] },
@@ -125,4 +126,27 @@ test('it draws every time while you play, thirty times a second on the title, an
     G.paused = false;
     assert.ok(seconds(1, hz) >= hz - 1, 'playing again');
   }
+});
+test('colors remembered from the last time are the same colors, and each sort of shadow has a material of its own', async () => {
+  const plain = await pack(`export * from 'three'`),
+    quick = await pack(`export * from 'three'; import './js/view/quick.js'`),
+    views = ['island', 'creatureView', 'titanView', 'handView']
+      .map((f) => readFileSync(`${root}js/view/${f}.js`, 'utf8'))
+      .join()
+      .match(/#[0-9a-f]{3,6}\b/g);
+  assert.ok(views.length > 200);
+  for (const c of new Set([...views, 'tomato', 'rgb(10, 200, 30)', 'hsl(120, 50%, 40%)']))
+    for (let i = 0; i < 2; i++)
+      assert.deepEqual(new quick.Color('#123456').set(c).toArray(), new plain.Color(c).toArray(), c);
+  const { InstancedMesh, SkinnedMesh, Mesh, Color, MeshDepthMaterial } = quick,
+    a = new InstancedMesh(undefined, undefined, 2),
+    b = new InstancedMesh(undefined, undefined, 2);
+  b.setColorAt(0, new Color('red'));
+  const kinds = [a, b, new SkinnedMesh()].map((m) => m.customDepthMaterial);
+  assert.equal(new Set(kinds).size, 3);
+  assert.ok(kinds.every((m) => m.isMeshDepthMaterial));
+  assert.equal(new Mesh().customDepthMaterial, undefined);
+  const mine = new MeshDepthMaterial();
+  a.customDepthMaterial = mine;
+  assert.equal(a.customDepthMaterial, mine, 'a giant still brings its own');
 });
