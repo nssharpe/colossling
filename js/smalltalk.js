@@ -7,7 +7,7 @@ export const SMALL_TALK = {
     grumble: {
       asleep: ['(Snoring. It smells of warm stones. There’s a bird’s nest in one ear.)'],
       awake: [
-        'WHO’S DOWN THERE? Stop walking about in my headache.',
+        'WHO’S DOWN THERE? Stop walking around in my headache.',
         'Something cool. That’s all I ask. Rain. Snow. Anything.',
       ],
       happy: [
@@ -32,7 +32,7 @@ export const SMALL_TALK = {
         'Wipe your fingers and you can come in. Well. You can come near.',
         'Sixty years of drips, and then you. I’ve put the bucket away.',
       ],
-      beaten: ['(The boat shuffles round until its back is to you.)'],
+      beaten: ['(The boat shuffles around until its back is to you.)'],
     },
     skitter: {
       asleep: ['(Glass, all folded up. You can see yourself in it forty times, very small.)'],
@@ -56,7 +56,7 @@ export const SMALL_TALK = {
         'I’m not hungry! I keep checking. Still not hungry!',
         'I kept one light. I don’t eat it. I only look at it.',
       ],
-      beaten: ['(Its mouth is shut tight. A bit of light is getting out round the edges.)'],
+      beaten: ['(Its mouth is shut tight. A bit of light is getting out around the edges.)'],
     },
     hush: {
       asleep: ['(Nothing. Not a sound. You can hear your own fingernails.)'],
@@ -84,7 +84,7 @@ export const SMALL_TALK = {
         'Down in front! Oh. You ARE in front. Then clap.',
         'I was magnificent this morning and everybody was having breakfast.',
       ],
-      friend: ['You came round to the stage door! Nobody ever comes round to the stage door.'],
+      friend: ['You came around to the stage door! Nobody ever comes around to the stage door.'],
     },
     nobody: {
       here: [

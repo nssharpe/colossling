@@ -1,6 +1,7 @@
 // What the screens, keys and words do. One test for each mistake found reviewing the interface.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { play, save, open, el } from './lib/page.js';
 import { two } from './lib/cloudlab.js';
 import * as store from '../js/store.js';
@@ -617,4 +618,29 @@ test('the list of controls has every key the game answers to', () => {
   for (const k of [...'WASDQERFGBCVMHXTPLZ', 'Space', 'Shift', '&#91;', '&#93;', ',', '.'])
     assert.ok(html.includes(`<kbd>${k}</kbd>`), k);
   assert.doesNotMatch(controlsHtml({ isle: 'home' }), /Shaping/);
+});
+test('no British turns of phrase, and “undo” only ever means a Knot down there', () => {
+  const bad =
+      /\b(have (a|another) go|got round to|just the once|(walk|walking|lying|knock it) about|came round|comes round)\b/,
+    lines = (f) =>
+      readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8')
+        .split('\n')
+        .filter((l) => !/^\s*(\/\/|\*)/.test(l))
+        .map((l) => l.replace(/ \/\/ .*$/, ''));
+  for (const f of [
+    'talk',
+    'smalltalk',
+    'ui',
+    'panels',
+    'shaper',
+    'bouts',
+    'knots',
+    'home',
+    'small',
+    'dream',
+    'cloud',
+    'account',
+  ])
+    for (const l of lines(f)) assert.doesNotMatch(l, bad, `${f}: ${l.trim().slice(0, 90)}`);
+  assert.doesNotMatch(lines('knots').join('\n'), />Undo <kbd>|Undo a few moves|start over/i);
 });

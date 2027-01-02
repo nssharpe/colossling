@@ -998,7 +998,7 @@ body.calm *::after {
   right: 280px;
   top: 134px;
   width: 400px;
-  max-height: calc(100vh - 340px);
+  max-height: calc(100vh - 270px);
   overflow: auto;
 }
 #mind ul {
