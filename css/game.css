@@ -207,6 +207,8 @@ kbd {
   gap: 8px;
 }
 #villages .village {
+  display: grid;
+  align-content: start;
   width: 186px;
   padding: 8px 12px 9px;
   border-bottom: 4px solid var(--line);
@@ -253,6 +255,9 @@ kbd {
 .mix {
   display: flex;
   gap: 10px;
+}
+.mix span:empty {
+  display: none;
 }
 span.love {
   color: var(--leaf);
@@ -481,7 +486,7 @@ body.calm *::after {
 #goal .row button {
   white-space: nowrap;
 }
-.menu .row {
+.card.menu .row {
   justify-content: start;
 }
 /* Points to where the thing in your hand should go. */
@@ -1828,7 +1833,8 @@ input::placeholder {
   }
 } /* three villages and the buttons don't fit side by side */
 @media (max-width: 1500px) {
-  #donebtn span {
+  #donebtn span,
+  .bigtext #nav kbd {
     display: none;
   }
 }
