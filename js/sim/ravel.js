@@ -76,10 +76,10 @@ export const payOf = (f) => ({ room: isLanding(f) ? (f > FLOORS ? 4 : 4 + f / 2)
 const ROOM = [0]; for (let f = 1; f <= FLOORS; f++) ROOM.push(ROOM[f - 1] + payOf(f).room);
 // How much more Wonder you can hold for having come down this far. (world.js, stepWonder)
 export function roomFor(s) { const n = s.ravel?.n || 0, m = Math.max(0, n - FLOORS); return ROOM[Math.min(n, FLOORS)] + m + Math.floor(m / LANDING) * 3; }
-// Undone. `clean` when it took no hints. A floor only ever pays once, and only the deepest one can. Gives back what it gave you.
-export function floorDone(w, f, clean) {
+// Undone. `clean` when it took no hints, and `key` is which of the two it was. A floor only ever pays once, and only the deepest one can. Gives back what it gave you.
+export function floorDone(w, f, clean, key = null) {
   const s = w.s, R = s.ravel, fresh = f === R.n + 1, gold = clean && !R.gold.includes(f) && f <= R.n + (fresh ? 1 : 0); if (!canVisit(s, f)) return { fresh: false, gold: false }; if (gold && R.gold.length < 4000) { R.gold.push(f); R.gold.sort((a, b) => a - b); }
-  for (const side of 'ab') { const i = R.helped.indexOf(f + side); if (i >= 0) R.helped.splice(i, 1); } if (R.left && parseInt(R.left.key, 10) === f) delete R.left; if (!fresh) { if (gold) w.emit('goldthread', { n: goldCount(s) }); return { fresh: false, gold }; }
+  R.helped = R.helped.filter((k) => k !== key); if (R.left && parseInt(R.left.key, 10) === f) delete R.left; if (!fresh) { if (gold) w.emit('goldthread', { n: goldCount(s) }); return { fresh: false, gold }; }
   R.n = f; const pay = payOf(f), P = PRIZES[f] || null; s.god.max = (s.god.max || 100) + pay.room; s.god.wonder = isLanding(f) ? Math.max(s.god.wonder, s.god.max) : s.god.wonder + pay.room; R.hints = isLanding(f) ? HINTS : Math.min(HINTS, R.hints + 1); const shells = []; for (let i = 0; i < pay.shells && ((s.shelf || []).length < SHELF || looseWhelks(w).length < 12); i++) shells.push(giveWhelk(w)); // no burying the Spire in them
   if (P) { give(w, P); remember(w, `ravel${f}`, f === FLOORS ? 'The First Knot of all came undone' : `Floor ${f} of the Ravel: ${P.name}`); } w.emit('ravel', { f, prize: P, gold }); if (gold) w.emit('goldthread', { n: goldCount(s) }); return { fresh: true, gold, room: pay.room, full: isLanding(f), shells, prize: P };
 }
@@ -90,7 +90,7 @@ export function doorDone(s, id, clean, fresh) { const R = s.ravel, K = s.knots[i
 // ---- saving ---------------------------------------------------------------------------------------------------------
 // The Knot you're in the middle of is kept as the moves you've made, and made again when you come back, so a bad save can only make bad moves.
 const okMove = (m) => Number.isInteger(m) || (Array.isArray(m) && m.length === 2 && m.every(Number.isInteger));
-export function keepPlace(s, key, moves) { if (!moves.length || moves.length > 800) { if (s.ravel.left?.key === key) delete s.ravel.left; return; } s.ravel.left = { key, m: moves }; }
+export function keepPlace(s, key, moves) { if (moves.length > 800 && s.ravel.left?.key === key) return; if (!moves.length) { if (s.ravel.left?.key === key) delete s.ravel.left; return; } s.ravel.left = { key, m: moves.slice(0, 800) }; }
 export function replay(d, moves) { const F = KINDS[d.f], s = F.start(d), out = []; for (const m of moves) if (okMove(m) && !F.done(d, s) && F.play(d, s, m) !== false) out.push(m); return F.done(d, s) ? null : { s, moves: out }; }
 export function tidyRavel(s) {
   const o = s.ravel && typeof s.ravel === 'object' && !Array.isArray(s.ravel) ? s.ravel : {}, whole = (v, lo, hi, d) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : d), R = newRavel(); R.n = whole(o.n, 0, MOST - 1, 0); R.at = whole(o.at, 1, R.n + 1, R.n + 1); R.hints = whole(o.hints, 0, HINTS, HINTS); R.wait = Number.isFinite(o.wait) ? Math.max(0, Math.min(REST, o.wait)) : 0;

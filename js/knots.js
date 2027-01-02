@@ -43,7 +43,10 @@ export class KnotRoom {
   // Made ready while the island settles in, if there's an open door on it.
   prepare() { clearTimeout(this.soon); if (!this.open) return; this.soon = setTimeout(() => { if (this.on || !this.g.playing || this.g.sailing || !this.open) return; this.build(); this.pick(this.first(), true); this.view.update(0.016, this.mouse, null, 0); this.g.renderer.compileAsync(this.view.scene, this.view.camera).catch(() => {}); }, 8000); }
   build() { if (!this.view) { this.view = new KnotView(); this.view.resize(innerWidth, innerHeight, 0, 0); } }
-  first() { const s = this.g.world.s, L = knotsOn(s.isle); return L.find((id) => !s.knots[id]) || L[0]; }
+  // The one you were in the middle of, or else the first that's still tied.
+  first() { const s = this.g.world.s, L = knotsOn(s.isle), k = s.ravel.left?.key; return L.includes(k) ? k : L.find((id) => !s.knots[id]) || L[0]; }
+  // Where the rope takes you: the Knot you were in the middle of down there, or else the next floor nobody's undone.
+  next() { const R = this.g.world.s.ravel, k = R.left?.key, n = parseInt(k, 10); return n && canVisit(this.g.world.s, n) ? { key: k, f: n } : { key: R.n + 1, f: R.n + 1 }; }
 
   get box() { return this.mode === 'box'; }
   get deep() { return this.mode === 'ravel'; }
@@ -53,7 +56,9 @@ export class KnotRoom {
     g.controls.cancel(); g.controls.setCasting(false); g.world.hand.charge = g.world.hand.whelk = null; this.ui.closeMind(); g.sound('door'); g.paused = this.on = true; this.from0 = this.mode = mode; document.body.classList.add('knotting'); this.build(); const el = $('#knot'); el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); this.inside = true;
     this.go(mode); $('#knot [data-k="out"]')?.focus({ preventScroll: true });
   }
-  go(mode) { const s = this.g.world.s; clearTimeout(this.tying); this.mode = mode; if (mode === 'box') this.spare(this.last?.[0] || 'glimmer', this.last?.[1] || 0); else if (mode === 'ravel') this.floor(s.ravel.left && canVisit(s, parseInt(s.ravel.left.key, 10)) ? s.ravel.left.key : s.ravel.at); else this.pick(this.first()); }
+  go(mode) { const s = this.g.world.s; clearTimeout(this.tying); this.mode = mode; if (mode === 'box') this.spare(this.last?.[0] || 'glimmer', this.last?.[1] || 0); else if (mode === 'ravel') this.floor(this.unseen(true) || this.next().key); else this.pick(this.unseen(false) || this.first()); }
+  // One that came undone just as somebody left, before it could say what it gave.
+  unseen(deep) { return Object.keys(this.kept).find((k) => this.kept[k].done && !this.kept[k].seen && (deep ? !KNOTS[k] : KNOTS[k]?.isle === this.g.world.s.isle)); }
   leave(then) { if (!this.on) return; this.on = false; document.body.classList.remove('knotting'); $('#knot').hidden = true; this.g.paused = false; this.g.sound('door'); this.g.save(); Object.assign(this.g.controls.mouse, { x: this.mouse.x, y: this.mouse.y, px: this.mouse.x, py: this.mouse.y, inside: true }); const home = this.from0 === 'box'; this.mode = 'door'; if (then) then(); else if (home) this.ui.home.enter(); else if (this.news) { this.news = false; this.ui.helpers.say('unmade'); } else if (this.rope) { this.rope = false; this.ui.helpers.say('ravel'); } }
   reset() { this.on = false; this.mode = this.from0 = 'door'; this.kept = {}; this.news = this.rope = false; clearTimeout(this.soon); clearTimeout(this.tying); document.body.classList.remove('knotting'); $('#knot').hidden = true; }
 
@@ -73,10 +78,12 @@ export class KnotRoom {
   }
   tie(kind, lv, seed = Math.floor(Math.random() * 1e6)) { let d = null; lv = Math.min(lv, this.most()); for (let i = 0; i < 6 && !d; i++) d = newKnot(kind, lv, seed + i); this.last = [kind, lv]; this.id = this.at = null; this.begin(d, this.blank(d)); }
   // How hard the spare ones go: up to what you've met on the way down.
-  most() { const s = this.g.world.s; return Math.max(5, ravelOpen(s) ? floorKnots(Math.min(FLOORS, s.ravel.n + 1))[0].lv : 0); }
+  most() { const s = this.g.world.s; let m = 5; if (ravelOpen(s)) for (let f = 1; f <= Math.min(FLOORS, s.ravel.n + 1); f++) for (const k of floorKnots(f)) m = Math.max(m, k.lv); return m; }
   blank(d) { return { s: KINDS[d.f].start(d), past: [], moves: [], n: 0, done: false }; }
-  begin(d, run, quiet) { this.def = d; this.run = run; this.stuck = ''; this.got = null; this.view.show(this.box ? 'home' : this.g.world.s.isle, d, run.s, this.g.world.s.creature, this.deep ? this.at.f : 0); this.view.stage.onBerry = () => this.g.sound('gulp'); this.view.stage.onBump = () => this.g.sound('thud'); this.view.stage.onStop = () => { if (this.run.done) this.won(); else this.g.sound('thud'); }; if (!quiet) { this.draw(); this.size(); } }
+  begin(d, run, quiet) { this.def = d; this.run = run; this.stuck = ''; this.view.show(this.box ? 'home' : this.g.world.s.isle, d, run.s, this.g.world.s.creature, this.deep ? this.at.f : 0); this.view.stage.onBerry = () => this.g.sound('gulp'); this.view.stage.onBump = () => this.g.sound('thud'); this.view.stage.onStop = () => { if (this.run.done) this.won(); else this.g.sound('thud'); }; if (!quiet) { this.draw(); this.size(); } }
   get s() { return this.run.s; }
+  // How it came undone and what it gave. Each one keeps its own, so going back to it says the same again.
+  get end() { return this.run.end || {}; }
 
   // ---- playing it --------------------------------------------------------------------------------------------------------
   tap(u, right) { if (this.run.done || this.view.stage.busy) return; const m = this.view.tap(u.k, right); if (m !== null && m !== undefined) this.move(m); else this.g.sound('grab'); }
@@ -97,11 +104,12 @@ export class KnotRoom {
   won() { this.view.party(); this.g.sound('solved'); this.draw(); }
   // It counts from the moment it's done, even if somebody leaves while the creature is still sliding.
   credit() {
-    const g = this.g, w = g.world, s = w.s, clean = !wasHelped(s, this.id), had = earned(s), rope = ravelOpen(s); this.fresh = this.opened = this.gold = this.newRope = false; this.run.helped = !this.box && !clean ? true : this.run.helped;
-    if (this.box) s.tangle++; else if (this.deep) { this.got = floorDone(w, this.at.f, clean); this.fresh = this.got.fresh; this.gold = this.got.gold; } else { const r = undoKnot(w, this.id, this.run.n); this.fresh = r.fresh; this.gold = doorDone(s, this.id, clean, r.fresh); if (r.opened) this.news = true; this.opened = r.opened; if (!rope && ravelOpen(s)) this.newRope = this.rope = true; }
-    this.earned = earned(s).filter((id) => !had.includes(id)); g.save();
+    const g = this.g, w = g.world, s = w.s, clean = !wasHelped(s, this.id), had = earned(s), rope = ravelOpen(s), E = (this.run.end = {}); this.run.helped = !this.box && !clean ? true : this.run.helped;
+    if (this.box) s.tangle++; else if (this.deep) { const G = floorDone(w, this.at.f, clean, this.id); Object.assign(E, { got: G, fresh: G.fresh, gold: G.gold }); } else { const r = undoKnot(w, this.id, this.run.n); Object.assign(E, { fresh: r.fresh, gold: doorDone(s, this.id, clean, r.fresh), opened: r.opened }); if (r.opened) this.news = true; if (!rope && ravelOpen(s)) E.newRope = this.rope = true; }
+    E.threads = goldCount(s); E.earned = earned(s).filter((id) => !had.includes(id)); g.save();
   }
   act(k, v) {
+    if (this.run.done && this.view.stage.busy && k !== 'out') return; // it's about to say what it gave you
     if (k === 'out') this.leave(); else if (k === 'pick') this.pick(v); else if (k === 'undo') this.undo(); else if (k === 'again') this.again(); else if (k === 'hint') this.hint(); else if (k === 'kind') this.spare(v, this.last[1]); else if (k === 'level') this.spare(this.last[0], +v); else if (k === 'more') this.spare(...this.last);
     else if (k === 'down') { this.rope = false; this.go('ravel'); this.g.sound('door'); } else if (k === 'up') { this.go(this.from0 === 'box' ? 'box' : this.open ? 'door' : 'box'); this.g.sound('door'); } else if (k === 'floor') { this.floor(+v); this.g.sound('whoosh'); } else if (k === 'rope') this.floor(v);
     else if (k === 'take') { this.view.stage.take = !this.view.stage.take; this.draw(); } else if (k === 'sail') this.leave(() => { this.news = false; this.ui.panels.chart(); });
@@ -109,7 +117,7 @@ export class KnotRoom {
   key(e) {
     if (!this.on) return false; const dir = { ArrowRight: 0, KeyD: 0, ArrowDown: 1, KeyS: 1, ArrowLeft: 2, KeyA: 2, ArrowUp: 3, KeyW: 3 }[e.code];
     if (e.code === 'Escape') { if (this.view.stage.held >= 0) this.view.stage.held = -1; else this.leave(); } else if (e.code === 'KeyZ' || e.code === 'Backspace') this.undo();
-    else if (dir !== undefined && this.def.f === 'slide') { e.preventDefault(); this.move(dir); } else if (dir !== undefined && this.def.f === 'stitch') { e.preventDefault(); const at = this.s.p.at(-1); this.move(at + [1, this.def.w, -1, -this.def.w][dir]); } return true;
+    else if (dir !== undefined && this.def.f === 'slide') { e.preventDefault(); this.move(dir); } else if (dir !== undefined && this.def.f === 'stitch') { e.preventDefault(); const p = this.s.p, at = p.at(-1), w = this.def.w, to = at + [1, w, -1, -w][dir], n = p.indexOf(to); if ((dir === 0 && to % w === 0) || (dir === 2 && at % w === 0) || (n >= 0 && n < p.length - 2)) this.g.sound('nope'); else this.move(to); } return true;
   }
 
   // ---- the panel -----------------------------------------------------------------------------------------------------------
@@ -118,7 +126,7 @@ export class KnotRoom {
     let top, B, foot = '';
     if (this.box) {
       top = `<h1>The box of tangles</h1><p class="soft">Spare Knots, as many as you like, and as many hints. Nobody’s counting.<br>Undone so far: ${s.tangle || 0}.</p><div class="kinds">${Object.entries(KINDS).map(([id, q]) => `<button data-k="kind" data-v="${id}" aria-pressed="${id === this.def.f}">${q.name}</button>`).join('')}</div><div class="kinds">${LEVELS.slice(0, this.most() + 1).map((t, i) => `<button data-k="level" data-v="${i}" aria-pressed="${i === this.last[1]}">${t}</button>`).join('')}</div>${this.most() < TOP ? `<p class="soft">${ravelOpen(s) ? 'Harder ones turn up here as you go down the Ravel.' : 'Harder ones turn up once you’ve undone all three on an island.'}</p>` : ''}`;
-      B = done ? go('more', null, 'Another one') + go('again', null, 'Do it again', false) : ''; if (ravelOpen(s)) foot = go('down', null, `The Long Ravel, floor ${R.n + 1}`, false);
+      B = done ? go('more', null, 'Another one') + go('again', null, 'Do it again', false) : ''; if (ravelOpen(s)) foot = go('down', null, `The Long Ravel, floor ${this.next().f}`, false);
     } else if (this.deep) {
       const f = this.at.f, two = floorKnots(f), first = Math.floor((f - 1) / LANDING) * LANDING + 1, next = nextLanding(R.n), P = PRIZES[next];
       const gift = P ? `${this.face(P, 54)}<p><b>Floor ${next}: ${P.name}</b><span>${P.what}</span></p>` : `<p><b>Floor ${next}</b><span>${next === 40 && !HANDWEAR.candle.got(s) ? 'A candle hat, for your own hand.' : 'Two shells with miracles in, and more room for Wonder.'}</span></p>`;
@@ -129,21 +137,21 @@ ${done ? '' : `<div class="prize">${gift}</div>`}<div class="tabs two">${two.map
     } else {
       const next = L.find((id) => !s.knots[id]), tied = all && L.every((id) => s.knots[id]) && !L.some((id) => s.knots[id].gold) && !done;
       top = `<h1>Under the old door</h1>${all ? '' : '<p class="soft">Somebody once tidied a whole island away, and tied it up in Knots so it would stay tidy. Undo one, and a piece of it comes back.</p>'}${tied ? '<p class="soft">Somebody has been down here and tied these again, tighter. What they gave you is still yours.</p>' : ''}<div class="tabs">${L.map((id, i) => `<button data-k="pick" data-v="${id}" aria-pressed="${id === this.id}"><b>${ROMAN[i]}</b><span>${state(id, s.knots[id] ? (s.knots[id].gold ? 'Gold thread' : 'Undone') : 'Tied up')}</span></button>`).join('')}</div>`;
-      B = done ? `${this.opened ? go('sail', null, 'See the sea chart') : this.newRope ? go('down', null, 'Follow the rope down') : next ? go('pick', next, 'Next Knot') : ravelOpen(s) ? go('down', null, 'Down the Long Ravel') : ''}${go('again', null, 'Do it again', false)}` : '';
-      foot = `${!done && ravelOpen(s) ? go('down', null, `Down the Long Ravel, floor ${R.n + 1}`, false) : ''}<p class="soft total">${all} of ${IDS.length} Knots undone, over ${Object.keys(ISLES).length} islands.${ravelOpen(s) ? '' : ' Undo all three here, and see where the rope goes.'}</p>`;
+      B = done ? `${this.end.opened ? go('sail', null, 'See the sea chart') : this.end.newRope ? go('down', null, 'Follow the rope down') : next ? go('pick', next, 'Next Knot') : ravelOpen(s) ? go('down', null, 'Down the Long Ravel') : ''}${go('again', null, 'Do it again', false)}` : '';
+      foot = `${!done && ravelOpen(s) ? go('down', null, `Down the Long Ravel, floor ${this.next().f}`, false) : ''}<p class="soft total">${all} of ${IDS.length} Knots undone, over ${Object.keys(ISLES).length} islands.${ravelOpen(s) ? '' : ' Undo all three here, and see where the rope goes.'}</p>`;
     }
     if (!done) B = `<button data-k="hint"></button><button data-k="undo">Undo <kbd>Z</kbd></button><button data-k="again">Start over</button>${this.def.f === 'shade' ? `<button data-k="take" aria-pressed="${!!this.view.stage.take}">Take off</button>` : ''}`;
     el.innerHTML = `${top}<div class="one"><h2>${k ? k.name : `${K.name}${this.deep ? `<small>${LEVELS[this.at.lv]}</small>` : ''}`}</h2>${done ? '' : rules.length > 1 ? `<ul>${rules.map((t) => `<li>${t}</li>`).join('')}</ul>` : `<p>${rules[0]}</p>`}${done || (this.deep && this.at.f > 8 && this.def.f !== 'shade') ? '' : `<p class="soft">${HOW[this.def.f]}</p>`}</div>${done ? this.ending(k) : ''}<div class="row ${done ? 'end' : ''}">${B}</div>${done ? '' : `<p class="status" aria-live="polite"></p>${this.box ? '' : '<p class="soft rule"></p>'}`}${foot}${this.deep ? '' : this.exit()}`;
-    if (!done) { this.hints(); this.status(); } else if (innerWidth > 820) el.scrollTop = 0;
+    if (done) this.run.seen = true; if (!done) { this.hints(); this.status(); } else if (innerWidth > 820) el.scrollTop = 0;
   }
   exit() { return `<button class="out" data-k="out">${this.from0 === 'box' ? 'Back home' : 'Back outside'} <kbd>Esc</kbd></button>`; }
   // A picture of a prize: the creature wearing it, or the thing itself.
   face(P, px) { const c = this.g.world.s.creature, look = { ...lookOf(c), size: 1, str: 0.1 }; return `<img alt="" width="${px}" height="${px}" src="${this.g.picture(P.deco ? { deco: P.deco } : P.finery ? { ...look, wear: { ...look.wear, [P.finery === 'firstknot' ? 'back' : 'neck']: P.finery } } : { ...look, wear: {}, paint: { p: P.paint, c: look.paint?.c ?? 1 } }, { px: px * 2, turn: P.finery === 'firstknot' ? 2.5 : undefined })}">`; }
   // What comes after: how it went, what it gave, and the note that was tied in with it.
   ending(k) {
-    const n = this.run.n, G = this.got, f = this.at?.f, P = G?.prize, note = k ? KNOT_NOTES[this.id] : f ? RAVEL_NOTES[f - 1] || DEEP_NOTES[f % DEEP_NOTES.length] : '', get = [];
-    if (k && this.fresh) get.push(giftName(k.gift)); if (G?.fresh) { get.push(`room for ${G.room} more Wonder, for good`); for (const m of G.shells) get.push(`a shell with ${MIRACLES[m].name} in it`); }
-    return `<div class="undone"><h2>${this.fresh || this.box ? 'It’s come undone!' : 'Undone again!'}</h2>${P ? `<div class="prize won">${this.face(P, 120)}<p><b>${P.name}</b><span>${P.text}</span><span>${P.deco ? 'You can put one on the island you’re shaping.' : P.paint ? 'It’s with the paints, under Mind, then Wardrobe.' : `It’s under Mind, then Wardrobe.${f === FLOORS ? ' There’s one on the shelf in the Spire, too.' : ''}`}</span></p></div>` : ''}<p>${n} move${n === 1 ? '' : 's'}${this.run.helped ? ', with a little help' : ''}.${this.gold ? ` No hints, so it left you a <b class="au">gold thread</b>. That’s ${goldCount(this.g.world.s)}.` : this.run.helped && !this.box ? ' Do it again without a hint and it’ll leave you a gold thread.' : ''}</p>${get.length ? `<p><b>You got:</b> ${get.join(', ').replace(/, (?=[^,]*$)/, get.length > 1 ? ', and ' : ', ')}.${G?.full ? ' You’re full to the brim again.' : ''}</p>` : ''}${(this.earned || []).map((id) => `<p><b>For your own hand:</b> ${HANDWEAR[id].name}. ${HANDWEAR[id].text} Press X outside to go small and put it on.</p>`).join('')}${note ? `<blockquote><p>${note}</p><footer>A note, tied into the rope</footer></blockquote>` : ''}${this.opened ? '<p>Out at sea, something is coming up. There’s a new place on the sea chart, and it’s yours to shape.</p>' : ''}${this.newRope ? '<p>All three undone, and the rope they were tied to doesn’t stop at the floor. It goes on down.</p>' : ''}</div>`;
+    const n = this.run.n, E = this.end, G = E.got, f = this.at?.f, P = G?.prize, note = k ? KNOT_NOTES[this.id] : f ? RAVEL_NOTES[f - 1] || DEEP_NOTES[f % DEEP_NOTES.length] : '', get = [];
+    if (k && E.fresh) get.push(giftName(k.gift)); if (G?.fresh) { get.push(`room for ${G.room} more Wonder, for good`); for (const m of G.shells) get.push(`a shell with ${MIRACLES[m].name} in it`); }
+    return `<div class="undone"><h2>${E.fresh || this.box ? 'It’s come undone!' : 'Undone again!'}</h2>${P ? `<div class="prize won">${this.face(P, 120)}<p><b>${P.name}</b><span>${P.text}</span><span>${P.deco ? 'You can put one on the island you’re shaping.' : P.paint ? 'It’s with the paints, under Mind, then Wardrobe.' : `It’s under Mind, then Wardrobe.${f === FLOORS ? ' There’s one on the shelf in the Spire, too.' : ''}`}</span></p></div>` : ''}<p>${n} move${n === 1 ? '' : 's'}${this.run.helped ? ', with a little help' : ''}.${E.gold ? ` No hints, so it left you a <b class="au">gold thread</b>. That’s ${E.threads}.` : this.run.helped && !this.box ? ' Do it again without a hint and it’ll leave you a gold thread.' : ''}</p>${get.length ? `<p><b>You got:</b> ${get.join(', ').replace(/, (?=[^,]*$)/, get.length > 1 ? ', and ' : ', ')}.${G?.full ? ' You’re full to the brim again.' : ''}</p>` : ''}${(E.earned || []).map((id) => `<p><b>For your own hand:</b> ${HANDWEAR[id].name}. ${HANDWEAR[id].text} Press X outside to go small and put it on.</p>`).join('')}${note ? `<blockquote><p>${note}</p><footer>A note, tied into the rope</footer></blockquote>` : ''}${E.opened ? '<p>Out at sea, something is coming up. There’s a new place on the sea chart, and it’s yours to shape.</p>' : ''}${E.newRope ? '<p>All three undone, and the rope they were tied to doesn’t stop at the floor. It goes on down.</p>' : ''}</div>`;
   }
   // The hint button, and the rule about it in plain words.
   hints() { const R = this.g.world.s.ravel, b = $('#knot [data-k="hint"]'), p = $('#knot .rule'); if (b) { b.innerHTML = this.box ? 'Hint' : `Hint <i>${R.hints}</i>`; b.classList.toggle('none', !this.box && !R.hints); } if (p) p.innerHTML = `${R.hints >= HINTS ? `You have ${HINTS} hints.` : R.hints ? `${R.hints} hint${R.hints === 1 ? '' : 's'} left.` : 'No hints left.'} A new Knot undone brings one back, and so does four minutes of trying. ${wasHelped(this.g.world.s, this.id) ? 'You’ve had one here.' : 'Use none for a <b class="au">gold thread</b>.'}`; }

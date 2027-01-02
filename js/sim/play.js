@@ -94,7 +94,7 @@ export function stepPlay(w, dt) {
       if (p.lit) continue; const c = s.creature, W = p.want; if (WANTS[W].by || W === 'thump') continue;
       if (W === 'creature' ? dist2(c.x, c.z, p.x, p.z) < 2.4 + c.size * 0.4 : W === 'hand' ? D.wait > 3 && dist2(h.x, h.z, p.x, p.z) < 2.2 : s.things.some((t) => t.kind === W && t.mode === 'rest' && !t.trial && dist2(t.x, t.z, p.x, p.z) < 2.2)) light(w, D, p);
     }
-    if (D.spots.every((p) => p.lit)) { D.open = true; D.at = s.t; delete D.hx; delete D.hz; delete D.wait; const id = DOORS[s.isle].paint; givePaint(w, id); s.god.wonder = Math.min(300, s.god.wonder + 40); w.fx('dawn', D.x, D.z); w.emit('sfx', { name: 'door', x: D.x, z: D.z }); w.emit('door', { st: 'open', paint: id }); remember(w, `door_${s.isle}`, `The old door on ${ISLES[s.isle].name} opened`); }
+    if (D.spots.every((p) => p.lit)) { D.open = true; D.at = s.t; delete D.hx; delete D.hz; delete D.wait; const id = DOORS[s.isle].paint; givePaint(w, id); s.god.wonder = Math.max(s.god.wonder, Math.min(Math.max(300, s.god.max || 0), s.god.wonder + 40)); w.fx('dawn', D.x, D.z); w.emit('sfx', { name: 'door', x: D.x, z: D.z }); w.emit('door', { st: 'open', paint: id }); remember(w, `door_${s.isle}`, `The old door on ${ISLES[s.isle].name} opened`); }
   }
 }
 

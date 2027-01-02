@@ -68,7 +68,7 @@ test('every floor pays what it says it does, and keeps paying it, even to somebo
   }
 });
 test('gold thread is for doing it without a hint, once each, and a second try counts', () => {
-  const w = open(), s = w.s; assert.equal(goldCount(s), 0); assert.ok(useHint(s, '1a')); assert.ok(wasHelped(s, '1a') && !wasHelped(s, '1b')); assert.ok(!floorDone(w, 1, !wasHelped(s, '1a')).gold); assert.ok(!wasHelped(s, '1a'), 'finishing it wipes the slate'); assert.ok(floorDone(w, 1, true).gold); assert.ok(!floorDone(w, 1, true).gold); assert.equal(goldCount(s), 1);
+  const w = open(), s = w.s; assert.equal(goldCount(s), 0); assert.ok(useHint(s, '1a')); assert.ok(wasHelped(s, '1a') && !wasHelped(s, '1b')); assert.ok(!floorDone(w, 1, !wasHelped(s, '1a'), '1a').gold); assert.ok(!wasHelped(s, '1a'), 'finishing it wipes the slate'); assert.ok(floorDone(w, 1, true).gold); assert.ok(!floorDone(w, 1, true).gold); assert.equal(goldCount(s), 1);
   useHint(s, 'home1'); assert.ok(!doorDone(s, 'home1', false, false)); assert.ok(doorDone(s, 'home1', true, false)); assert.ok(!doorDone(s, 'home1', true, false)); assert.equal(goldCount(s), 2); undoKnot(w, 'home1', 12); assert.ok(s.knots.home1.gold, 'undoing it again keeps the thread'); const b = World.load(clone(clean(w.save()))); assert.equal(goldCount(b.s), 2);
   const list = ['thimble', 'reminder', 'embers'], need = [5, 12, 24]; s.ravel.n = 30; for (let i = 0; i < 3; i++) { s.ravel.gold = Array.from({ length: need[i] - 2 }, (_, j) => j + 1); assert.ok(!earned(s).includes(list[i])); s.ravel.gold.push(need[i] - 1); assert.ok(earned(s).includes(list[i]), list[i]); }
 });
