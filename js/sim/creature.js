@@ -100,6 +100,7 @@ export function stepCreature(w, dt) {
     setAnim(c, 'cower');
     return;
   }
+  c.plan ||= null; // a deed that turned out to be impossible comes back as false
   if (stays(w, c, dt, asleep)) return;
   // Food on its way over? It stops what it was about to do and waits for it.
   const treat = !asleep && c.hunger > 0.2 && !c.hold && !c.plan?.started && w.hand.hold && w.get(w.hand.hold);
@@ -151,7 +152,7 @@ export function stepCreature(w, dt) {
 function stays(w, c, dt, asleep) {
   const h = w.hand,
     t = w.s.t,
-    step = c.plan?.steps[c.plan.i]?.do,
+    step = c.plan?.steps?.[c.plan.i]?.do,
     off = c.order || !c.plan || step === 'goto' || step === 'catch';
   if (h.over > t) h.waited = Math.min(9, (h.waited || 0) + dt);
   else if (h.waited) h.waited = Math.max(0, h.waited - dt * 2);
