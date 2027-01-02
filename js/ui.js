@@ -1175,6 +1175,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
         Y = w.s.creature?.name || 'your creature';
       if (hit.type === 'folk') t = `<b>${esc(e.name)}</b> ${esc(folkThought(w, e))}`;
       else if (hit.type === 'nest' || hit.type === 'little' || hit.type === 'kin') t = this.little.label(hit);
+      else if (hit.type === 'creature') t = this.little.coat();
       else if (hit.type === 'wild' || hit.type === 'deco') t = this.shaper.label(hit);
       else if (hit.type === 'store') {
         const v = w.s.villages.find((o) => o.id === e.vid);

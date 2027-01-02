@@ -949,6 +949,7 @@ export class Controls {
         near = hit?.type === 'creature' || dist2(h.x, h.z, cr.x, cr.z) < cr.size * 2;
       if (this.press.t > 0.35 && near && m.speed > 18) {
         this.strokeT += dt;
+        this.g.ui.little.stroked(dt);
         if (Math.random() < 0.15) w.fx('hearts', h.x, h.z, { y: h.y });
         if (this.strokeT > 0.85) {
           this.strokeT = 0;

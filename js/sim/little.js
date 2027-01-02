@@ -1,5 +1,6 @@
-// The little one: your creature brings sticks to a spot by the Spire, and after that there's an egg. What hatches trots behind
-// it and has a go at whatever it does, badly. What it sees often it comes to like, and what you tell it matters too, so it can
+// The little one: your creature brings sticks to a spot by the Spire, and after that there's an egg. If the two of you are busy a
+// long way from there, it picks them up where it's working, keeps them in its coat, and builds where you are. The egg goes in there
+// too, and is carried about until it opens. What hatches trots behind it and has a go at whatever it does, badly. What it sees often it comes to like, and what you tell it matters too, so it can
 // turn out nothing like the big one.
 // What's worth keeping is in s.little, which is optional and travels with you. Where it is and what it's up to this minute is in
 // w.little, and is never saved. Everything here is deliberately shut off from the rest of the rules: it never goes through
@@ -308,6 +309,8 @@ export const nest = (w) => {
   const L = w.s.little;
   return L && ['sticks', 'nest', 'egg'].includes(L.st) && L.isle === w.s.isle && L.n > 0 ? L : null;
 };
+// What your creature has in its coat: how many sticks, and whether the egg's in there.
+export const pockets = (s) => ({ sticks: (s.little?.st === 'sticks' && s.little.coat) || 0, egg: !!s.little?.tuck });
 
 // What there is to point at: what the egg, the little one or a grown one is called by the hand, where, and how big.
 export function littlePicks(w) {
@@ -316,7 +319,8 @@ export function littlePicks(w) {
     R = w.little,
     c = w.s.creature;
   if (!c || w.s.trial || w.hand.hold || w.hand.charge) return out;
-  if (L) out.push(['nest', L, L.x, w.h(L.x, L.z) + 0.8, L.z, L.st === 'egg' ? 1.25 : 1, 1]);
+  // While the egg's in your creature's coat there's only an empty nest, so a stroke is for your creature.
+  if (L && !L.tuck) out.push(['nest', L, L.x, w.h(L.x, L.z) + 0.8, L.z, L.st === 'egg' ? 1.25 : 1, 1]);
   for (const [type, who] of [
     ['little', kid(w) && R?.me],
     ['kin', R?.kin],
@@ -338,21 +342,22 @@ const wonIsles = (s) => Object.keys(ISLES).filter((id) => progress(s, id).done);
 export const homesLeft = (s) => wonIsles(s).filter((id) => !(s.little?.kin || []).some((k) => k.isle === id));
 const ready = (s) => !!s.creature && s.creature.size >= GROWN && finished(s) >= 3;
 
-// Somewhere flat by the Spire, out of everybody's way.
-function nestSpot(w) {
-  const S = w.isle.spire,
-    s = w.s,
+// Somewhere flat by the Spire, out of everybody's way. Or the same within `far` of somewhere else, if that's where you both are.
+function nestSpot(w, S = w.isle.spire, far = 0) {
+  const s = w.s,
     T = s.titan;
   let best = null,
     score = 1e9;
   for (let i = 0; i < 160; i++) {
     const a = 2.2 + i * 2.39996,
-      r = 9 + (i % 20) * 0.8,
+      r = far ? 1 + ((i % 20) / 19) * (far - 1) : 9 + (i % 20) * 0.8,
       x = S.x + Math.cos(a) * r,
       z = S.z + Math.sin(a) * r;
     if (w.h(x, z) < 0.9 || w.terrain.slopeAt(x, z) > 0.4 || nearDoor(w, x, z, 7)) continue;
     if ([...(s.spots.trials || []), ...s.glyphs].some((g) => dist2(g.x, g.z, x, z) < 7)) continue;
-    if (s.buildings.some((b) => dist2(b.x, b.z, x, z) < 6) || s.fields.some((f) => dist2(f.x, f.z, x, z) < 6)) continue;
+    // Not so near a storehouse that wood you bring the nest ends up in there.
+    if (s.buildings.some((b) => dist2(b.x, b.z, x, z) < (far && b.kind === 'store' ? 12 : 6))) continue;
+    if (s.fields.some((f) => dist2(f.x, f.z, x, z) < 6)) continue;
     if (T && dist2(T.x, T.z, x, z) < 14) continue;
     if (s.isle === 'own' && s.own.deco.some((o) => dist2(o.x, o.z, x, z) < 4.5)) continue;
     let q = r + w.terrain.slopeAt(x, z) * 20;
@@ -363,7 +368,7 @@ function nestSpot(w) {
       best = { x, z };
     }
   }
-  return best || w.ashore(S.x + 10, S.z + 10);
+  return best || (far ? null : w.ashore(S.x + 10, S.z + 10));
 }
 
 function start(w) {
@@ -378,9 +383,15 @@ function start(w) {
       calm: 0,
       minded: 0,
       told: {},
+      // Wherever your creature was when the game was opened is where you're both busy, for the first minute.
+      work: s.creature && { x: s.creature.x, z: s.creature.z, t: s.t },
     };
   w.on('did', ({ id }) => saw(w, id));
-  w.on('cast', (e) => e.who === 'god' && (R.work = { x: e.x, z: e.z, t: w.s.t }));
+  w.on('cast', (e) => e.who === 'god' && work(w, R, e.x, e.z));
+  // You've reached for something and couldn't. It drops what it's doing about sticks and lets you get on.
+  w.on('outOfReach', () => {
+    if (s.creature?.plan?.kid && s.little?.st !== 'up') s.creature.plan = null;
+  });
   const here = (s.little?.kin || []).find((k) => k.isle === s.isle);
   if (here) {
     // It heard you coming, and is on its way down to meet you.
@@ -444,8 +455,11 @@ function lookAround(w, R) {
   if (['sticks', 'nest', 'egg'].includes(L.st) && L.n > 0) {
     // You've sailed, or the ground has gone from under it. It brings everything along, a stick at a time.
     const moved = L.isle !== s.isle;
-    if (moved || w.h(L.x, L.z) < 0.3) {
-      Object.assign(L, nestSpot(w), { isle: s.isle });
+    if (L.tuck) {
+      // The egg's in its coat already. The nest stays where it was.
+      if (moved) Object.assign(L, { isle: s.isle, n: 0 });
+    } else if (moved || w.h(L.x, L.z) < 0.3 || s.buildings.some((b) => dist2(b.x, b.z, L.x, L.z) < 3.4)) {
+      Object.assign(L, (!moved && nestSpot(w, { x: L.x, z: L.z }, 14)) || nestSpot(w), { isle: s.isle });
       tell(w, 'moved', { egg: L.st === 'egg', isle: moved, n: L.n });
     }
   }
@@ -481,15 +495,29 @@ function spare(w) {
     w.h(c.x, c.z) > 0
   );
 }
-// Your reach goes where it goes. So while you're busy somewhere it doesn't drag you home for a stick, or not often.
-function wanted(w, R, L, late) {
-  const c = w.s.creature,
-    o = R.work;
-  if (c.order) R.work = { x: c.order.x, z: c.order.z, t: w.s.t };
-  if (!o || w.s.t - o.t > 25 || dist2(o.x, o.z, L.x ?? w.isle.spire.x, L.z ?? w.isle.spire.z) < 26) return false;
-  // Once there's nobody left to win over here, it doesn't wait for long.
-  return late < (settled(w) ? 30 : L.n ? 420 : 60);
+// Your reach goes where it goes, so it never drags you home for a stick. Where the two of you are busy: the last place you sent it,
+// worked a miracle or had something in your hand, for a minute afterward. Just watching it, a long way from home, counts too.
+function busyAt(w, R) {
+  const s = w.s,
+    c = s.creature,
+    h = w.hand,
+    S = w.isle.spire;
+  if (c.order && c.order !== R.order) work(w, R, c.order.x, c.order.z);
+  else if (h.hold && dist2(h.x, h.z, c.x, c.z) < reachOf(c) && !(s.t - R.work?.t < 1)) work(w, R, h.x, h.z);
+  R.order = c.order;
+  if (R.work && s.t - R.work.t < 60) return R.work;
+  return !settled(w) && dist2(h.x, h.z, c.x, c.z) < 30 && dist2(c.x, c.z, S.x, S.z) > 40 ? c : null;
 }
+// The middle of it: you don't work all round a village without it knowing where the village is.
+function work(w, R, x, z) {
+  const o = R.work,
+    k = o && dist2(o.x, o.z, x, z) < 24 ? 0.35 : 1;
+  R.work = { x: k < 1 ? o.x + (x - o.x) * k : x, z: k < 1 ? o.z + (z - o.z) * k : z, t: w.s.t };
+}
+const reachOf = (c) => 15 + c.size * 2.5;
+// How far from that it'll go for any of this. Well inside your reach, so nothing you're doing is ever out of it.
+const tether = (c) => clamp(reachOf(c) * 0.45, 8, 13);
+const NEARBY = 26; // a nest this close to your work is as good as there
 // An errand for the big one. To the rest of the rules it's only out for a wander: nothing you could praise it for, and it teaches it
 // nothing. `say` is what its card says.
 const errand = (w, kid, say, steps) => {
@@ -509,10 +537,69 @@ const errand = (w, kid, say, steps) => {
 const near = (c, extra = 0) => 0.7 + bulk(c) * 0.55 + extra;
 
 const NOTHING = { do: 'anim', name: 'idle', t: 0.05 };
+// A good moment for somebody to be born: nobody's hands are full, and it isn't on its way anywhere.
+const lull = (w) => {
+  const c = w.s.creature;
+  return (
+    (!c.order || c.order.there) && !w.hand.hold && !w.hand.charge && !c.hold && !(c.move > 0.5) && c.anim !== 'sleep'
+  );
+};
+// The egg goes in its coat, in front, where you can see it.
+function tuck(w, L) {
+  L.tuck = true;
+  const c = w.s.creature;
+  w.emit('sfx', { name: 'tick', x: c.x, z: c.z });
+  tell(w, 'tuck');
+}
+const inCoat = (L) => L.coat || 0;
+// All six, or as many as it has: out of its coat and into the nest.
+function putDown(w, R, L, n, st = 'down') {
+  const c = w.s.creature;
+  L.n = Math.min(STICKS, L.n + n);
+  L.coat = Math.max(0, inCoat(L) - n);
+  L.t = 14 + die(R) * 14;
+  w.fx('dust', L.x, L.z);
+  w.emit('sfx', { name: 'tick', x: L.x, z: L.z });
+  tell(w, st, { n: L.n + inCoat(L), at: 'nest' });
+  if (L.n >= STICKS) {
+    delete L.coat;
+    Object.assign(L, { st: 'nest', t: dist2(c.x, c.z, L.x, L.z) < 12 ? 2 : 9 });
+  }
+}
+// Something you've brought it yourself: a tree is a lot of sticks. Set down on the nest, or handed to your creature once it has
+// started on this and isn't hungry. It's between the three of you, so no story or storehouse counts it. Says whether it was wanted.
+const STICKY = { tree: 3, wood: 2 };
+const wood = (w, e) =>
+  w.s.little?.st === 'sticks' && Object.hasOwn(STICKY, e.kind) && !e.item && !e.trial && !(e.burn > 0) && calm(w);
+export function woodToNest(w, e) {
+  const L = nest(w);
+  if (!L || e.by !== 'god' || !wood(w, e) || dist2(e.x, e.z, L.x, L.z) > 3.2) return false;
+  w.remove(e);
+  const R = (w.little ||= start(w));
+  putDown(w, R, Object.assign(L, { coat: inCoat(L) + STICKY[e.kind] }), STICKY[e.kind], 'stick');
+  w.fx('hearts', L.x, L.z, { y: w.h(L.x, L.z) + 1.4 });
+  tell(w, 'helped');
+  return true;
+}
+export function woodToCoat(w, e) {
+  const L = w.s.little,
+    c = w.s.creature;
+  if (!wood(w, e) || !(L.n + inCoat(L)) || (e.kind === 'tree' && c.hunger >= 0.3) || c.anim === 'sleep') return false;
+  if (dist2(c.x, c.z, e.x, e.z) > 2.2 + bulk(c) * 1.1) return false;
+  w.remove(e);
+  L.coat = Math.min(STICKS, inCoat(L) + STICKY[e.kind]);
+  L.t = Math.max(L.t, 12);
+  c.glad = Math.max(c.glad || 0, 2);
+  w.fx('hearts', c.x, c.z, { y: c.y + bulk(c) * 2.6 });
+  tell(w, 'helped');
+  tell(w, 'stick', { n: Math.min(STICKS, L.n + L.coat), at: 'coat' });
+  return true;
+}
 
 function errands(w, R, L, dt) {
   const c = w.s.creature,
-    p = c.plan?.kid ? c.plan : null;
+    p = c.plan?.kid ? c.plan : null,
+    here = busyAt(w, R);
   if (p && !calm(w))
     c.plan = null; // sticks can wait
   else if (p) mindPlan(w, R, L, p, dt);
@@ -524,24 +611,88 @@ function errands(w, R, L, dt) {
     L.t -= dt;
     return;
   }
+  if (R.meet > w.s.t && L.st === 'up' && !p && !c.order && spare(w)) meet(w, R);
   if (L.st === 'up' || L.st === 'leave') return;
+  const gap = L.n ? dist2(c.x, c.z, L.x, L.z) : 0,
+    S = w.isle.spire;
+  // Called away from a nest it was making out here, it brings the sticks.
+  if (L.n && L.st !== 'egg' && c.order && gap < 5 + bulk(c) * 1.5 && dist2(L.x, L.z, S.x, S.z) > 30)
+    if (dist2(c.order.x, c.order.z, L.x, L.z) > NEARBY)
+      Object.assign(L, { st: 'sticks', coat: Math.min(STICKS, inCoat(L) + L.n), n: 0, t: 20 });
   if (L.st === 'egg') {
     L.t += dt;
-    // It's warm enough under there without any help. Rubbing it is only quicker.
-    if (L.t > 50) warm(w, R, L, dt / 200, 'it');
+    // Off somewhere, or you are? The egg comes too.
+    if (!L.tuck && (c.order || (L.sat && !p)) && gap < 5 + bulk(c) * 1.5 && calm(w)) {
+      const to = c.order || here;
+      if (to && dist2(to.x, to.z, L.x, L.z) > 16) tuck(w, L);
+    }
+    // It's warm enough in there, or under there, without any help. Rubbing it is only quicker.
+    if (L.warm >= 1) R.due = (R.due || 0) + dt;
+    if (L.tuck || L.t > 50) warm(w, R, L, dt / 190, 'it');
     if (L.st !== 'egg') return;
   } else if (calm(w)) L.t -= dt;
-  if (wanted(w, R, L, L.st !== 'egg' ? -L.t : L.sat ? 0 : L.t) || p || !spare(w)) return;
-  // And then back to where you were both busy.
-  const o = R.work,
-    back = o && w.s.t - o.t < 40 ? [{ do: 'goto', x: o.x, z: o.z, near: near(c, 3) }] : [];
-  if (L.st === 'sticks' && L.t <= 0) {
-    if (!L.n) Object.assign(L, nestSpot(w), { isle: w.s.isle });
-    L.t = R.got ? 8 : L.n ? 40 : 15; // and if you call it away, it'll try again later
-    const t = w.nearest(w.s.things, c.x, c.z, (o) => o.kind === 'tree' && o.mode === 'rest' && o.size > 0.4, 70),
+  if (p || !spare(w)) return;
+  if (L.st === 'sticks' && L.t <= 0) sticks(w, R, L, here);
+  else if (L.st === 'nest' && L.t <= 0) {
+    // Called away before there was an egg: if you're both somewhere else for long, it starts again there.
+    if (here && gap > NEARBY) {
+      if ((R.lost = (R.lost || 0) + dt) > 40) Object.assign(L, { st: 'sticks', n: 0, t: 0, isle: w.s.isle, coat: 3 });
+      return;
+    }
+    R.lost = 0;
+    L.t = 20;
+    errand(w, 'sit', 'busy. Please look away', [
+      { do: 'goto', x: L.x, z: L.z, near: 0.5 + bulk(c) * 0.12 },
+      { do: 'anim', name: 'sit', t: 5 },
+      { do: 'goto', ...beside(w, L), near: 0.6 + bulk(c) * 0.12 },
+    ]);
+  } else if (L.st === 'egg' && (!L.sat || (R.calm -= dt) < 0)) {
+    // First it won't leave. After that it lets you have a go at warming it, and if you don't, it gets on with it.
+    const first = !L.sat;
+    if (!L.tuck && here && gap > NEARBY) return;
+    R.calm = 24;
+    L.sat = true;
+    errand(
+      w,
+      first ? 'brood' : 'rub',
+      first ? 'curled around its egg' : 'warming its egg',
+      L.tuck
+        ? [NOTHING, { do: 'anim', name: 'pat', t: 4 }]
+        : [
+            { do: 'goto', ...beside(w, L), near: 0.7 + bulk(c) * 0.12 },
+            { do: 'anim', name: first ? 'sit' : 'pat', t: first ? (here ? 12 : 45) : 5 },
+          ],
+    );
+  }
+}
+// The next stick, or what to do with the ones it has.
+function sticks(w, R, L, busy) {
+  const c = w.s.creature,
+    // If it's off on business of its own, then right where it is will do.
+    here = busy && dist2(c.x, c.z, busy.x, busy.z) > tether(c) ? c : busy,
+    S = w.isle.spire,
+    has = inCoat(L),
+    base = L.n ? L : S,
+    by = here && dist2(here.x, here.z, base.x, base.z) > NEARBY ? null : base;
+  L.t = 15; // and if you call it away, it'll try again soon
+  if (!here || (by && has >= Math.min(2, STICKS - L.n)) || has >= STICKS) {
+    // A quiet moment, or as many as it can carry. They all go down in one trip.
+    if (!by && here) {
+      const at = nestSpot(w, here, tether(c));
+      if (!at) return;
+      if (L.n) tell(w, 'moved', { closer: true, n: L.n });
+      Object.assign(L, at, { n: 0, isle: w.s.isle });
+    } else if (!L.n) Object.assign(L, nestSpot(w), { isle: w.s.isle });
+    if (has)
+      return void errand(w, 'build', 'very busy with some sticks', [
+        { do: 'goto', x: L.x, z: L.z, near: near(c, 0.5) },
+        ...[...Array(Math.ceil(Math.min(has, STICKS - L.n) / 2))].map(() => ({ do: 'anim', name: 'give', t: 0.9 })),
+      ]);
+    L.t = R.got ? 8 : L.n ? 40 : 15;
+    const tree = w.nearest(w.s.things, c.x, c.z, (o) => o.kind === 'tree' && o.mode === 'rest' && o.size > 0.4, 70),
       a = die(R) * 6.28,
-      from = t || w.ashore(L.x + Math.cos(a) * 14, L.z + Math.sin(a) * 14);
-    errand(w, 'stick', 'looking for something', [
+      from = tree || w.ashore(L.x + Math.cos(a) * 14, L.z + Math.sin(a) * 14);
+    return void errand(w, 'stick', 'looking for something', [
       ...(R.got
         ? [NOTHING, NOTHING]
         : [
@@ -550,26 +701,21 @@ function errands(w, R, L, dt) {
           ]),
       { do: 'goto', x: L.x, z: L.z, near: near(c, 0.5) },
       { do: 'anim', name: 'give', t: 1.1 },
-      ...back,
-    ]);
-  } else if (L.st === 'nest' && L.t <= 0) {
-    L.t = 40;
-    errand(w, 'sit', 'busy. Please look away', [
-      { do: 'goto', x: L.x, z: L.z, near: 0.5 },
-      { do: 'anim', name: 'sit', t: 5 },
-      { do: 'goto', ...beside(w, L), near: 0.6 },
-      ...back,
-    ]);
-  } else if (L.st === 'egg' && (!L.sat || (R.calm -= dt) < 0)) {
-    // First it won't leave. After that it lets you have a go at warming it, and if you don't, it gets on with it.
-    const first = !L.sat;
-    R.calm = 24;
-    L.sat = true;
-    errand(w, first ? 'brood' : 'rub', first ? 'curled around its egg' : 'warming its egg', [
-      { do: 'goto', ...beside(w, L), near: 0.7 },
-      { do: 'anim', name: first ? 'sit' : 'pat', t: first ? 45 : 5 },
     ]);
   }
+  // One from right here, for its coat: under a tree, if there's one within a step or two.
+  const inside = (o) => dist2(o.x, o.z, here.x, here.z) < tether(c),
+    tree = w.nearest(w.s.things, c.x, c.z, (o) => o.kind === 'tree' && o.mode === 'rest' && inside(o), 8),
+    a = die(R) * 6.28,
+    r = 1.2 + bulk(c) * 0.5,
+    at = tree || { x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r };
+  if (!inside(at) || w.h(at.x, at.z) < 0.2) return void (L.t = 1);
+  if (!tree) prop(w, R, 'stick', at.x, at.z, 20, { s: 0.5 + bulk(c) * 0.3 });
+  errand(w, 'gather', has ? 'after another stick' : 'picking up a stick, for no reason', [
+    { do: 'goto', x: at.x, z: at.z, near: near(c, 0.1) },
+    { do: 'anim', name: 'grab', t: 0.9 },
+    { do: 'anim', name: 'pat', t: 0.9 },
+  ]);
 }
 const beside = (w, L) => {
   const r = bulk(w.s.creature) * 0.95 + 0.5,
@@ -592,14 +738,28 @@ function mindPlan(w, R, L, p, dt) {
       face(L.x, L.z);
       if (p.t > 0.55 && !p.put) {
         p.put = true;
-        L.n++;
-        L.t = 14 + die(R) * 14;
-        w.fx('dust', L.x, L.z);
-        w.emit('sfx', { name: 'tick', x: L.x, z: L.z });
-        tell(w, 'stick', { n: L.n });
-        if (L.n >= STICKS) Object.assign(L, { st: 'nest', t: 9 });
+        L.coat = inCoat(L) + 1;
+        putDown(w, R, L, 1, 'stick');
       }
     }
+  } else if (p.kid === 'gather') {
+    // Counted the moment it's off the ground, so calling it away never loses one.
+    if (p.i === 1 && p.t > 0.5 && !p.put) {
+      p.put = true;
+      L.coat = Math.min(STICKS, inCoat(L) + 1);
+      L.t = 44 + die(R) * 16;
+      const o = R.props.findLast((q) => q.k === 'stick');
+      if (o) o.life = Math.min(o.life, o.t + 0.1);
+      w.emit('sfx', { name: 'tick', x: c.x, z: c.z });
+      tell(w, 'stick', { n: Math.min(STICKS, L.n + L.coat), at: 'coat' });
+    }
+  } else if (p.kid === 'build') {
+    if (p.i >= 1) face(L.x, L.z);
+    if (p.i >= 1 && p.t > 0.45 && p.put !== p.i) {
+      p.put = p.i;
+      putDown(w, R, L, Math.min(2, inCoat(L)));
+    }
+    if (L.st === 'nest') L.t = Math.min(L.t, 1); // and while it's there
   } else if (p.kid === 'sit') {
     if (p.i >= 2 && L.st === 'nest') layEgg(w, R, L);
   } else if (p.kid === 'brood' || p.kid === 'rub') {
@@ -608,16 +768,22 @@ function mindPlan(w, R, L, p, dt) {
       return;
     }
     if (p.i === 1) {
-      face(L.x, L.z);
+      if (!L.tuck) face(L.x, L.z);
       if (p.kid === 'rub') {
         p.lit = (p.lit || 0) + dt;
         if (p.lit > 1) {
           p.lit = 0;
-          w.fx('spark', L.x, L.z, { y: w.h(L.x, L.z) + 0.7 });
+          if (L.tuck)
+            w.fx('spark', c.x + Math.sin(c.ry) * bulk(c) * 0.6, c.z + Math.cos(c.ry) * bulk(c) * 0.6, {
+              y: c.y + bulk(c) * 1.2,
+            });
+          else w.fx('spark', L.x, L.z, { y: w.h(L.x, L.z) + 0.7 });
         }
         warm(w, R, L, dt * 0.045, 'it');
       }
     }
+    // Nowhere near home, it doesn't leave its egg lying about.
+    if (p.kid === 'brood' && p.i === 1 && p.t > 11 && !L.tuck && busyAt(w, R)) tuck(w, L);
   } else if (!me) c.plan = null;
   else if (p.kid === 'scruff') {
     if (p.i === 0) Object.assign(p.steps[0], { x: me.x, z: me.z });
@@ -668,8 +834,21 @@ function layEgg(w, R, L) {
 function warm(w, R, L, n, by) {
   if (L.st !== 'egg') return;
   L.warm = Math.min(1, (L.warm || 0) + n);
-  if (L.warm < 1) return;
-  const s = w.s;
+  if (L.warm < 1 || !calm(w)) return;
+  const s = w.s,
+    c = s.creature;
+  if (L.tuck) {
+    // It's about to have its hands full, so it waits for a good moment. But not for ever.
+    if (w.h(c.x, c.z) < 0.3 || (by !== 'you' && !lull(w) && !(R.due > 60))) return;
+    const r = bulk(c) * 0.95 + 0.6,
+      at = [0, 0.7, -0.7, 1.4, -1.4, 3.14]
+        .map((a) => ({ x: c.x + Math.sin(c.ry + a) * r, z: c.z + Math.cos(c.ry + a) * r }))
+        .find((o) => w.h(o.x, o.z) > 0.3);
+    Object.assign(L, at || { x: c.x, z: c.z }, { isle: s.isle });
+  }
+  R.due = 0;
+  delete L.tuck;
+  delete L.coat;
   Object.assign(L, {
     st: 'up',
     t: 0,
@@ -688,31 +867,40 @@ function warm(w, R, L, n, by) {
     L,
     b: Object.assign(body(L.x, L.z, TINY), { glad: 4, ry: angleTo(L.x, L.z, w.hand.x, w.hand.z), fresh: 7.5 }),
   };
-  // A moment for the two of them, before there's anything to copy.
-  const c = w.s.creature;
-  if (calm(w) && !c.order && !c.hold && dist2(c.x, c.z, L.x, L.z) < 14 + bulk(c) && !(c.plan && !c.plan.kid)) {
-    // It steps back first, so that its nose comes down in front of the little one and not on top of it.
-    const to = angleTo(L.x, L.z, c.x, c.z),
-      r = 1.2 + bulk(c) * 1.5,
-      x = L.x + Math.sin(to) * r,
-      z = L.z + Math.cos(to) * r;
-    errand(w, 'meet', 'saying hello to somebody new', [
-      w.h(x, z) > 0.3 ? { do: 'goto', x, z, near: 0.8 } : { do: 'goto', x: L.x, z: L.z, near: near(c, 0.9) },
-      { do: 'anim', name: 'look', t: 1.2 },
-      { do: 'anim', name: 'grab', t: 4 }, // all the way down, for a proper look
-      { do: 'anim', name: 'look', t: 1.5 },
-    ]);
-  }
-  s.creature.glad = 4;
+  // A moment for the two of them, before there's anything to copy. If you've just sent it somewhere, that comes first.
+  R.meet = s.t + 20;
+  if (!c.order && !c.hold && !(c.plan && !c.plan.kid)) meet(w, R);
+  c.glad = 4;
   page(s, L, `${L.name}, one minute old`);
   w.fx('hatch', L.x, L.z);
   tell(w, 'hatch', { by });
   noise(w, R.me, 'hello', { v: 1 });
 }
-// Your hand, on the egg.
+function meet(w, R) {
+  const c = w.s.creature,
+    b = R.me?.b;
+  R.meet = 0;
+  if (!b || dist2(c.x, c.z, b.x, b.z) > 14 + bulk(c)) return;
+  // It steps back first, so that its nose comes down in front of the little one and not on top of it.
+  const to = angleTo(b.x, b.z, c.x, c.z),
+    r = 1.4 + bulk(c) * 1.65,
+    x = b.x + Math.sin(to) * r,
+    z = b.z + Math.cos(to) * r;
+  b.fresh = Math.max(b.fresh || 0, 6);
+  errand(w, 'meet', 'saying hello to somebody new', [
+    // Near enough will do. Something that size can circle a spot for a long time if it has to be exactly on it.
+    w.h(x, z) > 0.3
+      ? { do: 'goto', x, z, near: 0.6 + bulk(c) * 0.25 }
+      : { do: 'goto', x: b.x, z: b.z, near: near(c, 0.9) },
+    { do: 'anim', name: 'look', t: 1.2 },
+    { do: 'anim', name: 'grab', t: 4 }, // all the way down, for a proper look
+    { do: 'anim', name: 'look', t: 1.5 },
+  ]);
+}
+// Your hand, on the egg, or on your creature while the egg's in its coat.
 export function rubNest(w, dt) {
-  const L = nest(w);
-  if (L?.st === 'egg') warm(w, w.little || (w.little = start(w)), L, dt * 0.36, 'you');
+  const L = w.s.little;
+  if (L?.st === 'egg' && (L.tuck || nest(w))) warm(w, w.little || (w.little = start(w)), L, dt * 0.36, 'you');
 }
 
 // ---- its days ---------------------------------------------------------------------------------------
@@ -1591,11 +1779,17 @@ export function tidyLittle(s) {
   }
   if (!born && st !== 'rest') {
     Object.assign(out, { isle: isle(L.isle) ? L.isle : null, x: num(L.x, 0, -115, 115), z: num(L.z, 0, -115, 115) });
-    if (st !== 'sticks' || out.n >= STICKS) out.n = STICKS;
+    out.n = Math.round(out.n);
+    const tuck = st === 'egg' && L.tuck === true,
+      coat = st === 'sticks' ? Math.round(num(L.coat, 0, 0, STICKS)) : 0;
+    if (tuck) out.tuck = true;
+    else if (st !== 'sticks' || out.n >= STICKS) out.n = STICKS;
+    if (coat) out.coat = coat;
   }
   if (st === 'egg') {
     const { name, species, paint } = who(L);
     Object.assign(out, { name, species, paint, warm: num(L.warm, 0, 0, 0.98) });
+    if (L.sat === true) out.sat = true;
   }
   if (born)
     Object.assign(out, who(L), {

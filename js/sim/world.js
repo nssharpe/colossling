@@ -25,7 +25,7 @@ import { ownLand, layLand, packLand, newOwn, stepOwn, tidyOwn } from './unmade.j
 import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } from './whelks.js';
 import { stepSmall, newTiny, tidyTiny, tidyTune } from './small.js';
 import { newRavel, tidyRavel, roomFor } from './ravel.js';
-import { stepLittle, tidyLittle, littlePicks } from './little.js';
+import { stepLittle, tidyLittle, littlePicks, woodToNest, woodToCoat } from './little.js';
 
 export const SAVE_VERSION = 7;
 export const DAY = 360; // seconds
@@ -723,7 +723,8 @@ export class World {
     } else {
       // Clicking on somebody isn't offering them up: they have to be carried over.
       if (offer && e.kind === 'ball') playBall(this, e, 'you brought it');
-      else if (offer && !e.trial && (e.kind !== 'folk' || (!e.lost && h.far > 4))) feedCreature(this, e);
+      else if (offer && !e.trial && !woodToCoat(this, e) && (e.kind !== 'folk' || (!e.lost && h.far > 4)))
+        feedCreature(this, e);
     }
   }
 
@@ -1228,6 +1229,7 @@ export class World {
     }
     if (e.trial || e.item) return;
     if (titanGets(this, e, speed)) return;
+    if (woodToNest(this, e)) return;
     const store = this.nearest(this.s.buildings, e.x, e.z, (b) => b.kind === 'store', 8.5);
     if (store && (e.kind === 'food' || e.kind === 'tree' || e.kind === 'wood')) {
       const v = villageOf(this, store.vid);

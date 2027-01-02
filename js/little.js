@@ -8,6 +8,7 @@ import {
   kidBody,
   kinHere,
   nest,
+  pockets,
   rubNest,
   judgeKid,
   kidTarget,
@@ -59,9 +60,11 @@ export class LittleCard {
   find() {
     const w = this.w,
       c = w.s.creature,
-      b = kidBody(w) || nest(w);
+      own = pockets(w.s).egg,
+      b = own ? c : kidBody(w) || nest(w);
     if (!b || this.g.paused) return;
     this.ui.clearView();
+    if (own) return void this.g.controls.closeUp(c, 7 + 3.5 * c.size * (c.big || 1), 6);
     this.watch(b, c ? angleTo(c.x, c.z, b.x, b.z) + 0.5 : this.g.controls.want.yaw, 9 + (b.size || 1) * 2, 6, 0.5);
     this.looking = performance.now() + 6000;
   }
@@ -84,18 +87,23 @@ export class LittleCard {
       L = kid(w),
       N = nest(w),
       b = kidBody(w),
+      own = pockets(w.s).egg,
       box = $('#little');
-    box.hidden = !!w.s.trial || !(L ? b : N?.st === 'egg');
+    box.hidden = !!w.s.trial || !(L ? b : N?.st === 'egg' || own);
     if (box.hidden) return;
     this.ui.put('#little b', L ? L.name : 'An egg');
     $('#lkmore').hidden = !L;
-    this.ui.put('#little p', L ? this.doing(w, L, b) : this.eggSays(N));
+    this.ui.put('#little p', L ? this.doing(w, L, b) : this.eggSays(w.s.little, own));
     $('#lkjudge').hidden = !L || !kidTarget(w);
     $('#lkname').hidden = !L || !!L.named;
     $('#lksea').hidden = !grown(w);
   }
-  eggSays(N) {
+  eggSays(N, own) {
     const k = N.warm || 0;
+    if (own)
+      return k > 0.75
+        ? `Something is knocking, from the inside. ${this.big} keeps looking down.`
+        : `${this.big} is carrying it about, to keep it warm. Stroke ${this.big}, and that warms it too.`;
     return k > 0.75
       ? 'Something is knocking, from the inside.'
       : k > 0.35
@@ -151,7 +159,7 @@ export class LittleCard {
           ? '<b>Definitely a nest</b>'
           : hit.e.n > 3
             ? '<b>More sticks</b> There’s a hollow in the middle'
-            : `<b>${hit.e.n === 1 ? 'A stick' : 'Some sticks'}</b> ${esc(this.big)} put ${hit.e.n === 1 ? 'it' : 'them'} here on purpose`;
+            : `<b>${hit.e.n === 1 ? 'A stick' : 'Some sticks'}</b> ${esc(this.big)} put ${hit.e.n === 1 ? 'it' : 'them'} here on purpose${hit.e.n > 1 ? '. You could bring a tree' : ''}`;
     if (hit.type === 'kin') {
       const K = kinHere(w)?.L;
       return K ? `<b>${esc(K.name)}</b> Grown up. Lives here now` : '';
@@ -159,6 +167,16 @@ export class LittleCard {
     if (!L) return '';
     const f = kidTarget(w);
     return `<b>${esc(L.name)}</b> ${f ? `G or a stroke: good. B or a quick flick: bad` : 'Stroke it, or click to say hello'}`;
+  }
+  // What's sticking out of your creature's coat.
+  coat() {
+    const { sticks, egg } = pockets(this.w.s),
+      n = esc(this.big);
+    return egg
+      ? `<b>An egg, in ${n}’s coat</b> Stroke ${n}, and it warms up`
+      : sticks
+        ? `<b>${sticks === 1 ? 'A stick' : `${['', '', 'Two', 'Three', 'Four', 'Five', 'Six'][sticks]} sticks`} in ${n}’s coat</b> ${sticks > 3 ? 'It’s waiting for a quiet moment' : 'It hasn’t said why'}`
+        : '';
   }
   // Where the hand hovers when it's over one of them.
   soft(hit) {
@@ -175,6 +193,16 @@ export class LittleCard {
       this.touch = { type: hit.type, t: 0 };
     } else return false;
     return true;
+  }
+  // The egg's in its coat, so what warms one warms the other.
+  stroked(dt) {
+    const c = this.w.s.creature;
+    if (!pockets(this.w.s).egg) return;
+    rubNest(this.w, dt * 0.6);
+    if (Math.random() < 0.3)
+      this.w.fx('spark', c.x + Math.sin(c.ry) * c.size * 0.6, c.z + Math.cos(c.ry) * c.size * 0.6, {
+        y: c.y + 1.2 * c.size,
+      });
   }
   drag(C, dt) {
     const w = this.w,
@@ -390,11 +418,20 @@ export class LittleCard {
       const L = w.s.little,
         name = e.name || L?.name || 'It',
         big = this.big;
-      if (e.st === 'stick') {
-        if (e.n === 2) ui.helpers.say('sticks');
-        if (e.n === 5) ui.helpers.say('moreSticks');
+      if (e.st === 'stick' || e.st === 'down') {
+        if (e.n > 1) ui.helpers.say(e.at === 'coat' ? 'coatSticks' : 'sticks');
+        if (e.n >= 5) ui.helpers.say('moreSticks');
+      } else if (e.st === 'helped') {
+        this.g.sound('hello', {
+          as: { species: w.s.creature.species, size: w.s.creature.size, creature: w.s.creature.align },
+        });
+        say(`${big} takes the best bits, and is very pleased with you.`, 'good');
+      } else if (e.st === 'tuck') {
+        if (once('tuck')) say(`${big} has tucked the egg into its coat, so it can come too.`, 'good');
       } else if (e.st === 'moved' && !e.egg && e.n < 2)
         return; // nobody has mentioned any sticks yet
+      else if (e.st === 'moved' && e.closer)
+        say(`${big} has started a new pile of sticks, closer to where you both are.`);
       else if (e.st === 'moved')
         say(
           e.isle
@@ -404,6 +441,7 @@ export class LittleCard {
       else if (e.st === 'egg') {
         this.g.sound('learned');
         say('There’s an egg in the nest. Nobody saw anything.', 'good');
+        ui.helpers.drop('coatSticks');
         ui.helpers.say('newEgg');
       } else if (e.st === 'hatch') {
         this.g.sound('learned');
