@@ -4,7 +4,7 @@ import { DreamView } from './view/dreamView.js';
 import { ACTIONS, opinion } from './sim/brain.js';
 import { DREAMS, WINKS, asleep, makeDream, stepDream, wake, winksAll, winksIn } from './sim/dream.js';
 import { drawn } from './pictures.js';
-import { clamp, damp, dampAngle } from './util.js';
+import { clamp, damp, dampAngle, letter, pressing } from './util.js';
 import { wears } from './sim/handwear.js';
 
 const $ = (s, r = document) => r.querySelector(s),
@@ -39,7 +39,6 @@ export class DreamRoom {
     this.keys = new Set();
     this.ptr = null;
     this.cam = { yaw: 0, pitch: 0.36, dist: 8.5, x: 0, y: 0, z: 0 };
-    this.calm = matchMedia('(prefers-reduced-motion: reduce)');
   }
   hook() {
     const el = $('#dream'),
@@ -215,7 +214,7 @@ export class DreamRoom {
     const n = D.got - this.old;
     this.ui.toast(
       D.done
-        ? `${N} woke up rested, and looked round for somebody small.`
+        ? `${N} woke up rested, and looked around for somebody small.`
         : `You climbed out. ${N} is still asleep, and dreaming about something else by now.`,
       D.done ? 'good' : 'plain',
     );
@@ -246,13 +245,14 @@ export class DreamRoom {
   key(e) {
     if (!this.on) return false;
     if (e.ctrlKey || e.metaKey || e.altKey) return true;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
+    if (pressing(e)) return true;
+    if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
     this.keys.add(e.code);
     this.g.wake();
     if (e.repeat) return true;
-    if (e.code === 'Escape' || e.code === 'KeyX') this.act('out');
+    if (e.code === 'Escape' || letter(e) === 'x') this.act('out');
     else if (e.code === 'Space') this.hop();
-    else if (e.code === 'KeyE' || e.code === 'Enter') this.act('pet');
+    else if (letter(e) === 'e' || e.code === 'Enter') this.act('pet');
     return true;
   }
   hop() {
@@ -477,7 +477,7 @@ export class DreamRoom {
       worn: w.s.tiny.hand,
       had: this.had,
       plain: !g.renderer.shadowMap.autoUpdate,
-      calm: this.calm.matches,
+      calm: this.ui.settings.calm,
     });
     g.renderer.render(V.scene, V.camera);
     if (D.done && this.out < 0) this.leave();

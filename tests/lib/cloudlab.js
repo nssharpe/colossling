@@ -5,20 +5,31 @@ import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 const root = `${import.meta.dirname}/../../`,
   worker = (await import('../../server/worker.js')).default;
-const code = (
-  await build({
-    stdin: {
-      contents:
-        "export * as cloud from './cloud.js'; export * as store from './store.js'; export { World } from './sim/world.js';",
-      resolveDir: `${root}js`,
-      loader: 'js',
-    },
-    bundle: true,
-    format: 'cjs',
-    write: false,
-    charset: 'utf8',
-  })
-).outputFiles[0].text;
+const bundle = async (plugins) =>
+    (
+      await build({
+        stdin: {
+          contents:
+            "export * as cloud from './cloud.js'; export * as store from './store.js'; export { World } from './sim/world.js';",
+          resolveDir: `${root}js`,
+          loader: 'js',
+        },
+        bundle: true,
+        format: 'cjs',
+        write: false,
+        charset: 'utf8',
+        plugins,
+      })
+    ).outputFiles[0].text,
+  code = await bundle([]);
+// The same, but keeping its saves the way the game did until January 2027.
+const store2026 = {
+  name: 'store2026',
+  setup: (b) =>
+    b.onResolve({ filter: /^\.\/store\.js$/ }, () => ({ path: `${root.replaceAll('\\', '/')}tests/lib/store2026.js` })),
+};
+let code2026 = null;
+export const pageFrom2026 = async (d) => page(d, (code2026 ||= await bundle([store2026])));
 
 export function server() {
   const db = new DatabaseSync(':memory:');
@@ -115,9 +126,10 @@ export function helper(d) {
     done: () => Promise.all(jobs),
   };
 }
-export function page(d) {
+export function page(d, js = code) {
   const module = { exports: {} },
     location = { protocol: 'https:', hostname: 'nssharpe.github.io', search: '', hash: '', pathname: '/' };
+  globalThis.location ??= location; // config.js asks the page itself where it is
   // `d.down(what)` says whether the connection drops: true before the server hears it, 'after' once it has.
   const fetch = async (url, o = {}) => {
     const u = new URL(url),
@@ -136,7 +148,7 @@ export function page(d) {
     if (cut) throw new Error('network');
     return r;
   };
-  new Function('module', 'exports', 'localStorage', 'location', 'navigator', 'addEventListener', 'fetch', code)(
+  new Function('module', 'exports', 'localStorage', 'location', 'navigator', 'addEventListener', 'fetch', js)(
     module,
     module.exports,
     d.storage,
@@ -161,10 +173,11 @@ export function page(d) {
     if (ok === true) await cloud.push(true);
     return ok;
   };
-  P.begin = async (i, mark) => {
+  P.begin = async (i, mark, agreed = 0) => {
     await cloud.settled(5000);
-    if (store.sync().slots[i]) return 'taken';
+    if (store.changed(i, agreed)) return 'taken';
     slot = i;
+    if (agreed) store.giveUp(i);
     store.openSlot(i);
     w = World.create({ seed: 7, species: 'brambuck', name: 'Moss' });
     w.s.mark = mark;

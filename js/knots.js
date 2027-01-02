@@ -26,6 +26,7 @@ import {
   replay,
 } from './sim/ravel.js';
 import { MIRACLES } from './sim/miracles.js';
+import { letter } from './util.js';
 import { HANDWEAR, earned } from './sim/handwear.js';
 import { lookOf } from './sim/play.js';
 import { KNOT_NOTES, RAVEL_NOTES, DEEP_NOTES } from './talk.js';
@@ -216,7 +217,7 @@ export class KnotRoom {
     const g = this.g,
       s = g.world.s;
     if (this.on || !g.playing || g.paused || g.sailing || s.tussle) return;
-    if (s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain');
+    if (s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain', 'reply');
     if (mode === 'door' && !this.open) return;
     g.controls.cancel();
     g.controls.setCasting(false);
@@ -556,7 +557,7 @@ export class KnotRoom {
     if (e.code === 'Escape') {
       if (this.view.stage.held >= 0) this.view.stage.held = -1;
       else this.leave();
-    } else if (e.code === 'KeyZ' || e.code === 'Backspace') this.undo();
+    } else if (letter(e) === 'z' || e.code === 'Backspace') this.undo();
     else if (dir !== undefined && this.def.f === 'slide') {
       e.preventDefault();
       this.move(dir);

@@ -8,6 +8,7 @@
 // been open since then, or a copy the browser put away, still reads and writes that one. It can't touch the new records,
 // and what it leaves in the old one is collected from there. Slots already collected are replaced by a note the old game
 // understands: it says the game was played somewhere else and is newer than the page.
+import { tidy } from './prefs.js';
 const OLD = 'colossling:v1',
   NEW = 'colossling:2',
   ALBUM = 'colossling:album',
@@ -44,6 +45,9 @@ const read = (t) => {
 };
 const thing = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 export const isSlot = (s) => thing(s) && thing(s.state) && (thing(s.state.creature) || thing(s.state.egg));
+// Could `s` be the same game as `mine`, played on?
+const follows = (s, mine) =>
+  s.species === mine.species && s.name === mine.name && (+s.state.t || 0) >= (+mine.state.t || 0);
 export const albumKey = (box) => (box ? `${ALBUM}:${box}` : ALBUM);
 
 // The oldest picture of the album that was added to longest ago. False when there's nothing left to give up.
@@ -122,7 +126,7 @@ export class Shelf {
     else if (t !== this.text.all) {
       const d = read(t);
       if (thing(d)) {
-        if (this.text.all === undefined && thing(d.settings)) Object.assign(m.settings, d.settings);
+        if (thing(d.settings)) m.settings = tidy(d.settings);
         this.eggs(m, d.eggs);
         if (d.got) m.got = true;
         if (typeof d.mark === 'string' && d.mark) m.mark = d.mark;
@@ -183,7 +187,7 @@ export class Shelf {
     const first = this.text.all === undefined,
       list = (v, i) => (Array.isArray(v) ? v[i] : 0);
     if (first) {
-      if (thing(d.settings)) Object.assign(m.settings, d.settings);
+      if (thing(d.settings)) m.settings = tidy({ ...m.settings, ...d.settings });
       if (d.got) m.got = true;
       if (typeof d.mark === 'string' && d.mark) m.mark = d.mark;
     }
@@ -199,8 +203,9 @@ export class Shelf {
         if (known || !(list(d.revs, i) || list(d.cleared, i) || list(d.want, i))) continue;
       } else {
         if (known && (+s.at || 0) <= this.from[i]) continue; // moved before, and the page closed before the note was left
-        if (known && mine && mine.at !== this.from[i]) {
-          // Both have been played on. Ours stays, and theirs is set aside whole unless the server has it.
+        if (known && mine && (mine.at !== this.from[i] || !follows(s, mine))) {
+          // Both have been played on, or theirs is another game altogether. Ours stays, and theirs is set aside whole unless
+          // the server has it.
           if (!(this.box && s.dirty === false) && !this.aside('spare', pack(s))) this.still[i] = s;
           continue;
         }
@@ -249,7 +254,7 @@ export class Shelf {
       }),
       settings: m.settings,
       eggs: m.eggs,
-      revs: m.revs,
+      revs: N.map((i) => (this.still[i] ? m.revs[i] : 0)), // so for somebody signed in it fetches their games from the server
       cleared: [false, false, false],
       want: [0, 0, 0],
       got: m.got,
@@ -262,7 +267,18 @@ export class Shelf {
     let ok = true;
     for (const i of N)
       if (this.sig[i] !== this.sign(m, i) && (m.slots[i] || !this.shut[i])) ok = this.write(m, i) && ok;
-    return this.writeAll(m) && ok;
+    ok = this.writeAll(m) && ok;
+    this.tell(m);
+    return ok;
+  }
+  // Keeps the note in the old place true to the list of games, so an older copy of the game never says a taken place is empty.
+  tell(m) {
+    const t = get(this.old),
+      d = t === null ? { slots: [] } : read(t);
+    if ((t !== null && t !== this.text.old) || !thing(d) || !Array.isArray(d.slots) || d.slots.some(isSlot)) return;
+    if (N.every((i) => m.slots[i]?.name === d.slots[i]?.name)) return;
+    const note = this.note(m, d);
+    if (set(this.old, note)) this.text.old = note;
   }
   sign(m, i) {
     const s = m.slots[i];

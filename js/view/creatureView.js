@@ -1,7 +1,7 @@
 // The creature's body. One jointed sculpture per species; alignment, age, food and exercise all
 // reshape it continuously, so you can watch a sweet thing turn wicked (or the other way around).
 import * as THREE from 'three';
-import { clamp, lerp, damp, dampAngle, makeRng } from '../util.js';
+import { clamp, lerp, damp, dampAngle, makeRng, smoothstep } from '../util.js';
 import { FINERY_MODELS } from './finery.js';
 import { sculpt, graft, scatter, makeSkeleton, coatMaterial } from './sculpt.js';
 import { PAINTS, TINTS } from '../sim/play.js';
@@ -1525,6 +1525,88 @@ function garment(species, id) {
 }
 
 const QUICK = new Set(['rush', 'swing', 'shove', 'brace', 'dodge', 'special', 'reel']);
+// What being praised does to each of them. hop: how fast and how high it bounces, sway: how far it rocks, eyes: squeezed shut with joy,
+// one of them winking, or wide open and shining.
+const JOY = {
+  brambuck: { hop: 6.5, high: 0.1, sway: 0.16, eyes: 'shut' },
+  puddlefin: { hop: 8, high: 0.09, sway: 0.24, eyes: 'shut' },
+  owlmoth: { hop: 5, high: 0.15, sway: 0.08, eyes: 'wide' },
+  kettleback: { hop: 5.5, high: 0.05, sway: 0.2, eyes: 'shut' },
+  drowsel: { hop: 3.6, high: 0.05, sway: 0.26, eyes: 'shut' },
+  gloamhare: { hop: 7.5, high: 0.22, sway: 0.06, eyes: 'wink' },
+};
+// The open mouth: a half-moon hanging from the line of the smile (first shape) or a round one for eating and roaring (second).
+// It's painted onto the face like the line is, with a row of teeth at the top and a tongue at the bottom.
+const MW = 16,
+  MH = 8;
+function openMouth(geometry, [, my, mz], w) {
+  const near = [],
+    p = geometry.attributes.position.array,
+    ix = geometry.index.array;
+  for (let i = 0; i < ix.length; i += 3) {
+    const t = [ix[i] * 3, ix[i + 1] * 3, ix[i + 2] * 3];
+    if (t.some((a) => p[a + 2] > mz - w * 2.5 && Math.abs(p[a]) < w * 1.7 && Math.abs(p[a + 1] - my) < w * 2.2))
+      near.push(t);
+  }
+  const front = (x, y) => {
+    let out = -Infinity;
+    for (const [a, b, c] of near) {
+      const d = (p[b + 1] - p[c + 1]) * (p[a] - p[c]) + (p[c] - p[b]) * (p[a + 1] - p[c + 1]);
+      if (Math.abs(d) < 1e-9) continue;
+      const u = ((p[b + 1] - p[c + 1]) * (x - p[c]) + (p[c] - p[b]) * (y - p[c + 1])) / d,
+        v = ((p[c + 1] - p[a + 1]) * (x - p[c]) + (p[a] - p[c]) * (y - p[c + 1])) / d;
+      if (u >= 0 && v >= 0 && u + v <= 1) out = Math.max(out, u * p[a + 2] + v * p[b + 2] + (1 - u - v) * p[c + 2]);
+    }
+    return out;
+  };
+  const shut = [],
+    grin = [],
+    ooh = [],
+    nor = [],
+    col = [],
+    idx = [],
+    dark = new THREE.Color('#4a1420'),
+    tooth = new THREE.Color('#fff6e6'),
+    tongue = new THREE.Color('#e8788a'),
+    c = new THREE.Color();
+  // A half-open mouth would cut the corner through a round chin. This is how far it has to come forward not to.
+  let out = 0;
+  for (let i = 0; i <= MW; i++) {
+    const x = (i / MW) * 2 - 1,
+      s = Math.sqrt(Math.max(0, 1 - x * x)),
+      top = x * x * w * 0.55,
+      zTop = front(x * w * 1.2, my + top);
+    let zg = zTop,
+      zo = front(x * w * 0.75, my + w * 0.3 * s);
+    for (let j = 0; j <= MH; j++) {
+      const v = j / MH,
+        gy = top - v * w * 1.15 * s,
+        oy = lerp(w * 0.34, -w * 1.05, v) * s - w * 0.1;
+      // Under the chin there's nothing to lie on, so it carries on down from the row above.
+      zg = Math.max(front(x * w * 1.2, my + gy), zg - (w * 0.9) / MH);
+      zo = Math.max(front(x * w * 0.75, my + oy), zo - (w * 0.9) / MH);
+      const lift = w * 0.035;
+      for (const [half, z] of [
+        [front(x * w * 1.2, my + (top + gy) / 2), zg],
+        [front(x * w * 0.975, my + (top + oy) / 2), zo],
+      ])
+        out = Math.max(out, half - (zTop + z) / 2);
+      shut.push(x * w * 1.2, top, zTop - mz + lift * 0.5);
+      grin.push(x * w * 1.2, gy, zg - mz + lift);
+      ooh.push(x * w * 0.75, oy, zo - mz + lift);
+      nor.push(0, 0.25, 0.97);
+      c.copy(dark).lerp(tongue, smoothstep(0.55, 0.3, Math.hypot(x * 0.95, (v - 0.95) * 1.1)));
+      if (v < 0.2 && Math.abs(x) < 0.82) c.copy(tooth);
+      col.push(c.r, c.g, c.b);
+      if (i < MW && j < MH) {
+        const n = i * (MH + 1) + j;
+        idx.push(n, n + 1, n + MH + 1, n + MH + 1, n + 1, n + MH + 2);
+      }
+    }
+  }
+  return { shut, grin, ooh, nor, col, idx, out };
+}
+const mouths = {};
 // How far forward the front of the face comes at this x, at the furthest of these heights.
 function faceFront(geometry, x, ys) {
   const p = geometry.attributes.position.array,
@@ -1817,6 +1899,22 @@ export class CreatureView {
       glint.position.set(r * 0.32, r * 0.42, r * 0.9);
       gaze.add(iris, pupil);
       g.add(glint);
+      // An eye shut with joy is a little arch. Shut in sleep, it's the same line the other way up.
+      const lash = new THREE.Mesh(
+        twig(
+          [...Array(9)].map((_, i) => {
+            const u = (i / 8) * 2 - 1,
+              x = u * r * 0.86,
+              y = r * (0.3 - 0.62 * u * u);
+            return [x, y, Math.sqrt((r * 1.25) ** 2 - x * x - y * y)];
+          }),
+          r * 0.1,
+          r * 0.1,
+        ),
+        (this.ink ||= new THREE.MeshStandardMaterial({ color: '#3a1c1f', roughness: 0.7 })),
+      );
+      lash.visible = false;
+      g.add(lash);
       const half = new THREE.SphereGeometry(r * 1.22, 20, 10, 0, 6.2832, 0, Math.PI / 2);
       const lid = new THREE.Mesh(half, this.lidMat),
         low = new THREE.Mesh(half, this.lidMat);
@@ -1825,14 +1923,21 @@ export class CreatureView {
       g.add(brow, low);
       low.rotation.x = Math.PI + 0.75;
       this.hang('head', g, [sp.eye[0] * k, sp.eye[1], sp.eye[2]]);
-      this.eyes.push({ g, gaze, pupil, iris, glint, lid, low, brow, k });
+      this.eyes.push({ g, gaze, pupil, iris, glint, lid, low, brow, lash, k });
     }
     const m = new THREE.Group(),
       w = sp.mouthW;
-    this.mouthIn = new THREE.Mesh(
-      new THREE.SphereGeometry(w, 18, 12),
-      new THREE.MeshStandardMaterial({ color: '#4a1420', roughness: 0.6 }),
-    );
+    const M = (mouths[this.species] ||= openMouth(this.mesh.geometry, sp.mouth, w)),
+      hole = new THREE.BufferGeometry(),
+      F3 = (a) => new THREE.Float32BufferAttribute(a, 3);
+    hole.setAttribute('position', F3(M.shut));
+    hole.setAttribute('normal', F3(M.nor));
+    hole.setAttribute('color', F3(M.col));
+    hole.setIndex(M.idx);
+    hole.morphAttributes.position = [F3(M.grin), F3(M.ooh)];
+    this.mouthIn = new THREE.Mesh(hole, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
+    this.mouthIn.visible = false;
+    this.mouthOut = M.out;
     // The line of the mouth lies on the face, whatever shape the snout is, and however far it's turned up or down.
     const arc = [...Array(13)].map((_, i) => {
       const x = (i / 12) * 2 - 1,
@@ -1840,15 +1945,17 @@ export class CreatureView {
         ys = [-0.9, -0.3, 0.4, 1, 1.5].map((k) => sp.mouth[1] + up * k);
       return [x * w * 1.25, up, faceFront(this.mesh.geometry, x * w * 1.25, ys) - sp.mouth[2] + w * 0.04];
     });
-    this.smile = new THREE.Mesh(
-      twig(arc, w * 0.1, w * 0.1),
-      new THREE.MeshStandardMaterial({ color: '#3a1c1f', roughness: 0.7 }),
-    );
+    this.smile = new THREE.Mesh(twig(arc, w * 0.1, w * 0.1), this.ink);
     this.teeth = new THREE.Group();
     for (let i = 0; i < 6; i++) {
       const x = (i / 5) * 2 - 1,
         t = new THREE.Mesh(new THREE.ConeGeometry(w * 0.15, w * 0.55, 5), this.fang);
-      t.position.set(x * w * 0.95, x * x * w * 0.3 + w * 0.05, w * 0.12 - Math.abs(x) * w * 0.3);
+      const up = x * x * w * 0.38;
+      t.position.set(
+        x * w * 0.95,
+        up - w * 0.14,
+        faceFront(this.mesh.geometry, x * w * 0.95, [sp.mouth[1] + up, sp.mouth[1] + up - w * 0.3]) - sp.mouth[2],
+      );
       t.rotation.x = Math.PI;
       this.teeth.add(t);
     }
@@ -2294,54 +2401,94 @@ export class CreatureView {
     this.setMarks(c.aspect, dt, t, sp);
     for (const m of this.outfit) if (m.morphTargetInfluences) m.morphTargetInfluences[0] = e ** 0.9;
     if (this.lamp?.drop) this.lamp.mesh.position.set(...this.lamp.drop).multiplyScalar(e ** 0.9);
+    this.fright = Math.max(0, (this.fright || 0) - dt * 1.15);
+    this.ouch = Math.max(0, (this.ouch || 0) - dt);
+    // A bang makes the wicked jump like anybody else. Then they like it.
+    if (this.fright > 0) this.treat = e > 0.5 ? 1.4 : 0;
+    else this.treat = Math.max(0, (this.treat || 0) - dt);
+    // You see the beam best once your hand has lifted, so stroking it ends in one.
+    if (this.stroked && !c.touch && c.glad > 0) {
+      this.treat = Math.max(this.treat, 1.9);
+      this.joyT = 0;
+    }
+    this.stroked = !!c.touch;
+    if (this.treat > 0 && !(c.sad > 0) && !(this.fright > 0)) c = { ...c, glad: Math.max(c.glad || 0, this.treat) };
     this.setPose(c, dt, g, e, look);
 
     // Face.
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = 1.5 + Math.random() * 4;
     const sleepy = c.anim === 'sleep' ? 1 : c.energy < 0.2 ? 0.45 : 0,
-      joy = c.glad > 0 ? 0.16 : 0; // happy eyes squint from below, sleepy ones droop from above
-    const shut = Math.max(sleepy, this.blink < 0 ? 1 : 0, c.sad > 0 ? 0.35 : 0, joy);
-    this.shut = damp(this.shut || 0, shut, 22, dt);
+      J = JOY[this.species],
+      happy = c.glad > 0 && !(c.sad > 0) && c.anim !== 'sleep' && c.anim !== 'reel',
+      fresh = this.fright > 0.25; // startled, and not over it yet
+    this.joyT = happy ? (this.joyT || 0) + dt : 0;
+    this.joy = damp(this.joy || 0, happy && !fresh ? 1 : 0, happy ? 16 : 7, dt);
+    this.pet = damp(this.pet || 0, c.touch && !fresh && c.anim !== 'sleep' ? 1 : 0, c.touch ? 9 : 3.5, dt);
+    // Joy squeezes the eyes up into arches, and lets them open again now and then. The wicked only narrow theirs.
+    const nice = 1 - smoothstep(0.25, 0.5, e),
+      squeeze = happy && this.joyT % 2.3 < 1.35 ? this.joy : 0,
+      doze = this.pet * (0.62 + 0.5 * Math.sin(t * 1.5)),
+      hurt = this.ouch > 0 || (c.anim === 'reel' && c.animT < 0.6) ? 1 : 0;
     for (const y of this.eyes) {
-      y.lid.rotation.x = lerp(-1.36 + e * 0.85 + g * 0.05 + (sp.droop || 0) * (1 - e - g * 0.45), 0.62, this.shut);
-      y.brow.rotation.z = y.k * (e * 0.55) - (c.sad > 0 ? y.k * 0.4 : 0);
-      y.low.rotation.x = Math.PI + lerp(0.95, 0.35, Math.max(joy * 5, this.shut * 0.6)) - e * 0.2;
-      const big = 1 + g * 0.2 - e * 0.1;
+      const wide = J.eyes === 'wide' && !this.pet ? 1 : 0,
+        merry = Math.max(wide || (J.eyes === 'wink' && y.k < 0) ? 0 : squeeze, doze) * nice;
+      const shut = fresh
+        ? 0
+        : Math.max(
+            sleepy,
+            this.blink < 0 ? 1 : 0,
+            c.sad > 0 ? 0.35 : 0,
+            merry,
+            hurt,
+            Math.max(this.joy * 0.34, this.pet * 0.42) * (1 - nice),
+          );
+      y.shut = damp(y.shut || 0, clamp(shut), 22, dt);
+      y.lid.rotation.x =
+        lerp(-1.36 + e * 0.85 + g * 0.05 + (sp.droop || 0) * (1 - e - g * 0.45), 0.62, y.shut) -
+        (fresh ? 0.5 * this.fright : wide * this.joy * 0.12);
+      y.brow.rotation.z = y.k * (e * 0.55 + this.joy * (1 - nice) * 0.12) - (c.sad > 0 ? y.k * 0.4 : 0);
+      y.low.rotation.x = Math.PI + lerp(0.95, 0.35, Math.max(y.shut * 0.6, this.joy * (1 - nice) * 1.15)) - e * 0.2;
+      const big = (1 + g * 0.2 - e * 0.1) * (1 + this.joy * wide * 0.12 + (fresh ? 0.1 * this.fright : 0));
       y.g.scale.set(big, big, big);
-      y.pupil.scale.set(lerp(1.05 + g * 0.18, 0.34, e), 1.05 + g * 0.18, 1);
+      const pin = fresh ? 0.62 : 1 + this.joy * wide * 0.14;
+      y.pupil.scale.set(lerp(1.05 + g * 0.18, 0.34, e) * pin, (1.05 + g * 0.18) * pin, 1);
       y.iris.scale.setScalar(1.03);
-      y.glint.visible = e < 0.55 && this.shut < 0.6;
+      y.glint.visible = e < 0.55 && y.shut < 0.6;
+      y.glint.scale.setScalar(1 + this.joy * wide * 0.9);
       y.gaze.rotation.set(-this.headAim.x * 0.4, this.headAim.y * 0.35, 0);
+      y.lash.visible = y.shut > 0.82 && (sleepy === 1 || merry > 0.6 || hurt > 0);
+      y.lash.scale.y = sleepy === 1 ? -1 : 1;
+      y.lash.position.y = sleepy === 1 ? -sp.eyeR * 0.12 : 0;
+      y.lash.rotation.z = hurt ? y.k * 0.5 : 0;
     }
     this.irisMat.color.set(sp.iris).lerp(cB.set(pal.evil.glow), e);
     this.irisMat.emissive.set(pal.evil.glow);
     this.irisMat.emissiveIntensity = e * 0.7;
-    const chew =
-      c.anim === 'eat'
-        ? 0.35 + 0.35 * Math.sin(t * 16)
-        : c.anim === 'roar'
-          ? 1.25
-          : c.anim === 'smash'
-            ? 0.8
-            : c.glad > 0
-              ? this.species === 'owlmoth'
-                ? 0.5
-                : 0.2
-              : e * 0.18;
-    this.open = damp(this.open || 0, chew, 16, dt);
-    this.mouthIn.scale.set(1 + this.open * 0.15, Math.max(0.02, this.open * 0.95), 0.4);
-    this.mouthIn.visible = this.open > 0.05;
+    // Two ways to open the mouth: a grin, and a round one.
+    const owl = this.species === 'owlmoth',
+      grin = happy ? (0.9 + 0.1 * Math.sin(this.joyT * J.hop * 2)) * (owl ? 0.75 : 1) : hurt ? 0 : e * 0.2,
+      round = fresh
+        ? 0.6
+        : c.anim === 'eat'
+          ? 0.35 + 0.35 * Math.sin(t * 16)
+          : c.anim === 'roar'
+            ? 1.1
+            : c.anim === 'smash'
+              ? 0.8
+              : hurt * 0.55;
+    const M = this.mouthIn.morphTargetInfluences;
+    M[1] = damp(M[1], round, 16, dt);
+    M[0] = damp(M[0], round > 0.05 ? 0 : grin, 16, dt);
+    this.mouthIn.visible = M[0] + M[1] > 0.04;
+    this.mouthIn.position.z = 4 * this.mouthOut * Math.max(M[0] * (1 - M[0]), M[1] * (1 - M[1]), 0);
     this.smile.scale.y =
-      damp(this.smile.scale.y, c.sad > 0 ? -0.9 : c.glad > 0 ? 1.5 : lerp(0.75, 1.25, g) - e * 1.0, 8, dt) || 0.01;
-    this.smile.visible = this.open < 0.3;
-    const tooth = clamp(e * 1.25 - 0.1 + (this.open > 0.3 ? 0.15 : 0));
+      damp(this.smile.scale.y, c.sad > 0 ? -0.9 : happy ? 1 : lerp(0.75, 1.25, g) + this.pet * 0.2 - e * 1.0, 8, dt) ||
+      0.01;
+    this.smile.visible = M[1] < 0.2 && !owl;
+    const tooth = clamp(e * 1.25 - 0.1);
     this.teeth.visible = tooth > 0.12;
-    this.teeth.scale.setScalar(Math.max(0.01, tooth));
-    if (this.species === 'owlmoth') {
-      this.smile.visible = false;
-      this.teeth.scale.multiplyScalar(0.8);
-    }
+    this.teeth.scale.setScalar(Math.max(0.01, tooth * (owl ? 0.8 : 1)));
 
     this.group.scale.setScalar(c.size);
     if (this.fireflies) {
@@ -2394,6 +2541,14 @@ export class CreatureView {
       });
   }
 
+  // Something went bang over there. k: how much it jumps, 0 to 1.
+  flinch(at, k) {
+    (this.scare ||= new THREE.Vector3()).set(at.x, at.y + 1, at.z);
+    this.fright = Math.max(this.fright || 0, 0.35 + 0.75 * k);
+  }
+  wince() {
+    this.ouch = 0.55;
+  }
   setPose(c, dt, g, e, look) {
     const b = this.b,
       t = this.t,
@@ -2575,9 +2730,11 @@ export class CreatureView {
           P['shin' + s][0] = 1.3;
           P['foot' + s][0] = -0.4;
         }
-        P.spine[0] = 0.55;
-        P.head = [0.35, wave(12, 0.04), 0];
-        arms(-1.7, -0.1, -1.6);
+        P.spine[0] = 0.55 + wave(27, 0.016);
+        P.chest[1] = wave(31, 0.022);
+        P.head = [0.35 + wave(23, 0.02), wave(12, 0.04), 0];
+        arms(-1.7 + wave(29, 0.035), -0.1, -1.6);
+        roll = wave(33, 0.01);
         break;
       case 'sleep':
         y -= 0.52 * legs;
@@ -2755,9 +2912,69 @@ export class CreatureView {
         this.coat.userData.u.uFlash.value *= 0.9;
     }
     if (n !== 'cast') this.coat.userData.u.uFlash.value *= Math.exp(-dt * 5);
-    if (c.glad > 0 && (n === 'idle' || n === 'look')) {
-      y += Math.abs(Math.sin(t * 7)) * 0.07;
-      P.head[2] = Math.sin(t * 7) * 0.12;
+    // Praised: a crouch, then a bounce of its own. The wicked hunch up and rub their hands.
+    let squash = 0;
+    if (c.glad > 0 && !(c.sad > 0) && (n === 'idle' || n === 'look' || n === 'happy')) {
+      const J = JOY[this.species],
+        k = (this.joyT || 0) + dt,
+        w = (k - 0.1) * J.hop,
+        up = k < 0.1 ? 0 : Math.abs(Math.sin(w)),
+        calm = 1 - 0.7 * (this.pet || 0),
+        bad = smoothstep(0.25, 0.5, e);
+      y += up * J.high * 1.6 * calm * (1 - bad * 0.75);
+      squash = (k < 0.1 ? 0.09 * Math.sin((k / 0.1) * 1.57) : 0.07 * (0.35 - up)) * calm * (1 - bad * 0.6);
+      roll += Math.sin(w) * J.sway * 0.4 * calm * (1 - bad);
+      P.head[2] = Math.sin(w) * J.sway * calm * (1 - bad);
+      P.head[0] -= 0.1 * (1 - bad);
+      if (!c.hold && !(this.pet > 0.4)) {
+        for (const [s, q] of [
+          ['L', 1],
+          ['R', -1],
+        ]) {
+          // Hands up, and higher with each bounce.
+          P['arm' + s][0] = lerp(-0.35 - 0.2 * up, -1.25 + wave(13, 0.07) * q, bad);
+          P['arm' + s][2] = lerp(q * (0.1 + 0.35 * up), q * -0.5, bad);
+          P['fore' + s] = [lerp(-0.5, -1.0 - wave(13, 0.12) * q, bad), 0, lerp(q * (1.1 + 0.35 * up), 0, bad)];
+        }
+      }
+      P.chest[0] += bad * (0.12 + wave(19, 0.06)); // a chuckle
+      P.head[0] += bad * wave(19, 0.05);
+    }
+
+    // Stroked: it leans into your hand, and pushes its head up at it.
+    if (this.pet > 0.01 && look) {
+      const q = this.hand || (this.hand = new THREE.Vector3());
+      q.copy(look);
+      this.group.worldToLocal(q);
+      const side = clamp(q.x / 1.1, -1, 1) * this.pet,
+        fore = clamp(q.z / 1.1, -1, 1) * this.pet,
+        rub = wave(3.1, 0.05) * this.pet;
+      roll -= side * 0.1;
+      lean += fore * 0.07;
+      P.chest[0] -= 0.05 * this.pet;
+      P.neck[2] = -side * 0.1;
+      P.head[2] += -side * 0.22 + rub;
+      P.head[0] -= 0.14 * this.pet * (fore > -0.4 ? 1 : -0.6) - rub * 0.5;
+    }
+    // Startled: it drops into a crouch with its hands up, and looks for what did that.
+    const fr = Math.min(1, this.fright * 1.6) * (n === 'reel' || n === 'sleep' ? 0 : 1);
+    if (fr > 0) {
+      const k = smoothstep(0, 1, fr),
+        shiver = wave(38, 0.03) * k;
+      squash = Math.max(squash, 0.13 * k);
+      lean -= 0.1 * k;
+      P.spine[0] = lerp(P.spine[0], 0.22, k);
+      P.head[0] = lerp(P.head[0], -0.12, k);
+      P.head[2] = lerp(P.head[2], shiver, k);
+      if (!c.hold)
+        for (const [s, q] of [
+          ['L', 1],
+          ['R', -1],
+        ]) {
+          P['arm' + s] = [lerp(P['arm' + s][0], -1.25 + shiver, k), 0, lerp(P['arm' + s][2], q * 0.25, k)];
+          P['fore' + s] = [lerp(P['fore' + s][0], -1.3, k), 0, 0];
+        }
+      look = this.scare;
     }
 
     // Eyes and head follow whatever has its attention.
@@ -2787,6 +3004,8 @@ export class CreatureView {
       o.z = dampAngle(o.z, p[2], rate, dt);
     }
     b.root.position.y = damp(b.root.position.y, y, 14, dt);
+    this.squash = damp(this.squash || 0, squash, 20, dt);
+    b.root.scale.set(1 + this.squash * 0.5, 1 - this.squash, 1 + this.squash * 0.5);
     b.root.rotation.set(
       damp(b.root.rotation.x, lean, 9, dt),
       damp(b.root.rotation.y, spin, 9, dt),

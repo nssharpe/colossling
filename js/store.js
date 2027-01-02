@@ -1,11 +1,12 @@
 // Save slots. What's in them, and when they may change. shelf.js puts them away in the browser.
 // Each signed-in player (cloud.js) has a box of their own next to it, so people sharing a computer don't share islands.
+import { tidy } from './prefs.js';
 import { Shelf, pack as asFile, albumKey as albumOf } from './shelf.js';
 let box = null,
   shelf = new Shelf(null);
 const blank = () => ({
   slots: [null, null, null],
-  settings: { sound: true, music: true },
+  settings: tidy(),
   eggs: [],
   revs: [0, 0, 0],
   cleared: [false, false, false],
@@ -49,7 +50,8 @@ export function openSlot(i) {
 export function writeSlot(i, state) {
   const c = state.creature,
     e = state.egg,
-    was = sync().slots[i]?.at || 0;
+    old = sync().slots[i],
+    was = old?.at || 0;
   if (was > (seen[i] ?? was)) return 'elsewhere';
   mem.slots[i] = {
     at: (seen[i] = Math.max(Date.now(), was + 1)),
@@ -60,10 +62,28 @@ export function writeSlot(i, state) {
     mins: Math.round(state.t / 60),
     state,
     dirty: !!box,
+    ...(old?.keep ? { keep: true } : {}), // until the server has been told to hold on to the copy before this one
   };
   mem.cleared[i] = false;
   mem.want[i] = 0;
   return saveAll();
+}
+// Which save is in a slot, as a number to remember it by. 0 means the slot is empty.
+export const stamp = (i) => {
+  const s = sync().slots[i];
+  return s ? s.at || -1 : 0;
+};
+// Is there a save here other than the one the player agreed to lose?
+export const changed = (i, agreed = 0) => {
+  const at = stamp(i);
+  return at !== 0 && at !== agreed;
+};
+// The player has deleted the game in this slot and another is about to take its place. The server holds on to the old one for a while.
+export function giveUp(i) {
+  const s = sync().slots[i];
+  if (!s || !box) return;
+  s.keep = true;
+  saveAll();
 }
 // Eggs found on the far islands can be hatched in any slot.
 export function addEgg(species) {
@@ -104,20 +124,22 @@ export function clean(v, depth = 0) {
       out[plain(k)] = land(k, v[k]) ? v[k] : clean(v[k], depth + 1);
   return out;
 }
+const NOT_ONE = 'That file isn’t a Colossling save. Look for one that ends in .json.';
 export function unpack(text, i, check) {
-  if (text.length > 3e6) return 'That file isn’t a Colossling save.';
+  if (text.length > 3e6) return NOT_ONE;
   let d;
   try {
     d = clean(JSON.parse(text));
   } catch {
-    return 'That file isn’t a Colossling save.';
+    return NOT_ONE;
   }
   if (d?.game !== 'colossling' || !d.slot?.state || !check(d.slot.state))
-    return 'That file isn’t a Colossling save this version can open.';
+    return 'This game can’t open that file. It may be from a newer version, or not a Colossling save at all.';
   const { align, size, mins, state } = d.slot,
     who = state.creature || state.egg,
     species = who.species,
-    name = who.name || 'Egg';
+    name = who.name || 'Egg',
+    keep = !!box && !!sync().slots[i]; // it takes the place of a game somebody might want back
   sync().slots[i] = {
     at: Date.now(),
     name: String(name).slice(0, 16),
@@ -127,6 +149,7 @@ export function unpack(text, i, check) {
     mins: +mins || 0,
     state,
     dirty: !!box,
+    ...(keep ? { keep } : {}),
   };
   mem.cleared[i] = false;
   return saveAll() ? null : 'This browser isn’t letting the game save.';
@@ -193,6 +216,7 @@ export function takeSlot(i, slot, rev, { dirty = false, was } = {}) {
 export function sent(i, at, rev) {
   const m = sync();
   m.revs[i] = rev;
+  if (m.slots[i]) delete m.slots[i].keep;
   if (!m.slots[i]) m.cleared[i] = !!at;
   else if (m.slots[i].at === at) m.slots[i].dirty = false;
   saveAll();

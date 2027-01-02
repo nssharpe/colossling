@@ -300,12 +300,87 @@ test('pictures make room oldest first, and only as many as it takes', async () =
   assert.equal(A.keep('third', 'z', pic('D')), true);
   assert.deepEqual(left(), ['a', '']);
 });
+test('settings have a place of their own, are tidied on the way in, and reach every open window', async () => {
+  fresh({
+    [OLD]: before([slot('v1-pim.json', 5), null, null], {
+      settings: { sound: false, music: true, helpers: 'few', vol: 'loud' },
+    }),
+  });
+  const a = await page(),
+    b = await page();
+  assert.equal(a.sync().settings.helpers, 'few');
+  assert.equal(a.sync().settings.vol, 1);
+  a.sync().settings.text = 1.3;
+  a.saveAll();
+  assert.equal(b.sync().settings.text, 1.3);
+  b.openSlot(0);
+  b.writeSlot(0, at('Moss', 60));
+  b.sync().settings.sound = true;
+  b.saveAll();
+  assert.equal(a.sync().settings.text, 1.3);
+  assert.equal(a.sync().settings.sound, true);
+  const all = Object.keys(box).find((k) => /:all$/.test(k));
+  box[all] = box[all].replace('1.3', '"<b>"');
+  assert.equal((await page()).sync().settings.text, 1);
+  assert.equal(a.sync().settings.text, 1);
+});
+test('a deleted game stays until the new one is saved, and an old window can’t bring it back', async () => {
+  fresh({ [OLD]: before(three()) });
+  const old = await oldPage(),
+    S = await page(),
+    agreed = S.stamp(0);
+  assert.equal(S.changed(0, agreed), false);
+  assert.equal(names(await page())[0], three()[0].name);
+  S.giveUp(0);
+  S.openSlot(0);
+  assert.equal(S.writeSlot(0, at('Moss', 1)), true);
+  old.sync();
+  old.saveAll();
+  assert.equal(names(await page())[0], 'Moss');
+  assert.equal(S.changed(0, agreed), true);
+});
+test('if the older game had to be put back online, everything is still there when the newer one returns', async () => {
+  const list = three();
+  fresh({ [OLD]: before(list) });
+  const S = await page();
+  S.openSlot(0);
+  S.writeSlot(0, at('Moss', 900));
+  // The older game comes back. It lists the games it knew about, and refuses to open them rather than spoil them.
+  const old = await oldPage();
+  assert.deepEqual(names(old), [list[0].name, list[1].name, list[2].name]);
+  for (const i of [0, 1, 2]) assert.ok(old.openSlot(i).v > 900);
+  // Somebody starts again in one of the places.
+  old.clearSlot(1);
+  old.openSlot(1);
+  assert.equal(old.writeSlot(1, at('Fern', 60)), true);
+  // And then the newer one returns.
+  const back = await page();
+  assert.deepEqual(names(back), ['Moss', list[1].name, list[2].name]);
+  assert.equal(back.sync().slots[0].state.t, 900);
+  assert.match(back.aside()[0].text, /Fern/);
+});
+test('an older copy of the game never says that a place with a new game in it is empty', async () => {
+  fresh();
+  const S = await page();
+  S.openSlot(1);
+  S.writeSlot(1, at('Moss', 60));
+  const old = await oldPage();
+  assert.deepEqual(names(old), [null, 'Moss', null]);
+  assert.ok(old.openSlot(1).v > 900);
+  S.openSlot(0);
+  S.writeSlot(0, at('Fern', 60));
+  assert.deepEqual(names(old), ['Fern', 'Moss', null]);
+  S.clearSlot(1);
+  assert.deepEqual(names(old), ['Fern', null, null]);
+  assert.deepEqual(names(await page()), ['Fern', null, null]);
+});
 test('saving one game doesn’t write the others again', async () => {
   fresh({ [OLD]: before(three()) });
   const S = await page(),
     wrote = [],
     set = localStorage.setItem;
   S.openSlot(0);
+  S.writeSlot(0, at('Moss', 50));
   localStorage.setItem = (k, v) => {
     wrote.push(k);
     set(k, v);

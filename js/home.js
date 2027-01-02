@@ -9,6 +9,7 @@ import { SHELF } from './sim/whelks.js';
 import { goldCount, roomFor } from './sim/ravel.js';
 import { shellArt } from './bouts.js';
 import { Thumb, THUMB_HTML } from './thumb.js';
+import { letter } from './util.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -97,9 +98,9 @@ export class Home {
       w = g.world,
       s = w.s;
     if (this.on || !g.playing || g.paused || g.sailing || (s.won && !s.won.seen)) return;
-    if (!this.ready) return this.ui.toast('Finish your first lessons, and the Spire will open.');
+    if (!this.ready) return this.ui.toast('Finish your first lessons, and the Spire will open.', 'plain', 'reply');
     if (s.tussle) return;
-    if (s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain');
+    if (s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain', 'reply');
     g.controls.cancel();
     g.controls.setCasting(false);
     w.hand.charge = w.hand.whelk = null;
@@ -180,7 +181,7 @@ export class Home {
   key(e) {
     if (!this.on) return false;
     if (this.thumb.key(e)) return true;
-    if (e.code === 'Escape' || e.code === 'KeyH') {
+    if (e.code === 'Escape' || letter(e) === 'h') {
       if (!$('#homeinfo').hidden) this.close();
       else if (!this.ui.closeMind()) this.leave();
     }

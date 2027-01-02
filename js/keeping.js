@@ -41,7 +41,7 @@ export function notes() {
   if (spare)
     out += line(
       spare,
-      'One of your games was played in two windows at once. This is the newer one. The other has been put aside for you.',
+      'Two different games turned up in the same place. One is in the list below, and the other has been put aside for you.',
     );
   if (!out && slot >= 0 && forgets() && !player() && !told())
     out = `<div class="keepnote"><p>This browser clears a game’s saves when you stay away for more than a week. If you might, save yours to a file first. It opens again here, or on any computer.</p><button class="link" data-save="${slot}" data-keep="week">Save to a file</button><button class="link" data-keep="week">Got it</button></div>`;
@@ -77,7 +77,8 @@ const stay = (e) => e.preventDefault();
 export function unsaved(game, on) {
   const bar = $('#unsaved');
   if (letGo() > said) {
-    if (!said) game.ui.toast('This browser was full, so your oldest pictures made room for your game.', 'plain');
+    if (!said)
+      game.ui.toast('This browser was full, so your oldest pictures made room for your game.', 'plain', 'first');
     said = letGo();
   }
   if (!bar || bar.hidden === !on) return;

@@ -1,6 +1,6 @@
 // Going small: what the keys and the mouse do down there, where the camera goes, and the few words on the screen.
 import * as THREE from 'three';
-import { clamp, damp, dampAngle, lerp } from './util.js';
+import { clamp, damp, dampAngle, lerp, letter, pressing } from './util.js';
 import { WalkerView, crown } from './view/walkerView.js';
 import {
   canShrink,
@@ -100,6 +100,7 @@ export class Small {
       return this.ui.toast(
         w.s.tussle || w.s.trial ? 'Finish this first.' : 'Finish your first lessons, and then you can go small.',
         'plain',
+        'reply',
       );
     const C = g.controls,
       p = at || (C.ground && C.mouse.inside && C.mouse.onLand !== false ? C.ground : C.cam.focus);
@@ -117,6 +118,7 @@ export class Small {
     this.k = 0;
     this.from = { p: v.position.clone(), q: v.quaternion.clone() };
     Object.assign(this.cam, { yaw: m.ry + Math.PI, pitch: 0.13, dist: 6, d: 6, x: m.x, y: m.y + 1.1, z: m.z });
+    this.from.round = this.detour(this.from.p, m);
     this.keys.clear();
     this.ptr = null;
     this.said = null;
@@ -151,11 +153,25 @@ export class Small {
       }
     }
   }
+  // On the way down the camera goes round your creature, not through it. Returns how far to swing out, and to which side.
+  detour(a, m) {
+    const c = this.w.s.creature,
+      big = c.size * (c.big || 1),
+      R = 1.9 * big + 1.5,
+      bx = m.x + Math.sin(this.cam.yaw) * 6 - a.x,
+      bz = m.z + Math.cos(this.cam.yaw) * 6 - a.z,
+      L = Math.hypot(bx, bz) || 1,
+      f = ((c.x - a.x) * bx + (c.z - a.z) * bz) / (L * L),
+      off = ((c.x - a.x) * bz - (c.z - a.z) * bx) / L; // how far it stands to one side of the way
+    if (f < 0.05 || f > 1.05 || Math.abs(off) > R || a.y + (m.y + 2 - a.y) * f > c.y + 3.6 * big) return null;
+    const k = (off > 0 ? off - R : off + R) / Math.max(0.5, Math.sin(Math.PI * clamp(f))) / L;
+    return { x: bz * k, z: -bx * k };
+  }
   leave() {
     const G = this.w?.small?.game;
     if (this.on && G && !G.done && !(this.sure > this.t)) {
       this.sure = this.t + 5;
-      this.ui.toast('That ends the game of hide and seek. Press X again if you’re sure.', 'plain');
+      this.ui.toast('That ends the game of hide and seek. Press X again if you’re sure.', 'plain', 'reply');
       return;
     }
     if (this.on && this.w.small) growBack(this.w);
@@ -172,16 +188,20 @@ export class Small {
     const C = this.g.controls,
       cam = this.g.view.camera;
     C.chase = null;
-    cam.fov = 46;
-    cam.updateProjectionMatrix();
     this.g.view.clip = null;
     this.g.view.small = false;
     if (at) {
       C.follow = false;
       Object.assign(C.want, { x: at.x, z: at.z, dist: 30, yaw: this.cam.yaw, pitch: 0.62 });
-      Object.assign(C.cam, { dist: 9, yaw: this.cam.yaw, pitch: 0.35 });
-      C.cam.focus.set(at.x, this.w.h(at.x, at.z), at.z);
+      // From where your eyes are now, and gently. The wide view down here narrows again on the way up (controls.js).
+      Object.assign(C.cam, { dist: this.cam.d * 1.25, yaw: this.cam.yaw, pitch: this.cam.pitch });
+      C.cam.focus.set(at.x, this.w.h(at.x, at.z) + 1.1, at.z);
+      C.lift = 0;
+      C.soft = 1;
       this.g.sound('whoosh');
+    } else {
+      cam.fov = 46;
+      cam.updateProjectionMatrix();
     }
   }
   reset() {
@@ -193,7 +213,7 @@ export class Small {
   key(e) {
     if (!this.on) {
       if (
-        e.code === 'KeyX' &&
+        letter(e) === 'x' &&
         !e.repeat &&
         !e.ctrlKey &&
         !e.metaKey &&
@@ -207,24 +227,26 @@ export class Small {
       return false;
     }
     if (this.g.paused || e.ctrlKey || e.metaKey || e.altKey) return false;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
+    if (pressing(e)) return true;
+    if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
     this.keys.add(e.code);
     this.g.wake();
     if (e.repeat) return true;
-    if (e.code === 'Escape' || e.code === 'KeyX') {
+    const L = letter(e);
+    if (e.code === 'Escape' || L === 'x') {
       if (this.fitting) this.bits(false);
       else if (!$('#small .photo').hidden && e.code === 'Escape') this.photoT = 0;
       else if (!$('#small .chat').hidden && this.ask) this.shut();
       else this.leave();
     } else if (e.code === 'Space') this.w.small.hop = true;
-    else if (e.code === 'KeyE' || e.code === 'Enter') this.act('use');
-    else if (e.code === 'KeyF') this.act('ride');
-    else if (e.code === 'KeyN') this.act('hum');
-    else if (e.code === 'KeyC') this.act('call');
-    else if (e.code === 'KeyR') this.act('roar');
-    else if (e.code === 'KeyY' && this.ask) this.act('yes');
-    else if (e.code === 'KeyP') this.act('snap');
-    else if (e.code === 'KeyB') this.act('bits');
+    else if (L === 'e' || e.code === 'Enter') this.act('use');
+    else if (L === 'f') this.act('ride');
+    else if (L === 'n') this.act('hum');
+    else if (L === 'c') this.act('call');
+    else if (L === 'r') this.act('roar');
+    else if (L === 'y' && this.ask) this.act('yes');
+    else if (L === 'p') this.act('snap');
+    else if (L === 'b') this.act('bits');
     return true;
   }
   down(e) {
@@ -461,7 +483,8 @@ export class Small {
     else if (e.st === 'thump') {
       this.shake = clamp(0.1 + e.b * 0.08, 0.1, 0.55);
       g.view.thump = { x: e.x, z: e.z, r: 6 + e.b * 3, t: 0 };
-    } else if (e.st === 'nowhere') say('There’s nothing to hide behind here. Try another village.', 'plain');
+    } else if (e.st === 'nowhere')
+      this.ui.toast('There’s nothing to hide behind here. Try another village.', 'plain', 'reply');
     else if (e.st === 'count') {
       this.pals = e;
       $('#small .count').hidden = false;
@@ -586,7 +609,7 @@ export class Small {
     const cp = Math.cos(q.pitch),
       at = (this.at ||= new THREE.Vector3());
     this.shake = Math.max(0, (this.shake || 0) - dt * 1.4);
-    const sh = this.shake * Math.sin(this.t * 60);
+    const sh = g.controls.calm ? 0 : this.shake * Math.sin(this.t * 60);
     at.set(q.x + Math.sin(q.yaw) * cp * q.d, q.y + Math.sin(q.pitch) * q.d + sh, q.z + Math.cos(q.yaw) * cp * q.d);
     at.y = Math.max(at.y, Math.max(0, w.h(at.x, at.z)) + 0.55);
     const over = m.ride || this.fitting ? 0 : Math.max(0, 3.6 - q.d) * 0.42;
@@ -618,6 +641,12 @@ export class Small {
     if (this.k < 1) {
       const e = this.k * this.k * (3 - 2 * this.k);
       v.position.lerpVectors(this.from.p, at, e);
+      const R = this.from.round,
+        out = Math.sin(Math.PI * e);
+      if (R) {
+        v.position.x += R.x * out;
+        v.position.z += R.z * out;
+      }
       const to = (this.q2 ||= new THREE.Quaternion()).copy(v.quaternion);
       v.quaternion.copy(this.from.q).slerp(to, e);
     }
@@ -633,7 +662,11 @@ export class Small {
     C.yaw = q.yaw;
     C.pitch = 0.5;
     g.view.small = true;
-    g.view.veil = !m.ride && this.k > 0.5 && !(this.watch > 0) && doze < 0.3 && this.blocked(v.position, q, c);
+    const by =
+      Math.hypot(v.position.x - c.x, v.position.y - c.y - 1.7 * c.size, v.position.z - c.z) < 2.3 * c.size + 1.5;
+    g.view.veil =
+      (this.k < 1 && by && !m.ride) ||
+      (!m.ride && this.k > 0.5 && !(this.watch > 0) && doze < 0.3 && this.blocked(v.position, q, c));
     g.view.clip = { x: v.position.x, y: v.position.y, z: v.position.z, fx: q.x, fy: q.y, fz: q.z };
     if ((this.photoT = (this.photoT || 0) - dt) < 0 && !$('#small .photo').hidden) $('#small .photo').hidden = true;
     if (this.photoT > 0) {

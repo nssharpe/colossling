@@ -35,13 +35,22 @@ const mix = (out, b, at = 0, v = 1) => {
   for (let i = 0; i < b.length && i0 + i < out.length; i++) out[i0 + i] += b[i] * v;
   return out;
 };
-const drop = (out, { at = 0, f = 120, to = 45, d = 0.3, v = 1 }) => {
+// edge: how much of the 3rd, 5th and 7th harmonics to add. A laptop can't play 50 Hz, but hearing those, you hear the 50 as well.
+const drop = (out, { at = 0, f = 120, to = 45, d = 0.3, v = 1, edge = 0 }) => {
   let p = 0;
   for (let i = Math.floor(at * SR), n = i; i < out.length; i++) {
     const t = (i - n) / SR;
     p += (TAU * (to + (f - to) * Math.exp(-t * 18))) / SR;
-    out[i] += Math.sin(p) * Math.exp((-t * 5) / d) * v;
+    const env = Math.exp((-t * 5) / d) * v;
+    out[i] += Math.sin(p) * env;
+    if (edge) out[i] += (Math.sin(3 * p) * 0.6 + Math.sin(5 * p) + Math.sin(7 * p) * 0.8) * edge * env;
   }
+};
+// The crack at the front of something heavy, in the middle of the range, where small speakers are strong.
+const knock = (out, r, { at = 0, f = 620, d = 0.07, v = 1 }) => {
+  breath(out, r, { at, d, f, to: f * 0.6, q: 0.9, v: v * 1.5 });
+  ring(out, f * (0.5 + r() * 0.1), v * 0.6, d * 1.6, at);
+  ring(out, f * (0.84 + r() * 0.1), v * 0.4, d, at);
 };
 const chips = (out, r, n, span, o) => {
   for (let i = 0; i < n; i++) {
@@ -81,14 +90,16 @@ export const FX = {
     },
   ],
   thud: [
-    0.495,
+    0.37,
     4,
     (r) => {
       const o = buf(0.5);
-      drop(o, { f: 150, to: 52 + r() * 8, d: 0.26 });
+      drop(o, { f: 150, to: 52 + r() * 8, d: 0.26, edge: 0.3 });
       breath(o, r, { d: 0.06, f: 380, q: 0.7, v: 1.1 });
+      breath(o, r, { d: 0.2, f: 520, to: 300, q: 0.9, v: 1.5 });
+      knock(o, r, { f: 560, d: 0.1, v: 1.1 });
       chips(o, r, 5, 0.16, { f: 1400, v: 0.3, at: 0.02 });
-      return o;
+      return soft(o, 1.5);
     },
   ],
   splash: [
@@ -114,42 +125,46 @@ export const FX = {
     },
   ],
   crash: [
-    0.661,
+    0.49,
     3,
     (r) => {
       const o = buf(1.1);
-      drop(o, { f: 130, to: 44, d: 0.35, v: 0.8 });
+      drop(o, { f: 130, to: 44, d: 0.35, v: 0.8, edge: 0.15 });
       chips(o, r, 26, 0.7, { f: 1100, v: 1 });
       for (let i = 0; i < 9; i++) ring(o, 260 + r() * 900, 0.4 * r(), 0.08 + r() * 0.1, r() * 0.45);
-      breath(o, r, { d: 0.5, f: 420, q: 0.5, v: 0.9 });
-      return o;
+      breath(o, r, { d: 0.5, f: 520, q: 0.6, v: 1.3 });
+      return soft(o, 1.2);
     },
   ],
   crack: [
-    0.708,
+    0.42,
     2,
     (r) => {
       const o = buf(1.2);
       breath(o, r, { d: 0.05, f: 2600, to: 900, q: 0.5, v: 1.3 });
-      drop(o, { f: 110, to: 32, d: 0.7, v: 0.9 });
-      chips(o, r, 18, 0.9, { f: 900, v: 0.8, at: 0.03 });
-      return o;
+      drop(o, { f: 110, to: 32, d: 0.7, v: 0.9, edge: 0.25 });
+      knock(o, r, { f: 700, d: 0.16, v: 1 });
+      breath(o, r, { d: 0.6, f: 620, to: 330, q: 0.8, v: 1.1 });
+      chips(o, r, 18, 0.9, { f: 900, v: 1.2, at: 0.03 });
+      return soft(o, 1.4);
     },
   ],
   boom: [
-    0.525,
+    0.5,
     2,
     (r) => {
       const o = buf(1.8);
-      drop(o, { f: 120, to: 30, d: 1, v: 1 });
+      drop(o, { f: 120, to: 30, d: 1, v: 1, edge: 0.22 });
       breath(o, r, { d: 1.1, f: 620, to: 90, q: 0.5, v: 1.5 });
       breath(o, r, { d: 0.05, f: 1700, q: 0.5, v: 0.9 });
+      breath(o, r, { d: 1, f: 900, to: 340, q: 0.7, v: 1.9 });
+      knock(o, r, { f: 520, d: 0.18, v: 1.2 });
       chips(o, r, 14, 1, { f: 600, v: 0.5, at: 0.15 });
       return soft(o, 1.6);
     },
   ],
   thunder: [
-    0.468,
+    0.55,
     2,
     (r) => {
       const o = buf(3.6);
@@ -228,15 +243,17 @@ export const FX = {
     },
   ],
   timber: [
-    0.531,
+    0.4,
     3,
     (r) => {
       const o = buf(1.2);
       for (let i = 0; i < 11; i++) ring(o, 300 + r() * 500 + i * 14, 0.28, 0.03, i * 0.03 * (1 + r()));
       breath(o, r, { at: 0.2, a: 0.25, d: 0.25, f: 800, to: 1700, q: 0.6, v: 0.5 });
-      drop(o, { at: 0.62, f: 130, to: 50, d: 0.26, v: 0.9 });
+      drop(o, { at: 0.62, f: 130, to: 50, d: 0.26, v: 0.9, edge: 0.3 });
+      knock(o, r, { at: 0.62, f: 480, d: 0.1, v: 0.9 });
+      breath(o, r, { at: 0.62, d: 0.2, f: 540, to: 320, q: 0.9, v: 1.1 });
       chips(o, r, 16, 0.4, { at: 0.62, f: 2200, v: 0.5 });
-      return o;
+      return soft(o, 1.3);
     },
   ],
   plop: [
@@ -647,14 +664,16 @@ export const FX = {
   ],
   press: [0.305, 3, (r) => BAND.tap(Math.floor(r() * 99))], // a fingertip on a button
   step: [
-    0.38,
+    0.32,
     5,
     (r) => {
       const o = buf(0.45);
-      drop(o, { f: 105, to: 42, d: 0.2 });
+      drop(o, { f: 105, to: 42, d: 0.2, edge: 0.3 });
       breath(o, r, { a: 0.008, d: 0.1, f: 270, q: 0.6, v: 1 });
+      breath(o, r, { a: 0.006, d: 0.17, f: 430, to: 260, q: 0.9, v: 1.3 });
+      knock(o, r, { f: 440, d: 0.08, v: 0.8 });
       chips(o, r, 7, 0.14, { f: 1700, v: 0.22, at: 0.015 });
-      return o;
+      return soft(o, 1.4);
     },
   ], // the creature's foot
   patter: [
@@ -823,6 +842,66 @@ export const FX = {
       return o;
     },
   ],
+  // New ones go at the end: each sound's dice come from its place in the list.
+  set: [
+    0.42,
+    4,
+    (r) => {
+      const o = buf(0.3);
+      drop(o, { f: 170, to: 84, d: 0.1, v: 0.8, edge: 0.2 });
+      knock(o, r, { f: 420, d: 0.045, v: 0.6 });
+      breath(o, r, { at: 0.01, a: 0.02, d: 0.13, f: 1500, to: 800, q: 0.6, v: 0.5 });
+      return o;
+    },
+  ], // something put down gently
+  root: [
+    0.4,
+    3,
+    (r) => {
+      const o = buf(0.75);
+      breath(o, r, { a: 0.16, d: 0.2, f: 380, to: 900, q: 0.8, v: 0.8 });
+      for (let i = 0; i < 12; i++)
+        ring(o, 240 + r() * 420 + i * 16, 0.3 + r() * 0.25, 0.025, 0.02 + i * 0.018 * (0.7 + r()));
+      knock(o, r, { at: 0.26, f: 640, d: 0.06, v: 1 });
+      drop(o, { at: 0.26, f: 150, to: 70, d: 0.14, v: 0.7, edge: 0.2 });
+      chips(o, r, 12, 0.35, { at: 0.28, f: 2000, v: 0.4 });
+      return o;
+    },
+  ], // a tree coming out of the ground
+  ice: [
+    0.3,
+    3,
+    (r) => {
+      const o = buf(1.5);
+      breath(o, r, { a: 0.1, d: 0.5, f: 5200, to: 2400, q: 0.7, v: 0.5 });
+      for (let i = 0; i < 22; i++) {
+        const u = r();
+        ring(o, 1500 + r() * 3200, 0.26 * (1 - u * 0.6), 0.05 + r() * 0.16, 0.05 + 0.8 * u * u);
+      }
+      chips(o, r, 14, 0.7, { at: 0.06, f: 3200, v: 0.35, q: 4 });
+      return o;
+    },
+  ], // water deciding to be solid
+  bloop: [
+    0.3,
+    3,
+    (r) => {
+      const o = buf(0.9);
+      for (let i = 0; i < 4; i++) {
+        const f = 190 + i * 70 + r() * 50,
+          at = i * 0.13 + r() * 0.03;
+        let p = 0;
+        for (let j = Math.floor(at * SR), n = j; j < o.length; j++) {
+          const t = (j - n) / SR,
+            e = Math.min(1, t * 60) * Math.exp(-t * 13);
+          if (e < 0.001 && t > 0.1) break;
+          p += (TAU * f * (1 + t * 4.5)) / SR;
+          o[j] += (Math.sin(p) + 0.25 * Math.sin(2 * p)) * e * (i === 3 ? 1 : 0.55);
+        }
+      }
+      return o;
+    },
+  ], // a bubble the size of a house
 };
 export const CREATURE = new Set(['purr', 'whimper', 'roar', 'hello', 'grunt', 'hum']);
 let salt = 0;
@@ -862,6 +941,41 @@ export const TUNELETS = {
     [0.2, 'oo', 7, 1.2, 0.5],
     [0.2, 'oo', 11, 1.2, 0.45],
   ],
+  // Each miracle that has no noise of its own gets its own little tune.
+  bounty: [...up('wood', [7, 9, 11, 14, 16, 18], 0.06, 0.5, 0.7), ...up('thumb', [18, 16, 14], 0.1, 0.8, 0.5, 0.42)],
+  grove: [
+    [0, 'rub', null, 0.3, 0.8],
+    ...up('thumb', [0, 4, 7, 9, 11, 14, 16], 0.075, 0.9, 0.55, 0.05),
+    [0.5, 'flute', 14, 0.7, 0.45],
+  ],
+  mending: [
+    [0, 'hum', 7, 0.9, 0.6],
+    [0.3, 'hum', 9, 0.5, 0.55],
+    [0.62, 'hum', 11, 1.3, 0.65],
+    ...up('glass', [14, 18, 21], 0.12, 1, 0.35, 0.62),
+  ],
+  shield: [
+    [0, 'bass', 0, 1.2, 0.7],
+    [0.04, 'ah', 7, 1.5, 0.45],
+    [0.12, 'ah', 11, 1.4, 0.4],
+    ...up('glass', [14, 18, 21], 0.05, 1.6, 0.5, 0.2),
+  ],
+  lamp: [
+    [0, 'glass', 14, 1.6, 0.6],
+    [0.22, 'glass', 18, 1.6, 0.5],
+    [0.1, 'oo', 11, 1.8, 0.5],
+    [0.5, 'thumb', 21, 1, 0.4],
+  ],
+  lost: [
+    [0, 'flute', 9, 0.35, 0.6],
+    [0.36, 'flute', 8, 0.35, 0.55],
+    [0.74, 'oo', 4, 1.3, 0.55],
+  ], // somebody has stopped believing
+  calm: [
+    [0, 'string', 7, 1, 0.5],
+    [0.2, 'string', 4, 1, 0.45],
+    [0.42, 'hum', 0, 1.4, 0.55],
+  ], // the bad weather has gone
   charge: up('glass', [7, 9, 11, 14], 0.06, 0.5, 0.4),
   store: [
     [0, 'wood', 7, 0.5, 0.6],

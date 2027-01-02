@@ -1114,7 +1114,9 @@ export class World {
       return this.land(e, true, speed);
     }
     if (speed > 7) {
-      this.fx('dust', e.x, e.z);
+      // hit: how hard it came down, for the dust and the camera
+      const heft = { rock: 1, boulder: 1.4, tree: 0.8 }[e.kind] || 0.4;
+      this.fx('dust', e.x, e.z, { hit: speed * heft * (0.7 + 0.3 * (e.size || 1)) });
       if (e.kind !== 'food') this.emit('sfx', { name: 'thud', x: e.x, z: e.z });
       if (e.kind === 'folk' && speed > 17) this.hurt(e, (speed - 14) * 0.022);
       e.vy = Math.abs(e.vy) * 0.32;
@@ -1134,7 +1136,7 @@ export class World {
     e.mode = 'rest';
     e.y = g;
     e.vx = e.vy = e.vz = 0;
-    this.fx('dust', e.x, e.z);
+    this.fx('dust', e.x, e.z, { hit: 26 });
     this.emit('sfx', { name: 'thud', x: e.x, z: e.z });
     const b = this.nearest(this.s.buildings, e.x, e.z, undefined, 3),
       t = this.nearest(this.s.things, e.x, e.z, (o) => o.kind === 'tree' && o.mode === 'rest', 2.5);
@@ -1192,6 +1194,12 @@ export class World {
       this.fx('poof', e.x, e.z);
       this.remove(e);
       return;
+    }
+    if (!sea && !e.thrown && speed <= 7 && e.gift !== undefined) {
+      // put down by hand
+      const big = e.kind === 'tree' ? 1.5 : e.kind === 'rock' ? 1.2 * (e.size || 1) : 0.7;
+      this.fx('dust', e.x, e.z, { hit: 2 * big });
+      this.emit('sfx', { name: 'set', x: e.x, z: e.z, rate: 1.1 / (0.6 + 0.4 * big) });
     }
     if (e.trial || e.item) return;
     if (titanGets(this, e, speed)) return;

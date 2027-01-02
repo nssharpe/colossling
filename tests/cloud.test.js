@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { server, device, page, helper, two, apart } from './lib/cloudlab.js';
+import { server, device, page, helper, pageFrom2026, two, apart } from './lib/cloudlab.js';
 const old = JSON.parse(readFileSync(new URL('./saves/v1-pim.json', import.meta.url), 'utf8')),
   v1 = old.slots?.find(Boolean).state || old.slot?.state || old.state || old;
 
@@ -255,4 +255,20 @@ test('when both really have played on, the player is still asked', async () => {
   assert.equal(again.has(), 'A2');
   await again.cloud.takeTheirs(0);
   assert.equal(again.has(), 'B1');
+});
+test('if the older game had to be put back online, a signed-in player still has every game', async () => {
+  const { a, b, da, S } = await two();
+  await a.load(0);
+  await a.play('A1');
+  const old = await pageFrom2026(da);
+  assert.equal(await old.load(0), 'A1');
+  await old.play('A2');
+  assert.equal((await S.marks())[0], 'A2');
+  assert.equal(await b.load(0), 'A2');
+  // And back to the newer one, which takes up what was played in between.
+  const again = page(da);
+  assert.equal(await again.load(0), 'A2');
+  await again.play('A3');
+  assert.equal(await b.load(0), 'A3');
+  assert.deepEqual(again.store.aside(), []);
 });
