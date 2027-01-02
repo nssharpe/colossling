@@ -41,13 +41,18 @@ export const finished = (() => {
   return JSON.stringify(w.save());
 })();
 // That game, with one story told and its letter open, on the island it came from.
+const there = {};
 export function withLetter(id, past) {
-  const s = JSON.parse(finished),
-    L = LETTERS[id];
-  (L.isle === s.isle ? s.wishes : s.atlas[L.isle].tales).done[L.after] = { good: past === 'kind' ? 1 : -1, t: 9 };
+  const L = LETTERS[id];
+  there[L.isle] ||= JSON.stringify(
+    (L.isle === 'home' ? World.load(JSON.parse(finished)).sail('ember') : World.load(JSON.parse(finished)))
+      .sail(L.isle)
+      .save(),
+  );
+  const s = JSON.parse(there[L.isle]);
+  s.wishes.done[L.after] = { good: past === 'kind' ? 1 : -1, t: 9 };
   s.post = { wait: 99, done: {} };
-  let w = World.load(s);
-  if (w.s.isle !== L.isle) w = w.sail(L.isle);
+  const w = World.load(s);
   w.heard = [];
   w.on('letter', (e) => w.heard.push(e));
   openLetter(w, id);
