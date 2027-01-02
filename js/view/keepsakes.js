@@ -10,6 +10,7 @@ export function keepsakes({ at, ball, box, cyl, ring, cone, lathe, round }) {
     LEAF = ['#3f8a4a', '#8fd06a'],
     STRAW = ['#c99a3a', '#f4d98a'],
     SNOW = ['#cfe0ee', '#ffffff'],
+    KNIT = ['#c8405e', '#ff8a9c'],
     INK = '#2a1a24';
   // ---- parts
   const post = (x, h, z = 0, r = 0.07, c = WOOD) => [at(cyl(r, r * 1.2, h, 7), x, h / 2, z), ...c],
@@ -489,25 +490,21 @@ export function keepsakes({ at, ball, box, cyl, ring, cone, lathe, round }) {
     hat: () => [dot(0, 0.05, 0, 0.9, ['#a89084', '#c4b0a0'], 0.16), ...hat(0.05, 0.24, 0, 1.15, DARK, '#d9455a')],
 
     // ---- Mittenfell
+    // All one wool, the same as the balls of it. It goes around the post a few times, any old how, and away over the snow.
     scarfpost: () => [
-      post(0, 2, 0, 0.11),
-      ...[...Array(7)].map((_, i) => [
-        at(ring(0.2, 0.1), 0, 0.55 + i * 0.2, 0, 1, 1, 1, 1.57, 0, i % 2 ? 0.08 : -0.08),
-        SOCKS[i % 6],
-      ]),
-      ...[...Array(7)].map((_, i) =>
-        slab(
-          0.34,
-          0.07,
-          0.42,
-          0.22 + Math.sin(i) * 0.1,
-          0.06 + (i ? 0 : 0.16),
-          0.3 + i * 0.36,
-          [SOCKS[(i + 2) % 6]],
-          i ? 0 : 0.6,
-        ),
+      post(0, 2, 0, 0.13),
+      ...[
+        [1.5, 0.32, 0.3],
+        [1.34, -0.3, 2.2],
+        [1.16, 0.2, 4],
+      ].map(([y, tip, a]) => [at(ring(0.21, 0.1), 0, y, 0, 1, 1, 1.5, 1.57 + tip, 0, a), ...KNIT]),
+      dot(0.1, 1.28, 0.28, 0.17, KNIT, 0.2),
+      slab(0.3, 0.8, 0.08, -0.12, 0.88, 0.34, KNIT, -0.12, 0, -0.14),
+      ...[-0.1, 0, 0.1].map((x) => slab(0.05, 0.16, 0.04, x - 0.18, 0.42, 0.39, CREAM, -0.12, 0, -0.14)),
+      slab(0.3, 1.2, 0.08, 0.24, 0.66, 0.56, KNIT, -0.5, 0, 0.1),
+      ...[...Array(8)].map((_, i) =>
+        slab(0.32, 0.07, 0.5, 0.34 + Math.sin(i * 1.1) * 0.24, 0.05, 0.98 + i * 0.42, KNIT, 0, Math.cos(i * 1.1) * 0.5),
       ),
-      ...[-0.1, 0, 0.1].map((x) => slab(0.05, 0.04, 0.2, 0.2 + x, 0.05, 2.75, ['#fff6e4'])),
     ],
     // Flung down in loops, and two people sitting in it.
     scarfheap: () => [
@@ -527,7 +524,7 @@ export function keepsakes({ at, ball, box, cyl, ring, cone, lathe, round }) {
             i,
             Math.cos(i * 2.9) * 0.24,
           ),
-          SOCKS[i % 6],
+          ...(i % 2 ? KNIT : ['#f0dcc4', '#fff6e4']),
         ];
       }),
       ...[
@@ -821,13 +818,14 @@ export function keepsakes({ at, ball, box, cyl, ring, cone, lathe, round }) {
     ],
     rowboat: () => boat(0, 0.3, 0.16, 0),
     smalllake: () => [
-      [at(cyl(1.02, 1.1, 0.05, 22), 0, 0.02, 0), '#c98f4e', '#e8bf7d'],
-      [at(cyl(0.94, 0.94, 0.03, 22), 0, 0.045, 0), '#3f8fb0', '#6fc0d4'],
-      ...[0.5, 0.72].map((r, i) => [at(ring(r, 0.008), 0, 0.064, 0, 1, 1, 1, 1.57), ['#a9dfe8', '#8fd0dc'][i]]),
-      ...boat(0, 0.5, 0, 0).map(([g, ...c]) => [at(g, 0, 0.03, 0, 0.46), ...c]),
+      // deep enough in the sand that a slope doesn't poke through the water
+      [at(cyl(1.02, 1.16, 0.4, 22), 0, -0.07, 0), '#c98f4e', '#e8bf7d'],
+      [at(cyl(0.94, 0.94, 0.03, 22), 0, 0.125, 0), '#3f8fb0', '#6fc0d4'],
+      ...[0.5, 0.72].map((r, i) => [at(ring(r, 0.008), 0, 0.144, 0, 1, 1, 1, 1.57), ['#a9dfe8', '#8fd0dc'][i]]),
+      ...boat(0, 0.5, 0, 0).map(([g, ...c]) => [at(g, 0, 0.09, 0, 0.46), ...c]),
       ...[2.3, 2.5, 2.75].flatMap((a, i) => [
-        post(Math.cos(a) * 0.86, 0.34 + i * 0.07, Math.sin(a) * 0.86, 0.012, LEAF),
-        dot(Math.cos(a) * 0.86, 0.36 + i * 0.07, Math.sin(a) * 0.86, 0.03, DARK, 0.08),
+        post(Math.cos(a) * 0.86, 0.42 + i * 0.07, Math.sin(a) * 0.86, 0.012, LEAF),
+        dot(Math.cos(a) * 0.86, 0.44 + i * 0.07, Math.sin(a) * 0.86, 0.03, DARK, 0.08),
       ]),
     ],
     boatdune: () => [dot(0, 0, 0, 1.1, ['#d9a55c', '#f4d08a'], 0.42), ...boat(-1.3, 0.2, 0.1, 0.75)],

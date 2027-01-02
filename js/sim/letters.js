@@ -1958,7 +1958,7 @@ function keep(w, id, D) {
     if (
       (t.kind === 'tree' || t.kind === 'rock') &&
       t.mode === 'rest' &&
-      near(t, q, 2.4) &&
+      near(t, q, 3.2) &&
       L[D.v].ways?.[D.w].do !== 'gather'
     )
       w.remove(t);
@@ -1987,7 +1987,7 @@ function room(w, x, z) {
       Math.max(0, w.terrain.slopeAt(px, pz) - 0.3) * 30 +
       (w.s.buildings.some((b) => near(b, { x: px, z: pz }, 4.2)) ? 30 : 0) +
       (w.s.fields.some((f) => near(f, { x: px, z: pz }, 5.5)) ? 20 : 0) +
-      (w.s.things.some((t) => !t.gone && (t.fixture || t.kind === 'boulder') && near(t, { x: px, z: pz }, 4.5))
+      (w.s.things.some((t) => !t.gone && (t.fixture || t.kind === 'boulder') && near(t, { x: px, z: pz }, 6))
         ? 25
         : 0) +
       (nearDoor(w, px, pz, 5) ? 30 : 0);
