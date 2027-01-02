@@ -12,6 +12,7 @@ import {
   pile,
   putBack,
   readLetter,
+  stepLetters,
 } from './sim/letters.js';
 import { ISLES, VILLAGE } from './sim/isles.js';
 import { BLOBS } from './panels.js';
@@ -234,6 +235,7 @@ export class Post {
       if (k === 'later') putBack(w);
       if (k === 'pick') {
         openLetter(w, id);
+        stepLetters(w, 0); // set it out now, so there's somewhere to be shown
         this.front = this.behind = null;
         this.ui.goal = null;
         g.paused = false;

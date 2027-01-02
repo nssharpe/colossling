@@ -6,6 +6,7 @@ import { play, save, open, el } from './lib/page.js';
 import { two } from './lib/cloudlab.js';
 import * as store from '../js/store.js';
 import { startAt } from '../tools/pace.mjs';
+import { World } from '../js/sim/world.js';
 import { IDEAS } from '../js/talk.js';
 import { met, roomy, startPace } from '../js/pace.js';
 import { wayTo, takeTo } from '../js/ways.js';
@@ -795,4 +796,38 @@ test('the first knack waits until the last new thing has had its half minute', (
   assert.equal(at(110), true);
   assert.equal(at(5000), true);
   assert.equal(roomy({ ...s, heard: {} }), true, 'old games wait for nothing');
+});
+test('answering a letter from the rack in the Spire takes you outside and can show you where to go', async () => {
+  const { finished } = await import('./lib/answer.js'),
+    { LETTERS, pile } = await import('../js/sim/letters.js'),
+    s = JSON.parse(finished);
+  s.post = { wait: 99, done: {} };
+  for (const L of Object.values(LETTERS)) {
+    const d = L.isle === s.isle ? s.wishes.done : (s.atlas[L.isle].tales ||= { done: {} }).done;
+    d[L.after] = { good: 1, t: 9 };
+  }
+  const w = World.load(s).sail('sand');
+  w.step(0.1);
+  const { g, ui, c } = play(w),
+    any = new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : any), apply: () => undefined }),
+    shown = [],
+    press = (p) => (
+      document.querySelector('#screen').onclick({
+        target: { closest: (q) => (q === 'button' ? { dataset: { p } } : null) },
+      }),
+      w.step(0.05)
+    );
+  g.camera = {};
+  Object.assign(ui.home, { view: any, prepare() {}, size() {} });
+  c.seeTo = (x, z) => shown.push([x, z]);
+  ui.home.enter();
+  ui.home.leave();
+  ui.home.back = w; // what the rack does before it opens a letter
+  ui.post.read(pile(w.s).find((k) => LETTERS[k].isle === 'sand'));
+  press('pick');
+  assert.equal(ui.home.on, false);
+  assert.equal(ui.home.back, null);
+  press('on');
+  assert.equal(ui.home.on, false, 'and it stays outside when the letter’s put down');
+  assert.equal(shown.length, 1);
 });
