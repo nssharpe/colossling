@@ -594,10 +594,10 @@ export class Controls {
     else if (L === 'g' || L === 'b') {
       const sign = L === 'g' ? 1 : -1;
       const at = this.active && this.hit,
-        L = this.g.ui.little;
+        little = this.g.ui.little;
       if (at?.type === 'kin')
-        L.kin.judge(at.e, sign); // somebody else's, so yours learns nothing from it
-      else if (at?.type !== 'little' || !L.judge(sign)) this.judge(sign);
+        little.kin.judge(at.e, sign); // somebody else's, so yours learns nothing from it
+      else if (at?.type !== 'little' || !little.judge(sign)) this.judge(sign);
     }
   }
   // Where the pointer is. Pointing at a giant means the giant, not the ground behind it.
