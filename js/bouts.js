@@ -428,6 +428,7 @@ ${
       const N = MIRACLES[e.m].name;
       if (e.st === 'ashore') {
         snd('chime');
+        if (!met(w.s, 'whelks')) return; // a new game hears about the first one when it's their turn
         say(`Something has washed up on the beach. It has a cork in it.`);
         H.say('whelk', {}, undefined, { soon: true });
       } else if (e.st === 'kept') {

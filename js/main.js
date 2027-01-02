@@ -18,7 +18,7 @@ import { DEGREE } from './sim/small.js';
 import { Controls } from './controls.js';
 import { UI, esc, TAKEN } from './ui.js';
 import { knackText } from './panels.js';
-import { startPace } from './pace.js';
+import { startPace, met } from './pace.js';
 import { noPicture, watchPicture } from './sorry.js';
 import { Habits } from './news.js';
 import * as audio from './audio.js';
@@ -639,7 +639,7 @@ class Game {
     w.on('goldthread', () => setTimeout(() => this.sound('chime'), 350));
     // ---- playing ----
     w.on('ball', (e) => {
-      if (e.st === 'new') ui.helpers.say('ball');
+      if (e.st === 'new' && met(w.s, 'ball')) ui.helpers.say('ball');
       else if (e.st === 'caught') {
         this.sound('cheer');
         say(`${me()} caught it!`, 'good');

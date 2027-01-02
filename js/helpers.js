@@ -299,6 +299,8 @@ export class Helpers {
     const held = w.hand.hold && w.get(w.hand.hold);
     if (held?.kind === 'rock' && w.h(w.hand.x, w.hand.z) < 1.4 && !record(w).skips)
       this.say('skiphint', {}, undefined, { soon: true });
+    if (h.whelk === undefined && met(s, 'whelks') && s.things.some((t) => t.kind === 'whelk' && !t.gone))
+      this.say('whelk');
     if (h.canbuild === undefined && h.build === undefined && met(s, 'build')) {
       const v = s.villages.find((o) => canBuild(w, o));
       if (v) this.say('canbuild', { v: v.name }, undefined, { way: { village: v.id } });
@@ -315,7 +317,7 @@ export class Helpers {
     }
     if (c && c.anim !== 'sleep' && s.tiny.been && !s.tiny.slept && h.smallBack !== undefined && s.t - h.smallBack > 150)
       this.say('hum');
-    if (c?.anim === 'sleep' && s.tiny.been && !s.tiny.slept && h.smallBack !== undefined)
+    if (c?.anim === 'sleep' && s.tiny.been && !s.tiny.slept && h.smallBack !== undefined && met(s, 'dream'))
       this.say('asleep', {}, undefined, { again: 900 });
     if (!c) return;
     const g = s.god.align,

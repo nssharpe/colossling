@@ -7,7 +7,7 @@ import { two } from './lib/cloudlab.js';
 import * as store from '../js/store.js';
 import { startAt } from '../tools/pace.mjs';
 import { IDEAS } from '../js/talk.js';
-import { met, startPace } from '../js/pace.js';
+import { met, roomy, startPace } from '../js/pace.js';
 import { wayTo, takeTo } from '../js/ways.js';
 import { tally, extras } from '../js/sim/tally.js';
 import { canSail } from '../js/sim/voyage.js';
@@ -692,4 +692,35 @@ test('pointing at a miracle says what it does and what it takes', () => {
   assert.match(about.innerHTML, /haven’t learned/);
   slots.ears.mouseleave.at(-1)({ type: 'mouseleave' });
   assert.equal(about.hidden, true);
+});
+test('a new game isn’t told about whelks, the ball or dreams before their turn', () => {
+  const w = open(save('v1-won')),
+    { ui } = play(w),
+    s = w.s;
+  s.won = null;
+  s.heard = {};
+  s.wishes.quick = false;
+  startPace(s);
+  s.t += 120;
+  ui.news.clear();
+  ui.news.log = [];
+  ui.bouts.listen(w);
+  w.emit('whelk', { st: 'ashore', m: 'rain' });
+  assert.equal(s.heard.whelk, undefined);
+  assert.doesNotMatch(JSON.stringify(ui.news.log), /washed up/);
+  s.t += 400;
+  assert.ok(met(s, 'whelks'));
+  w.emit('whelk', { st: 'ashore', m: 'rain' });
+  assert.match(JSON.stringify(ui.news.log), /washed up/);
+});
+test('the first knack waits until the last new thing has had its half minute', () => {
+  const s = { t: 1000, isle: 'home', heard: { pace: 1000, goalup: 1000 }, wishes: {} };
+  const at = (t) => roomy({ ...s, t: 1000 + t });
+  assert.equal(at(10), false, 'the goal is showing');
+  assert.equal(at(45), true);
+  assert.equal(at(70), false, 'the Spire is about to be shown');
+  assert.equal(at(80), false, 'and has just been');
+  assert.equal(at(110), true);
+  assert.equal(at(5000), true);
+  assert.equal(roomy({ ...s, heard: {} }), true, 'old games wait for nothing');
 });

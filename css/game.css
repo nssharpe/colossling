@@ -208,6 +208,8 @@ kbd {
   gap: 8px;
 }
 #villages .village {
+  display: grid;
+  align-content: start;
   width: 186px;
   padding: 8px 12px 9px;
   border-bottom: 4px solid var(--line);
@@ -467,6 +469,7 @@ body.calm *::after {
 @media (max-height: 760px) {
   .bigtext #hud {
     --text: min(1.15, var(--asked));
+    font-size: calc(16px * var(--text));
   }
   .bigtext #says {
     left: 318px; /* beside the goal card, which now comes down to where Posset is */
@@ -482,7 +485,7 @@ body.calm *::after {
 #goal .row button {
   white-space: nowrap;
 }
-.menu .row {
+.card.menu .row {
   justify-content: start;
 }
 /* Points to where the thing in your hand should go. */
@@ -1021,6 +1024,15 @@ body.calm *::after {
 }
 .trialing #drawhint {
   display: none;
+}
+#drawhint em {
+  font-style: normal;
+  color: var(--sun);
+}
+#drawhint p {
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--soft);
 }
 #drawhint span {
   display: grid;
@@ -1829,7 +1841,8 @@ input::placeholder {
   }
 } /* three villages and the buttons don't fit side by side */
 @media (max-width: 1500px) {
-  #donebtn span {
+  #donebtn span,
+  .bigtext #nav kbd {
     display: none;
   }
 }
@@ -3876,15 +3889,6 @@ i.new {
 }
 #fresh[hidden] {
   display: none;
-}
-#drawhint em {
-  font-style: normal;
-  color: var(--sun);
-}
-#drawhint p {
-  margin-top: 3px;
-  font-size: 14px;
-  color: var(--soft);
 }
 
 /* ---- Fingers ----------------------------------------------------------------------------------
