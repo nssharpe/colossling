@@ -224,3 +224,19 @@ test('“Show me” for the creature goes to where it is, and stays with it when
   assert.ok(Math.hypot(c.want.x - cr.x, c.want.z - cr.z) < 0.5);
   assert.ok(c.want.dist < 24, 'close enough to see its face');
 });
+
+test('on an upright phone, Show me stands far enough back to see what’s around the place', () => {
+  const { w, c } = touchscreen(),
+    b = w.storeOf('cocklebay'),
+    was = [innerWidth, innerHeight];
+  try {
+    c.seeTo(b.x, b.z, 30);
+    assert.equal(c.want.dist, 30, 'a wide screen stays as it was');
+    globalThis.innerWidth = 390;
+    globalThis.innerHeight = 844;
+    c.seeTo(b.x, b.z, 30);
+    assert.ok(c.want.dist > 42);
+  } finally {
+    [globalThis.innerWidth, globalThis.innerHeight] = was;
+  }
+});

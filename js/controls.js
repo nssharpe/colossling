@@ -484,6 +484,8 @@ export class Controls {
   }
   // Go and look at something small, from whichever side no tree or house is in front of it.
   seeTo(x, z, dist) {
+    // An upright phone sees only a narrow strip, so it stands further back, to keep what's around the place in the picture.
+    if (dist > 24) dist *= Math.max(1, Math.min(1.6, (0.8 * innerHeight) / innerWidth));
     const w = this.world,
       p = Math.max(0.5, this.want.pitch),
       y = w.h(x, z) + 0.5,
