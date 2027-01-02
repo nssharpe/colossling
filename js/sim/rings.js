@@ -9,6 +9,7 @@ import { PART_IDS, tally, extras } from './tally.js';
 import { clamp } from '../util.js';
 
 // Where points come from. `most` is fixed, so the last ring always needs all of it. To add somewhere new, add a line.
+// `later` is for places nobody can go yet: take it off when they can.
 const extra = (id, most) => ({ id, most, points: (s, c) => most * clamp(c.extras[id] || 0) });
 export const SOURCES = [
   { id: 'isles', most: 242, points: (s, c) => 242 * c.isles },
@@ -20,8 +21,8 @@ export const SOURCES = [
   extra('little', 14),
   extra('gold', 11),
   extra('hide', 7),
-  { id: 'broad', most: 200, points: () => 0 }, // not built yet
-  { id: 'rest', most: 200, points: () => 0 }, // nor this
+  { id: 'broad', most: 200, points: () => 0, later: true },
+  { id: 'rest', most: 200, points: () => 0, later: true },
 ];
 export const RINGS = 40,
   WHOLE = SOURCES.reduce((n, o) => n + o.most, 0),
@@ -45,6 +46,8 @@ function count(s) {
     extras: Object.fromEntries(e.map((x) => [x.id, x.of ? x.n / x.of : 0])),
   };
 }
+// How many rings anybody could have today.
+const most = () => ringsFor(SOURCES.reduce((n, o) => n + (o.later ? 0 : o.most), 0));
 export const pointsOf = (s, c = count(s)) =>
   SOURCES.reduce((n, o) => n + Math.max(0, Math.min(o.most, o.points(s, c) || 0)), 0);
 
@@ -454,11 +457,14 @@ export function nextRing(s) {
       .slice(0, 3)
       .map((x) => WAITING[x.id]),
     more = C.e.some((x) => x.n < x.of);
-  const text = ideas.length
-    ? `${it} wants about ${need === 1 ? 'one more thing' : `${need} more things`} you’ve never done before, like ${ideas.length > 1 ? `${ideas.slice(0, -1).join(', ')} or ${ideas.at(-1)}` : ideas[0]}. Doing something again doesn’t count.`
-    : more
-      ? `${it} wants things you’ve never done before, and there aren’t many left. Your progress list knows which.`
-      : `${it} is waiting for something new, and there’s nothing new left on these islands.`;
+  const text =
+    n >= most() && (ideas.length || more)
+      ? `${it} wants more than these islands have left. Whatever you finish here still counts toward it.`
+      : ideas.length
+        ? `${it} wants about ${need === 1 ? 'one more thing' : `${need} more things`} you’ve never done before, like ${ideas.length > 1 ? `${ideas.slice(0, -1).join(', ')} or ${ideas.at(-1)}` : ideas[0]}. Doing something again doesn’t count.`
+        : more
+          ? `${it} wants things you’ve never done before, and there aren’t many left. Your progress list knows which.`
+          : `${it} is waiting for something new, and there’s nothing new left on these islands.`;
   return { n: n + 1, of: clamp((p - costOf(n)) / (costOf(n + 1) - costOf(n))), text };
 }
 const WAITING = {

@@ -482,6 +482,23 @@ test('the next ring says what it’s waiting for, in words', () => {
   all.s.creature.rings = Array(40).fill('t pat_folk');
   assert.equal(nextRing(all.s), null);
 });
+test('nobody is promised a ring for things there aren’t enough of', () => {
+  const w = finished();
+  aside(w.s, 1);
+  w.s.creature.rings = Array(LAST).fill('t pat_folk');
+  w.s.medals = {}; // plenty still to do, but never enough for the next one
+  const t = nextRing(w.s).text;
+  assert.ok(tally(w.s).n < tally(w.s).of);
+  assert.match(t, /^Ring 33 wants more than these islands have left\./);
+  // The day there’s somewhere else to go, it says what it used to.
+  const broad = SOURCES.find((o) => o.id === 'broad');
+  delete broad.later;
+  try {
+    assert.match(nextRing(w.s).text, /wants about \d+ more things/);
+  } finally {
+    broad.later = true;
+  }
+});
 test('what changes about its looks is told the way it looks, with a mane or a garden in the way', () => {
   const w = hatched(),
     c = w.s.creature,
