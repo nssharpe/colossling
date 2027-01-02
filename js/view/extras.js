@@ -865,7 +865,7 @@ export class Extras {
           any = (n) => (Math.random() - 0.5) * n;
         if (now(0.35 + k)) fx.flame(cr.x + any(5), y, cr.z + any(5), 1.6 + k * 2.2);
         // Smoke, lit from underneath while it's close to the fire.
-        if (now(0.1 + k * 0.5 * (quality < 1 ? 0.5 : 1)))
+        if (now(0.1 + k * 0.22))
           fx.solid.add({
             x: cr.x + any(3 + 4 * k),
             y: y + 4,
@@ -874,13 +874,13 @@ export class Extras {
             vx: 1.4 + k * 1.2,
             vz: any(1 + 2 * k),
             drag: 0.12 * k,
-            size: 2.2 + Math.random() * (1 + 2.4 * k),
+            size: 2.2 + Math.random() * (1 + 3 * k),
             grow: 1.5 + k * 1.3,
             life: 5 + k * 2 + Math.random() * 2,
             c: k > 0.3 ? C('#ff9a4a') : C('#5a4e52'),
             to: k > 0.3 ? C(Math.random() < 0.5 ? '#4a3c42' : '#6a5a5c') : null,
             turn: 4.5,
-            a: 0.35 + k * 0.3,
+            a: 0.35 + k * 0.42,
           });
         if (k > 0.45) {
           // Gobs of lava, up and over and down the slopes.

@@ -1623,7 +1623,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       you = S || this.world.hand, // who they look at: you, whatever size you are
       home = Object.fromEntries(this.world.s.villages.map((v) => [v.id, v])),
       hm = (this.tmp.head ||= new THREE.Matrix4());
-    face.begin(this.camera.position, this.dt, t);
+    face.begin(this.camera.position, this.dt, t, this.day);
     for (const f of kids && this.world.small.game.t > 0 ? this.world.s.folk.concat(kids) : this.world.s.folk) {
       if (f.mode === 'hidden' || n >= 320) continue;
       const k = f.child ? 0.68 : 1,
