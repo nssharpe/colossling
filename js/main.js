@@ -17,6 +17,7 @@ import { Handwear } from './view/handwearView.js';
 import { DEGREE } from './sim/small.js';
 import { Controls } from './controls.js';
 import { UI, esc, TAKEN } from './ui.js';
+import { Habits } from './news.js';
 import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe, changed, giveUp } from './store.js';
 import * as cloud from './cloud.js';
@@ -31,6 +32,9 @@ import { clamp } from './util.js';
 const STEP = 1 / 60,
   spotV = new THREE.Vector3();
 const canvas = document.getElementById('scene');
+// Answers to something the player has just tried to do, out of everything the rules have to say.
+const NO =
+  /^(That stays where|Far too heavy|You haven.t learned|Not enough Wonder|The shelf in the Spire is full|The echo comes back)|storehouse has no food/;
 const NEWER = 'That game was saved by a newer Colossling than this page. Reload the page and it will open.';
 
 class Game {
@@ -353,7 +357,7 @@ class Game {
     if (ok === true) cloud.push(now);
     if (ok === true || this.warned === ok) return;
     this.warned = ok;
-    if (ok !== 'elsewhere') return this.ui.toast('This browser isn’t letting the game save.', 'bad');
+    if (ok !== 'elsewhere') return this.ui.toast('This browser isn’t letting the game save.', 'bad', 'first');
     this.elsewhere();
   }
   // Anything done here from now on would be lost, so stop.
@@ -376,7 +380,7 @@ class Game {
   pickMiracle(m) {
     if (!this.playing || this.paused || this.world.s.tussle) return;
     if (this.world.s.trial?.ask)
-      return this.ui.toast('This one has to be drawn. Hold the button and draw the shape.', 'plain');
+      return this.ui.toast('This one has to be drawn. Press Space, then draw the shape.', 'plain', 'reply');
     this.controls.setCasting(false);
     if (this.world.hand.charge === m) {
       this.world.hand.charge = null;
@@ -402,13 +406,14 @@ class Game {
     this.ui.shaper.listen(w);
     this.ui.small.listen(w);
     const ui = this.ui,
-      say = (t, k) => {
-        if (this.playing) ui.toast(t, k);
+      say = (t, tone, kind) => {
+        if (this.playing) ui.toast(t, tone, kind);
       },
-      rich = (t, k) => {
-        if (this.playing) ui.toast(t, k, true);
+      rich = (t, tone) => {
+        if (this.playing) ui.toast(t, tone, 'reply', { html: true, log: true });
       },
       me = () => w.s.creature?.name || 'Your creature',
+      habits = new Habits(),
       told = {};
     w.on('sfx', (e) => {
       if (
@@ -417,7 +422,7 @@ class Game {
       )
         this.sound(e.name, e);
     });
-    w.on('toast', (e) => say(e.text, e.tone));
+    w.on('toast', (e) => say(e.text, e.tone, NO.test(e.text) ? 'reply' : 'plain'));
     w.on('grab', (e) => {
       this.sound('grab');
       if (e.kind === 'folk') this.sound('yelp');
@@ -428,6 +433,8 @@ class Game {
         w.s.creature
           ? 'Your power doesn’t reach that far. Call your creature there (C) and it will.'
           : 'Your power doesn’t reach that far yet.',
+        'plain',
+        'reply',
       );
     });
     w.on('cast', (e) =>
@@ -461,16 +468,19 @@ class Game {
     });
     w.on('did', ({ id }) => {
       if (id === 'scare') this.sound('roar');
-      // Bad behavior is always news. A good habit is only worth mentioning now and then.
       const m = ACTIONS[id].moral;
-      if (m < 0 || (m > 0 && w.s.t - (told[id] ?? -999) > 150)) {
-        told[id] = w.s.t;
-        say(`${me()} was ${ui.doing(id)}.`, m > 0 ? 'good' : 'bad');
-      }
+      if (habits.worth(id, m, w.s.t, w.s.stats.praise + w.s.stats.scold))
+        say(`${me()} was ${ui.doing(id)}.`, m > 0 ? 'good' : 'bad', m > 0 ? 'habit' : 'plain');
     });
     w.on('learn', (e) => {
-      if (e.asleep) return say(`${me()} smiles in its sleep. Praise it when it’s awake and has just done something.`);
-      if (!e.id) return say(e.good ? `${me()} enjoyed that.` : `${me()} doesn’t know what it did wrong.`);
+      if (e.asleep)
+        return say(
+          `${me()} smiles in its sleep. Praise it when it’s awake and has just done something.`,
+          'plain',
+          'reply',
+        );
+      if (!e.id)
+        return say(e.good ? `${me()} enjoyed that.` : `${me()} doesn’t know what it did wrong.`, 'plain', 'reply');
       ui.unsay(`${me()} was ${ui.doing(e.id)}.`);
       if (e.same) return rich(`${esc(me())} already knows how you feel about <b>${ui.doing(e.id)}</b>.`);
       const bar = (v) =>
@@ -560,7 +570,7 @@ class Game {
       const T = TITANS[id];
       if (st === 'wake') {
         this.sound('giant');
-        say(T.wake, 'bad');
+        say(T.wake, 'bad', 'first');
         ui.focusGiant();
         this.controls.flyTo(w.s.titan.x, w.s.titan.z, 58 * w.s.titan.size + 12);
         this.controls.want.pitch = 0.5;
@@ -581,7 +591,9 @@ class Game {
       const P = PERILS[kind];
       if (st === 'warn') {
         this.sound('wind');
-        say(P.warn, 'bad');
+        if (ui.bannerUp)
+          ui.news.note(P.warn, 'bad'); // the banner at the top says it, and goes on saying it
+        else say(P.warn, 'bad', 'first');
       } else if (st === 'on') {
         this.sound(kind === 'eruption' ? 'boom' : kind === 'murks' ? 'giggle' : 'wind');
       } else if (st === 'stopped') {
@@ -645,6 +657,8 @@ class Game {
           far: `${me()} is too far away to notice. Call it over with C.`,
           told: `${me()} thinks it isn’t allowed to play with the ball. You told it so.`,
         }[st],
+        'plain',
+        'reply',
       );
     });
     w.on('skips', ({ n, best }) => {
@@ -680,7 +694,7 @@ class Game {
     w.on('marked', () => ui.helpers.say('marked'));
     w.on('knack', () => {
       this.sound('learned');
-      say(`${me()} is ready for a new knack. Pick one in its panel.`, 'good');
+      say(`${me()} is ready for a new knack. Pick one in its panel.`, 'good', 'first');
     });
     w.on('knackChosen', ({ k }) => {
       this.sound('faithful');
@@ -737,6 +751,7 @@ class Game {
   tick(dt) {
     if (!this.world || this.still) return;
     this.hear(dt);
+    if (this.playing) this.ui.tickNews(dt);
     if (this.ui.home.on) return this.ui.home.tick(dt); // indoors: the island waits
     if (this.ui.knots.on) return this.ui.knots.tick(dt);
     if (this.ui.dream.on) return this.ui.dream.tick(dt);

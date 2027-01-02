@@ -215,7 +215,7 @@ export class DreamRoom {
     const n = D.got - this.old;
     this.ui.toast(
       D.done
-        ? `${N} woke up rested, and looked round for somebody small.`
+        ? `${N} woke up rested, and looked around for somebody small.`
         : `You climbed out. ${N} is still asleep, and dreaming about something else by now.`,
       D.done ? 'good' : 'plain',
     );

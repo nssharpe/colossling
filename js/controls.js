@@ -307,7 +307,11 @@ export class Controls {
       this.trail = [];
       this.g.ui.drawTrail([]);
       if (!s) {
-        this.g.ui.toast('That shape didn’t come through. Hold the button and draw it again, a little bigger.', 'plain');
+        this.g.ui.toast(
+          'That shape didn’t come through. Hold the button and draw it again, a little bigger.',
+          'plain',
+          'reply',
+        );
         this.g.sound('no');
         return;
       }
@@ -319,6 +323,7 @@ export class Controls {
         this.g.ui.toast(
           `${MIRACLES[m].name} is in your hand. ${m === 'fireball' ? 'Click to drop it, or drag and let go to throw it.' : 'Click where you want it.'}`,
           'good',
+          'reply',
         );
       }
     } else if (mode === 'stroke') {

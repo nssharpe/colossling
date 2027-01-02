@@ -100,6 +100,7 @@ export class Small {
       return this.ui.toast(
         w.s.tussle || w.s.trial ? 'Finish this first.' : 'Finish your first lessons, and then you can go small.',
         'plain',
+        'reply',
       );
     const C = g.controls,
       p = at || (C.ground && C.mouse.inside && C.mouse.onLand !== false ? C.ground : C.cam.focus);
@@ -155,7 +156,7 @@ export class Small {
     const G = this.w?.small?.game;
     if (this.on && G && !G.done && !(this.sure > this.t)) {
       this.sure = this.t + 5;
-      this.ui.toast('That ends the game of hide and seek. Press X again if you’re sure.', 'plain');
+      this.ui.toast('That ends the game of hide and seek. Press X again if you’re sure.', 'plain', 'reply');
       return;
     }
     if (this.on && this.w.small) growBack(this.w);
@@ -463,7 +464,8 @@ export class Small {
     else if (e.st === 'thump') {
       this.shake = clamp(0.1 + e.b * 0.08, 0.1, 0.55);
       g.view.thump = { x: e.x, z: e.z, r: 6 + e.b * 3, t: 0 };
-    } else if (e.st === 'nowhere') say('There’s nothing to hide behind here. Try another village.', 'plain');
+    } else if (e.st === 'nowhere')
+      this.ui.toast('There’s nothing to hide behind here. Try another village.', 'plain', 'reply');
     else if (e.st === 'count') {
       this.pals = e;
       $('#small .count').hidden = false;

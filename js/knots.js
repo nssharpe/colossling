@@ -217,7 +217,7 @@ export class KnotRoom {
     const g = this.g,
       s = g.world.s;
     if (this.on || !g.playing || g.paused || g.sailing || s.tussle) return;
-    if (s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain');
+    if (s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain', 'reply');
     if (mode === 'door' && !this.open) return;
     g.controls.cancel();
     g.controls.setCasting(false);

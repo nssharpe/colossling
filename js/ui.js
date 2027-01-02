@@ -15,6 +15,7 @@ import { eggColors } from './view/island.js';
 import { World } from './sim/world.js';
 import { SHAPES } from './shapes.js';
 import { loadAll, sync, pack, unpack, stamp, changed } from './store.js';
+import { News } from './news.js';
 import * as cloud from './cloud.js';
 import * as fresh from './fresh.js';
 import { Account } from './account.js';
@@ -77,6 +78,8 @@ const doneIn = (s) => {
 export class UI {
   constructor(game) {
     this.g = game;
+    this.news = new News();
+    this.lines = [];
     this.glyph = glyph;
     this.panels = new Panels(this, game);
     this.account = new Account(this, game);
@@ -284,6 +287,7 @@ export class UI {
     this.dream?.reset();
     document.body.classList.remove('finale');
     $('#hud').hidden = true;
+    this.news.log = [];
     const d = sync();
     const s = this
       .show(`<div class="card title"><h1>Colossling</h1><p class="lead">You are the hand over a scatter of small islands. Raise something enormous.</p>${problem ? `<p class="problem">${problem}</p>` : ''}
@@ -482,6 +486,8 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     document.body.classList.remove('finale', 'trialing');
     this.hide();
     $('#hud').hidden = false;
+    this.news.clear();
+    this.lines = [];
     $('#toasts').innerHTML = '';
     $('#mind').hidden = true;
     this.setCasting(false);
@@ -489,33 +495,41 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     this.hud(true);
     this.helpers.enter();
   }
-  toast(text, tone = 'plain', html = false) {
-    const st = this.g.world?.s.tussle?.st;
-    if (st && st !== 'after' && this.g.playing) {
-      this.held = [...(this.held || []), [text, tone, html]].slice(-3);
-      return;
-    } // news waits until the fight is over
-    const box = $('#toasts'),
-      t = document.createElement('div');
-    t.className = `toast ${tone}`;
-    if (html) t.innerHTML = text;
-    else t.textContent = text;
-    if ([...box.children].some((c) => c.textContent === t.textContent)) return;
-    box.append(t);
-    while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(
-      () => {
-        t.classList.add('out');
-        setTimeout(() => t.remove(), 400);
-      },
-      3200 + t.textContent.length * 38,
-    );
+  // `kind` is how soon it has to be said: see news.js.
+  toast(text, tone = 'plain', kind = 'plain', { html = false, log = false } = {}) {
+    const el = document.createElement('div');
+    el.className = `toast ${tone}`;
+    if (html) el.innerHTML = text;
+    else el.textContent = text;
+    this.news.add(el.textContent.trim(), tone, kind, { el, log });
+  }
+  // Time only passes for the news while it can be read: not behind a card, and not during a fight.
+  tickNews(dt) {
+    if (!$('#screen').hidden) return;
+    const st = this.g.world?.s.tussle?.st,
+      up = this.news.tick(dt, innerHeight <= 700 ? 1 : 3, !!st && st !== 'after'),
+      box = $('#toasts'),
+      fresh = up.filter((n) => !this.lines.includes(n));
+    for (const { el } of this.lines.filter((n) => !up.includes(n)))
+      if (fresh.length)
+        el.remove(); // its place is needed now
+      else {
+        el.classList.add('out');
+        setTimeout(() => el.remove(), 400);
+      }
+    for (const n of fresh) box.append(n.el);
+    this.lines = [...up];
+  }
+  // Is there a place at the top for the weather warning just now?
+  get bannerUp() {
+    const s = this.g.world.s;
+    return !(this.small.on || this.home.on || this.knots.on || this.dream.on || s.tussle || s.trial);
   }
   focusGiant() {
     this.hud(true);
   }
   unsay(text) {
-    for (const t of [...$('#toasts').children]) if (t.textContent === text) t.remove();
+    this.news.drop(text);
   }
   setCasting(on) {
     const h = $('#drawhint');
@@ -654,13 +668,6 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     this.bouts.hud();
     $('#donebtn').hidden = $('#homebtn').hidden;
     this.put('#donebtn', `${this.g.done?.pct ?? 0}%`);
-    if (this.held?.length && !s.tussle) {
-      const h = this.held;
-      this.held = null;
-      setTimeout(() => {
-        if (this.g.world === w) h.forEach((a) => this.toast(...a));
-      }, 2600);
-    }
     $('#homebtn').hidden = !this.home.ready || !!s.trial || !!s.tussle;
     $('#smallbtn').hidden = !this.small.ready || $('#homebtn').hidden;
     $('#smallbtn').classList.toggle('fresh', !s.tiny.been);

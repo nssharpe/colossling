@@ -99,7 +99,11 @@ export class Bouts {
     if (!e) return;
     C.seeTo(e.x, e.z, 20);
     if (!this.w.canTouch(e.x, e.z))
-      this.ui.toast(`Out of reach from here. Point beside it and press C, and ${c.name} will bring your power along.`);
+      this.ui.toast(
+        `Out of reach from here. Point beside it and press C, and ${c.name} will bring your power along.`,
+        'plain',
+        'reply',
+      );
   }
   take(i) {
     const w = this.w;
@@ -108,12 +112,16 @@ export class Bouts {
       w.hand.charge = w.hand.whelk = null;
       return;
     }
-    if (w.s.trial) return this.ui.toast('Not during a challenge. That would be cheating.', 'plain');
+    if (w.s.trial) return this.ui.toast('Not during a challenge. That would be cheating.', 'plain', 'reply');
     this.g.controls.setCasting(false);
     const m = w.s.shelf[i];
     if (this.asked) this.ui.unsay(this.asked);
     if (fromShelf(w, i))
-      this.ui.toast((this.asked = `${MIRACLES[m].name}, just the once. Click anywhere, however far away.`), 'good');
+      this.ui.toast(
+        (this.asked = `${MIRACLES[m].name}, just once. Click anywhere, however far away.`),
+        'good',
+        'reply',
+      );
   }
 
   // ---- while it's going on -------------------------------------------------------------------------
@@ -254,7 +262,7 @@ ${
       no = whyNoTussle(w);
     if (no) {
       this.g.sound('no');
-      this.ui.toast(no);
+      this.ui.toast(no, 'plain', 'reply');
       return false;
     }
     return !!startTussle(w, strawFoe(w), 'straw');

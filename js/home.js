@@ -98,9 +98,9 @@ export class Home {
       w = g.world,
       s = w.s;
     if (this.on || !g.playing || g.paused || g.sailing || (s.won && !s.won.seen)) return;
-    if (!this.ready) return this.ui.toast('Finish your first lessons, and the Spire will open.');
+    if (!this.ready) return this.ui.toast('Finish your first lessons, and the Spire will open.', 'plain', 'reply');
     if (s.tussle) return;
-    if (s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain');
+    if (s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain', 'reply');
     g.controls.cancel();
     g.controls.setCasting(false);
     w.hand.charge = w.hand.whelk = null;

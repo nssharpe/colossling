@@ -5,6 +5,9 @@ import { play, save, open, el } from './lib/page.js';
 import { two } from './lib/cloudlab.js';
 import * as store from '../js/store.js';
 import { startAt } from '../tools/pace.mjs';
+import { stopWith } from '../js/panels.js';
+import { PERILS } from '../js/sim/perils.js';
+import { News, Habits, stay } from '../js/news.js';
 import { startTussle, strawFoe } from '../js/sim/tussle.js';
 
 // A tussle with the straw one, at the moment when a call has to be made.
@@ -203,4 +206,78 @@ test('Esc goes back one step from every screen before the game, even from a box 
     key('Escape', 'Escape', box);
     assert.match(html(), /card title/);
   }
+});
+test('news waits for room instead of pushing out what’s being read, and stays long enough to read', () => {
+  const n = new News(),
+    says = () => n.up.map((o) => o.text).join(' ');
+  for (const t of ['one', 'two', 'three', 'four', 'five']) n.add(t);
+  n.tick(0.1, 3);
+  assert.equal(says(), 'one two three');
+  n.tick(3.9, 3);
+  assert.equal(says(), 'one two three');
+  n.tick(0.5, 3);
+  assert.equal(says(), 'four five');
+  const long =
+    'A wish from Cocklebay: somebody has to carry the pie home before it goes cold, and it isn’t going to be me.';
+  assert.ok(stay(long) > 10, `${stay(long)} seconds for ${long.length} letters`);
+});
+test('danger and decisions go first, and an answer to what you just did is never late', () => {
+  const n = new News(),
+    says = () => n.up.map((o) => o.text).join(' ');
+  n.add('a baby');
+  n.add('a boat');
+  n.tick(0.1, 1);
+  n.add('The sea is going out!', 'bad', 'first');
+  n.tick(0.1, 1);
+  assert.equal(says(), 'The sea is going out!');
+  n.add('Too heavy.', 'plain', 'reply');
+  n.tick(0.1, 1);
+  assert.equal(says(), 'The sea is going out!', 'an answer doesn’t cover up a warning nobody has had time to read');
+  n.tick(3, 1);
+  n.tick(0.1, 1);
+  assert.ok(!n.next.some((o) => o.text === 'Too heavy.'), 'and is dropped once it’s late');
+  for (let i = 0; i < 40; i++) n.tick(0.5, 1);
+  assert.equal(says(), '', 'old news isn’t dragged out afterward');
+  assert.equal(n.log.length, 3, 'everything but the answer can be looked up');
+});
+test('a creature doing what it always does doesn’t fill the screen', () => {
+  const H = new Habits(),
+    acts = ['dance', 'water', 'plant', 'play', 'heal', 'fetch', 'comfort'];
+  let early = 0,
+    late = 0;
+  for (let t = 0; t < 600; t += 5) early += H.worth(acts[(t / 5) % 7], 1, t, 0);
+  for (let t = 600; t < 1200; t += 5) late += H.worth(acts[(t / 5) % 7], 1, t, 30);
+  assert.ok(early >= 8 && early <= 12, `${early} in ten minutes at first`);
+  assert.ok(late <= 2, `${late} in ten minutes once the player knows`);
+  assert.equal(H.worth('eat', -1, 1200, 30), true, 'bad behavior still gets a mention');
+  assert.equal(H.worth('eat', -1, 1205, 30), false, 'though not twice in a row');
+});
+test('the weather warning says what would stop it, even before you’ve learned it', () => {
+  assert.equal(stopWith(PERILS.tide, { frost: true }), 'Frost near the shore would stop it.');
+  assert.match(stopWith(PERILS.tide, {}), /^Frost would stop it, but you haven’t learned that yet/);
+  assert.match(stopWith(PERILS.eruption, {}), /^Rain or Frost would stop it, but you haven’t learned either one yet/);
+});
+test('news isn’t used up behind a card or during a fight, and can be looked up in the journal', () => {
+  const w = open(save('v1-won')),
+    { ui } = play(w),
+    scr = $('#screen');
+  scr.hidden = true;
+  ui.toast('A boat <b>has</b> landed.');
+  ui.tickNews(0.1);
+  const left = ui.news.up[0].left;
+  scr.hidden = false;
+  for (let i = 0; i < 50; i++) ui.tickNews(0.5);
+  assert.equal(ui.news.up[0].left, left);
+  scr.hidden = true;
+  w.s.tussle = { st: 'tell' };
+  ui.toast('A baby!');
+  for (let i = 0; i < 100; i++) ui.tickNews(0.5);
+  assert.deepEqual(
+    ui.news.next.map((n) => n.text),
+    ['A baby!'],
+  );
+  w.s.tussle = null;
+  ui.tickNews(0.1);
+  assert.equal(ui.news.up[0].text, 'A baby!');
+  assert.match(ui.panels.journal(), /What happened lately.*A baby!.*A boat &lt;b&gt;has&lt;\/b&gt; landed/s);
 });

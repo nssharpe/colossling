@@ -270,6 +270,23 @@ span.fear {
   font-size: 15px;
   color: var(--soft);
 }
+/* News that has gone by. */
+.log {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.log li {
+  border-left: 5px solid var(--soft);
+  padding: 2px 10px;
+}
+.log .good {
+  border-color: var(--leaf);
+}
+.log .bad {
+  border-color: var(--ember);
+}
 /* For screen readers only. */
 .unseen {
   position: absolute;

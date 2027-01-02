@@ -73,6 +73,19 @@ const BLOBS = {
   crown: 'M14 40 20 16 32 28 40 6 48 28 62 16 68 40 58 60 24 60z',
 };
 
+// What would stop this weather: the miracles you know, or else the ones to go and look for.
+export function stopWith(P, skills) {
+  const known = P.stops.filter((m) => skills[m]),
+    or = (l) =>
+      l
+        .map((m) => MIRACLES[m].name)
+        .join(', ')
+        .replace(/, ([^,]*)$/, ' or $1');
+  return known.length
+    ? `${or(known)}${P.over ? ` ${P.over}` : ''} would stop it.`
+    : `${or(P.stops)} would stop it, but you haven’t learned ${['that', 'either one'][P.stops.length - 1] || 'any of those'} yet. It will pass.`;
+}
+
 export class Panels {
   constructor(ui, game) {
     this.ui = ui;
@@ -119,11 +132,15 @@ export class Panels {
   }
   chart() {
     if (!this.g.playing || this.g.sailing) return;
-    if (this.w.s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain');
+    if (this.w.s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain', 'reply');
     if (this.open) return void this.close();
     if (this.g.paused) return;
     if (!this.chartReady)
-      return this.ui.toast('Win over all three villages here, and the sea chart will have more on it.');
+      return this.ui.toast(
+        'Win over all three villages here, and the sea chart will have more on it.',
+        'plain',
+        'reply',
+      );
     const s = this.w.s,
       done = tally(s),
       n = finished(s),
@@ -464,9 +481,10 @@ ${all
       c = s.creature,
       I = this.w.isle,
       found = s.shells.filter((g) => g.found);
-    return `<h3>${esc(c.name)}, ${ageName(c).toLowerCase()}</h3><p>${c.knacks?.length ? c.knacks.map((k) => `<b>${KNACKS[k].name}.</b> ${KNACKS[k].text}`).join('<br>') : 'No knacks yet. It gets to pick one each time it has a growth spurt.'}</p>
+    const log = this.ui.news.log.map((n) => `<li class="${n.tone}">${esc(n.text)}</li>`);
+    return `<h3>What happened lately</h3>${log.length ? `<ul class="log">${log.slice(0, 6).join('')}</ul>` : '<p>Nothing much. It’s early.</p>'}<h3>${esc(c.name)}, ${ageName(c).toLowerCase()}</h3><p>${c.knacks?.length ? c.knacks.map((k) => `<b>${KNACKS[k].name}.</b> ${KNACKS[k].text}`).join('<br>') : 'No knacks yet. It gets to pick one each time it has a growth spurt.'}</p>
 ${s.isle === 'own' ? '' : `<h3>Singing shells on ${I.name}, ${found.length} of ${s.shells.length}</h3><p>${found.length ? found.map((g) => `“${LORE[s.isle][g.n % 5]}”`).join('<br>') : 'They glitter pink. Birds, or a creature with a nose for it, can point them out.'}</p>${found.length < s.shells.length ? `<p class="soft">Find all five to win the ${FINERY[shellPrize(s.isle)].name.toLowerCase()}.</p>` : ''}`}
-<h3>The giants’ song</h3><p>${s.verses?.length ? s.verses.map((id) => `“${TITANS[id].verse}”`).join('<br>') : 'Nobody remembers how it goes. Yet.'}</p><h3>Stories</h3><p>${talesTold(s)} settled so far${talesIn(s.isle) ? `, ${Object.keys(s.wishes.done).length} of ${talesIn(s.isle)} on this island` : ''}.</p>`;
+<h3>The giants’ song</h3><p>${s.verses?.length ? s.verses.map((id) => `“${TITANS[id].verse}”`).join('<br>') : 'Nobody remembers how it goes. Yet.'}</p><h3>Stories</h3><p>${talesTold(s)} settled so far${talesIn(s.isle) ? `, ${Object.keys(s.wishes.done).length} of ${talesIn(s.isle)} on this island` : ''}.</p>${log.length > 6 ? `<h3>Before that</h3><ul class="log">${log.slice(6).join('')}</ul>` : ''}`;
   }
 
   // ---- things that show while you play ------------------------------------------------------------------
@@ -505,13 +523,7 @@ ${s.isle === 'own' ? '' : `<h3>Singing shells on ${I.name}, ${found.length} of $
         '#storm span',
         w.isle.hazard === 'murks'
           ? `${s.god.skills.lantern ? 'Lantern light turns them into glims' : 'Fling them, or bring your creature close to scare them off'}. ${Math.max(0, Math.ceil(p.t))} s`
-          : `${
-              P.stops
-                .map((m) => (s.god.skills[m] ? MIRACLES[m].name : null))
-                .filter(Boolean)
-                .join(', ')
-                .replace(/, ([^,]*)$/, ' or $1') || 'You don’t know the miracle that stops it yet. It'
-            } ${P.stops.some((m) => s.god.skills[m]) ? `${P.over || ''} would stop it` : 'will pass'}. ${Math.max(0, Math.ceil(p.t))} s`,
+          : `${stopWith(P, s.god.skills)} ${Math.max(0, Math.ceil(p.t))} s`,
       );
     }
     const t = s.trial;

@@ -76,7 +76,7 @@ export class Account {
     const tell = (k, text) => {
       if (this.told[k]) return;
       this.told[k] = 1;
-      this.ui.toast(text, 'bad');
+      this.ui.toast(text, 'bad', 'first');
     };
     if (cloud.cloud.clash[this.g.slot])
       tell(

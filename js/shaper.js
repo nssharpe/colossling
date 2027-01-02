@@ -203,7 +203,7 @@ export class Shaper {
     this.draw();
     if (t !== 'hand' && !this.told?.has(t)) {
       (this.told ||= new Set()).add(t);
-      this.ui.toast(`${TOOLS[t].name}. ${TOOLS[t].tip}.`, 'plain');
+      this.ui.toast(`${TOOLS[t].name}. ${TOOLS[t].tip}.`, 'plain', 'reply');
     }
   }
   back() {
@@ -360,7 +360,7 @@ export class Shaper {
     if (ok !== true) {
       if (!m) w.undo.pop();
       this.g.sound('no');
-      this.ui.toast(WHY[ok] || WHY['no room'], 'plain');
+      this.ui.toast(WHY[ok] || WHY['no room'], 'plain', 'reply');
       return;
     }
     if (m?.look) w.s.own.deco.at(-1).look = m.look;
@@ -390,7 +390,11 @@ export class Shaper {
       t = this.tool;
     if (!S.any && (t === 'plant' || t === 'rocks') && w.h(S.x, S.z) < (t === 'plant' ? 0.7 : -0.6)) {
       this.g.sound('no');
-      this.ui.toast(t === 'plant' ? 'Trees need dry land to grow on.' : 'It’s too deep for rocks here.', 'plain');
+      this.ui.toast(
+        t === 'plant' ? 'Trees need dry land to grow on.' : 'It’s too deep for rocks here.',
+        'plain',
+        'reply',
+      );
     }
     if (!S.any && this.w?.undo?.length) this.w.undo.pop();
     else this.g.view.own?.growAll();
@@ -538,7 +542,7 @@ export class Shaper {
       L = this.last;
     if (L?.id === e.id && now - L.t < 9000) return;
     this.last = { id: e.id, t: now };
-    if (HELLO[e.id]) this.ui.toast(`${WILD[e.id].name}: “${HELLO[e.id]}”`, 'plain');
+    if (HELLO[e.id]) this.ui.toast(`${WILD[e.id].name}: “${HELLO[e.id]}”`, 'plain', 'reply');
   }
   // Who to think about next: whoever nobody has met and is more than half way to moving in, or else the next one that could start now.
   nearest() {
@@ -672,7 +676,11 @@ export class Shaper {
       }
     });
     w.on('full', ({ kind }) =>
-      ui.toast(`That’s ${MOST[kind + 's']} ${kind}s, which is as many as it can hold. Clear a few first.`, 'plain'),
+      ui.toast(
+        `That’s ${MOST[kind + 's']} ${kind}s, which is as many as it can hold. Clear a few first.`,
+        'plain',
+        'reply',
+      ),
     );
   }
 }
