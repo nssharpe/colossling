@@ -4295,7 +4295,7 @@ html:not(.fingers) #shaper [data-a='turn'] {
     transform: none;
     max-width: 100%;
   }
-  .casting #says,
+  .casting #hud #says,
   .casting #goal {
     display: none;
   }
@@ -4688,5 +4688,36 @@ html:not(.fingers) #shaper [data-a='turn'] {
   #hud:has(#says:not([hidden])) #goal:not(.open) p,
   #hud:has(#says:not([hidden])) #goal:not(.open) #main {
     display: none;
+  }
+}
+/* Drawing with a phone held sideways needs the middle of the screen: one low row of shapes, and nobody talking over it. */
+@media (max-height: 520px) and (min-width: 641px) {
+  #hud #drawhint p {
+    display: none;
+  }
+  #hud #drawhint {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  #hud #drawhint[hidden] {
+    display: none;
+  }
+  #hud #drawhint b {
+    max-width: 104px;
+    text-align: left;
+    line-height: 1.2;
+  }
+  #hud #drawhint div {
+    flex-wrap: nowrap;
+    gap: 12px;
+    margin: 0;
+    overflow: hidden;
+  }
+  #hud #drawhint svg {
+    width: 20px;
+    height: 20px;
   }
 }
