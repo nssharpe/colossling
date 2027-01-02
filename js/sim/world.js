@@ -1195,6 +1195,12 @@ export class World {
       this.remove(e);
       return;
     }
+    if (!sea && !e.thrown && speed <= 7 && e.gift !== undefined) {
+      // put down by hand
+      const big = e.kind === 'tree' ? 1.5 : e.kind === 'rock' ? 1.2 * (e.size || 1) : 0.7;
+      this.fx('dust', e.x, e.z, { hit: 2 * big });
+      this.emit('sfx', { name: 'set', x: e.x, z: e.z, rate: 1.1 / (0.6 + 0.4 * big) });
+    }
     if (e.trial || e.item) return;
     if (titanGets(this, e, speed)) return;
     const store = this.nearest(this.s.buildings, e.x, e.z, (b) => b.kind === 'store', 8.5);

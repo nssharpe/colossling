@@ -235,10 +235,11 @@ export class Particles {
         this.burst('solid', 26, x, 0.2, z, ['#e9fbff', '#a7dfe8'], { up: 8, g: -18, size: [0.2, 0.5] });
         break;
       case 'dust': {
-        const k = Math.min(1, (e.hit || 0) / 45); // the harder it lands, the farther it flies
-        this.burst('solid', e.big ? 40 : 14 + Math.round(22 * k), x, y + 0.3, z, ['#d8c7a6', '#b8a68a'], {
-          speed: e.big ? 8 : 3.5 + 6 * k,
-          up: e.big ? 5 : 2 + 3.5 * k,
+        const k = Math.min(1, (e.hit || 0) / 45), // the harder it lands, the farther it flies
+          put = e.hit < 5; // only put down
+        this.burst('solid', e.big ? 40 : put ? 6 : 14 + Math.round(22 * k), x, y + 0.3, z, ['#d8c7a6', '#b8a68a'], {
+          speed: e.big ? 8 : put ? 2 : 3.5 + 6 * k,
+          up: e.big ? 5 : put ? 0.8 : 2 + 3.5 * k,
           drag: 2,
           grow: 1.4,
           size: [0.4, 1.1],

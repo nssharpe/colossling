@@ -1,10 +1,12 @@
 // What you ought to see and hear when something happens. The picture itself needs eyes, but whether anybody is told about it doesn't.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { World } from '../js/sim/world.js';
 import { startTussle, stepTussle, call } from '../js/sim/tussle.js';
 import { stepCreature, feedbackTarget } from '../js/sim/creature.js';
 import { Jolt } from '../js/jolt.js';
+import { MIRACLES } from '../js/sim/miracles.js';
 
 const base = (() => {
   const w = World.create({ seed: 7 });
@@ -108,4 +110,35 @@ test('it waits for an open hand held over it, but not for ever', () => {
   assert.ok(Math.hypot(c.x - x, c.z - z) < 0.3, 'it walked off before you could stroke it');
   go(w, 8, hold);
   assert.ok(Math.hypot(c.x - x, c.z - z) > 2, 'a mouse left lying on it would stop it for good');
+});
+test('putting something down makes a small sound, and throwing it makes a big one', () => {
+  const w = grown(),
+    v = w.s.villages[0],
+    sounds = heard(w, 'sfx'),
+    lets = (kind, vx) => {
+      const e = w.addThing(kind, v.x + 14, v.z + 3, { size: 1 });
+      assert.ok(w.grab({ type: 'thing', e }), `couldn’t pick up a ${kind}`);
+      e.y = w.h(e.x, e.z) + 0.6;
+      Object.assign(w.hand, { vx, vz: 0, x: e.x, z: e.z });
+      sounds.length = 0;
+      w.release(false);
+      for (let i = 0; i < 90; i++) w.step(1 / 30);
+      return sounds.map((s) => s.name);
+    };
+  for (const kind of ['rock', 'tree']) assert.ok(lets(kind, 0).includes('set'), `a ${kind} comes down in silence`);
+  const far = lets('rock', 24);
+  assert.ok(far.includes('thud') && !far.includes('set'), far.join());
+});
+test('the big news is heard as well as read', () => {
+  const code = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'),
+    part = (from) => code.slice(code.indexOf(from)).split(/\n {4}w\.on\(/)[0];
+  for (const e of ['lostFaith', 'answered', 'faithful', 'won']) assert.match(part(`on('${e}'`), /this\.sound\(/, e);
+  assert.match(
+    part("on('peril'").split("'stopped'")[1].split('else')[1],
+    /this\.sound\(/,
+    'bad weather ends without a sound',
+  );
+  // Every miracle has a sound of its own, or shares the usual one on purpose.
+  const own = part("on('cast'");
+  for (const m of Object.keys(MIRACLES)) assert.ok(own.includes(`${m}: '`), `${m} sounds like any other miracle`);
 });
