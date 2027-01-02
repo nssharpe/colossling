@@ -7,6 +7,7 @@ import { MIRACLES } from './sim/world.js';
 import { feedback, callCreature } from './sim/creature.js';
 import { trialTap, trialDraw } from './sim/trials.js';
 import { usingWhelk } from './sim/whelks.js';
+import { byFinger, used } from './screen.js';
 
 export class Controls {
   constructor(canvas, game) {
@@ -28,6 +29,7 @@ export class Controls {
     this.strokeT = 0;
     this.swing = 0;
     const on = (t, e, f, o) => t.addEventListener(e, f, o);
+    on(window, 'pointerdown', (e) => used(e.pointerType), true);
     on(canvas, 'pointerdown', (e) => this.down(e));
     on(window, 'pointermove', (e) => this.move(e));
     on(window, 'pointerup', (e) => this.up(e));
@@ -52,6 +54,7 @@ export class Controls {
     on(window, 'keyup', (e) => this.keys.delete(e.code));
     on(window, 'blur', () => {
       this.keys.clear();
+      this.fingers.clear();
       this.cancel();
     });
   }
@@ -107,18 +110,15 @@ export class Controls {
     this.shy = 0;
     this.g.wake();
     this.el.setPointerCapture?.(e.pointerId);
+    if (e.pointerType === 'touch') {
+      this.fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (this.fingers.size > 1) return this.another();
+      this.lead = e.pointerId;
+      this.land(e);
+    }
     this.mouse.x = e.clientX;
     this.mouse.y = e.clientY;
     this.mouse.inside = true;
-    if (e.pointerType === 'touch') {
-      this.fingers.set(e.pointerId, [e.clientX, e.clientY]);
-      if (this.fingers.size === 2) {
-        this.cancel();
-        this.mode = 'pinch';
-        this.pinch = this.span();
-        return;
-      }
-    }
     if (e.button === 2 || e.button === 1) {
       this.mode = this.mode || 'orbit';
       return;
@@ -210,7 +210,46 @@ export class Controls {
     this.mode = this.panAt ? 'pan' : 'orbit';
     void r;
   }
+  // A finger comes down somewhere new without having travelled there, so getting there mustn't look like a throw.
+  land(e) {
+    const m = this.mouse,
+      h = this.world.hand;
+    m.px = e.clientX;
+    m.py = e.clientY;
+    m.speed = 0;
+    h.vx = h.vy = h.vz = 0;
+    this.landed = true;
+  }
+  // One more finger. Two at once zoom and turn. In the middle of something, the first finger carries on with it, and
+  // if it's holding a thing it keeps hold.
+  another() {
+    if (this.fingers.size > 2 || this.mode === 'pinch') return;
+    const p = this.press,
+      busy = ['hold', 'draw', 'cast', 'egg', 'stroke', 'shape'].includes(this.mode) && p && (p.t > 0.25 || p.far > 12);
+    if (busy && this.mode !== 'hold') return;
+    if (!busy) {
+      this.cancel();
+      this.mode = 'pinch';
+    }
+    this.pinch = this.span();
+  }
+  // Two fingers moved: zoom, turn and tip the view.
+  squeeze() {
+    const s = this.span(),
+      p = this.pinch;
+    this.zoom(p.d / Math.max(20, s.d));
+    const turn = Math.atan2(Math.sin(s.a - p.a), Math.cos(s.a - p.a)); // never the long way around
+    this.want.yaw -= turn;
+    this.bump('turn', Math.abs(turn));
+    this.want.pitch = clamp(this.want.pitch + (s.y - p.y) * 0.004, 0.16, 1.35);
+    this.pinch = s;
+  }
   move(e) {
+    if (e.pointerType === 'touch' && this.fingers.has(e.pointerId)) {
+      this.fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (this.active && this.pinch && this.fingers.size === 2) this.squeeze();
+      if (e.pointerId !== this.lead || this.mode === 'pinch') return; // the hand goes with the first finger
+    }
     const m = this.mouse,
       dx = e.clientX - m.x,
       dy = e.clientY - m.y;
@@ -219,17 +258,8 @@ export class Controls {
     m.inside = true;
     m.onLand = e.target === this.el || !!this.mode;
     if (this.press) this.press.far += Math.hypot(dx, dy);
-    if (this.fingers.has(e.pointerId)) this.fingers.set(e.pointerId, [e.clientX, e.clientY]);
     if (!this.active) return;
-    if (this.mode === 'pinch' && this.fingers.size === 2) {
-      const s = this.span(),
-        p = this.pinch;
-      this.zoom(p.d / Math.max(20, s.d));
-      this.want.yaw -= s.a - p.a;
-      this.bump('turn', Math.abs(s.a - p.a));
-      this.want.pitch = clamp(this.want.pitch + (s.y - p.y) * 0.004, 0.16, 1.35);
-      this.pinch = s;
-    } else if (this.mode === 'orbit') {
+    if (this.mode === 'orbit') {
       this.want.yaw -= dx * 0.006;
       this.want.pitch = clamp(this.want.pitch + dy * 0.005, 0.16, 1.35);
       this.bump('turn', Math.abs(dx) * 0.004);
@@ -258,7 +288,10 @@ export class Controls {
     return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: Math.atan2(b[1] - a[1], b[0] - a[0]), y: (a[1] + b[1]) / 2 };
   }
   up(e) {
-    this.fingers.delete(e.pointerId);
+    if (this.fingers.delete(e.pointerId)) {
+      if (this.fingers.size < 2) this.pinch = null;
+      if (this.mode !== 'pinch' && e.pointerId !== this.lead) return; // the other finger still has hold of things
+    }
     const mode = this.mode,
       w = this.world;
     if (!mode) return;
@@ -266,13 +299,13 @@ export class Controls {
       if (this.fingers.size < 2) this.mode = null;
       return;
     }
-    if (
-      (mode === 'orbit') !== (e.button === 2 || e.button === 1) &&
-      mode === 'orbit' &&
-      e.button !== 0 &&
-      e.type !== 'pointercancel'
-    )
+    // The phone took the finger away, for a swipe of its own. Put things down gently and do nothing else.
+    if (e.type === 'pointercancel') {
+      this.cancel();
+      this.press = null;
       return;
+    }
+    if ((mode === 'orbit') !== (e.button === 2 || e.button === 1) && mode === 'orbit' && e.button !== 0) return;
     this.mode = null;
     if (mode === 'shape') this.g.ui.shaper.up();
     else if (mode === 'none') this.g.ui.shaper.release();
@@ -281,15 +314,18 @@ export class Controls {
       this.press = null;
       return this.g.ui.home.enter();
     }
+    // A tap never throws, and neither does letting go slowly.
+    const flick = (this.press?.far || 0) > 24 && this.mouse.speed >= 350;
     if (mode === 'hold') {
       // Only a real flick of the wrist throws, however far out you are. The view sliding along under
       // the hand doesn't count, and neither does letting go over a panel.
       const panel = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.panel');
       w.hand.flick = 16 * clamp(this.cam.dist / 28, 1, 3.2);
-      if (this.mouse.speed < 350 || panel) w.hand.vx = w.hand.vz = 0;
+      if (!flick || panel) w.hand.vx = w.hand.vz = 0;
       w.release(!panel);
     } else if (mode === 'cast') {
       let p = this.spot();
+      if (!flick) w.hand.vx = w.hand.vz = 0;
       const b = w.s.wishes.open.beacon;
       // Clicking the beacon's bowl means the beacon, not the hillside behind it.
       if (
@@ -339,6 +375,7 @@ export class Controls {
     this.g.ui?.shaper.up();
     if (this.world && this.mode === 'hold') this.dropHeld();
     this.mode = null;
+    this.pinch = null;
     this.trail = [];
     this.g.ui?.drawTrail([]);
   }
@@ -698,7 +735,11 @@ export class Controls {
         v = q.dist * 0.85 * dt;
       // Carrying something, you can also lean on the edge of the screen.
       if (this.mode === 'hold') {
-        const lean = (at, size) => clamp((at - (size - 44)) / 30) - clamp((44 - at) / 30);
+        // For a finger the edge starts further in, clear of the phone's own swipes, and from high up it goes no faster than you can follow.
+        const own = byFinger(),
+          [rim, deep] = own ? [58, 40] : [44, 30],
+          slow = own && v ? Math.min(1, (42 * dt) / v) : 1,
+          lean = (at, size) => (clamp((at - (size - rim)) / deep) - clamp((rim - at) / deep)) * slow;
         f = clamp(f - lean(m.y, innerHeight), -1, 1);
         s = clamp(s + lean(m.x, innerWidth), -1, 1);
       }
@@ -835,7 +876,13 @@ export class Controls {
             0.35 * k,
         );
     }
-    if (this.mode !== 'orbit') {
+    if (this.landed) {
+      h.set(tx, ty, tz);
+      w.hand.x = tx;
+      w.hand.y = ty;
+      w.hand.z = tz;
+      this.landed = false;
+    } else if (this.mode !== 'orbit') {
       h.x = damp(h.x, tx, 26, dt);
       h.y = damp(h.y, ty, 18, dt);
       h.z = damp(h.z, tz, 26, dt);
