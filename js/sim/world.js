@@ -26,7 +26,7 @@ import { stepWhelks, whelkLands, letGo, usingWhelk, spendWhelk, tidyWhelks } fro
 import { stepSmall, newTiny, tidyTiny, tidyTune } from './small.js';
 import { newRavel, tidyRavel, roomFor } from './ravel.js';
 import { stepLittle, tidyLittle, littlePicks, woodToNest, woodToCoat } from './little.js';
-import { forKin, kinLand } from './kin.js';
+import { forKin, kinLand, wantedByKin } from './kin.js';
 
 export const SAVE_VERSION = 7;
 export const DAY = 360; // seconds
@@ -722,13 +722,19 @@ export class World {
         this.s.stats.thrown++;
         this.deed('god', 'throw_folk', e.x, e.z);
         this.emit('sfx', { name: 'yelp', x: e.x, z: e.z });
-      } else if (e.kind === 'rock' && !e.trial) this.deed('god', 'throw_rock', e.x, e.z);
+      } else if (e.kind === 'rock' && !e.trial && !wantedByKin(this, e)) this.deed('god', 'throw_rock', e.x, e.z);
       this.emit('sfx', { name: 'whoosh' });
     } else {
       // Clicking on somebody isn't offering them up: they have to be carried over.
       if (e.kind === 'ball' && forKin(this, e)) return;
       if (offer && e.kind === 'ball') playBall(this, e, 'you brought it');
-      else if (offer && !e.trial && !woodToCoat(this, e) && (e.kind !== 'folk' || (!e.lost && h.far > 4)))
+      else if (
+        offer &&
+        !e.trial &&
+        !woodToCoat(this, e) &&
+        !wantedByKin(this, e) &&
+        (e.kind !== 'folk' || (!e.lost && h.far > 4))
+      )
         feedCreature(this, e);
     }
   }

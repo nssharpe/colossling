@@ -1162,21 +1162,48 @@ export function strokeBig(w, dt) {
 export function tapKin(w, who) {
   return !taken(who.b) && notice(w, w.little, who, 'tap', {});
 }
+const landing = (w, who, e, sea) => {
+  const S = w.isle.spire,
+    p = inYard(who.L, PLOT.yard);
+  return {
+    x: e.x,
+    z: e.z,
+    kind: e.kind,
+    hard: !!e.thrown,
+    by: sea ? 'sea' : e.thrown && dist2(e.x, e.z, S.x, S.z) < 15 ? 'spire' : 'here',
+    d: Math.min(dist2(e.x, e.z, who.b.x, who.b.z), dist2(e.x, e.z, p.x, p.z)),
+  };
+};
+// Is that the kind of thing, and the kind of landing, it asked for? `over`: how far out it may be.
+const suits = (on, at, b, over = 0) =>
+  on.land.includes(at.kind) &&
+  !(on.soft && at.hard) &&
+  !(on.hard && !at.hard) &&
+  (on.by ? at.by === on.by : at.by !== 'sea' && at.d <= (on.far || 8 + b.size * 1.5) + over);
+// You've let go of something. Is it on its way to where one of them asked for it? Then it's only a favor to somebody small:
+// the villages make nothing of it, and it isn't for your creature.
+export function wantedByKin(w, e) {
+  const who = kinHere(w);
+  if (!who?.L.want || !calm(w)) return false;
+  let { x, y, z, vy } = e;
+  for (let i = 0; i < 80 && y > Math.max(0, w.h(x, z)); i++) {
+    vy -= 22 * 0.05;
+    x += e.vx * 0.05;
+    y += vy * 0.05;
+    z += e.vz * 0.05;
+  }
+  const at = landing(w, who, { ...e, x, z }, w.h(x, z) < -0.4);
+  return current(w, who.L).some((o) => o.on.land && suits(o.on, at, who.b, e.thrown ? 3 : 0));
+}
 // Something you had in your hand has come down. True if it has been used up.
 export function kinLand(w, e, sea) {
   const who = kinHere(w);
   if (!who || e.trial || e.item || e.by !== 'god' || !calm(w)) return false;
-  const S = w.isle.spire,
-    b = who.b,
-    at = {
-      x: e.x,
-      z: e.z,
-      kind: e.kind,
-      hard: !!e.thrown,
-      by: sea ? 'sea' : e.thrown && dist2(e.x, e.z, S.x, S.z) < 15 ? 'spire' : 'here',
-      d: Math.min(dist2(e.x, e.z, b.x, b.z), dist2(e.x, e.z, inYard(who.L, PLOT.yard).x, inYard(who.L, PLOT.yard).z)),
-    },
-    spec = b.w && !taken(b) && current(w, who.L).find((o) => o.uses);
+  const b = who.b,
+    at = landing(w, who, e, sea);
+  // At the Spire or the sea you can be a long way off when you do it, before you've been near it since you landed.
+  if (who.L.want && at.by !== 'here') b.w ||= { t: 0, since: w.s.t };
+  const spec = b.w && !taken(b) && current(w, who.L).find((o) => o.uses);
   if (taken(b) && b.w) {
     b.w.late = at;
     return false;
@@ -1284,10 +1311,14 @@ function stepWant(w, R, who, dt, only = false) {
     return true;
   }
   const D = WANTS[K.want[0]];
-  // Nobody to show it to: it gets on with its day, and it'll still want it later.
-  if (reach(w, b) > 46 && !D.sleeps) {
-    return false;
+  if (b.w?.late) {
+    const at = b.w.late;
+    b.w.late = null;
+    notice(w, R, who, 'land', at);
+    return true;
   }
+  // Nobody to show it to: it gets on with its day, and it'll still want it later.
+  if (reach(w, b) > 46 && !D.sleeps) return false;
   if (!b.w) {
     b.w = { t: 0, since: s.t };
     if (D.open && K.want[1] === 0 && K.want[2] === 0) {
@@ -1303,12 +1334,6 @@ function stepWant(w, R, who, dt, only = false) {
     v = Math.hypot(h.vx || 0, h.vz || 0);
   W.t += dt;
   W.lull = v > 0.5 || W.still ? 0 : (W.lull || 0) + dt;
-  if (W.late) {
-    const at = W.late;
-    W.late = null;
-    notice(w, R, who, 'land', at);
-    return true;
-  }
   // The big one, if you've called it since this began.
   const bd = dist2(c.x, c.z, b.x, b.z) - bulk(c) * 1.1 - b.size;
   if ((R.called ?? -1e9) > W.since && bd < 5 && c.anim !== 'sleep') {
@@ -1400,8 +1425,7 @@ function notice(w, R, who, type, e) {
     if (type === 'snatch' && on.after && e.t < on.after) continue;
     if (type === 'cast' && !(need.includes(e.m) && e.d < 12 + b.size * 2)) continue;
     if (type === 'land') {
-      if (!need.includes(e.kind) || (on.soft && e.hard) || (on.hard && !e.hard)) continue;
-      if (on.by ? e.by !== on.by : e.by === 'sea' || e.d > (on.far || 8 + b.size * 1.5)) continue;
+      if (!suits(on, e, b)) continue;
       if (o.differ && b.w.had?.includes(e.kind)) {
         says(w, who, 'It’s had one of those. {k} wants something different.');
         return false;

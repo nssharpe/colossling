@@ -172,6 +172,16 @@ export class KinCard {
     const who = kinBy(this.w, b);
     if (who) strokeKin(this.w, who, dt);
   }
+  // G or B with the pointer on one of them: a stroke, or a push away from you.
+  judge(b, sign) {
+    const w = this.w,
+      who = kinBy(w, b),
+      a = this.g.controls.cam.yaw;
+    if (!who) return;
+    if (sign < 0) return void flick(w, who, -Math.sin(a), -Math.cos(a), 0.4);
+    strokeKin(w, who, 0.8);
+    w.fx('hearts', b.x, b.z, { y: b.y + b.size * 2.4 });
+  }
   // Let go of one of them: after a flick, or after a click. sx, sy is how far across the screen.
   up(b, sx, sy, flicked) {
     const w = this.w,

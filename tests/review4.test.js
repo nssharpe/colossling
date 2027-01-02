@@ -126,3 +126,23 @@ test('the letter card says what each of its buttons does with the letter', () =>
 test('everything it can be taught has a name you’d know it by', () => {
   for (const k of TRICK_IDS) assert.ok(TRICKS[k].say && TRICKS[k].doing && TRICKS[k].from.length, k);
 });
+
+test('G and B with the pointer on a grown one are for that one, and yours learns nothing from them', () => {
+  const { w, c, key } = visit([{ ...Zub, isle: 'sand' }]),
+    { b } = kinHere(w),
+    C = w.s.creature;
+  b.greet = 0;
+  C.last = { id: 'dance', at: w.s.t };
+  const was = JSON.stringify([C.mind, C.affection, C.align]);
+  assert.ok(c.active);
+  c.hit = { type: 'kin', e: b };
+  b.glad = 0;
+  key('KeyG');
+  assert.ok(b.glad > 0, 'a stroke');
+  key('KeyB');
+  assert.ok(b.fly, 'a push');
+  assert.equal(JSON.stringify([C.mind, C.affection, C.align]), was);
+  c.hit = null;
+  key('KeyG');
+  assert.notEqual(JSON.stringify([C.mind, C.affection, C.align]), was, 'anywhere else they’re still about yours');
+});

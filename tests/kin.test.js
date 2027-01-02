@@ -7,6 +7,7 @@ import { dist2 } from '../js/util.js';
 import { TRICKS, TRICK_IDS, family, favorite } from '../js/sim/little.js';
 import { WANTS, WANT_IDS } from '../js/sim/wants.js';
 import * as kin from '../js/sim/kin.js';
+import { startTrial } from '../js/sim/trials.js';
 import { startAt } from '../tools/pace.mjs';
 
 const copy = (o) => JSON.parse(JSON.stringify(o)),
@@ -56,15 +57,34 @@ const listen = (w) => {
 // Your hand, held still over a spot, or moved to one in a hurry.
 const hover = (w, x, z) => Object.assign(w.hand, { x, z, y: w.h(x, z) + 2, vx: 0, vz: 0 });
 const noon = (w) => (w.s.sun = (0.5 - 0.32) * 360 - w.s.t);
-const drop = (w, kind, x, z, hard, sea = false) => {
-  const e =
-    kind === 'folk'
-      ? w.s.folk.find((f) => f.mode === 'walk')
-      : w.s.things.find((t) => t.kind === kind && t.mode === 'rest' && kind === 'woollop' && !t.pen) ||
-        w.addThing(kind, x, z, { size: 1, amount: 5 });
-  Object.assign(e, { x, z, by: 'god', thrown: hard });
-  w.land(e, sea, hard ? 20 : 1);
+// Picks something up, carries it over, and lets go of it with the real hand. `push`: which way it's thrown, and how fast.
+const drop = (w, kind, x, z, push) => {
+  const h = w.hand,
+    e =
+      kind === 'folk'
+        ? w.s.folk.find((f) => f.mode === 'walk')
+        : w.s.things.find((t) => t.kind === kind && t.mode === 'rest' && kind === 'woollop' && !t.pen) ||
+          w.addThing(kind, x, z, { size: 1, amount: 5, type: 1 });
+  e.mode = 'held';
+  Object.assign(h, { hold: e.id, far: 9, x, z, y: Math.max(0, w.h(x, z)) + 3, vx: push?.[0] || 0, vz: push?.[1] || 0 });
+  Object.assign(e, { x, z, y: h.y - 1 });
+  w.release();
+  Object.assign(h, { vx: 0, vz: 0 });
+  run(w, 12, () => e.mode !== 'fly' || !w.get(e.id));
   return e;
+};
+// Everything the small ones must leave alone.
+const rest = (w) => {
+  const s = w.s,
+    c = s.creature;
+  return copy([
+    s.god.align,
+    c.align,
+    c.mind,
+    s.villages.map((v) => [v.love, v.fear, v.seen]),
+    s.wishes.deeds || [],
+    s.wishes.tally || null,
+  ]);
 };
 // Does whatever it's waiting for, once, going the way it's told to.
 function help(w, side) {
@@ -78,9 +98,16 @@ function help(w, side) {
   if (what === 'land') {
     const kinds = on.land,
       kind = kinds[o.differ ? K.want[2] : 0];
-    const at =
-      on.by === 'spire' ? { x: S.x + 6, z: S.z } : on.by === 'sea' ? { x: 124, z: 0 } : { x: b.x + 3, z: b.z + 2 };
-    drop(w, kind, at.x, at.z, !!on.hard || on.by === 'spire' || (!on.soft && !!on.by), on.by === 'sea');
+    // From a good way off at the Spire or down on the beach, and your hand stays there.
+    const beach = w.ashore(b.x * 9, b.z * 9),
+      out = Math.hypot(beach.x, beach.z),
+      far = { x: b.x + 26, z: b.z + 3 };
+    const before = rest(w);
+    if (on.by === 'spire') drop(w, kind, S.x + 20, S.z, [-24, 0]);
+    else if (on.by === 'sea') drop(w, kind, beach.x, beach.z, [(beach.x / out) * 40, (beach.z / out) * 40]);
+    else if (on.hard) drop(w, kind, far.x, far.z, [-22, 0]);
+    else drop(w, kind, b.x + 3, b.z + 2);
+    if (kind !== 'folk') assert.deepEqual(rest(w), before, `${K.name}’s ${kind} is nobody else’s business`);
   } else if (what === 'cast') w.cast('god', on.cast[0], b.x, b.z);
   else if (what === 'night') w.s.sun = (0.85 - 0.32) * 360 - w.s.t;
   else if (what === 'big') callCreature(w, b.x + 1, b.z + 1);
@@ -392,19 +419,19 @@ test('a favor a day: something you’ve missed, or a whelk', () => {
   assert.ok(o.x !== undefined);
   assert.ok(run(w, 90, () => dist2(who.b.x, who.b.z, o.x, o.z) < 6) < 90, 'it runs over and stands by it');
 });
-test('nothing starts, and nothing gets any further, in the middle of a fight, a storm or a giant', () => {
-  const fuss = [
-    (w) => Object.assign(w.s.titan, { st: 'up', done: null }),
-    (w) => (w.s.peril = { t: 20, n: 1, stopped: 0, passed: 0, on: true, kind: 'storm', st: 'on' }),
-    (w) => (w.s.trial = { id: 'x' }),
-  ];
-  let tried = 0;
-  for (const f of fuss) {
+test('nothing starts, and nothing gets any further, in the middle of a fight, a challenge, a storm or a giant', () => {
+  const fuss = {
+    giant: (w) => (w.s.titan.st = 'walk'),
+    storm: (w) => (w.s.peril = { ...w.s.peril, on: { k: 'rain', t: 1e6 }, warned: true }),
+    tussle: (w) => (w.s.tussle = { st: 'fight' }),
+    challenge: (w) => assert.ok(startTrial(w, w.s.spots.trials[0].id)),
+  };
+  for (const [name, f] of Object.entries(fuss)) {
     const { w, who, K } = free();
-    K.want = ['statue', 0, 0];
+    K.want = ['king', 0, 0];
+    run(w, 0.5);
     f(w);
-    if (kin.whyNoCatch(w, who) === null) continue;
-    tried++;
+    assert.ok(kin.whyNoCatch(w, who), name);
     for (const no of [
       kin.startCatch(w, who),
       kin.startBout(w, who),
@@ -414,13 +441,38 @@ test('nothing starts, and nothing gets any further, in the middle of a fight, a 
       kin.invite(w, 'ember'),
       kin.flick(w, who, 1, 0, 1),
     ])
-      assert.ok(!no);
-    if (w.s.trial) continue; // that one's only a name
-    hover(w, who.b.x + 2, who.b.z); // just what it was waiting for
-    run(w, 9);
-    assert.deepEqual(K.want, ['statue', 0, 0]);
+      assert.ok(!no, name);
+    // Just what it was waiting for, either way round.
+    for (const kind of ['woollop', 'rock']) {
+      const e = w.addThing(kind, who.b.x + 2, who.b.z, { size: 1, type: 1 });
+      e.by = 'god';
+      assert.equal(kin.kinLand(w, e, false), false, `${name}: a ${kind}`);
+    }
+    assert.deepEqual(K.want, ['king', 0, 0], name);
+    assert.ok(!K.done?.length, name);
   }
-  assert.ok(tried >= 2, `${tried}`);
+});
+test('a wish about the Spire or the sea counts from a long way off, with your hand nowhere near', () => {
+  for (const [id, side] of [
+    ['tall', -1],
+    ['sea', 1],
+    ['sea', -1],
+  ]) {
+    const { w, who, K } = free({ align: 0 }, 'sand', 3),
+      S = w.isle.spire;
+    K.want = [id, 0, 0];
+    who.b.w = null;
+    const away = w.ashore(-who.b.x * 9, -who.b.z * 9),
+      out = Math.hypot(away.x, away.z),
+      got = listen(w);
+    for (let i = 0; i < 9 && !got.some((e) => e.st === 'got'); i++) {
+      if (id === 'tall') drop(w, 'rock', S.x + 20, S.z, [-24, 0]);
+      else drop(w, side > 0 ? 'food' : 'rock', away.x, away.z, [(away.x / out) * 40, (away.z / out) * 40]);
+      if (!i) assert.ok(dist2(w.hand.x, w.hand.z, who.b.x, who.b.z) > 46, `${id}: too near to prove anything`);
+      run(w, 20, () => got.some((e) => e.st === 'got'));
+    }
+    assert.deepEqual(K.done, [[id, side]], id);
+  }
 });
 
 // ---- visits ----
