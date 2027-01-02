@@ -106,7 +106,7 @@ export class UI {
     this.root.innerHTML = `
 <div id="hud" hidden>
   <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div>
-  <section id="goal" class="panel" aria-live="polite"><h2></h2><p></p><p id="main" hidden></p><div class="row"><button class="link" id="readit" hidden></button><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
+  <section id="goal" class="panel" aria-live="polite"><h2></h2><p></p><p id="main" hidden></p><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
   <div id="top"><div id="villages"></div>
     <section id="storm" class="panel" hidden aria-live="polite"><b></b> <span></span> <button class="link" id="seestorm" hidden>Show me</button></section>
     <section id="giant" class="panel" hidden><header><b></b><button class="link" id="seegiant">Show me</button></header><div class="gauge"><i class="calm"></i><i class="hurt"></i></div><div class="ends"><span id="gc"></span><span id="gh"></span></div><p></p></section>
@@ -139,9 +139,7 @@ export class UI {
       if (p) game.controls.flyTo(p.x, p.z, 46);
     };
     $('#showme').onclick = () => {
-      const G = this.goalNow(),
-        p = this.goalSpot();
-      if (G.away) return this.post.read(G.id);
+      const p = this.goalSpot();
       if (p) game.controls.seeTo(p.x, p.z, 30);
     };
     $('#chartbtn').onclick = () => this.panels.chart();
@@ -527,22 +525,8 @@ ${this.account.line()}
     }
   }
 
-  // An open letter takes its turn with everything else there is to do: first on an island you've finished, last anywhere else.
   goalNow() {
-    const L = this.post.goal();
-    if (!L) return this.islandGoal(this.pick || 0);
-    const w = this.g.world,
-      here = this.shaper.here,
-      first = w.s.won && !here,
-      wishes = here ? 0 : Object.keys(w.s.wishes.open).length,
-      n = wishes || (first && !this.islandGoal(0).at ? 0 : 1),
-      at = (this.pick || 0) % (n + 1);
-    if (at === (first ? 0 : n))
-      return { ...L, more: n, other: !wishes ? 'See the main goal' : n === 1 ? 'See the wish' : 'See the wishes' };
-    const last = first ? at === n : at === n - 1;
-    return { ...this.islandGoal(first ? at - 1 : at), more: n, other: last ? 'See the letter' : 'See the next one' };
-  }
-  islandGoal(pick) {
+    if (this.post.up) return this.post.goal();
     if (this.shaper.here) return this.shaper.goal();
     const w = this.g.world,
       q = w.s.wishes,
@@ -557,7 +541,7 @@ ${this.account.line()}
     }
     const left = w.s.villages.filter((v) => !v.faithful),
       ids = Object.keys(q.open),
-      id = ids[pick % (ids.length || 1)];
+      id = ids[(this.pick || 0) % (ids.length || 1)];
     const main = left[0]
       ? `Main goal: win over ${left[0].name}, ${Math.round(belief(left[0]))}/${need(left[0])}`
       : awake(T)
@@ -626,16 +610,12 @@ ${this.account.line()}
     this.nudge(w);
     this.put('#goal h2', goal.title);
     this.put('#goal p', goal.text);
-    $('#showme').hidden = !goal.at && !goal.away;
+    $('#showme').hidden = !goal.at;
     $('#main').hidden = !goal.main;
     if (goal.main) this.put('#main', goal.main);
     $('#skip').hidden = s.isle === 'own' || s.wishes.quick || !!s.won || s.wishes.lesson >= LESSONS.length;
     $('#other').hidden = !goal.more;
-    if (goal.more)
-      this.put('#other', goal.other || (goal.more === 1 ? 'See the other wish' : `See ${goal.more} other wishes`));
-    $('#readit').hidden = !goal.post;
-    if (goal.post) this.put('#readit', goal.post);
-    this.post.errand(this.small.on);
+    if (goal.more) this.put('#other', goal.more === 1 ? 'See the other wish' : `See ${goal.more} other wishes`);
     const html =
       s.isle === 'own'
         ? `<button class="village panel" data-guide title="Who lives here, and who might"><b>Field guide</b><span>${Object.keys(s.own.met).length} of ${WILD_IDS.length} moved in</span></button>`
@@ -653,6 +633,7 @@ ${this.account.line()}
       $('#villages').innerHTML = html;
     }
     this.panels.hud();
+    this.post.hud();
     this.bouts.hud();
     $('#donebtn').hidden = $('#homebtn').hidden;
     this.put('#donebtn', `${this.g.done?.pct ?? 0}%`);

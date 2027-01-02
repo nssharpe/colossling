@@ -1257,9 +1257,9 @@ function upgrade(s) {
   tidyRivals(s);
   tidyOwn(s);
   tidyEver(s);
+  tidyPost(s);
   tidyTiny(s);
   tidyTune(s);
-  tidyPost(s);
   if (s.isle === 'own' && !s.own) s.own = newOwn();
   // Names of places come from the game, never from the file.
   for (const [id, part] of [[s.isle, s], ...Object.entries(s.atlas)])

@@ -194,8 +194,8 @@ export function extras(s) {
       n: Math.min(FLOORS, s.ravel?.n || 0),
       of: FLOORS,
     },
-    { id: 'gold', name: 'Gold thread, for Knots undone without a hint', n: Math.min(53, goldCount(s)), of: 53 },
     { id: 'letters', name: 'Letters answered', n: answered(s), of: LETTER_IDS.length },
+    { id: 'gold', name: 'Gold thread, for Knots undone without a hint', n: Math.min(53, goldCount(s)), of: 53 },
   ];
 }
 

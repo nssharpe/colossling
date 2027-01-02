@@ -63,7 +63,16 @@ export class Post {
     return this.w?.s.post || {};
   }
   hook() {
+    // Two more buttons on the card in the corner: one reads the letter, one turns between it and everything else.
+    $('#showme').insertAdjacentHTML(
+      'afterend',
+      '<button class="link" id="readit" hidden></button><button class="link" id="turnover" hidden></button>',
+    );
     $('#readit').onclick = () => this.read(this.P.open?.id);
+    $('#turnover').onclick = () => {
+      this.front = !this.up;
+      this.ui.hud(true);
+    };
     // While you're small the card in the corner is put away, so what you're there to do is written along the top.
     const p = document.createElement('p');
     p.id = 'errand';
@@ -72,12 +81,13 @@ export class Post {
     $('#small').append(p);
   }
   listen(w) {
+    this.front = null;
     const say = (t, tone) => this.g.playing && this.g.world === w && this.ui.toast(t, tone),
       me = w.s.creature?.name || 'Your creature';
     w.on('letter', (e) => {
       const L = LETTERS[e.id];
       if (e.st === 'new') {
-        if (w.s.won) this.ui.pick = 0;
+        this.front = null;
         this.g.sound('call');
         say(`A letter for you, from ${low(L.from)} in ${VILLAGE[L.vid].name}.`);
       } else if (e.st === 'later') say('Back in the pile. They don’t mind waiting.');
@@ -99,7 +109,29 @@ export class Post {
       }
     });
   }
-  // The open letter, as the card in the corner shows it.
+  // Is the letter what the card in the corner is showing? It goes first on an island you've finished, and waits its turn
+  // anywhere else, until you say otherwise.
+  get up() {
+    const s = this.w.s;
+    return !!this.P.open && (this.front ?? (!!s.won && s.isle !== 'own'));
+  }
+  // Is there anything else the card could be showing?
+  get rest() {
+    const was = this.front;
+    this.front = false;
+    const G = this.ui.goalNow();
+    this.front = was;
+    return !!G.at || !this.w.s.won || this.w.s.isle === 'own';
+  }
+  hud() {
+    const up = this.up,
+      G = up && this.goal();
+    $('#readit').hidden = !up;
+    if (up) this.ui.put('#readit', !this.P.open.read ? 'Read the letter' : G.away ? 'Go there' : 'Read it again');
+    $('#turnover').hidden = !this.P.open || (up && !this.rest);
+    this.ui.put('#turnover', up ? 'See what else there is' : 'See the letter');
+    this.errand();
+  }
   goal() {
     const w = this.w,
       G = letterGoal(w);
@@ -108,15 +140,14 @@ export class Post {
     if (!this.P.open.read)
       return {
         ...G,
-        post: 'Read the letter',
         title: `A letter from ${VILLAGE[L.vid].name}`,
         text: `${L.from} has written to you${G.away ? ` from ${ISLES[G.away].name}` : ''}. You’d better see what it says.`,
       };
-    return { ...G, post: 'Read it again' };
+    return G;
   }
   // Small, the same thing goes along the top.
-  errand(on) {
-    const G = on && letterGoal(this.w),
+  errand() {
+    const G = this.ui.small.on && letterGoal(this.w),
       p = $('#errand');
     p.hidden = !G || !!G.away || !$('#small .game').hidden;
     if (!p.hidden) this.ui.put('#errand', G.text);

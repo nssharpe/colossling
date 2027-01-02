@@ -508,9 +508,9 @@ test('the fun extras are counted apart, so the number at the top stays where it 
     w.s.tiny.hide[id] = 9;
   }
   for (const k of ASK_IDS) w.s.tiny.asks[k] = 1;
+  w.s.post = { wait: 9, done: Object.fromEntries(LETTER_IDS.map((id) => [id, { v: 'kind', s: 0, w: 0 }])) };
   for (const k of DREAM_IDS) w.s.tiny.winks[k] = 255;
   Object.assign(w.s.ravel, { n: 40, gold: Array.from({ length: 60 }, (_, i) => i + 1) });
-  w.s.post = { wait: 9, done: Object.fromEntries(LETTER_IDS.map((id) => [id, { v: 'kind', s: 0, w: 0 }])) };
   assert.ok(extras(w.s).every((e) => e.n === e.of));
   assert.equal(tally(w.s).pct, before.pct);
   assert.equal(tally(w.s).of, before.of);
