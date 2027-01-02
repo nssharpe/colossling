@@ -116,7 +116,7 @@ export function sail(s, id) {
   delete s.count;
   Object.assign(s.wishes, back?.tales || { open: {}, done: {}, gap: 12 });
   // What happened over there is no business of anybody here.
-  for (const k of ['cast', 'deeds', 'show', 'lastFire', 'ate', 'sunk']) delete s.wishes[k];
+  for (const k of ['cast', 'deeds', 'show', 'lastFire', 'ate', 'sunk', 'victim']) delete s.wishes[k];
   if (back)
     for (const d of Object.values(s.wishes.open))
       for (const st of d.st || []) {
