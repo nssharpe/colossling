@@ -32,7 +32,6 @@ const $ = (s, r = document) => r.querySelector(s),
   esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export const SMALL_HTML = `<div id="small" hidden><header class="panel"><b class="where"></b><span class="beads"></span></header><div class="count" hidden><p>No peeking!</p><b></b></div><section class="game panel" hidden></section><section class="chat panel" hidden></section><section class="bits panel" hidden></section><b class="tee panel" hidden>Hee hee!</b><figure class="photo" data-s="photo" hidden></figure>
   <footer><div class="keys panel"></div><button class="big go" data-s="out">Grow back <kbd>X</kbd></button></footer></div>`;
-const TOLD = 'colossling:small'; // whether this browser has seen the first instructions
 
 export class Small {
   constructor(ui, game) {
@@ -110,6 +109,7 @@ export class Small {
     this.ui.shaper.putBack?.();
     C.chase = null;
     this.shut();
+    const first = !w.s.tiny.been; // each game gets told how to walk, not each computer
     if (!shrink(w, p.x, p.z)) return;
     const m = w.small,
       v = g.view.camera;
@@ -133,23 +133,12 @@ export class Small {
     $('#small .bits').hidden = $('#small .photo').hidden = true;
     this.draw();
     document.activeElement?.blur?.();
-    let told;
-    try {
-      told = localStorage.getItem(TOLD);
-    } catch {
-      /* no memory, so say it again */
-    }
-    if (!told) {
+    if (first) {
       this.say(
         'You',
         `${matchMedia('(pointer: coarse)').matches ? 'Hold a finger on the ground to walk that way.' : 'Walk with W A S D, or hold the mouse on the ground.'} Drag to look around. Walk up to people to talk to them, and to ${w.s.creature.name} to climb on.`,
         12,
       );
-      try {
-        localStorage.setItem(TOLD, '1');
-      } catch {
-        /* fine */
-      }
     }
   }
   leave() {

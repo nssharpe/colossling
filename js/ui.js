@@ -179,7 +179,7 @@ export class UI {
   <section id="mind" class="panel" hidden></section>
   <div id="bottom"><div id="toasts" aria-live="polite"></div><div id="drawhint" class="panel" hidden></div>${BOUT.bar}${BOUT.shelf}${SHAPER_HTML}
     <section id="miracles" class="panel"><button id="castbtn" title="Draw a miracle (Space)">Draw<kbd>Space</kbd></button><div id="slots"></div><div id="wonder" title="Wonder powers miracles. More believers, more Wonder."><span>Wonder</span><span class="bar"><i></i></span><b></b></div></section></div>
-  <nav id="nav"><button id="donebtn" class="panel" title="How much you’ve done (P)" hidden></button><button id="homebtn" class="panel" title="Inside the Spire (H)" hidden>Spire <kbd>H</kbd></button><button id="smallbtn" class="panel" title="Go small and walk around (X)" hidden>Go small <kbd>X</kbd></button><button id="chartbtn" class="panel" title="Sea chart (T)" hidden>Sea chart <kbd>T</kbd></button><button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button></nav>
+  <nav id="nav"><button id="donebtn" class="panel" title="How much you’ve done (P)" hidden><b></b><span> done</span></button><button id="homebtn" class="panel" title="Inside the Spire (H)" hidden>Spire <kbd>H</kbd></button><button id="smallbtn" class="panel" title="Go small and walk around (X)" hidden>Go small <kbd>X</kbd></button><button id="chartbtn" class="panel" title="Sea chart (T)" hidden>Sea chart <kbd>T</kbd></button><button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button></nav>
   <div id="label" class="panel" hidden></div>
   <section id="helpers" hidden><button id="hp" aria-label="Ask Posset for a gentle idea" title="Posset: click for an idea, or fling"></button><button id="hu" aria-label="Ask Urk for a quick idea" title="Urk: click for an idea, or fling"></button><div id="says" class="panel" role="status" hidden><b></b><p></p><button class="link" id="sayshow" hidden>Show me</button></div></section>
   <canvas id="trail"></canvas>${HOME_HTML}${KNOT_HTML}${SMALL_HTML}${DREAM_HTML}
@@ -677,8 +677,8 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       const k = this.g.world.s.god.skills;
       h.innerHTML = `<b>Hold the mouse button and draw a shape</b><div>${Object.entries(MIRACLES)
         .filter(([m]) => k[m])
-        .map(([, m]) => `<span>${glyph(m.shape, 30)}${m.name}</span>`)
-        .join('')}</div>`;
+        .map(([id, m]) => `<span>${glyph(m.shape, 30)}${m.name}<em>${this.g.world.costOf(id)}</em></span>`)
+        .join('')}</div><p>The numbers are how much Wonder each one takes.</p>`;
     }
     if (on) $('#mind').hidden = true;
     this.drawTrail([]);
@@ -891,7 +891,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     this.villages(s);
     this.panels.hud();
     this.bouts.hud();
-    this.put('#donebtn', `${this.g.done?.pct ?? 0}%`);
+    this.put('#donebtn b', `${this.g.done?.pct ?? 0}%`);
     const busy = !!s.trial || !!s.tussle;
     $('#homebtn').hidden = !this.home.ready || busy || !met(s, 'spire');
     $('#smallbtn').hidden = !this.small.ready || !this.home.ready || busy || !(met(s, 'small') || s.tiny.been);

@@ -288,6 +288,16 @@ span.fear {
 .slots[hidden] {
   display: none;
 }
+/* No picture: over everything, whatever state it was in. */
+#sorry {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--ink2);
+}
 /* Settings, on top of everything else. */
 #gear {
   position: fixed;
@@ -1786,10 +1796,17 @@ input::placeholder {
     top: 64px;
   }
 } /* three villages and the buttons don't fit side by side */
-@media (max-width: 1280px) {
+@media (max-width: 1500px) {
+  #donebtn span {
+    display: none;
+  }
+}
+@media (max-width: 1260px) {
   #nav kbd {
     display: none;
   }
+}
+@media (max-width: 1280px) {
   #chartbtn.new::after {
     content: '';
     display: inline-block;
@@ -3827,4 +3844,13 @@ i.new {
 }
 #fresh[hidden] {
   display: none;
+}
+#drawhint em {
+  font-style: normal;
+  color: var(--sun);
+}
+#drawhint p {
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--soft);
 }

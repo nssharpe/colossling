@@ -644,3 +644,37 @@ test('no British turns of phrase, and “undo” only ever means a Knot down the
     for (const l of lines(f)) assert.doesNotMatch(l, bad, `${f}: ${l.trim().slice(0, 90)}`);
   assert.doesNotMatch(lines('knots').join('\n'), />Undo <kbd>|Undo a few moves|start over/i);
 });
+test('each game is told how to walk the first time it goes small, not each computer', () => {
+  const src = readFileSync(new URL('../js/small.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /localStorage/);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const s of [
+    '<head>\n',
+    '<link rel="stylesheet" href="./css/game.css">',
+    '<script type="module" src="./js/main.js"></script>',
+  ])
+    assert.ok(html.replace(/\r\n/g, '\n').includes(s), 'the build looks for this line');
+  assert.match(html, /<noscript>/);
+});
+test('when the picture stops, the game is saved and says so, and it clears if the picture comes back', async () => {
+  const on = {},
+    made = [],
+    g = { playing: true, still: false, saved: 0, save: () => g.saved++ },
+    make = document.createElement;
+  document.createElement = () => (made.push(el()), made.at(-1));
+  const now = globalThis.setTimeout;
+  globalThis.setTimeout = (f) => (f(), 1);
+  try {
+    const { watchPicture } = await import('../js/sorry.js');
+    watchPicture({ addEventListener: (k, f) => (on[k] = f) }, g);
+    on.webglcontextlost({ preventDefault() {} });
+    assert.equal(g.saved, 1);
+    assert.equal(g.still, true);
+    assert.match(made[0].querySelector('p').textContent, /Your game is saved/);
+    on.webglcontextrestored();
+    assert.equal(g.still, false);
+  } finally {
+    globalThis.setTimeout = now;
+    document.createElement = make;
+  }
+});
