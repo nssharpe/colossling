@@ -19,7 +19,7 @@ import {
   homesLeft,
   favorite,
 } from './sim/little.js';
-import { dist2 } from './util.js';
+import { dist2, angleTo } from './util.js';
 import { roomy } from './pace.js';
 
 const $ = (s, r = document) => r.querySelector(s),
@@ -164,6 +164,7 @@ export class LittleCard {
       return;
     }
     if (C.mode !== 'little' || !C.active) return;
+    if (this.touch.type === 'little') w.hand.kid = w.s.t + 0.35; // it holds still for this
     const b = this.touch.type === 'kin' ? kinHere(w)?.b : kidBody(w);
     if (!b || C.press.t < 0.35 || speed < 18 || dist2(h.x, h.z, b.x, b.z) > 2.5 + b.size) return;
     b.glad = Math.max(b.glad, 0.6);
@@ -226,6 +227,14 @@ export class LittleCard {
     return [L.name, lines[this.talked]];
   }
 
+  // Close enough to see its face, and from the side, so the big one's leaning in from the edge of the picture.
+  meeting(c, b) {
+    const C = this.g.controls,
+      side = angleTo(b.x, b.z, c.x, c.z) + Math.PI / 2,
+      turn = side - C.want.yaw;
+    C.closeUp(b, 9 + c.size * 1.1, 6.5);
+    C.want.yaw += Math.atan2(Math.sin(turn), Math.cos(turn));
+  }
   // You helped it out of its egg, so it asks you, once there's a quiet moment. Until then there's a button on its card.
   tick(dt) {
     if (this.wait === null || !this.ui.free || !$('#moment').hidden || !roomy(this.w.s)) return;
@@ -357,7 +366,11 @@ export class LittleCard {
       } else if (e.st === 'hatch') {
         this.g.sound('learned');
         say(`The egg has opened. ${big} looks very surprised.`, 'good');
-        if (e.by === 'you') this.wait = 4.2;
+        if (e.by === 'you') {
+          // Close enough to see its face, for as long as the two of them are busy looking at each other.
+          this.wait = 7;
+          if (this.g.playing && !w.s.trial) this.meeting(w.s.creature, kidBody(w));
+        }
         ui.helpers.say('hatchling');
       } else if (e.st === 'tried') {
         // The first go at anything is news. After that you'll have to watch it.

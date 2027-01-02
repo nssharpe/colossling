@@ -8,7 +8,7 @@ import { CreatureView } from './creatureView.js';
 import { reveal } from './rivalView.js';
 import { eggColors } from './island.js';
 import { clamp, damp, makeRng, smoothstep } from '../util.js';
-import { kid, nest, STICKS } from '../sim/little.js';
+import { kid, nest, inside, soon, STICKS } from '../sim/little.js';
 import { TINTS } from '../sim/play.js';
 
 const C = (c) => new THREE.Color(c),
@@ -243,6 +243,7 @@ export class LittleView {
     const L = this.w.s.little,
       home = L?.kin?.find((k) => k.isle === this.w.s.isle);
     if (L?.species) this.body('me', L.species);
+    else if (soon(this.w.s)) this.body('me', inside(this.w));
     if (home) this.body('kin', home.species);
     if (L && ['sticks', 'nest', 'egg'].includes(L.st)) this.makeNest();
     if (L?.st === 'egg') this.makeEgg(L);
@@ -574,7 +575,7 @@ export class LittleView {
         const a = b.ry - 1.1,
           r = 0.7 + b.size,
           y = b.y + b.size * 2 + Math.sin(t * 5) * 0.2;
-        for (let i = 0; i < 2; i++)
+        if (Math.random() < dt * 20)
           fx.glow.add({
             x: b.x + Math.sin(a) * r,
             y,
@@ -582,8 +583,8 @@ export class LittleView {
             vx: (Math.random() - 0.5) * 0.6,
             vy: 0.3 + Math.random() * 0.4,
             vz: (Math.random() - 0.5) * 0.6,
-            size: (0.3 + b.size * 0.4) * k,
-            life: 0.45,
+            size: (0.26 + b.size * 0.3) * k,
+            life: 0.4,
             c: GLOW,
           });
       } else if (p.k === 'bubble') bubble = { b, k };

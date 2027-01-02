@@ -636,17 +636,28 @@ function mindPlan(w, R, L, p, dt) {
   else if (p.i >= 1 && p.kid !== 'join') face(me.x, me.z);
 }
 
+// Who's in the next egg: about half the time the same kind as its parent. It's settled when an island is opened, long before
+// there's an egg, so that the body can be built behind the loading card and hatching doesn't stop the game.
+export function inside(w) {
+  const s = w.s,
+    roll = makeRng((s.seed || 1) * 31 + (s.little?.kin?.length || 0) * 977 + 5),
+    others = kinds(s).filter((k) => k !== s.creature.species);
+  return (w.egg ||= roll() < 0.45 || !others.length ? s.creature.species : others[Math.floor(roll() * others.length)]);
+}
+// Could there be one before the next loading card?
+export const soon = (s) =>
+  !!s.creature &&
+  finished(s) >= 2 &&
+  (s.little?.kin?.length || 0) < MOST &&
+  !['egg', 'up', 'leave'].includes(s.little?.st);
 function layEgg(w, R, L) {
   const s = w.s,
-    c = s.creature,
-    all = kinds(s),
-    others = all.filter((k) => k !== c.species),
-    species = die(R) < 0.45 || !others.length ? c.species : others[Math.floor(die(R) * others.length)];
+    c = s.creature;
   Object.assign(L, {
     st: 'egg',
     t: 0,
     warm: 0,
-    species,
+    species: inside(w),
     // Its parent's paint if it has any on. Otherwise a few spots in a color of their own.
     paint: c.paint ? { ...c.paint } : { p: 'spots', c: [1, 0, 2, 5, 7, 3][Object.keys(SPECIES).indexOf(c.species)] },
     name: NAMES.filter((n) => !L.kin.some((k) => k.name === n))[Math.floor(die(R) * (NAMES.length - L.kin.length))],
@@ -673,7 +684,18 @@ function warm(w, R, L, n, by) {
     mark: 0,
   });
   delete L.warm;
-  R.me = { L, b: Object.assign(body(L.x, L.z, TINY), { glad: 4, ry: angleTo(L.x, L.z, w.hand.x, w.hand.z) }) };
+  R.me = {
+    L,
+    b: Object.assign(body(L.x, L.z, TINY), { glad: 4, ry: angleTo(L.x, L.z, w.hand.x, w.hand.z), fresh: 7.5 }),
+  };
+  // A moment for the two of them, before there's anything to copy.
+  const c = w.s.creature;
+  if (calm(w) && !c.order && !c.hold && dist2(c.x, c.z, L.x, L.z) < 14 + bulk(c) && !(c.plan && !c.plan.kid))
+    errand(w, 'meet', 'saying hello to somebody new', [
+      { do: 'goto', x: L.x, z: L.z, near: near(c, 0.9) },
+      { do: 'anim', name: 'grab', t: 4.4 }, // all the way down, for a proper look
+      { do: 'anim', name: 'look', t: 2 },
+    ]);
   s.creature.glad = 4;
   page(s, L, `${L.name}, one minute old`);
   w.fx('hatch', L.x, L.z);
@@ -797,6 +819,20 @@ function stepKid(w, R, L, dt) {
     b.fall -= dt;
     setAnim(b, 'sit');
     return;
+  }
+  if (b.fresh > 0) {
+    // Its first look at anything: the big one, then you. Then its first step, which doesn't go well.
+    b.fresh -= dt;
+    const to = b.fresh > 3 ? c : w.hand;
+    faceTo(b, to.x, to.z, dt);
+    if (b.fresh <= 0) b.fall = 1.5;
+    return setAnim(b, 'idle');
+  }
+  if (w.hand.kid > s.t && b.trick?.st !== 'flop') {
+    // Under your hand it stays put, the way the big one does.
+    b.run = 0;
+    faceTo(b, w.hand.x, w.hand.z, dt);
+    return setAnim(b, 'idle');
   }
   if (c.anim === 'sleep' && !b.trick) {
     const a = c.ry + 1.25,

@@ -475,6 +475,22 @@ test('the moments your creature spends on it teach it nothing, change nothing in
   }
 });
 
+test('it holds still under your hand, and runs to catch up afterward', () => {
+  const w = raised('sand'),
+    c = w.s.creature,
+    b = w.little.me.b;
+  calmCreature(w);
+  c.x += 12;
+  const x = b.x;
+  for (let i = 0; i < 20; i++) {
+    w.hand.kid = w.s.t + 0.35;
+    w.step(0.05);
+  }
+  assert.ok(Math.abs(b.x - x) < 0.01);
+  run(w, 4);
+  assert.ok(Math.abs(b.x - x) > 3);
+});
+
 test('you can point at it past the big one, but not through anybody else', () => {
   const w = raised('sand'),
     c = w.s.creature,
