@@ -6,7 +6,8 @@ import { ISLES, VILLAGE } from './isles.js';
 import { newCreature, stepCreature, creatureSees, feedCreature, dropHeld, playBall } from './creature.js';
 import { stepPlay, placeDoor, doorHit, skip, skipped, ballThrown, MOMENTS, tidyPlay } from './play.js';
 import { makeVillage, stepVillages, newFolk, villageOf, assignJob } from './village.js';
-import { shiftAlign, opinion, SPECIES } from './brain.js';
+import { shiftAlign, SPECIES } from './brain.js';
+import { tidyWhen } from './when.js';
 import { newWishes, stepWishes } from './wishes.js';
 import { noticeChanges } from './changes.js';
 import { MIRACLES, DEEDS, castMiracle, arrived, stepCharms } from './miracles.js';
@@ -103,6 +104,7 @@ export class World {
     if (!s || !upgrade(s)) return null;
     const w = new World(s);
     w.thaw();
+    tidyWhen(s.creature);
     // Prizes added to a challenge since it was won.
     for (const [id, M] of Object.entries(s.medals || {}))
       if (M?.medal >= 1 && TRIALS[id]?.prize) giveFinery(w, TRIALS[id].prize, true);
@@ -432,9 +434,9 @@ export class World {
     rivalHears(this, who, type, x, z);
     if (d.moral) {
       const holder = byCreature ? this.s.creature : this.s.god;
-      // Habits it has been taught shape a creature more than passing whims do.
-      const habit = byCreature && holder.last ? clamp(Math.abs(opinion(holder.mind, holder.last.id)) / 0.3) : 1;
-      holder.align = shiftAlign(holder.align, d.moral * Math.min(1.5, scale), byCreature ? 0.03 + 0.035 * habit : 0.05);
+      // What you've told it about, either way, shapes a creature three times as much as its own whims.
+      const habit = byCreature && !(holder.last && holder.mind.told?.[holder.last.id]) ? 0 : 1;
+      holder.align = shiftAlign(holder.align, d.moral * Math.min(1.5, scale), byCreature ? 0.02 + 0.045 * habit : 0.05);
     }
     // A creature is more of a sight the bigger it is, and the further it leans either way.
     const c = this.s.creature,

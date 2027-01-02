@@ -3673,3 +3673,59 @@ i.new {
 #fresh[hidden] {
   display: none;
 }
+
+/* "More dancing… at night, in Reedmere, any time." Cream on --ink 12.6:1. */
+#why {
+  position: absolute;
+  z-index: 6;
+  padding: 10px 12px 12px;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  pointer-events: auto;
+}
+#why[hidden] {
+  display: none;
+}
+#why p {
+  font-size: 15px;
+  font-weight: 700;
+}
+#why > div {
+  display: flex;
+  gap: 8px;
+}
+#why button {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 4px;
+  min-width: 92px;
+  max-width: 130px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+#why .all {
+  display: flex;
+  align-items: end;
+}
+body.wondering #bubble {
+  display: none;
+}
+#mind li .except {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13px;
+}
+#mind li .except svg {
+  vertical-align: -4px;
+  margin-right: 3px;
+}
+#mind .except .yes {
+  color: var(--leaf);
+}
+#mind .except .no {
+  color: var(--ember);
+}
