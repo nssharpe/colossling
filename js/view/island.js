@@ -301,6 +301,7 @@ export class IslandView {
     this.creature?.dispose();
     this.creature = null;
     this.extras.dispose();
+    this.fx?.clear(); // no smoke or petals left over from the last island
     this.pop = 1;
     this.dyn.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
