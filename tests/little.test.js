@@ -497,13 +497,12 @@ test('nor does a grown one living there, with its yard and a wish granted, or an
       a.creature.rings.length - b.creature.rings.length <= 1,
       `${a.creature.rings.length} rings, not ${b.creature.rings.length}`,
     );
-    for (const o of [a, b]) {
-      delete o.creature.ring;
-      delete o.creature.rings;
-    }
+    // Pictures and statues of it note its rings as well.
+    const ringless = (o) =>
+      JSON.parse(JSON.stringify(o, (key, v) => (key === 'ring' || key === 'rings' ? undefined : v)));
     delete a.shelf;
     delete b.shelf;
-    assert.deepEqual(a, b);
+    assert.deepEqual(ringless(a), ringless(b));
   }
 });
 
