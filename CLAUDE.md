@@ -27,7 +27,8 @@ from existing games.
   beads, hide and seek, humming), `handwear.js` what the small hand can wear, `snaps.js` the pictures it's asked for, `dream.js` the courses
   inside your creature's dreams and `winks.js` what's collected there.
   `when.js` lessons that only count some of the time, `letters.js` letters from islands you've finished (`s.post`), `little.js` the little
-  one your creature raises (`s.little`), `terrain.js` the island's shape.
+  one your creature raises (`s.little`), `terrain.js` the island's shape. `rings.js` the creature's 40 rings (`c.rings`): what earns them (only
+  things that can be done once; a new region is one more line in `SOURCES`), what kind each is, and handing them over.
 - `js/view/` draws it. `sculpt.js` grows bodies from blobs, `creatureView.js` holds looks and poses,
   `portrait.js` takes its picture for the save slots and the ending. `extras.js` draws everything the far islands
   added, `scenery.js` their plants, houses and props, `items.js` story items, `titanView.js` giants, `finery.js` clothes,
@@ -36,13 +37,13 @@ from existing games.
   `handwearView.js` the small hand and what it wears, `dreamView.js` the dreams.
   `littleView.js` the little one, its egg and nest, `keepsakes.js` what letters leave behind, `faces.js` and `mood.js` villagers' faces,
   `handView.js` the hand, `walkerView.js` the hand gone small, `island.js` the world, `models.js` and `particles.js` small shapes and sparks,
-  `quick.js` two things three.js would otherwise work out again in every picture.
+  `quick.js` two things three.js would otherwise work out again in every picture, `ringsView.js` what the rings grow into.
 - `controls.js` mouse, touch and keys. `shapes.js` reads drawn miracles. `ui.js`, `panels.js` (sea chart, village, challenge,
   wardrobe, scrapbook), `bouts.js` (the fight bar, the rival's card, the strip of whelks and their news), `home.js` (going inside the Spire),
   `knots.js` (the puzzle screen: a door, the Ravel or the box of tangles), `shaper.js` (the Unmade Isle's tools and field guide), `store.js` (the save slots), `shelf.js` (how they're put away in the browser), `keeping.js` (what the player is told when saving goes wrong). `small.js` (going small), `smalltalk.js` (what giants and rivals say to somebody that size), `dream.js` (inside a dream),
   `thumb.js` (the thumb piano), `album.js` (small copies of pictures, kept in the browser one album per game).
 - `little.js` and `post.js` are the screens for the little one and the letters, `why.js` the two pictures your creature asks with, `ways.js`
-  where to go for what's left in the progress list, `news.js` the short lines of news, `pace.js` how a new game brings things in one at a time.
+  where to go for what's left in the progress list, `rings.js` the picture of its rings in the creature's panel, `news.js` the short lines of news, `pace.js` how a new game brings things in one at a time.
   `settings.js` and `prefs.js` are how somebody likes the game, `screen.js` fingers or a mouse, `words.js` turns every key and click into a
   gesture on a touchscreen, `jolt.js` the camera's small knocks, `sharp.js` how sharp the picture is.
 - `config.js` says where this copy lives and which save server it uses. `early.js` catches clicks on the painted title, `fresh.js` offers a
@@ -80,7 +81,8 @@ from existing games.
 - Never call `view.setWorld` twice on one World. Travel makes a new one: `w.sail(id)`.
 
 ## Looking at it
-- `lab.html?s=owlmoth&a=-1,0,1&anim=dance` shows creatures; `lab.html?hand=1` shows the hand.
+- `lab.html?s=owlmoth&a=-1,0,1&anim=dance` shows creatures; `lab.html?hand=1` shows the hand. `&rings=tttthh` gives them rings, a letter
+  for each (t w b h s), and `&rings=t30` thirty of a kind.
 - In the console, `await import('./js/playtest.js')` gives helpers that play through real mouse events
   (`fresh`, `hatch`, `cast`, `carry`, `campaign`, `skip`). It uses the third save slot unless told otherwise.
 - `node tools/watch.mjs owlmoth -1` prints what a creature spends its time on.

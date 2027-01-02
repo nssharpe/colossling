@@ -160,7 +160,7 @@ const band = (rx, rz, rows, color, { n = 24, fx, y = () => 0, rough = () => 0 } 
     { loop: true, fx },
   );
 const cord = (t) => [0, 1, 2, 3, 4, 5].map((i) => [Math.cos((i * TAU) / 6) * t, Math.sin((i * TAU) / 6) * t]);
-export const spun = (rows, n, color, { fx, wob } = {}) =>
+const spun = (rows, n, color, { fx, wob } = {}) =>
   loft(
     n,
     rows.length - 1,

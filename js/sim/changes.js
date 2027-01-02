@@ -1,5 +1,7 @@
 // Notices when the creature's body crosses into a new stage and says so, because the link between
 // what it does and how it looks is easy to miss while you're busy.
+import { stagesOf } from './rings.js';
+
 const GOOD = [0.25, 0.5, 0.8],
   EVIL = [0.25, 0.5, 0.8],
   SIZE = [1.5, 2.2, 3.2];
@@ -86,6 +88,14 @@ const GREW = [
   '{n} is enormous. The ground shakes a little.',
 ];
 
+// What its rings have grown there instead: a mane covers its neck, and a garden covers its back.
+function tell(c, side, n) {
+  const r = stagesOf(c.rings);
+  if (n === 1 && side === 'good' && r.w > 3) return 'There’s gold coming through in {n}’s mane.';
+  if (n === 1 && side === 'evil' && r.t > 1) return 'There are thorns coming up in the moss on {n}’s back.';
+  return TELL[c.species][side][n - 1];
+}
+
 const stage = (value, steps, was) => {
   let n = 0;
   while (n < steps.length && value >= steps[n] - (n < was ? SLACK : 0)) n++;
@@ -104,7 +114,7 @@ export function noticeChanges(w) {
   if (!was) return; // just hatched, or an older save: start from how it looks today
   const say = (text, tone) => w.emit('changed', { text: text.replaceAll('{n}', c.name), tone });
   for (const side of ['good', 'evil']) {
-    if (now[side] > was[side]) say(TELL[c.species][side][now[side] - 1], side === 'good' ? 'good' : 'bad');
+    if (now[side] > was[side]) say(tell(c, side, now[side]), side === 'good' ? 'good' : 'bad');
     else if (was[side] && !now[side]) say(LOST[side], side === 'good' ? 'bad' : 'good');
   }
   if (now.size > was.size) say(GREW[now.size - 1], 'plain');

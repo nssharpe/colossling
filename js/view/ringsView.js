@@ -11,7 +11,7 @@ import { FIT, loft } from './finery.js';
 // Each point knows the part it belongs to, and the spot that part grows out of. So one number a part makes it come up, go in under
 // a hat or swap with its wicked form, without a single extra shape to keep. `fx` is the same as on clothes: [glow, sway, shine].
 // A glow below 0 only lights up with a miracle, and one above 1 flickers.
-const PARTS = 96,
+const PARTS = 144, // with all five at their last stage there are 135
   TONES = ['', 'main', 'belly', 'accent', 'horn', 'glow', 'magic'];
 const GROW = `attribute vec4 root; attribute vec2 more; uniform vec4 uGrow[${PARTS / 4}]; uniform vec3 uHinge; uniform float uFan;
 float ringGrow() { int i = int(root.w + .5); return uGrow[i / 4][i % 4]; }
@@ -471,6 +471,13 @@ const WAYS = {
           y = lerp(hi + 0.1, lerp(hi, lo, 0.62), v * tongue);
         spots.push(S.cast([x * 0.5, y - 0.05, S.W.chest[2]], [x, 0.24 * (1 - v), -0.62], 0, 0.1).p);
       }
+    // A fin or a spine comes up through it, and doesn't lift it off like a tent.
+    for (let j = 0; j <= nv; j++) {
+      const row = spots.slice(j * (nu + 1), (j + 1) * (nu + 1)),
+        deep = row.map((p) => -p[2]),
+        most = deep.slice().sort((a, b) => a - b)[Math.floor(nu * 0.62)] + 0.025;
+      row.forEach((p, i) => (spots[j * (nu + 1) + i] = [p[0], p[1], -Math.min(deep[i], most)]));
+    }
     const skin = spots.slice();
     for (let k = 0; k < 2; k++)
       for (let j = 0; j <= nv; j++)
@@ -1100,7 +1107,10 @@ const WAYS = {
           const c = mixed(F.a, F.b, lerp(t0, t1, Math.floor(n / A) / (T - 1))),
             w = way(((n % A) / A) * TAU),
             p = S.cast(c, w, 0, 0.05, lerp(F.r, F.r2 ?? F.r, 0.5) * 1.3 + S.thick * 2).p;
-          return Math.min(Math.hypot(...plus(p, c, -1)), lerp(F.r, F.r2 ?? F.r, 0.5) * 1.3 + 0.03);
+          return Math.min(
+            Math.hypot(...plus(p, c, -1)),
+            lerp(F.r, F.r2 ?? F.r, 0.5) * (S.sp === 'kettleback' && bone === 'shin' ? 1 : 1.3) + 0.03,
+          ); // short legs, and a lot of belly
         });
         for (let n = 0; n < 2; n++)
           far = far.map((v, i) => {

@@ -23,6 +23,7 @@ import {
   ringInfo,
   nextRing,
 } from '../js/sim/rings.js';
+import { noticeChanges } from '../js/sim/changes.js';
 import { maxSize } from '../js/sim/growth.js';
 import { ACTIONS, SPECIES } from '../js/sim/brain.js';
 import { ISLES } from '../js/sim/isles.js';
@@ -478,4 +479,24 @@ test('the next ring says what it’s waiting for, in words', () => {
   assert.match(nextRing(all.s).text, /nothing new left on these islands|never done before/);
   all.s.creature.rings = Array(40).fill('t pat_folk');
   assert.equal(nextRing(all.s), null);
+});
+test('what changes about its looks is told the way it looks, with a mane or a garden in the way', () => {
+  const w = hatched(),
+    c = w.s.creature,
+    said = [];
+  c.species = 'brambuck';
+  w.on('changed', (e) => said.push(e.text));
+  const turn = (rings, align) => {
+    said.length = 0;
+    c.rings = [...rings].map((k) => `${k} dance`);
+    c.align = 0;
+    c.marks = { good: 0, evil: 0, size: 3 };
+    c.align = align;
+    noticeChanges(w);
+    return said[0];
+  };
+  assert.match(turn('', 0.3), /around .* neck/);
+  assert.match(turn('w'.repeat(40), 0.3), /mane/);
+  assert.match(turn('', -0.3), /Something sharp/);
+  assert.match(turn('tttt', -0.3), /thorns coming up in the moss/);
 });
