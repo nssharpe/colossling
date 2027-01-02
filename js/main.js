@@ -116,6 +116,7 @@ class Game {
       .catch((e) => console.warn(e))
       .then(() => {
         this.waiting = false;
+        this.ui.helpers.prepare();
       });
   }
   // A laptop left open and picked up again: has the game been played on another computer since?
@@ -245,7 +246,7 @@ class Game {
     this.still = true;
     this.waiting = false; // the title's own wait is over
     try {
-      await Promise.all([this.view.prepare(f.species), this.ui.helpers.prepare()]);
+      await this.view.prepare(f.species);
     } catch (e) {
       console.warn(e);
     } finally {
