@@ -4381,7 +4381,61 @@ html:not(.fingers) #shaper [data-a='turn'] {
     flex-wrap: wrap;
   }
 }
+@media (max-width: 640px), (max-height: 520px) {
+  #settings {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding: 8px;
+  }
+  #settings .card {
+    padding: 14px 18px 18px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #settings section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #settings .slide {
+    flex: 1;
+    min-width: 0;
+  }
+  #settings .cardhead {
+    position: sticky;
+    top: -8px;
+    z-index: 1;
+    padding: 4px 0;
+    background: var(--ink);
+  }
+  #settings .slide {
+    white-space: nowrap;
+  }
+  #settings .slide input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    height: 44px;
+  }
+  #settings .pair {
+    gap: 14px;
+  }
+  .fingers #settings button,
+  .fingers .keys summary {
+    min-height: 44px;
+  }
+  .fingers .keys summary {
+    padding: 10px 0;
+  }
+  .card.menu > .row {
+    justify-content: flex-start;
+  }
+}
 @media (max-width: 640px) {
+  .card.menu,
+  .card.menu > .row > .big {
+    justify-items: stretch;
+  }
+  .card.menu > .row > .big {
+    flex: 1 0 100%;
+  }
   .slot {
     flex-wrap: wrap;
     gap: 0 18px;
