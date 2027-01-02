@@ -72,6 +72,7 @@ export class Post {
     $('#readit').onclick = () => this.read(this.P.open?.id);
     $('#turnover').onclick = () => {
       this.front = !this.up;
+      this.behind = null;
       this.turn();
     };
     // While you're small the card in the corner is put away, so what you're there to do is written along the top.
@@ -82,13 +83,15 @@ export class Post {
     $('#small').append(p);
   }
   listen(w) {
-    this.front = null;
+    this.front = this.behind = null;
     const say = (t, tone, kind) => this.g.playing && this.g.world === w && this.ui.toast(t, tone, kind),
       me = w.s.creature?.name || 'Your creature';
     w.on('letter', (e) => {
       const L = LETTERS[e.id];
       if (e.st === 'new') {
-        this.front = null;
+        // It doesn't take a wish off the card while they're in the middle of it.
+        this.behind = this.g.world === w && this.busy ? this.ui.story : null;
+        this.front = this.behind ? false : null;
         this.g.sound('call');
         const at = VILLAGE[L.vid].name;
         say(`A letter for you, from ${low(L.from)}${L.from.includes(at) ? '' : ` in ${at}`}.`);
@@ -120,7 +123,14 @@ export class Post {
   // anywhere else, until you say otherwise.
   get up() {
     const s = this.w.s;
+    // One that came while they were busy has its turn when they've finished, or wandered off.
+    if (this.behind && (!this.busy || this.ui.story !== this.behind)) this.front = this.behind = null;
     return !!this.P.open && (this.front ?? (!!s.won && s.isle !== 'own'));
+  }
+  // Is the player in the middle of a wish?
+  get busy() {
+    const id = this.ui.story;
+    return !!id && id !== 'main' && (this.ui.working || this.ui.pointed());
   }
   // Is there anything else the card could be showing?
   get rest() {
@@ -215,12 +225,18 @@ export class Post {
         this.ui.panels.open = this.ui.panels.charting = false;
         return g.sail(L.isle);
       }
-      if (k === 'on') this.ui.home.back = null;
+      if (k === 'on') {
+        this.ui.home.back = null;
+        this.front = this.behind = null; // they've asked about it, so it goes on the card
+        this.ui.goal = null;
+      }
       this.ui.panels.close();
       if (k === 'later') putBack(w);
       if (k === 'pick') {
         this.ui.home.back = null;
         openLetter(w, id);
+        this.front = this.behind = null;
+        this.ui.goal = null;
         g.paused = false;
         this.read(id);
       }

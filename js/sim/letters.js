@@ -2103,9 +2103,13 @@ export function homecoming(w, away) {
     const b = pick(up);
     say(2, `The ${TOWN[b.kind].name.toLowerCase()} in ${at(b.vid)} is still standing. They wanted you to know.`);
   }
-  const big = [...s.villages].sort((a, b) => b.pop - a.pop)[0];
-  if (big.pop)
-    say(1, `There are ${big.pop} people in ${big.name}, and they’d all like it to be known that they weren’t worried.`);
+  const heads = (v) => s.folk.filter((f) => f.vid === v.id && !f.gone && !f.trial).length, // as village.js counts them
+    big = [...s.villages].sort((a, b) => heads(b) - heads(a))[0];
+  if (heads(big) > 1)
+    say(
+      1,
+      `There are ${heads(big)} people in ${big.name}, and they’d all like it to be known that they weren’t worried.`,
+    );
   say(0, `Nothing much has happened in ${pick(s.villages).name}, and they’d love to tell you about it.`);
   out.sort((a, b) => b[0] - a[0]);
   return out.slice(0, 2).map((o) => o[1]);
