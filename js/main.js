@@ -27,6 +27,7 @@ import { portrait, warmPortrait, snapshot } from './view/portrait.js';
 import { PAINTS, theBall } from './sim/play.js';
 import { knotsOn } from './knots.js';
 import { clamp, dist2 } from './util.js';
+import { Jolt } from './jolt.js';
 
 const STEP = 1 / 60,
   spotV = new THREE.Vector3();
@@ -57,6 +58,7 @@ class Game {
     this.view.scene.add(this.hand.group);
     this.ui = new UI(this);
     this.controls = new Controls(canvas, this);
+    this.jolt = new Jolt(this.controls);
     audio.mood.on = loadAll().settings.sound;
     audio.mood.music = loadAll().settings.music;
     audio.setEar((x, z) => {
@@ -163,6 +165,11 @@ class Game {
           v: clamp(0.1 + c.size * 0.16, 0.1, 0.95),
           rate: 1.5 / (0.6 + c.size * 0.45),
         });
+      // A big one, close by, can just be felt.
+      const big = c.size * (c.big || 1),
+        eye = this.view.camera.position;
+      if (big > 2.2 && !this.ui.small.on)
+        this.jolt.hit(Math.min(0.13, (big - 2) * 0.035), 2.4 * Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z));
       else if (Math.random() < 0.5) audio.play('plop', { x: c.x, z: c.z, v: 0.35, rate: 0.9 });
     }
   }
@@ -307,7 +314,20 @@ class Game {
     this.controls.cancel();
     this.controls.setCasting(false);
     this.controls.follow = false;
-    Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 });
+    // From far enough back to see all of it, however big it has grown. It looks up at you before it wanders off.
+    const big = this.world.s.creature ? f.size * (f.big || 1) : 1,
+      yaw = 0.5;
+    Object.assign(this.controls.want, {
+      x: f.x - 1,
+      z: f.z + 1,
+      dist: Math.max(26, 12 + 7 * big),
+      yaw,
+      pitch: clamp(0.62 - 0.05 * big, 0.36, 0.55),
+    });
+    if (this.world.s.creature && f.anim !== 'sleep' && !f.plan?.started) {
+      f.ry = yaw;
+      f.think = Math.max(f.think || 0, 3);
+    }
     if (this.world.s.isle === 'own')
       Object.assign(this.controls.want, { x: 4, z: 16, dist: 48, yaw: 0.25, pitch: 0.72 });
     this.ui.enter();
@@ -550,10 +570,16 @@ class Game {
       );
     });
     // ---- the wider sea ----
+    w.on('fx', (e) => {
+      this.jolt.fx(e, this.view.camera.position);
+      if (e.kind === 'clash') this.stop = 0.05 + 0.05 * e.k; // time holds its breath for a blink when a blow lands
+    });
     w.on('titan', ({ id, st, tired, kind, who }) => {
       const T = TITANS[id];
       if (st === 'wake') {
         this.sound('giant');
+        this.jolt.rumble(0.5, 2.2);
+        this.view.tremble(w.s.titan.x, w.s.titan.z, 0.8, 60);
         say(T.wake, 'bad');
         ui.focusGiant();
         this.controls.flyTo(w.s.titan.x, w.s.titan.z, 58 * w.s.titan.size + 12);
@@ -578,6 +604,17 @@ class Game {
         say(P.warn, 'bad');
       } else if (st === 'on') {
         this.sound(kind === 'eruption' ? 'boom' : kind === 'murks' ? 'giggle' : 'wind');
+        if (kind === 'tide')
+          setTimeout(() => {
+            if (this.world !== w || this.paused || !w.s.peril?.on) return;
+            this.sound('splash', { rate: 0.55 });
+            this.jolt.rumble(0.35, 1.4);
+          }, 3500);
+        if (kind === 'eruption') {
+          this.jolt.rumble(0.6, 2.6);
+          const at = w.isle.crater || { x: 0, z: 0 };
+          this.view.tremble(at.x, at.z, 0.7, 120);
+        }
       } else if (st === 'stopped') {
         this.sound('learned');
         say(P.won, 'good');
@@ -738,13 +775,18 @@ class Game {
       this.controls.want.yaw += dt * 0.04;
       Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 });
     }
+    const real = dt;
+    if (this.stop > 0 && !this.paused) {
+      this.stop -= dt;
+      dt *= 0.06;
+    }
     if (!this.paused) this.simulate(dt);
     const small = this.ui.small;
     if (small.on) {
       small.update(this.paused ? 0 : dt);
       this.hand.group.visible = false;
     } else {
-      this.controls.update(dt);
+      this.controls.update(real);
       (this.wear ||= new Handwear(this.hand, true)).set(this.world.s.tiny?.hand);
       this.wear.update(performance.now() / 1000);
       this.hand.group.visible &&= this.playing && !this.paused;
@@ -771,9 +813,14 @@ class Game {
         this.save();
       }
     } else this.view.setMarker(null);
+    this.view.calm = this.controls.calm;
+    this.view.landU.uRing.value = this.playing ? 0.6 : 0; // the edge of your reach means nothing on the title
     this.view.update(this.paused ? 0.0001 : dt, this.controls.cam);
     small.pose(this.paused ? 0 : dt);
+    this.jolt.update(this.paused ? 0 : real);
+    this.jolt.on(this.view.camera);
     this.renderer.render(this.view.scene, this.view.camera);
+    this.jolt.off(this.view.camera);
     if (small.on) small.develop(this.renderer.domElement);
     this.ui.bubble();
     this.ui.names();

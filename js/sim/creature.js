@@ -100,6 +100,7 @@ export function stepCreature(w, dt) {
     setAnim(c, 'cower');
     return;
   }
+  if (stays(w, c, dt, asleep)) return;
   // Food on its way over? It stops what it was about to do and waits for it.
   const treat = !asleep && c.hunger > 0.2 && !c.hold && !c.plan?.started && w.hand.hold && w.get(w.hand.hold);
   if (treat && treat.kind === 'food' && dist2(w.hand.x, w.hand.z, c.x, c.z) < 15 + c.size) {
@@ -142,6 +143,30 @@ export function stepCreature(w, dt) {
     c.think = 0.6 + w.rand() * 1.2;
     choose(w, c);
   }
+}
+
+// Under your hand it stands still and turns to you, whatever it was off to do, and goes on with that once it has finished beaming at
+// you. An open hand held over it does the same, for a while, if it isn't busy with anything yet. hand.touch: until when you're touching it. hand.over: until when your
+// open hand is right above it. (controls.js sets both.)
+function stays(w, c, dt, asleep) {
+  const h = w.hand,
+    t = w.s.t,
+    step = c.plan?.steps[c.plan.i]?.do,
+    off = c.order || !c.plan || step === 'goto' || step === 'catch';
+  if (h.over > t) h.waited = Math.min(9, (h.waited || 0) + dt);
+  else if (h.waited) h.waited = Math.max(0, h.waited - dt * 2);
+  if (asleep || !off) return false;
+  const near = h.over > t && h.waited < 7 && !c.order && !c.plan?.started && !c.hold,
+    touch = h.touch > t;
+  if (touch) h.petted = t + 1.8;
+  const beam = h.petted > t && c.glad > 0;
+  if (!touch && !near && !beam) return false;
+  // The hand hovers on the side you're looking from, so turning to it shows you its face.
+  if ((touch || near) && dist2(h.x, h.z, c.x, c.z) > 0.3) h.from = angleTo(c.x, c.z, h.x, h.z);
+  if (h.from !== undefined) c.ry = dampAngle(c.ry, h.from, near ? 2.5 : 4.5, dt);
+  setAnim(c, 'idle');
+  c.think = Math.max(c.think, 0.8);
+  return true;
 }
 
 function setAnim(c, name) {
