@@ -23,6 +23,7 @@ export const SPOT_LIST = {
   pet: ['', [0, 0.05, 1.3], 'Give {n} a pat'],
   thumb: ['Thumb piano', [-0.85, 0, 3.75], 'Make up a tune for the island'],
   tangle: ['Box of tangles', [1.25, 0, 3.55], 'Spare Knots, as many as you like'],
+  post: ['Letters', [5.15, 0, 2.55], 'Read your post'],
 };
 export const HOME_HTML = `<div id="home" hidden><header class="panel"><div><h1>Inside the Spire</h1><p class="mood"></p><p>Click anything in the room to use it.</p></div><button class="big go" data-h="out">Back outside <kbd>H</kbd></button></header>${Object.keys(
   SPOT_LIST,
@@ -122,6 +123,7 @@ export class Home {
       b.firstChild.textContent = name || s.creature.name;
       b.lastChild.textContent = use.replace('{n}', s.creature.name);
       if (b.dataset.h === 'tangle') b.hidden = !Object.keys(s.knots).length;
+      if (b.dataset.h === 'post') b.hidden = !this.ui.post.some;
     }
     this.ui.put(
       '#home header .mood',
@@ -230,6 +232,7 @@ export class Home {
     this.ui.closeMind();
     if (k === 'whelks') this.shelf();
     else if (k === 'prizes') this.prizes();
+    else if (k === 'post') this.ui.post.rack();
   }
   tell(html) {
     const i = $('#homeinfo');

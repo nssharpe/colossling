@@ -395,6 +395,7 @@ class Game {
     this.ui.bouts.listen(w);
     this.ui.shaper.listen(w);
     this.ui.small.listen(w);
+    this.ui.post.listen(w);
     const ui = this.ui,
       say = (t, k) => {
         if (this.playing) ui.toast(t, k);

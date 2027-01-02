@@ -9,6 +9,7 @@ import { HandView } from './handView.js';
 import { clamp, damp, lerp, makeRng } from '../util.js';
 import { TRIALS } from '../sim/trials.js';
 import { FLOORS, LANDING } from '../sim/ravel.js';
+import { pile } from '../sim/letters.js';
 
 const C = (c) => new THREE.Color(c),
   box = (w, h, d) => new THREE.BoxGeometry(w, h, d),
@@ -219,6 +220,7 @@ const PICK = {
   pet: [[0, 1.8, -0.75], [2.5, 3.3, 2.2], 0],
   tangle: [[1.25, 0.45, 2.75], [1.3, 0.95, 1], 0],
   thumb: [[-0.85, 0.6, 2.95], [1.15, 1.2, 0.9], 0],
+  post: [[5.15, 0.75, 1.75], [1.15, 1.6, 0.9], -0.5],
 };
 const REACH = 6; // how far in front of you your hand hovers
 
@@ -850,6 +852,7 @@ export class HomeView {
       o.castShadow = o.receiveShadow = true;
       this.scene.add(o);
     }
+    this.letters();
     // How far down the Ravel you've been: a rope from the roof with a fat knot for every landing, and at the end of it all, the first one, under glass.
     {
       const P = [
@@ -945,7 +948,7 @@ export class HomeView {
       this.first.add(glass);
       this.scene.add(this.first);
     }
-    for (const k of ['clothes', 'album', 'chart', 'straw', 'tangle', 'thumb']) {
+    for (const k of ['clothes', 'album', 'chart', 'straw', 'tangle', 'thumb', 'post']) {
       const [x, , z] = PICK[k][0],
         g = (this.things[k] = new THREE.Group()),
         set = near(x, z);
@@ -963,6 +966,66 @@ export class HomeView {
     });
     this.ray = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
+  }
+  // The letter rack: a stand with three slots, filled with whatever has come. The one that wants answering stands up and glows.
+  letters() {
+    const [x, , z] = PICK.post[0],
+      turn = PICK.post[2],
+      P = [
+        [at(box(1.05, 0.1, 0.7), 0, 0.05, 0), '#5a3b26', '#8a5f3c'],
+        ...[-1, 1].map((k) => [at(lump(box(0.1, 1.15, 0.5), 0.012, k + 3), k * 0.5, 0.6, 0), '#6a4630', '#b07d4c']),
+        ...[0, 1, 2].flatMap((i) => [
+          [at(box(0.98, 0.3 - i * 0.02, 0.05), 0, 0.3 + i * 0.3, 0.24 - i * 0.16), '#8a5f3c', '#c08a56'],
+          [at(box(0.98, 0.05, 0.16), 0, 0.17 + i * 0.3, 0.16 - i * 0.16), '#6a4630'],
+        ]),
+      ],
+      o = new THREE.Mesh(merge(P), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })),
+      paper = merge([
+        [box(0.4, 0.28, 0.02), '#f8edcf', '#fffaf0'],
+        [at(cyl(0.035, 0.035, 0.02, 10), 0, 0.02, 0.012, 1, 1, 1, 1.571), '#d94f45'],
+      ]);
+    this.mail = new THREE.InstancedMesh(
+      paper,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+      9,
+    );
+    this.mail.frustumCulled = false;
+    this.urgent = new THREE.Mesh(
+      paper,
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.9,
+        emissive: '#ffb040',
+        emissiveIntensity: 0.45,
+      }),
+    );
+    this.urgent.scale.setScalar(1.5);
+    o.position.set(x, 0, z);
+    o.rotation.y = turn;
+    this.mail.position.set(x, 0, z);
+    this.mail.rotation.y = turn;
+    this.urgent.position.set(x, 1.32, z);
+    this.urgent.rotation.set(-0.12, turn, 0.1);
+    o.castShadow = o.receiveShadow = this.mail.castShadow = true;
+    this.scene.add(o, this.mail, this.urgent);
+  }
+  post(s) {
+    const n = Math.min(9, (s.post ? pile(s).length : 0) + Object.keys(s.post?.done || {}).length),
+      M = new THREE.Matrix4();
+    this.things.post.visible = n > 0 || !!s.post?.open;
+    this.urgent.visible = !!s.post?.open;
+    this.mail.count = n;
+    for (let i = 0; i < n; i++) {
+      const row = i % 3;
+      M.makeRotationZ((((i * 7) % 5) - 2) * 0.06);
+      M.setPosition(
+        ((Math.floor(i / 3) + (row % 2) * 0.35) % 3) * 0.28 - 0.3,
+        0.42 + row * 0.3,
+        0.17 - row * 0.16 - Math.floor(i / 3) * 0.02,
+      );
+      this.mail.setMatrixAt(i, M);
+    }
+    this.mail.instanceMatrix.needsUpdate = true;
   }
   aim(x, y) {
     this.ray.setFromCamera(this.ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), this.camera);
@@ -994,6 +1057,7 @@ export class HomeView {
     this.a = s.god.align;
     this.glad = 0;
     this.things.tangle.visible = Object.keys(s.knots || {}).length > 0;
+    this.post(s);
     const list = s.shelf || [];
     for (let i = 0; i < 6; i++) {
       const on = i < list.length;

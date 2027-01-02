@@ -1,6 +1,7 @@
 // The odds and ends that stories are about: pies, postbags, a kettle, a very large fish.
 import * as THREE from 'three';
 import { merge } from './models.js';
+import { keepsakes } from './keepsakes.js';
 
 const at = (g, x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => {
   g.scale(sx, sy, sz);
@@ -15,10 +16,12 @@ const ball = (w = 12, h = 8) => new THREE.SphereGeometry(1, w, h),
   cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n),
   ring = (r, t, arc = 6.283) => new THREE.TorusGeometry(r, t, 7, 18, arc),
   cone = (r, h, n = 8) => new THREE.ConeGeometry(r, h, n);
-const lathe = (pts, n = 14) =>
+const lathe = (pts, n = 14, from, arc) =>
   new THREE.LatheGeometry(
     pts.map(([x, y]) => new THREE.Vector2(x, y)),
     n,
+    from,
+    arc,
   );
 const round = (n, fn) => [...Array(n)].map((_, i) => fn((i / n) * 6.283, i));
 
@@ -311,6 +314,7 @@ const MAKE = {
   ],
   snowball: () => [[at(ball(9, 7), 0, 0.36, 0, 0.38), '#dbe9f4', '#ffffff']],
 };
+Object.assign(MAKE, keepsakes({ at, ball, box, cyl, ring, cone, lathe, round }));
 const kept = new Map();
 export const itemGeometry = (look) => {
   if (!kept.has(look)) kept.set(look, merge((MAKE[look] || MAKE.chest)()));

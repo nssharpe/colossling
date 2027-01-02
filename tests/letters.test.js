@@ -9,6 +9,7 @@ import { TALES, KINDS } from '../js/sim/tales.js';
 import { WISHES } from '../js/sim/wishes.js';
 import { tally, extras } from '../js/sim/tally.js';
 import { clean } from '../js/store.js';
+import { keepsakes } from '../js/view/keepsakes.js';
 import {
   LETTERS,
   LETTER_IDS,
@@ -380,4 +381,34 @@ test('coming back to a finished island, there are two true things to hear about 
   assert.deepEqual(fresh.sail('ember').news, [], 'nothing to say about somewhere new');
   const n = homecoming(fresh, 0).length;
   assert.equal(n, 2);
+});
+
+test('everything a letter leaves behind, or is about, has been drawn and has a name', () => {
+  const tool = () => 0,
+    K = keepsakes({
+      ...Object.fromEntries(['at', 'ball', 'box', 'cyl', 'ring', 'cone', 'lathe'].map((k) => [k, tool])),
+      round: (n, fn) => [...Array(n)].map((_, i) => fn((i / n) * 6.283, i)),
+    }),
+    read = (f) => readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8'),
+    items = read('view/items.js'),
+    names = read('ui.js').match(/const ITEM_NAMES = \{[^}]*\}/)[0],
+    looks = new Set(Object.keys(KEEPSAKES));
+  for (const id of LETTER_IDS)
+    for (const v of PASTS) {
+      const T = LETTERS[id][v];
+      for (const o of [T.prop, ...(T.steps || [T]).flatMap((S) => S.ways)])
+        for (const look of [o?.look, o?.what]) if (typeof look === 'string') looks.add(look);
+    }
+  for (const look of looks) {
+    if (['whelk', 'food', 'folk', 'woollop', 'tree'].includes(look)) continue; // there already
+    assert.ok(K[look] || items.includes(`\n  ${look}: (`), `nobody has drawn ${look}`);
+    for (const part of K[look]?.() || []) {
+      assert.ok(part.length >= 2 && part.length <= 3, look);
+      for (const c of part.slice(1)) assert.match(c, /^#[0-9a-f]{6}$/, look);
+    }
+    assert.ok(
+      KEEPSAKES[look] || names.includes(`${look}:`) || look === 'hugepie' || look === 'mumblefish',
+      `${look} has no name`,
+    );
+  }
 });

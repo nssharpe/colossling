@@ -25,6 +25,7 @@ import { DOORS, WANTS, paint } from './sim/play.js';
 import { ravelOpen } from './sim/ravel.js';
 import { Bouts, HTML as BOUT } from './bouts.js';
 import { Home, HOME_HTML } from './home.js';
+import { Post } from './post.js';
 import { KnotRoom, KNOT_HTML, knotsOn } from './knots.js';
 import { Small, SMALL_HTML } from './small.js';
 import { DreamRoom, DREAM_HTML } from './dream.js';
@@ -62,6 +63,17 @@ const ITEM_NAMES = {
   spring: 'Hot spring',
   springfull: 'Hot spring',
   sixlegs: 'Somebody with six legs',
+  lockpie: 'A pie with a lock on it',
+  block: 'A block with nobody on it',
+  teacup: 'A house, mostly cup',
+  ladder: 'A long ladder',
+  wool: 'More wool',
+  flag: 'A racing flag',
+  boots: 'Somebody’s boots',
+  bighat: 'A hat for a whale',
+  bigbook: 'A book about biscuits',
+  crookedtree: 'Somebody important',
+  bonfire: 'An unlit bonfire',
 };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
@@ -83,6 +95,7 @@ export class UI {
     this.helpers = new Helpers(this, game);
     this.bouts = new Bouts(this, game);
     this.home = new Home(this, game);
+    this.post = new Post(this, game);
     this.knots = new KnotRoom(this, game);
     this.small = new Small(this, game);
     this.dream = new DreamRoom(this, game);
@@ -93,7 +106,7 @@ export class UI {
     this.root.innerHTML = `
 <div id="hud" hidden>
   <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div>
-  <section id="goal" class="panel" aria-live="polite"><h2></h2><p></p><p id="main" hidden></p><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
+  <section id="goal" class="panel" aria-live="polite"><h2></h2><p></p><p id="main" hidden></p><div class="row"><button class="link" id="readit" hidden></button><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
   <div id="top"><div id="villages"></div>
     <section id="storm" class="panel" hidden aria-live="polite"><b></b> <span></span> <button class="link" id="seestorm" hidden>Show me</button></section>
     <section id="giant" class="panel" hidden><header><b></b><button class="link" id="seegiant">Show me</button></header><div class="gauge"><i class="calm"></i><i class="hurt"></i></div><div class="ends"><span id="gc"></span><span id="gh"></span></div><p></p></section>
@@ -126,7 +139,9 @@ export class UI {
       if (p) game.controls.flyTo(p.x, p.z, 46);
     };
     $('#showme').onclick = () => {
-      const p = this.goalSpot();
+      const G = this.goalNow(),
+        p = this.goalSpot();
+      if (G.away) return this.post.read(G.id);
       if (p) game.controls.seeTo(p.x, p.z, 30);
     };
     $('#chartbtn').onclick = () => this.panels.chart();
@@ -153,6 +168,7 @@ export class UI {
     this.helpers.hook();
     this.bouts.hook();
     this.home.hook();
+    this.post.hook();
     this.knots.hook();
     this.small.hook();
     this.dream.hook();
@@ -511,7 +527,26 @@ ${this.account.line()}
     }
   }
 
+  // An open letter takes its turn with everything else there is to do: first on an island you've finished, last anywhere else.
   goalNow() {
+    const L = this.post.goal();
+    if (!L) return this.islandGoal(this.pick || 0);
+    const w = this.g.world,
+      here = this.shaper.here,
+      first = here || w.s.won,
+      wishes = here ? 0 : Object.keys(w.s.wishes.open).length,
+      n = wishes || (first ? 0 : 1),
+      at = (this.pick || 0) % (n + 1);
+    if (at === (first ? 0 : n))
+      return {
+        ...L,
+        more: n,
+        other: n === 1 && !wishes ? 'See the main goal' : n === 1 ? 'See the other wish' : 'See the wishes',
+      };
+    const last = first ? at === n : at === n - 1;
+    return { ...this.islandGoal(first ? at - 1 : at), more: n, other: last ? 'See the letter' : 'See the next one' };
+  }
+  islandGoal(pick) {
     if (this.shaper.here) return this.shaper.goal();
     const w = this.g.world,
       q = w.s.wishes,
@@ -526,7 +561,7 @@ ${this.account.line()}
     }
     const left = w.s.villages.filter((v) => !v.faithful),
       ids = Object.keys(q.open),
-      id = ids[(this.pick || 0) % (ids.length || 1)];
+      id = ids[pick % (ids.length || 1)];
     const main = left[0]
       ? `Main goal: win over ${left[0].name}, ${Math.round(belief(left[0]))}/${need(left[0])}`
       : awake(T)
@@ -595,12 +630,16 @@ ${this.account.line()}
     this.nudge(w);
     this.put('#goal h2', goal.title);
     this.put('#goal p', goal.text);
-    $('#showme').hidden = !goal.at;
+    $('#showme').hidden = !goal.at && !goal.away;
     $('#main').hidden = !goal.main;
     if (goal.main) this.put('#main', goal.main);
     $('#skip').hidden = s.isle === 'own' || s.wishes.quick || !!s.won || s.wishes.lesson >= LESSONS.length;
     $('#other').hidden = !goal.more;
-    if (goal.more) this.put('#other', goal.more === 1 ? 'See the other wish' : `See ${goal.more} other wishes`);
+    if (goal.more)
+      this.put('#other', goal.other || (goal.more === 1 ? 'See the other wish' : `See ${goal.more} other wishes`));
+    $('#readit').hidden = !goal.post;
+    if (goal.post) this.put('#readit', goal.post);
+    this.post.errand(this.small.on);
     const html =
       s.isle === 'own'
         ? `<button class="village panel" data-guide title="Who lives here, and who might"><b>Field guide</b><span>${Object.keys(s.own.met).length} of ${WILD_IDS.length} moved in</span></button>`
@@ -784,6 +823,7 @@ ${this.account.line()}
           }[e.kind] || (e.kind === 'item' ? `<b>${ITEM_NAMES[e.look] || 'Something interesting'}</b>` : '');
       if (e.look === 'mumblefish') t = '<b>Mumblefish</b> Far too heavy for you. Not for a bubble';
       if (e.look === 'bigshroom') t = '<b>Very large mushroom</b> Too heavy for you';
+      if (hit.type === 'thing') t = this.post.label(e) || t;
     }
     l.hidden = !t;
     if (t) {

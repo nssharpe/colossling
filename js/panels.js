@@ -62,7 +62,7 @@ const ROADS = [
   ['sand', 'crown'],
   ['gloam', 'crown'],
 ];
-const BLOBS = {
+export const BLOBS = {
   own: 'M10 40C12 28 26 30 34 22S58 16 68 28 70 48 56 52 20 58 10 40z',
   home: 'M8 34C4 18 20 6 38 8s34 6 36 24-14 30-34 30S12 50 8 34z',
   ember: 'M10 44 28 20 40 8 52 22 74 42 60 60 26 62z',
@@ -161,6 +161,7 @@ ${all
       { wide: true, cls: 'sea' },
     );
     this.charting = true;
+    this.ui.post.onChart(el);
     const info = () => {
       const id = pick,
         I = ISLES[id],
@@ -181,7 +182,7 @@ ${all
             `${TRIALS[t].name}: ${s.medals?.[t]?.medal >= 0 ? MEDALS[s.medals[t].medal].toLowerCase() : 'no medal yet'}`,
         );
       $('#isleinfo').innerHTML = known
-        ? `<div><h2>${I.name}${p.visited ? ` <small>${done.isles[id].pct}% done</small>` : ''}</h2><p>${I.blurb}</p>${p.visited ? `<ul class="facts"><li>${p.won} of ${p.of} villages believe</li>${T ? `<li>${p.giant === 'open' ? 'A giant is still unsettled here' : `${T.name} is ${p.giant === 'happy' ? 'a friend' : 'beaten'}`}</li>` : ''}<li>${p.stones} of ${I.glyphs.length} carved stones</li><li>${p.shells} of 5 singing shells</li><li>${Object.keys(KNOTS).filter((k) => KNOTS[k].isle === id && s.knots?.[k]).length} of 3 Knots undone</li>${s.tiny.been ? `<li>${beadCount(s, id)} of ${BEADS} lost beads</li><li>${s.tiny.hide[id] ? `Hide and seek won in ${s.tiny.hide[id]} seconds` : 'Hide and seek not won yet'}</li>` : ''}<li>${medals.join('. ')}</li></ul>` : ''}</div>${here ? '<p class="soft">You are here.</p>' : `<button class="big go" data-go="${id}">${p.visited ? 'Go back there' : 'Set off'}</button>`}`
+        ? `<div><h2>${I.name}${p.visited ? ` <small>${done.isles[id].pct}% done</small>` : ''}</h2><p>${I.blurb}</p>${p.visited ? `<ul class="facts"><li>${p.won} of ${p.of} villages believe</li>${T ? `<li>${p.giant === 'open' ? 'A giant is still unsettled here' : `${T.name} is ${p.giant === 'happy' ? 'a friend' : 'beaten'}`}</li>` : ''}<li>${p.stones} of ${I.glyphs.length} carved stones</li><li>${p.shells} of 5 singing shells</li><li>${Object.keys(KNOTS).filter((k) => KNOTS[k].isle === id && s.knots?.[k]).length} of 3 Knots undone</li>${s.tiny.been ? `<li>${beadCount(s, id)} of ${BEADS} lost beads</li><li>${s.tiny.hide[id] ? `Hide and seek won in ${s.tiny.hide[id]} seconds` : 'Hide and seek not won yet'}</li>` : ''}<li>${medals.join('. ')}</li>${this.ui.post.isleLine(id)}</ul>` : ''}</div>${here ? '<p class="soft">You are here.</p>' : `<button class="big go" data-go="${id}">${p.visited ? 'Go back there' : 'Set off'}</button>`}`
         : `<div><h2>Somewhere past the fog</h2><p>${I.needs - n === 1 ? 'Finish one more island' : `Finish ${I.needs - n} more islands`} and your creature will be big enough to wade out there.</p></div>`;
     };
     info();
@@ -212,7 +213,7 @@ ${all
     this.card(
       `<header class="bar-head"><h1>${t.pct}% done</h1><button data-a="close">Close</button></header>${bar(t.n, t.of)}<p class="lead">${t.n >= t.of ? 'That’s everything there is. All of it.' : `${t.n} of ${t.of} things. Here’s where the rest of them are.`}</p><div class="sofar">${[...t.parts.filter((p) => p.n < p.of), ...t.parts.filter((p) => p.n >= p.of)].map((p) => `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.hidden ? 'Something you haven’t found yet' : p.name}<b>${p.hidden ? '?' : `${p.n} of ${p.of}`}</b></h2>${bar(p.n, p.of)}<p>${p.hidden ? SECRET[p.id] : p.left || 'Every one of them.'}</p></div>`).join('')}</div>${
         this.w.s.tiny || ravelOpen(this.w.s)
-          ? `<h2 class="fun">Just for fun</h2><p>${this.w.s.tiny?.been ? 'Things to do while you’re small, and under the doors.' : 'Things to do once you’ve gone small, and under the doors. Press X on any island to go small.'} They don’t change the number at the top.</p><div class="sofar">${extras(
+          ? `<h2 class="fun">Just for fun</h2><p>${this.w.s.tiny?.been ? 'Letters, things to do while you’re small, and what’s under the doors.' : 'Letters, things to do once you’ve gone small, and what’s under the doors. Press X on any island to go small.'} They don’t change the number at the top.</p><div class="sofar">${extras(
               this.w.s,
             )
               .map(
@@ -276,7 +277,7 @@ ${all
     if (w.s.isle === 'own') return this.ui.shaper.arrive(w);
     const I = w.isle,
       T = I.titan && TITANS[I.titan];
-    if (!w.arrived) return this.ui.toast(`Back on ${I.name}.`, 'good');
+    if (!w.arrived) return this.ui.post.ashore(w) || this.ui.toast(`Back on ${I.name}.`, 'good');
     this.card(
       `<h1>${I.name}</h1><p class="lead">${I.blurb}</p><ul class="facts"><li><b>${I.villages.length} villages</b> that have never heard of you: ${I.villages.map((v) => v.name).join(', ')}.</li>${T ? '<li><b>Something very large is asleep here.</b> It will wake before long, and sooner if a village believes in you. You can make friends with it, or fight it. Both work.</li>' : ''}<li><b>Trouble to watch for:</b> ${TROUBLE[I.hazard]}. The right miracle stops it.</li><li><b>${I.glyphs.length} carved stones</b> with new miracles, five singing shells, and ${I.trials.length > 1 ? 'two rings' : 'a ring'} of standing stones to try your luck at.</li></ul><button class="big go" data-a="close">Let’s go</button>`,
       { wide: true },
