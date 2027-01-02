@@ -123,6 +123,7 @@ export class Controls {
       this.mode = this.mode || 'orbit';
       return;
     }
+    if (this.stuck && e.button === 0) this.letGo = true; // "click once to pick up": this is the second click
     if (e.button !== 0 || this.mode) return;
     this.look();
     const w = this.world,
@@ -295,6 +296,11 @@ export class Controls {
     const mode = this.mode,
       w = this.world;
     if (!mode) return;
+    if (mode === 'hold' && (this.sticky || this.stuck) && !this.letGo && e.type !== 'pointercancel' && w?.hand.hold) {
+      this.stuck = true; // it stays in the hand until the next click
+      return;
+    }
+    this.stuck = this.letGo = false;
     if (mode === 'pinch') {
       if (this.fingers.size < 2) this.mode = null;
       return;
@@ -374,6 +380,7 @@ export class Controls {
   cancel() {
     this.g.ui?.shaper.up();
     if (this.world && this.mode === 'hold') this.dropHeld();
+    this.stuck = this.letGo = false;
     this.mode = null;
     this.pinch = null;
     this.trail = [];
@@ -405,10 +412,11 @@ export class Controls {
   frame(points, yaw, pitch, min = 26, clear = 195, foot = 160) {
     const W = innerWidth,
       H = innerHeight,
+      fit = Math.min(1, H / 720), // a phone on its side has less at the top and the bottom, and less room too
       tan = Math.tan((46 * Math.PI) / 360),
       wide = tan * (W / H),
-      top = 1 - (2 * clear) / H,
-      low = -1 + (2 * foot) / H,
+      top = 1 - (2 * clear * fit) / H,
+      low = -1 + (2 * foot * fit) / H,
       side = 0.8;
     const sy = Math.sin(yaw),
       cy = Math.cos(yaw),
@@ -477,6 +485,8 @@ export class Controls {
   }
   // Go and look at something small, from whichever side no tree or house is in front of it.
   seeTo(x, z, dist) {
+    // An upright phone sees only a narrow strip, so it stands further back, to keep what's around the place in the picture.
+    if (dist > 24) dist *= Math.max(1, Math.min(1.6, (0.8 * innerHeight) / innerWidth));
     const w = this.world,
       p = Math.max(0.5, this.want.pitch),
       y = w.h(x, z) + 0.5,
@@ -513,6 +523,7 @@ export class Controls {
   }
 
   key(e) {
+    if (this.g.ui.settings.key(e)) return;
     if (e.code === 'Escape' && this.g.ui.escape()) return;
     if (e.target.matches?.('input, textarea') || !this.g.playing) return;
     if (
@@ -723,6 +734,10 @@ export class Controls {
     }
   }
   update(dt) {
+    if (this.stuck && !this.world?.hand.hold) {
+      this.stuck = this.letGo = false; // eaten, or taken away
+      if (this.mode === 'hold') this.mode = null;
+    }
     const w = this.world,
       q = this.want,
       c = this.cam,
@@ -920,8 +935,12 @@ export class Controls {
     const piece = sh.working && sh.tool === 'put' ? sh.radius : 0;
     this.lay = damp(this.lay || 0, piece ? 1 : 0, 14, dt);
     if (piece) this.room = piece;
+    // Stroking by finger: it's smaller and reaches in from below, so you can see the face you're making happy. When the
+    // finger lifts, it gets right out of the way.
+    this.under = damp(this.under || 0, mode === 'stroke' && byFinger() ? 1 : 0, 12, dt);
+    this.gone = damp(this.gone || 0, this.fingers.size ? 0 : 1, 7, dt);
     const V = this.g.hand,
-      S = k * 1.65 * (1 - 0.42 * this.lay),
+      S = k * 1.65 * (1 - 0.42 * this.lay) * (1 - 0.4 * this.under),
       tilt = (mode === 'stroke' ? -0.25 : held ? 0.25 : 0) - clamp(1.05 - c.pitch, 0, 0.85) * (held ? 0.25 : 1); // seen from low down, the hand lifts its fingers so it still looks like a hand
     V.group.visible = m.inside;
     V.group.rotation.y = c.yaw + Math.PI;
@@ -940,6 +959,11 @@ export class Controls {
       g.z += Math.cos(y) * S * off * 0.85;
       g.addScaledVector(up3.setFromMatrixColumn(this.g.view.camera.matrixWorld, 1), -0.3 * S * off);
     }
+    if (this.under > 0.001)
+      V.group.position.addScaledVector(
+        up3.setFromMatrixColumn(this.g.view.camera.matrixWorld, 1),
+        -S * this.under * (1.1 + 1.6 * this.gone),
+      );
     if (this.lay > 0.001) {
       const g = V.group.position,
         y = c.yaw,

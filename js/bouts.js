@@ -428,6 +428,7 @@ ${
       const N = MIRACLES[e.m].name;
       if (e.st === 'ashore') {
         snd('chime');
+        if (!met(w.s, 'whelks')) return; // a new game hears about the first one when it's their turn
         say(`Something has washed up on the beach. It has a cork in it.`);
         H.say('whelk', {}, undefined, { soon: true });
       } else if (e.st === 'kept') {
@@ -435,7 +436,8 @@ ${
         H.say('kept');
       } else if (e.st === 'prize')
         setTimeout(() => {
-          if (this.w === w) say(`You’ve been given a whelk: ${N}, corked up and good for one go.`, 'good');
+          if (this.w === w)
+            say(`You’ve been given a whelk: ${N}, a miracle corked up in a seashell. It works once.`, 'good');
         }, 1600);
       else if (e.st === 'present') say(`${e.from} has left you a whelk, and is pretending not to have.`, 'good');
       else if (e.st === 'popped' && !w.s.god.skills[e.m])

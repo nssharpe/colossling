@@ -18,7 +18,8 @@ import { DEGREE } from './sim/small.js';
 import { Controls } from './controls.js';
 import { UI, esc, TAKEN } from './ui.js';
 import { knackText } from './panels.js';
-import { startPace } from './pace.js';
+import { startPace, met } from './pace.js';
+import { noPicture, watchPicture } from './sorry.js';
 import { Habits } from './news.js';
 import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe, changed, giveUp } from './store.js';
@@ -68,6 +69,7 @@ class Game {
     this.jolt = new Jolt(this.controls);
     audio.mood.on = loadAll().settings.sound;
     audio.mood.music = loadAll().settings.music;
+    this.ui.settings.apply();
     audio.setEar((x, z) => {
       const v = spotV.set(x, 0, z).applyMatrix4(this.view.camera.matrixWorldInverse),
         d = v.length() || 1;
@@ -449,6 +451,7 @@ class Game {
     w.on('grab', (e) => {
       this.sound('grab');
       if (e.kind === 'folk') this.sound('yelp');
+      if (e.kind === 'tree') this.sound('root', { rate: 1.15 / (0.7 + 0.3 * (e.size || 1)) });
     });
     w.on('outOfReach', () => {
       this.sound('no');
@@ -464,6 +467,13 @@ class Game {
       this.sound(
         {
           rain: 'rain',
+          bounty: 'bounty',
+          grove: 'grove',
+          mend: 'mending',
+          ward: 'shield',
+          lantern: 'lamp',
+          frost: 'ice',
+          bubble: 'bloop',
           lightning: 'thunder',
           fireball: 'whoosh',
           gust: 'wind',
@@ -538,8 +548,12 @@ class Game {
     w.on('answered', ({ v, want }) => {
       say(`${v.name} asked for ${want}, and got it. They won’t forget.`, 'good');
       w.fx('hearts', v.x, v.z, { y: w.h(v.x, v.z) + 4 });
+      this.sound('cheer', { x: v.x, z: v.z });
     });
-    w.on('lostFaith', (v) => say(`${v.name} has stopped believing in you.`, 'bad'));
+    w.on('lostFaith', (v) => {
+      this.sound('lost');
+      say(`${v.name} has stopped believing in you.`, 'bad');
+    });
     w.on('job', ({ e, job }) =>
       say(`${e.name} is now a ${{ farm: 'farmer', wood: 'woodcutter', build: 'builder' }[job]}.`),
     );
@@ -648,7 +662,10 @@ class Game {
       } else if (st === 'stopped') {
         this.sound('learned');
         say(P.won, 'good');
-      } else say(`It’s over. ${harm ? P.cost : 'Nothing was lost, this time.'}`, harm ? 'bad' : 'plain');
+      } else {
+        this.sound('calm');
+        say(`It’s over. ${harm ? P.cost : 'Nothing was lost, this time.'}`, harm ? 'bad' : 'plain');
+      }
     });
     w.on('trial', (e) => {
       if (e.st === 'start') {
@@ -667,7 +684,7 @@ class Game {
     w.on('finery', ({ id }) => {
       this.sound('learned');
       setTimeout(
-        () => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under Mind, then Wardrobe.`, 'good'),
+        () => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under More, then Wardrobe.`, 'good'),
         900,
       );
     });
@@ -680,7 +697,7 @@ class Game {
     w.on('goldthread', () => setTimeout(() => this.sound('chime'), 350));
     // ---- playing ----
     w.on('ball', (e) => {
-      if (e.st === 'new') ui.helpers.say('ball');
+      if (e.st === 'new' && met(w.s, 'ball')) ui.helpers.say('ball');
       else if (e.st === 'caught') {
         this.sound('cheer');
         say(`${me()} caught it!`, 'good');
@@ -712,6 +729,7 @@ class Game {
     });
     w.on('skips', ({ n, best }) => {
       ui.helpers.say('skips');
+      if (best && n > 2) this.sound('ding');
       if (n > 1) say(`${n} skips${best ? '. Your best yet!' : '.'}`, best ? 'good' : 'plain');
     });
     w.on('statue', (e) => {
@@ -733,7 +751,7 @@ class Game {
         setTimeout(
           () =>
             say(
-              `The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under Mind, then Wardrobe.`,
+              `The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under More, then Wardrobe.`,
               'good',
             ),
           2600,
@@ -807,7 +825,7 @@ class Game {
     if (this.playing) this.ui.tickNews(dt);
     if (this.ui.home.on) return this.ui.home.tick(dt); // indoors: the island waits
     if (this.ui.knots.on) return this.ui.knots.tick(dt);
-    if (this.ui.dream.on) return this.ui.dream.tick(dt);
+    if (this.ui.dream.on) return this.ui.dream.tick(this.ui.settings.on ? 0 : dt); // nothing else holds a dream still
     if (!this.playing) {
       this.controls.want.yaw += dt * 0.04;
       Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 });
@@ -901,7 +919,14 @@ class Game {
   }
 }
 
-const game = new Game();
+let game;
+try {
+  game = new Game();
+} catch (e) {
+  if (!canvas.getContext('webgl2')) noPicture(); // it's this computer, not the game
+  throw e;
+}
+watchPicture(canvas, game);
 fresh.start();
 // For playtesting: run the game forward without waiting for the screen.
 window.colossling = {

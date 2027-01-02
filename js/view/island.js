@@ -14,6 +14,7 @@ import * as S from './scenery.js';
 import { Extras } from './extras.js';
 import { reveal } from './rivalView.js';
 import { noiseTexture, cloudTexture, Patches } from './air.js';
+import { Faces } from './faces.js';
 
 const C = (c) => new THREE.Color(c),
   T2 = C('#000');
@@ -300,6 +301,7 @@ export class IslandView {
     this.creature?.dispose();
     this.creature = null;
     this.extras.dispose();
+    this.fx?.clear(); // no smoke or petals left over from the last island
     this.pop = 1;
     this.dyn.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
@@ -699,6 +701,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       armL: inst(f.arm, 320, plain, false),
       armR: inst(f.arm, 320, plain, false),
     };
+    this.faces = new Faces(inst);
     this.crops = inst(M.cropGeometry(), 9 * 30, landMaterial({ sway: 0.16, side: THREE.DoubleSide }), false);
     const soil = landMaterial({ soil: true });
     this.soils = this.world.s.fields.map((f) => inst(this.plot(f), 1, soil, false));
@@ -1616,6 +1619,11 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     const kids = S?.game?.kids,
       J = this.thump;
     if (J && (J.t += this.dt) > 0.6) this.thump = null; // somebody very heavy has landed
+    const face = this.faces,
+      you = S || this.world.hand, // who they look at: you, whatever size you are
+      home = Object.fromEntries(this.world.s.villages.map((v) => [v.id, v])),
+      hm = (this.tmp.head ||= new THREE.Matrix4());
+    face.begin(this.camera.position, this.dt, t, this.day);
     for (const f of kids && this.world.small.game.t > 0 ? this.world.s.folk.concat(kids) : this.world.s.folk) {
       if (f.mode === 'hidden' || n >= 320) continue;
       const k = f.child ? 0.68 : 1,
@@ -1653,7 +1661,11 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
               : walking
                 ? Math.sin(ph) * 0.06
                 : 0;
-      for (const m of [F.robe, F.head, F.hair]) this.put(m, n, f.x, y, f.z, f.ry, k, k, k, rx, rz);
+      this.put(F.robe, n, f.x, y, f.z, f.ry, k, k, k, rx, rz);
+      const turn = face.turn(f, !rx && !air, you);
+      for (const m of [F.head, F.hair]) this.put(m, n, f.x, y, f.z, f.ry + turn, k, k, k, rx, rz);
+      F.head.getMatrixAt(n, hm);
+      face.add(f, home[f.vid], hm, HAIR[(f.look >> 3) % HAIR.length]);
       const up =
           air || f.st === 'flee' || cheer || f.carry || hop
             ? -2.8
@@ -1668,7 +1680,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
         [F.armR, -1],
       ]) {
         const a = f.ry,
-          ox = 0.21 * q * k;
+          ox = (up < -2 ? 0.14 : 0.21) * q * k; // raised, they still start at the shoulder
         this.put(
           m,
           n,
@@ -1702,6 +1714,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       }
       n++;
     }
+    face.end();
     for (const m of Object.values(F)) {
       m.count = n;
       m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;

@@ -6,8 +6,9 @@ import { ACTIONS, SPECIES, opinion, alignWord } from './sim/brain.js';
 import { bulk, feedbackTarget, creatureThought } from './sim/creature.js';
 import { folkThought } from './sim/village.js';
 import { LESSONS, wishInfo, isleEnding } from './sim/wishes.js';
-import { met, goalFirst } from './pace.js';
+import { met, goalFirst, roomy } from './pace.js';
 import { takeTo } from './ways.js';
+import { Settings, SETTINGS_HTML } from './settings.js';
 import { TITANS, awake } from './sim/titans.js';
 import { TRIALS } from './sim/trials.js';
 import { TOWN, canBuild } from './sim/town.js';
@@ -18,6 +19,8 @@ import { World } from './sim/world.js';
 import { SHAPES } from './shapes.js';
 import { loadAll, sync, pack, unpack, stamp, changed } from './store.js';
 import { News } from './news.js';
+import { byFinger, mark, tight } from './screen.js';
+import { words } from './words.js';
 import * as cloud from './cloud.js';
 import * as fresh from './fresh.js';
 import { Account } from './account.js';
@@ -79,6 +82,85 @@ const doneIn = (s) => {
     return 0;
   }
 };
+// Everything you can press. The last two parts only show once there's something to use them on.
+const keys = (k) => k.replace(/\[([^\]]+)\]/g, '<kbd>$1</kbd>');
+const KEYS = [
+  [
+    'Looking around',
+    '[Drag] bare ground, or [W] [A] [S] [D] or the arrows, to move',
+    '[Right-drag] to turn and tilt, or [Q] [E] to turn',
+    '[Scroll], or [R] [F], to zoom',
+  ],
+  [
+    'Your hand',
+    '[Click and hold] to pick something up. Let go to put it down, or fling it to throw',
+    '[W] [A] [S] [D] while you hold it, or push against the edge of the screen, to carry it far',
+    'Fling a flat rock across the water, and it skips',
+    'Click Posset or Urk for advice, or a whelk to use the miracle in it',
+  ],
+  [
+    'Miracles',
+    '[Space], then hold the button and draw a shape',
+    '[1] to [9] to pick one without drawing. Hold [Shift] for the second row',
+  ],
+  [
+    'Your creature',
+    '[C] to call it to your hand',
+    '[V] to follow it',
+    '[G] for good, [B] for bad. Or stroke it, or swat it',
+    '[M] for more about it: what it has learned, its wardrobe, scrapbook and journal',
+    '[1] to [4] in a tussle',
+  ],
+  [
+    'Places',
+    '[H] to go inside the Spire, and out again. The thumb piano is in there',
+    '[X] to go small, and to grow back',
+    '[T] for the sea chart, once an island is yours',
+    '[P] for how much you’ve done',
+    'Click a village’s card to build there, and the old stone door to see what it wants',
+  ],
+];
+const SHAPING = [
+  'Shaping your island',
+  '[L] to put the tools away, or get them out',
+  '[1] to [9] and [0] to pick a tool',
+  '<kbd>&#91;</kbd> and <kbd>&#93;</kbd> for a smaller or bigger one',
+  '[,] and [.] to turn what you’re placing',
+  '[Z] to take the last thing back',
+];
+// The same for fingers. Most of it has a button of its own, so this is mainly the gestures.
+const FINGERS = [
+  [
+    'Looking around',
+    'Drag bare ground with one finger to move',
+    'Put two fingers down and twist to turn. Slide them up or down to tilt',
+    'Pinch to zoom',
+  ],
+  [
+    'Your hand',
+    'Hold something to pick it up. Let go to put it down, or flick it to throw',
+    'Carry it to the edge of the screen to go farther. A second finger still turns and zooms',
+    'Flick a flat rock across the water, and it skips',
+    'Tap a whelk to use the miracle in it',
+  ],
+  ['Miracles', 'Tap Draw, then draw a shape with one finger', 'Or tap a miracle you know, then tap where you want it'],
+  [
+    'Your creature',
+    'Call brings it to the middle of the screen, and Follow stays with it',
+    'Stroke it for good. Swipe across it for bad',
+  ],
+  ['Places', 'Tap a village’s card to build there, and the old stone door to see what it wants'],
+];
+const FINGER_SHAPING = [
+  'Shaping your island',
+  'Tap a tool, then hold or rub the ground with one finger',
+  'Undo takes the last thing back. Miracles puts the tools away',
+];
+export const controlsHtml = (s) =>
+  [...(byFinger() ? FINGERS : KEYS), ...(s.isle === 'own' ? [byFinger() ? FINGER_SHAPING : SHAPING] : [])]
+    .map(([name, ...rows]) => `<h3>${name}</h3><ul>${rows.map((r) => `<li>${keys(r)}</li>`).join('')}</ul>`)
+    .join('');
+
 // A village on a good day, or a village keeping its head down.
 const village = (love) =>
   `<svg viewBox="0 0 120 100" width="120" height="100" aria-hidden="true">${
@@ -103,20 +185,21 @@ export class UI {
     this.small = new Small(this, game);
     this.dream = new DreamRoom(this, game);
     this.shaper = new Shaper(this, game);
+    this.settings = new Settings(this, game);
     this.root = $('#ui');
     this.lastHud = 0;
     this.toasts = [];
-    this.root.innerHTML = `
+    this.root.innerHTML = words(`
 <div id="hud" hidden>
   <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div>${WHY_HTML}<div id="toward" class="panel" hidden aria-hidden="true"><b></b><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 9h9V3l10 9-10 9v-6H3z" fill="currentColor"/></svg></div>
-  <p id="newgoal" class="unseen" aria-live="polite"></p><section id="goal" class="panel"><h2></h2><p></p><button class="link" id="main" hidden></button><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
+  <p id="newgoal" class="unseen" aria-live="polite"></p><section id="goal" class="panel"><h2></h2><p></p><button class="link" id="ideas" aria-label="Ask Posset or Urk for an idea">Ideas</button><button class="link" id="main" hidden></button><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
   <div id="top"><div id="villages"></div>
     <section id="storm" class="panel" hidden aria-live="polite"><b></b> <span></span> <button class="link" id="seestorm" hidden>Show me</button></section>
     <section id="giant" class="panel" hidden><header><b></b><button class="link" id="seegiant">Show me</button></header><div class="gauge"><i class="calm"></i><i class="hurt"></i></div><div class="ends"><span id="gc"></span><span id="gh"></span></div><p></p></section>
     <section id="trial" class="panel" hidden><h2></h2><div class="time"></div><div class="score"></div><p></p><button class="link" id="quittrial">Give up</button></section>${BOUT.top}</div>
   <section id="moment" class="panel" role="status" hidden></section><div id="ask" class="panel" hidden></div>
   <section id="beast" class="panel" hidden>
-    <header><h2></h2><button class="link" id="mindbtn" title="What it has learned (M)">Mind</button></header>
+    <header><h2></h2><button class="link" id="mindbtn" title="What it has learned, its wardrobe, scrapbook and journal (M)">More</button></header>
     <p id="thought"></p>
     <div id="alignment"><div class="scale" role="img"><i></i></div><div class="ends"><span>← Crueler</span><b></b><span>Kinder →</span></div></div>
     <div class="needs"><label>Fed<span class="bar"><i id="nh"></i></span></label><label>Energy<span class="bar"><i id="ne"></i></span></label></div>
@@ -126,25 +209,39 @@ export class UI {
     <button id="knackbtn" hidden>Pick a new knack</button>
   </section>
   <section id="mind" class="panel" hidden></section>
-  <div id="bottom"><div id="toasts" aria-live="polite"></div><div id="drawhint" class="panel" hidden></div>${BOUT.bar}${BOUT.shelf}${SHAPER_HTML}
+  <div id="bottom"><div id="toasts" aria-live="polite"></div><div id="drawhint" class="panel" hidden></div><div id="about" class="panel" role="tooltip" hidden></div>${BOUT.bar}${BOUT.shelf}${SHAPER_HTML}
     <section id="miracles" class="panel"><button id="castbtn" title="Draw a miracle (Space)">Draw<kbd>Space</kbd></button><div id="slots"></div><div id="wonder" title="Wonder powers miracles. More believers, more Wonder."><span>Wonder</span><span class="bar"><i></i></span><b></b></div></section></div>
-  <nav id="nav"><button id="donebtn" class="panel" title="How much you’ve done (P)" hidden></button><button id="homebtn" class="panel" title="Inside the Spire (H)" hidden>Spire <kbd>H</kbd></button><button id="smallbtn" class="panel" title="Go small and walk about (X)" hidden>Go small <kbd>X</kbd></button><button id="chartbtn" class="panel" title="Sea chart (T)" hidden>Sea chart <kbd>T</kbd></button><button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button></nav>
+  <nav id="nav"><button id="donebtn" class="panel" title="How much you’ve done (P)" hidden><b></b><span> done</span></button><button id="homebtn" class="panel" title="Inside the Spire (H)" hidden>Spire <kbd>H</kbd></button><button id="smallbtn" class="panel" title="Go small and walk around (X)" hidden>Go small <kbd>X</kbd></button><button id="chartbtn" class="panel" title="Sea chart (T)" hidden>Sea chart <kbd>T</kbd></button><button id="menubtn" class="panel" title="Menu (Esc)" aria-label="Menu">Menu</button></nav>
   <div id="label" class="panel" hidden></div>
   <section id="helpers" hidden><button id="hp" aria-label="Ask Posset for a gentle idea" title="Posset: click for an idea, or fling"></button><button id="hu" aria-label="Ask Urk for a quick idea" title="Urk: click for an idea, or fling"></button><div id="says" class="panel" role="status" hidden><b></b><p></p><button class="link" id="sayshow" hidden>Show me</button></div></section>
   <canvas id="trail"></canvas>${HOME_HTML}${KNOT_HTML}${SMALL_HTML}${DREAM_HTML}
   <svg id="demo" viewBox="0 0 200 200" hidden aria-hidden="true"><circle cx="100" cy="100" r="78"/><circle class="go" cx="100" cy="100" r="78"/><g><circle class="tip" cx="100" cy="22" r="11"/></g></svg>
 </div>
-<div id="screen" hidden></div>
-<div id="fresh" class="panel" role="status" hidden><span>A newer Colossling is ready. Your game is saved first.</span><button>Update now</button><button class="link" data-later>Later</button></div>`;
+<div id="screen" hidden></div>${SETTINGS_HTML}
+<div id="fresh" class="panel" role="status" hidden><span>A newer Colossling is ready. Your game is saved first.</span><button>Update now</button><button class="link" data-later>Later</button></div>`);
+    mark();
     this.watchForNews();
     $('#seestorm').onclick = () => {
       const p = PERILS[game.world.isle.hazard]?.at?.(game.world);
       if (p) game.controls.flyTo(p.x, p.z, 46);
     };
     $('#showme').onclick = () => {
-      const p = this.goalSpot();
+      const p = this.goalSpot(),
+        c = game.world.s.creature,
+        C = game.controls;
       this.busy = game.world.s.t;
-      if (p) game.controls.seeTo(p.x, p.z, 30);
+      if (!p) return;
+      const it = (this.goal || this.goalNow()).at === c;
+      C.seeTo(p.x, p.z, it ? 13 + 5 * c.size : 30);
+      if (it) C.follow = true; // it won't wait for you, so the view goes along with it
+    };
+    // On a phone the card shows the start of a long text. A tap on it shows the rest.
+    $('#goal').onclick = (e) => {
+      if (!e.target.closest('button')) $('#goal').classList.toggle('open');
+    };
+    $('#ideas').onclick = () => {
+      game.wake();
+      this.helpers.poke((this.asked = this.asked === 'p' ? 'u' : 'p'));
     };
     $('#main').onclick = () => {
       if (this.goal?.mainIs === 'chart') return this.panels.chart();
@@ -182,6 +279,7 @@ export class UI {
     this.small.hook();
     this.dream.hook();
     this.shaper.hook();
+    this.settings.hook();
     $('#skip').onclick = () => {
       game.world.s.wishes.quick = true;
       this.hud(true);
@@ -213,9 +311,24 @@ export class UI {
     $('#slots').innerHTML = Object.entries(MIRACLES)
       .map(
         ([k, m], i) =>
-          `<button data-m="${k}" title="${m.name}: ${m.text}. Costs ${m.cost} Wonder.">${glyph(m.shape)}<span>${m.name}</span><kbd${i < 9 ? '' : ' class="shift" title="Shift and this number"'}>${i < 9 ? i + 1 : i - 8}</kbd></button>`,
+          `<button data-m="${k}" aria-describedby="about">${glyph(m.shape)}<span>${m.name}</span><kbd${i < 9 ? '' : ' class="shift" title="Shift and this number"'}>${i < 9 ? i + 1 : i - 8}</kbd></button>`,
       )
       .join('');
+    // What a miracle does and what it takes, as soon as it's pointed at or reached with Tab.
+    const about = (e) => {
+      const k = e.type === 'mouseleave' || e.type === 'focusout' ? null : e.target.closest?.('[data-m]')?.dataset.m,
+        m = MIRACLES[k],
+        a = $('#about');
+      if (k && a.dataset.m === k && !a.hidden) return;
+      a.dataset.m = k || '';
+      a.hidden = !k || game.controls.casting;
+      if (!k) return;
+      const knows = game.world?.s.god.skills[k];
+      a.innerHTML = knows
+        ? `<b>${m.name}.</b> ${m.text}. Takes ${game.world.costOf(k)} Wonder.`
+        : `<b>${m.name}.</b> You haven’t learned this one yet. Carved stones teach new miracles.`;
+    };
+    for (const t of ['mouseover', 'mouseleave', 'focusin', 'focusout']) $('#slots').addEventListener(t, about);
     $('#slots').onclick = (e) => {
       const b = e.target.closest('button');
       if (b) game.pickMiracle(b.dataset.m);
@@ -263,7 +376,7 @@ export class UI {
   show(html, back = null) {
     const s = $('#screen');
     if (s.hidden) this.from = this.byKey ? document.activeElement : null;
-    s.innerHTML = html;
+    s.innerHTML = words(html);
     s.onclick = s.onkeydown = null;
     s.scrollTop = 0;
     s.hidden = false;
@@ -313,9 +426,10 @@ export class UI {
       .show(`<div class="card title"><h1>Colossling</h1><p class="lead">A god game. You’re a giant hand over a few small islands. Hatch a creature, raise it kind or wicked, and win over everybody who lives there.</p>${problem ? `<p class="problem">${problem}</p>` : ''}
 ${stranger ? '<div class="row play"><button class="big go" data-new="0">Play</button><button class="link" data-open="0">Load from a file</button></div>' : ''}<div class="slots"${stranger ? ' hidden' : ''}>${d.slots.map((x, i) => (x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${cloud.cloud.clash[i] ? 'Played on two computers. Choose which to keep' : `${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min${x.state?.creature ? ` · ${doneIn(x.state)}% done` : ''}`}</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Delete</button></span></div>` : !cloud.ready() ? `<div class="slot"><button class="big new" disabled><strong>Slot ${i + 1}</strong><span>Waiting for your games</span></button></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`)).join('')}</div>
 ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start another game or load one from a file, delete one first. You can save it to a file before you do.</p>' : ''}${this.account.line()}
-<div class="row"><button class="link" id="snd"></button><button class="link" id="full">Full screen</button>${fresh.canInstall() ? '<button class="link" id="install">Install</button>' : ''}</div></div>`);
+<div class="row"><button class="link" id="snd"></button><button class="link" id="set">Settings</button><button class="link" id="full">Full screen</button>${fresh.canInstall() ? '<button class="link" id="install">Install</button>' : ''}</div></div>`);
     if ($('#install', s)) $('#install', s).onclick = () => fresh.install();
     $('#full', s).onclick = () => this.g.fullScreen();
+    $('#set', s).onclick = () => this.settings.open();
     // Draw each creature's picture a moment later, so the menu itself appears at once.
     const faces = [...s.querySelectorAll('[data-face]')],
       next = () => {
@@ -434,29 +548,22 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     }
     this.g.controls.cancel();
     this.g.paused = true;
-    const d = loadAll();
-    const s = this.show(`<div class="card wide"><h1>Paused</h1><div class="help">
-<p><kbd>Drag</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move the view</p><p><kbd>Right-drag</kbd> or <kbd>Q</kbd> <kbd>E</kbd> turn</p><p><kbd>Scroll</kbd> or <kbd>R</kbd> <kbd>F</kbd> zoom</p><p><kbd>Click and hold</kbd> pick things up. Let go to drop, or fling to throw</p><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> while holding, or lean on the edge of the screen, to carry things far</p>
-<p><kbd>Space</kbd> then hold the button and draw a miracle</p><p><kbd>1</kbd> to <kbd>9</kbd> pick a miracle without drawing. <kbd>Shift</kbd> and a number for the second row</p><p><kbd>C</kbd> call your creature to the hand</p><p><kbd>V</kbd> follow your creature</p>
-<p><kbd>G</kbd> <kbd>B</kbd> say good or bad</p><p><kbd>M</kbd> its mind, wardrobe, paint and scrapbook</p><p><kbd>T</kbd> sea chart, once you’ve won an island</p><p><kbd>H</kbd> go home, inside the Spire</p><p><kbd>X</kbd> go small, and grow back</p><p><kbd>P</kbd> how much you’ve done so far</p><p><kbd>1</kbd> to <kbd>4</kbd> make the call in a tussle</p><p>Click a village’s name at the top to build things there</p></div><div class="row"><button class="link" data-a="snd">${d.settings.sound ? 'Sound is on' : 'Sound is off'}</button><button class="link" data-a="mus">${d.settings.music ? 'Music is on' : 'Music is off'}</button><button class="link" data-a="full">Full screen</button><button class="link" data-a="sofar">See how much you’ve done</button><button class="link" data-a="help">${Helpers.label(this.helpers.level)}</button><button class="big" data-a="quit">Save and quit</button><button class="big go" data-a="back">Keep playing</button></div></div>`);
+    const pct = this.g.done?.pct,
+      far = this.home.ready && pct !== undefined && met(this.g.world.s, 'percent');
+    const s = this
+      .show(`<div class="card menu"><h1>Paused</h1><button class="big go" data-a="back">Keep playing</button>
+<div class="row"><button class="big" data-a="set">Settings</button><button class="big" data-a="sofar">${far ? `${pct}% done so far` : 'What you’ve done so far'}</button><button class="big" data-a="full">Full screen</button></div>
+<details class="keys"><summary>Controls</summary>${controlsHtml(this.g.world.s)}</details>
+<div class="row"><button class="big" data-a="quit">Save and quit</button></div></div>`);
     s.onclick = (e) => {
-      const b = e.target.closest('button'),
-        a = b?.dataset.a;
+      const a = e.target.closest('button')?.dataset.a;
       if (a === 'back') this.toggleMenu();
       else if (a === 'quit') this.g.quit();
-      else if (a === 'snd') {
-        this.g.setSound(!d.settings.sound);
-        b.textContent = d.settings.sound ? 'Sound is on' : 'Sound is off';
-      } else if (a === 'mus') {
-        this.g.setMusic(!d.settings.music);
-        b.textContent = d.settings.music ? 'Music is on' : 'Music is off';
-      } else if (a === 'full') this.g.fullScreen();
+      else if (a === 'set') this.settings.open();
+      else if (a === 'full') this.g.fullScreen();
       else if (a === 'sofar') {
         this.toggleMenu();
         this.panels.sofar();
-      } else if (a === 'help') {
-        b.textContent = Helpers.label(this.helpers.cycle());
-        if (this.helpers.level !== 'off' && !this.helpers.view) this.helpers.enter();
       }
     };
   }
@@ -522,6 +629,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
   }
   // `kind` is how soon it has to be said: see news.js.
   toast(text, tone = 'plain', kind = 'plain', { html = false, log = false } = {}) {
+    text = words(text);
     const el = document.createElement('div');
     el.className = `toast ${tone}`;
     if (html) el.innerHTML = text;
@@ -533,7 +641,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     if (!$('#screen').hidden) return;
     this.tickMoment(dt);
     const st = this.g.world?.s.tussle?.st,
-      up = this.news.tick(dt, innerHeight <= 700 ? 1 : 3, !!st && st !== 'after'),
+      up = this.news.tick(dt, innerHeight <= 700 || tight() ? 1 : 3, !!st && st !== 'after'),
       box = $('#toasts'),
       fresh = up.filter((n) => !this.lines.includes(n));
     for (const { el } of this.lines.filter((n) => !up.includes(n)))
@@ -599,7 +707,14 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
         m.hidden = true;
     }
     // The first knack isn't a button to notice. The creature comes up close, and then it's the player's choice.
-    if (c?.choices?.length && !c.knacks?.length && w.s.heard?.firstknack === undefined && this.free && m.hidden) {
+    if (
+      c?.choices?.length &&
+      !c.knacks?.length &&
+      w.s.heard?.firstknack === undefined &&
+      this.free &&
+      m.hidden &&
+      roomy(w.s)
+    ) {
       this.knackIn = (this.knackIn ?? 2.5) - dt;
       if (this.knackIn < 1.4 && !this.knackSeen) {
         this.knackSeen = true;
@@ -621,7 +736,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     this.hud(true);
   }
   unsay(text) {
-    this.news.drop(text);
+    this.news.drop(words(text));
   }
   setCasting(on) {
     const h = $('#drawhint');
@@ -630,10 +745,10 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     $('#castbtn').setAttribute('aria-pressed', on);
     if (on) {
       const k = this.g.world.s.god.skills;
-      h.innerHTML = `<b>Hold the mouse button and draw a shape</b><div>${Object.entries(MIRACLES)
+      h.innerHTML = `<b>${words('Hold the mouse button and draw a shape')}</b><div>${Object.entries(MIRACLES)
         .filter(([m]) => k[m])
-        .map(([, m]) => `<span>${glyph(m.shape, 30)}${m.name}</span>`)
-        .join('')}</div>`;
+        .map(([id, m]) => `<span>${glyph(m.shape, 30)}${m.name}<em>${this.g.world.costOf(id)}</em></span>`)
+        .join('')}</div><p>The numbers are how much Wonder each one takes.</p>`;
     }
     if (on) $('#mind').hidden = true;
     this.drawTrail([]);
@@ -838,15 +953,17 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
             : `See ${goal.more} ${on ? 'other ' : ''}wishes`,
       );
     }
+    if (tight()) this.measure();
     // Read out once when it's a new goal, and not again each time a number in it goes up.
     if (goal.title !== this.goalWas) {
       this.goalWas = goal.title;
+      $('#goal').classList.toggle('open', s.wishes.lesson < LESSONS.length && !s.won); // a lesson is always shown whole
       this.put('#newgoal', `${goal.title}. ${goal.text}`);
     }
     this.villages(s);
     this.panels.hud();
     this.bouts.hud();
-    this.put('#donebtn', `${this.g.done?.pct ?? 0}%`);
+    this.put('#donebtn b', `${this.g.done?.pct ?? 0}%`);
     const busy = !!s.trial || !!s.tussle;
     $('#homebtn').hidden = !this.home.ready || busy || !met(s, 'spire');
     $('#smallbtn').hidden = !this.small.ready || !this.home.ready || busy || !(met(s, 'small') || s.tiny.been);
@@ -856,6 +973,8 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     $('#beast').hidden = !c;
     if (c) {
       this.put('#beast h2', c.name);
+      if ($('#mindbtn').getAttribute('aria-label') !== `More about ${c.name}`)
+        $('#mindbtn').setAttribute('aria-label', `More about ${c.name}`);
       this.put(
         '#thought',
         `${cap(creatureThought(c).replace(/^is /, ''))}${c.plan?.why && !c.order ? ` (${c.plan.why})` : ''}`,
@@ -953,6 +1072,19 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       if (look) b.querySelector('.todo').hidden = !canBuild(this.g.world, v) || !met(s, 'build');
     });
   }
+  // How tall the parts are just now, so the style sheet can stack them on a phone.
+  measure() {
+    const size = {
+      '--head': $('#top').offsetHeight,
+      '--goal': $('#goal').offsetHeight,
+      '--beast': $('#beast').offsetHeight,
+      '--foot': $('#bottom').offsetHeight,
+      '--nav': $('#nav').offsetWidth,
+    };
+    const to = $('#hud').style;
+    for (const k in size) if (this.sizes?.[k] !== size[k]) to.setProperty(k, `${size[k]}px`);
+    this.sizes = size;
+  }
   write(box, sel, text) {
     const e = box.querySelector(sel);
     if (e.textContent !== text) e.textContent = text;
@@ -974,7 +1106,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
   }
   put(sel, text) {
     const e = $(sel);
-    text = String(text);
+    text = words(String(text));
     if (e.textContent !== text) e.textContent = text;
   }
 
@@ -1023,7 +1155,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
           ? `<b>${MIRACLES[e.m].name}</b> You know this one`
           : '<b>A carved stone</b> Click to learn its miracle';
       else if (hit.type === 'shell') t = '<b>Singing shell</b> Click to hear it';
-      else if (hit.type === 'trial') t = `<b>${TRIALS[e.id].name}</b> Click to have a go`;
+      else if (hit.type === 'trial') t = `<b>${TRIALS[e.id].name}</b> Click to try it`;
       else if (hit.type === 'door')
         t = e.open
           ? `<b>The old door</b> ${knotsOn(w.s.isle).filter((id) => w.s.knots[id]).length} of 3 Knots undone${ravelOpen(w.s) ? `, and the Long Ravel from floor ${w.s.ravel.n + 1}` : ''}. Click to go down`
@@ -1064,13 +1196,14 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     if (t) {
       if (this.lt !== t) {
         this.lt = t;
-        l.innerHTML = t;
+        l.innerHTML = words(t);
       }
       const B = $('#beast'),
         r = !B.hidden && B.getBoundingClientRect(),
         W = l.offsetWidth,
-        ly = Math.max(8, y - 54);
-      let lx = Math.min(innerWidth - W - 8, x + 26);
+        own = byFinger(), // straight above, where neither the finger nor the hand hides it
+        ly = Math.max(own ? (this.clear()?.[2] ?? 8) : 8, y - (own ? 44 + l.offsetHeight : 54));
+      let lx = Math.max(8, Math.min(innerWidth - W - 8, own ? x - W / 2 : x + 26));
       if (r && ly < r.bottom + 6 && lx + W > r.left - 6) lx = Math.min(lx, r.left - W - 8);
       l.style.transform = `translate(${lx}px, ${ly}px)`;
     }
@@ -1096,11 +1229,22 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       const p = this.g.onScreen(v.x, w.h(v.x, v.z) + 6.5, v.z),
         low = this.g.onScreen(v.x, w.h(v.x, v.z), v.z),
         b = box.children[i],
-        ok = p && low && low.y > 150 && p.y < innerHeight - 130 && p.x > 60 && p.x < innerWidth - 60;
+        [x0, x1, y0, y1] = this.clear() || [0, innerWidth, 142, innerHeight - 130],
+        ok = p && low && low.y > y0 + 8 && p.y < y1 && p.x > x0 + 60 && p.x < x1 - 60;
       b.hidden = !ok;
-      if (ok) p.y = Math.max(p.y, 142); // below the cards along the top
+      if (ok) p.y = Math.max(p.y, y0); // below the cards along the top
       if (ok) b.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
     });
+  }
+  // The part of a phone's screen that the panels leave free: left, right, top, bottom. Nothing on bigger screens.
+  clear() {
+    if (!tight()) return null;
+    const z = this.sizes || {},
+      n = (k, or) => z[k] ?? or,
+      foot = innerHeight - n('--foot', 70) - 14;
+    return innerWidth > 640
+      ? [264, innerWidth - 190, n('--head', 44) + 44, foot]
+      : [8, innerWidth - 8, n('--head', 44) + n('--goal', 120) + 90, foot - n('--beast', 110) - 6];
   }
   // Carrying something that belongs somewhere: when that's off the screen, a sign at the edge points the way.
   toward() {
@@ -1112,7 +1256,12 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       H = innerHeight,
       wide = W > 900,
       // Inside the panels at the sides, the top and the bottom.
-      [l, r, t, b] = wide ? [400, W - 360, 190, H - 150] : [90, W - 90, 200, H - 190],
+      free = this.clear(),
+      [l, r, t, b] = free
+        ? [free[0] + 62, free[1] - 62, free[2] + 20, free[3] - 20]
+        : wide
+          ? [400, W - 360, 190, H - 150]
+          : [90, W - 90, 200, H - 190],
       p = to && g.onScreen(to.x, w.h(to.x, to.z) + 2, to.z);
     if (!to || (p && p.x > l - 80 && p.x < r + 80 && p.y > t - 40 && p.y < b + 20)) {
       e.hidden = true;
@@ -1250,7 +1399,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     if (html === this.mh) return;
     this.mh = html;
     const m = $('#mind');
-    m.innerHTML = html;
+    m.innerHTML = words(html);
     if (P.tab === 'wardrobe' || P.tab === 'album') P.fill(m);
     m.onclick = (e) => {
       const b = e.target.closest('button');

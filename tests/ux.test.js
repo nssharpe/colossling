@@ -1,15 +1,17 @@
 // What the screens, keys and words do. One test for each mistake found reviewing the interface.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { play, save, open, el } from './lib/page.js';
 import { two } from './lib/cloudlab.js';
 import * as store from '../js/store.js';
 import { startAt } from '../tools/pace.mjs';
 import { IDEAS } from '../js/talk.js';
-import { met, startPace } from '../js/pace.js';
+import { met, roomy, startPace } from '../js/pace.js';
 import { wayTo, takeTo } from '../js/ways.js';
 import { tally, extras } from '../js/sim/tally.js';
 import { canSail } from '../js/sim/voyage.js';
+import { tidy } from '../js/prefs.js';
 import { LESSONS } from '../js/sim/wishes.js';
 import { KNOTS } from '../js/sim/knots.js';
 import { stopWith, knackText } from '../js/panels.js';
@@ -24,6 +26,7 @@ function fight(w) {
   assert.equal(w.s.tussle.st, 'tell');
   return w.s.tussle;
 }
+const { controlsHtml } = await import('../js/ui.js'); // after the pretend page is there
 
 test('number keys make the call in a tussle on the Unmade Isle, and don’t change the tool', () => {
   const w = startAt('own', 'brambuck'),
@@ -547,4 +550,177 @@ test('something carried for a wish or a lesson knows where it belongs', () => {
   s.wishes.open = {};
   s.wishes.lesson = LESSONS.findIndex((l) => l.id === 'feed');
   assert.deepEqual(takeTo(w), { x: c.x, z: c.z, name: c.name });
+});
+test('settings are cleaned on the way in, and an old save’s choices are kept', () => {
+  assert.deepEqual(tidy({ sound: false, music: true, helpers: 'few' }), {
+    sound: false,
+    music: true,
+    vol: 1,
+    mvol: 1,
+    text: 1,
+    sticky: false,
+    helpers: 'few',
+  });
+  const odd = tidy({ vol: 7, mvol: 'loud', text: '9;} body{', calm: 'yes', sticky: 1, helpers: '<b>', more: 1 });
+  assert.deepEqual(odd, { sound: true, music: true, vol: 1, mvol: 1, text: 1, sticky: false });
+  assert.equal(tidy({ text: 1.3, calm: false }).text, 1.3);
+  assert.deepEqual(tidy(null), tidy({}));
+});
+test('settings open over anything, hold it still, and give it back as it was', () => {
+  const w = open(save('v1-won')),
+    { ui, g, key } = play(w),
+    S = ui.settings;
+  for (const was of [false, true]) {
+    g.paused = was; // the Spire, the Knots and dreams keep the island waiting already
+    S.open();
+    assert.equal(g.paused, true);
+    key('KeyH');
+    assert.equal(ui.home.on, false, 'keys don’t reach what’s behind it');
+    key('Escape');
+    assert.equal(S.on, false);
+    assert.equal(g.paused, was);
+  }
+  S.set('calm', true);
+  assert.equal(g.controls.calm, true);
+  assert.ok(document.body.classList.contains('calm'));
+  S.set('calm', false);
+  assert.equal(document.body.classList.contains('calm'), false);
+});
+test('with “click once to pick up”, a thing stays in the hand until the next click', () => {
+  const w = open(save('v1-won')),
+    { c } = play(w),
+    up = (button = 0) => c.up({ button, pointerId: 1, clientX: 5, clientY: 5, type: 'pointerup' });
+  let dropped = 0;
+  w.release = () => {
+    dropped++;
+    w.hand.hold = null;
+  };
+  const t = w.addThing('food', 0, 0, { amount: 5 });
+  document.elementFromPoint = () => null;
+  w.hand.hold = t.id;
+  c.mode = 'hold';
+  up();
+  assert.equal(dropped, 1, 'without it, letting go puts it down');
+  c.sticky = true;
+  w.hand.hold = t.id;
+  c.mode = 'hold';
+  up();
+  up(2);
+  assert.equal(dropped, 1);
+  assert.equal(c.mode, 'hold');
+  c.down({ button: 0, pointerId: 1, clientX: 5, clientY: 5, pointerType: 'mouse' });
+  up();
+  assert.equal(dropped, 2);
+  assert.equal(c.mode, null);
+});
+test('the list of controls has every key the game answers to', () => {
+  const html = controlsHtml({ isle: 'own' });
+  for (const k of [...'WASDQERFGBCVMHXTPLZ', 'Space', 'Shift', '&#91;', '&#93;', ',', '.'])
+    assert.ok(html.includes(`<kbd>${k}</kbd>`), k);
+  assert.doesNotMatch(controlsHtml({ isle: 'home' }), /Shaping/);
+});
+test('no British turns of phrase, and “undo” only ever means a Knot down there', () => {
+  const bad =
+      /\b(have (a|another) go|got round to|just the once|(walk|walking|lying|knock it) about|came round|comes round)\b/,
+    lines = (f) =>
+      readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8')
+        .split('\n')
+        .filter((l) => !/^\s*(\/\/|\*)/.test(l))
+        .map((l) => l.replace(/ \/\/ .*$/, ''));
+  for (const f of [
+    'talk',
+    'smalltalk',
+    'ui',
+    'panels',
+    'shaper',
+    'bouts',
+    'knots',
+    'home',
+    'small',
+    'dream',
+    'cloud',
+    'account',
+  ])
+    for (const l of lines(f)) assert.doesNotMatch(l, bad, `${f}: ${l.trim().slice(0, 90)}`);
+  assert.doesNotMatch(lines('knots').join('\n'), />Undo <kbd>|Undo a few moves|start over/i);
+});
+test('each game is told how to walk the first time it goes small, not each computer', () => {
+  const src = readFileSync(new URL('../js/small.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /localStorage/);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const s of [
+    '<head>\n',
+    '<link rel="stylesheet" href="./css/game.css">',
+    '<script type="module" src="./js/main.js"></script>',
+  ])
+    assert.ok(html.replace(/\r\n/g, '\n').includes(s), 'the build looks for this line');
+  assert.match(html, /<noscript>/);
+});
+test('when the picture stops, the game is saved and says so, and it clears if the picture comes back', async () => {
+  const on = {},
+    made = [],
+    g = { playing: true, still: false, saved: 0, save: () => g.saved++ },
+    make = document.createElement;
+  document.createElement = () => (made.push(el()), made.at(-1));
+  const now = globalThis.setTimeout;
+  globalThis.setTimeout = (f) => (f(), 1);
+  try {
+    const { watchPicture } = await import('../js/sorry.js');
+    watchPicture({ addEventListener: (k, f) => (on[k] = f) }, g);
+    on.webglcontextlost({ preventDefault() {} });
+    assert.equal(g.saved, 1);
+    assert.equal(g.still, true);
+    assert.match(made[0].querySelector('p').textContent, /Your game is saved/);
+    on.webglcontextrestored();
+    assert.equal(g.still, false);
+  } finally {
+    globalThis.setTimeout = now;
+    document.createElement = make;
+  }
+});
+test('pointing at a miracle says what it does and what it takes', () => {
+  const w = open(save('v1-won'));
+  play(w);
+  const slots = $('#slots'),
+    about = $('#about'),
+    at = (k) => slots.ears.mouseover.at(-1)({ type: 'mouseover', target: { closest: () => ({ dataset: { m: k } }) } });
+  w.s.god.skills.rain = 1;
+  delete w.s.god.skills.quake;
+  at('rain');
+  assert.match(about.innerHTML, /Rain\..*Takes 30 Wonder/);
+  at('quake');
+  assert.match(about.innerHTML, /haven’t learned/);
+  slots.ears.mouseleave.at(-1)({ type: 'mouseleave' });
+  assert.equal(about.hidden, true);
+});
+test('a new game isn’t told about whelks, the ball or dreams before their turn', () => {
+  const w = open(save('v1-won')),
+    { ui } = play(w),
+    s = w.s;
+  s.won = null;
+  s.heard = {};
+  s.wishes.quick = false;
+  startPace(s);
+  s.t += 120;
+  ui.news.clear();
+  ui.news.log = [];
+  ui.bouts.listen(w);
+  w.emit('whelk', { st: 'ashore', m: 'rain' });
+  assert.equal(s.heard.whelk, undefined);
+  assert.doesNotMatch(JSON.stringify(ui.news.log), /washed up/);
+  s.t += 400;
+  assert.ok(met(s, 'whelks'));
+  w.emit('whelk', { st: 'ashore', m: 'rain' });
+  assert.match(JSON.stringify(ui.news.log), /washed up/);
+});
+test('the first knack waits until the last new thing has had its half minute', () => {
+  const s = { t: 1000, isle: 'home', heard: { pace: 1000, goalup: 1000 }, wishes: {} };
+  const at = (t) => roomy({ ...s, t: 1000 + t });
+  assert.equal(at(10), false, 'the goal is showing');
+  assert.equal(at(45), true);
+  assert.equal(at(70), false, 'the Spire is about to be shown');
+  assert.equal(at(80), false, 'and has just been');
+  assert.equal(at(110), true);
+  assert.equal(at(5000), true);
+  assert.equal(roomy({ ...s, heard: {} }), true, 'old games wait for nothing');
 });

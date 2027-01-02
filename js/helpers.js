@@ -1,6 +1,8 @@
 // Posset and Urk: when they speak, what about, and being thrown across the screen. Their lines are in talk.js.
 // Each line is said once in a game (`s.heard`), so they never nag. Tips can come back, but not often.
 import { WILD } from './sim/unmade.js';
+import { tight } from './screen.js';
+import { words } from './words.js';
 import {
   IDEAS,
   TROUBLE_TALK,
@@ -80,19 +82,11 @@ export class Helpers {
   get level() {
     return loadAll().settings.helpers || 'all';
   }
-  cycle() {
-    const next = { all: 'few', few: 'off', off: 'all' }[this.level];
-    sync().settings.helpers = next;
+  choose(level) {
+    sync().settings.helpers = level;
     saveAll();
-    if (next === 'off') this.quiet();
-    return next;
-  }
-  static label(l) {
-    return {
-      all: 'Posset and Urk are chatty',
-      few: 'Posset and Urk only talk when it matters',
-      off: 'Posset and Urk are away',
-    }[l];
+    if (level === 'off') this.quiet();
+    else if (!this.view && this.g.playing) this.enter();
   }
   get w() {
     return this.g.world;
@@ -115,6 +109,7 @@ export class Helpers {
     this.quiet();
     this.rest = 1.2;
     this.stuck = 0;
+    this.ateAt = undefined; // that was another game
     this.snap = this.count();
     const s = this.w.s;
     for (const k of ['p', 'u'])
@@ -198,7 +193,7 @@ export class Helpers {
     b.hidden = false;
     b.className = `panel ${l.who}`;
     $('#says b').textContent = NAMES[l.who];
-    $('#says p').textContent = l.text;
+    $('#says p').textContent = words(l.text);
     audio.babble(l.who, l.text.length);
   }
   next(cut) {
@@ -307,6 +302,8 @@ export class Helpers {
     const held = w.hand.hold && w.get(w.hand.hold);
     if (held?.kind === 'rock' && w.h(w.hand.x, w.hand.z) < 1.4 && !record(w).skips)
       this.say('skiphint', {}, undefined, { soon: true });
+    if (h.whelk === undefined && met(s, 'whelks') && s.things.some((t) => t.kind === 'whelk' && !t.gone))
+      this.say('whelk');
     if (h.canbuild === undefined && h.build === undefined && met(s, 'build')) {
       const v = s.villages.find((o) => canBuild(w, o));
       if (v) this.say('canbuild', { v: v.name }, undefined, { way: { village: v.id } });
@@ -323,7 +320,7 @@ export class Helpers {
     }
     if (c && c.anim !== 'sleep' && s.tiny.been && !s.tiny.slept && h.smallBack !== undefined && s.t - h.smallBack > 150)
       this.say('hum');
-    if (c?.anim === 'sleep' && s.tiny.been && !s.tiny.slept && h.smallBack !== undefined)
+    if (c?.anim === 'sleep' && s.tiny.been && !s.tiny.slept && h.smallBack !== undefined && met(s, 'dream'))
       this.say('asleep', {}, undefined, { again: 900 });
     if (!c) return;
     const g = s.god.align,
@@ -708,14 +705,14 @@ export class Helpers {
     const b = $('#says');
     if (!b.hidden) {
       const up = ring && innerWidth < 800;
-      b.style.top = up ? '64px' : '';
-      b.style.bottom = up ? 'auto' : `${low + size * 1.62}px`;
+      b.style.top = up && !tight() ? '64px' : '';
+      b.style.bottom = tight() ? '' : up ? 'auto' : `${low + size * 1.62}px`; // on a phone the style sheet says where
       b.classList.toggle('loose', !!up);
       b.style.setProperty('--tail', `${clamp(this.at[this.now?.lines[this.now.i]?.who || 'p'].x - 14, 22, 260)}px`);
     }
   }
   draw(dt) {
-    if ($('#helpers')?.hidden !== false || !this.view) return;
+    if ($('#helpers')?.hidden !== false || !this.view || tight()) return;
     const w = this.w,
       m = this.g.controls.mouse;
     this.view.render(

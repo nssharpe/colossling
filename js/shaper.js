@@ -110,7 +110,7 @@ export const SHAPER_HTML = `<button id="shapebtn" class="panel" title="Shape the
   )
   .join(
     '',
-  )}</div><div class="row"><button data-a="undo" title="Take back the last thing you did (Z)">Undo <kbd>Z</kbd></button><button data-a="off" title="Use miracles instead (L)">Miracles <kbd>L</kbd></button></div></div></div></section>`;
+  )}</div><div class="row"><button data-a="turn" title="Turn what you’re placing">Turn</button><button data-a="undo" title="Take back the last thing you did (Z)">Undo <kbd>Z</kbd></button><button data-a="off" title="Use miracles instead (L)">Miracles <kbd>L</kbd></button></div></div></div></section>`;
 
 export class Shaper {
   constructor(ui, game) {
@@ -156,6 +156,7 @@ export class Shaper {
         this.size = b.dataset.z;
         this.draw();
       } else if (b.dataset.a === 'undo') this.back();
+      else if (b.dataset.a === 'turn') this.turn(0.5236);
       else if (b.dataset.a === 'off') this.toggle(false);
       else if (b.dataset.a === 'guide') this.guide();
       else if (b.dataset.p) {
@@ -231,6 +232,7 @@ export class Shaper {
     }
     s.querySelectorAll('[data-t]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.t === this.tool));
     s.querySelectorAll('[data-z]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.z === this.size));
+    $('[data-a=turn]', s).hidden = this.tool !== 'put';
     $('.sizes', s).classList.toggle('off', this.tool === 'hand' || this.tool === 'put');
     const P = $('#picks'),
       S = this.w.s,
@@ -632,7 +634,7 @@ export class Shaper {
     const O = w.s.own;
     if (!w.arrived) return void this.ui.toast(`Back on ${O.name}.`, 'good');
     const s = this.ui.panels.card(
-      `<h1>It isn’t anything yet</h1><p class="lead">The other islands were finished before you got there. Nobody ever got round to this one. It’s yours to make: hills, lakes, woods, whatever it ought to have been.</p><ul class="facts"><li><b>Pull the land up and push it down.</b> Dig below the sea and it fills with water.</li><li><b>Wild things are watching.</b> There are ${WILD_IDS.length} kinds, and each moves in when a place suits it. The field guide has their clues.</li><li><b>Every Knot you undo</b> sends something new to build with. You have ${Object.keys(w.s.knots).length} of ${Object.keys(KNOTS).length} so far.</li></ul><label class="name">What is it called? (24 letters at most. You can change it later in the field guide.)<input maxlength="24" autocomplete="off" spellcheck="false" placeholder="${esc(O.name)}"></label><button class="big go" data-a="name">Get my hands sandy</button>`,
+      `<h1>It isn’t anything yet</h1><p class="lead">The other islands were finished before you got there. Nobody ever got around to this one. It’s yours to make: hills, lakes, woods, whatever it ought to have been.</p><ul class="facts"><li><b>Pull the land up and push it down.</b> Dig below the sea and it fills with water.</li><li><b>Wild things are watching.</b> There are ${WILD_IDS.length} kinds, and each moves in when a place suits it. The field guide has their clues.</li><li><b>Every Knot you undo</b> sends something new to build with. You have ${Object.keys(w.s.knots).length} of ${Object.keys(KNOTS).length} so far.</li></ul><label class="name">What is it called? (24 letters at most. You can change it later in the field guide.)<input maxlength="24" autocomplete="off" spellcheck="false" placeholder="${esc(O.name)}"></label><button class="big go" data-a="name">Get my hands sandy</button>`,
       { wide: true },
     );
     const done = () => {
