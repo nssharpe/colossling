@@ -5,6 +5,7 @@ import { clamp, lerp, damp, dampAngle, makeRng, smoothstep } from '../util.js';
 import { FINERY_MODELS } from './finery.js';
 import { sculpt, graft, scatter, makeSkeleton, coatMaterial } from './sculpt.js';
 import { PAINTS, TINTS } from '../sim/play.js';
+import { RingsView } from './ringsView.js';
 
 const PALETTES = {
   brambuck: {
@@ -113,7 +114,7 @@ const PALETTES = {
 };
 const cA = new THREE.Color(),
   cB = new THREE.Color();
-function tint(out, pal, key, a) {
+export function tint(out, pal, key, a) {
   cA.set(pal.mid[key]);
   cB.set(a < 0 ? pal.evil[key] : pal.good[key]);
   return out.copy(cA).lerp(cB, Math.pow(Math.abs(a), 0.8));
@@ -2350,7 +2351,8 @@ export class CreatureView {
     for (const p of this.grow) {
       const k =
         (p.side === 'good' ? clamp((g - 0.1) / 0.65) ** 0.7 : clamp((e - 0.12) / 0.75)) *
-        (p.under && c.wear?.[p.under] ? (p.under === 'back' ? 0.3 : 0) : 1);
+        (p.under && c.wear?.[p.under] ? (p.under === 'back' ? 0.3 : 0) : 1) *
+        (p.under ? (this.rings?.room[p.under] ?? 1) : 1);
       p.obj.visible = k > 0.01;
       if (k > 0.01) p.obj.scale.setScalar(p.s * k);
     }
@@ -2362,7 +2364,9 @@ export class CreatureView {
           w = m.morphTargetInfluences;
         m.visible = k > 0.01;
         w[0] = 1 - k;
-        for (let i = 0; i < 3; i++) w[i + 1] = c.wear?.[SLOTS[i]] ? k * (SLOTS[i] === 'back' ? 0.7 : 1) : 0;
+        for (let i = 0; i < 3; i++)
+          w[i + 1] =
+            k * (1 - (c.wear?.[SLOTS[i]] ? (SLOTS[i] === 'back' ? 0.3 : 0) : 1) * (this.rings?.room[SLOTS[i]] ?? 1));
       }
     this.paint.userData.u.uTime.value = t;
     this.paint.userData.u.uStride.value = damp(
@@ -2373,13 +2377,14 @@ export class CreatureView {
     );
 
     // Build: food makes it round, work makes it strong, and wickedness makes it hulking.
-    const { fat, str } = c;
+    const { fat, str } = c,
+      fists = this.rings?.fists || 0;
     b.belly.scale.set(1 + fat * 0.34 - e * 0.1, 1 + fat * 0.14, 1 + fat * 0.42 - e * 0.12);
     b.ribs.scale.set(1 + str * 0.18 + e * 0.34, 1 + str * 0.1 + e * 0.14, 1 + str * 0.14 + e * 0.2);
     for (const s of 'LR') {
       b['armF' + s].scale.setScalar(1 + str * 0.25 + e * 0.32);
       b['foreF' + s].scale.setScalar(1 + str * 0.3 + e * 0.42);
-      b['hand' + s].scale.setScalar(1 + e * 0.42 + g * 0.04);
+      b['hand' + s].scale.setScalar((1 + e * 0.42 + g * 0.04) * (1 + 0.16 * fists));
       b['ear' + s].scale.setScalar(1 + g * 0.22 - e * 0.12);
     }
     b.head.scale.setScalar(1.32 + g * 0.16 - e * 0.2);
@@ -2491,6 +2496,8 @@ export class CreatureView {
     this.teeth.scale.setScalar(Math.max(0.01, tooth * (owl ? 0.8 : 1)));
 
     this.group.scale.setScalar(c.size);
+    if (c.rings?.length && !this.rings) this.ready();
+    this.rings?.update(c, dt, g, e, this.still);
     if (this.fireflies) {
       const f = this.fireflies,
         k = clamp((g - 0.4) * 1.7);
@@ -2539,6 +2546,11 @@ export class CreatureView {
         s.scale.setScalar(0.2);
         s.visible = g > 0.4;
       });
+  }
+
+  // What its rings have grown on it. Made the first time it's wanted, or early, so the graphics card has it ready.
+  ready() {
+    return (this.rings ||= new RingsView(this));
   }
 
   // Something went bang over there. k: how much it jumps, 0 to 1.
@@ -3026,13 +3038,15 @@ export class CreatureView {
       }
   }
   // The creature standing still, as one plain shape in its own right: for shrines and village statues.
-  statue({ align = 0, fat = 0.25, wear = null } = {}) {
+  statue({ align = 0, fat = 0.25, wear = null, rings = null } = {}) {
+    this.still = true;
     this.group.position.set(0, 0, 0);
     this.group.rotation.set(0, 0, 0);
     const c = {
         size: 1,
         fat,
         wear,
+        rings,
         str: 0.2,
         align,
         anim: align < -0.35 ? 'roar' : align > 0.35 ? 'cast' : 'idle',
@@ -3074,6 +3088,7 @@ export class CreatureView {
   dispose() {
     this.group.removeFromParent();
     this.mesh.skeleton.dispose();
+    this.rings?.dispose();
     this.paint.dispose();
     for (const k in this.paints) this.paints[k].dispose();
     this.lamp?.mesh.geometry.dispose();

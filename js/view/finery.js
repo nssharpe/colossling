@@ -113,7 +113,7 @@ const group = (...parts) => {
   return g;
 };
 // A surface from a grid: at(u, v) => [x, y, z], closed around u unless told otherwise. color and fx may be functions of (u, v).
-function loft(nu, nv, at, color, { open = false, loop = false, fx } = {}) {
+export function loft(nu, nv, at, color, { open = false, loop = false, fx } = {}) {
   const pos = [],
     col = [],
     ex = [],
@@ -160,7 +160,7 @@ const band = (rx, rz, rows, color, { n = 24, fx, y = () => 0, rough = () => 0 } 
     { loop: true, fx },
   );
 const cord = (t) => [0, 1, 2, 3, 4, 5].map((i) => [Math.cos((i * TAU) / 6) * t, Math.sin((i * TAU) / 6) * t]);
-const spun = (rows, n, color, { fx, wob } = {}) =>
+export const spun = (rows, n, color, { fx, wob } = {}) =>
   loft(
     n,
     rows.length - 1,

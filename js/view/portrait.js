@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CreatureView, SPEC } from './creatureView.js';
 import { clamp } from '../util.js';
+import { kindsOf } from '../sim/rings.js';
 import { treeGeometries } from './models.js';
 import { treesFor } from './scenery.js';
 import { DECOS, decoGeometry, spinGeometry } from './decos.js';
@@ -34,6 +35,7 @@ function sit(species) {
       sitter.dispose();
     }
     sitter = new CreatureView(species);
+    sitter.still = true; // nothing grows while you look at it
   }
   studio().scene.add(sitter.group);
   return sitter;
@@ -106,6 +108,7 @@ export function portrait(renderer, c, { px = 160, close = false, room = c.size, 
     c.aspect || '',
     ...['head', 'face', 'neck', 'back', 'arms', 'legs'].map((s) => c.wear?.[s] || ''),
     c.paint ? c.paint.p + c.paint.c : '',
+    kindsOf(c.rings),
   ].join();
   if (kept.has(key)) return kept.get(key);
   const { scene, cam } = studio(),
@@ -128,6 +131,7 @@ export function portrait(renderer, c, { px = 160, close = false, room = c.size, 
     wear: c.wear,
     aspect: c.aspect,
     paint: c.paint,
+    rings: kindsOf(c.rings),
   };
   for (let i = 0; i < 24; i++) v.update(pose, 1 / 20);
   v.blink = 2;

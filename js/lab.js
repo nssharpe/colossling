@@ -2,6 +2,7 @@
 // a=-1,0,1 picks the columns. s, anim, turn, wear and aspect take several choices split by | and make a row for
 // each mix: lab.html?s=drowsel|gloamhare&turn=0|1.57&a=-1,0,1&anim=dance&wear=head:sunhat,neck:scarf&aspect=ember
 // cols=3 lays rows out side by side; secs=0.85 stops the clock there; ink=1 shows flat outlines; z, y and aim move the camera;
+// rings=tttthh gives it rings, one letter each (t w b h s), and rings=t30 is thirty of one kind; give several split by | for a row each.
 // portrait=1 shows what portrait.js makes; hand=1 shows the hand.
 import * as THREE from 'three';
 import { CreatureView } from './view/creatureView.js';
@@ -34,17 +35,21 @@ if (q.get('night')) {
 }
 const aligns = q.get('a') ? q.get('a').split(',').map(Number) : [-1, -0.5, 0, 0.5, 1];
 const dress = (t) => (t ? Object.fromEntries(t.split(',').map((x) => x.split(':'))) : undefined);
+const ringed = (t) => t.replace(/([a-z])(\d+)/g, (_, k, n) => k.repeat(n));
 const rows = many('s', 'brambuck').flatMap((s) =>
-  many('anim', 'idle').flatMap((anim) =>
-    many('wear', '').flatMap((wear) =>
-      many('aspect', '').flatMap((aspect) =>
-        many('turn', '0.35').map((turn) => ({
-          s,
-          anim,
-          wear: dress(wear),
-          aspect: aspect || undefined,
-          turn: Number(turn),
-        })),
+  many('rings', '').flatMap((rings) =>
+    many('anim', 'idle').flatMap((anim) =>
+      many('wear', '').flatMap((wear) =>
+        many('aspect', '').flatMap((aspect) =>
+          many('turn', '0.35').map((turn) => ({
+            s,
+            anim,
+            wear: dress(wear),
+            aspect: aspect || undefined,
+            turn: Number(turn),
+            rings: ringed(rings),
+          })),
+        ),
       ),
     ),
   ),
@@ -82,6 +87,7 @@ const pose = (row, j, i) => ({
   hunger: 0.3,
   wear: row.wear,
   aspect: row.aspect,
+  rings: row.rings,
 });
 const only = (row) =>
   rows.forEach((o) =>
@@ -196,7 +202,7 @@ if (q.get('portrait')) {
         const im = new Image(200, 200);
         im.src = portrait(
           r,
-          { species: row.s, align, size: 2, fat: 0.25, str: 0.1, wear: row.wear, aspect: row.aspect },
+          { species: row.s, align, size: 2, fat: 0.25, str: 0.1, wear: row.wear, aspect: row.aspect, rings: row.rings },
           { px: 200, close },
         );
         im.style.margin = '2px';
