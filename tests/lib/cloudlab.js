@@ -93,6 +93,7 @@ export function device(srv) {
 export function page(d) {
   const module = { exports: {} },
     location = { protocol: 'https:', hostname: 'nssharpe.github.io', search: '', hash: '', pathname: '/' };
+  globalThis.location ??= location; // config.js asks the page itself where it is
   // `d.down(what)` says whether the connection drops: true before the server hears it, 'after' once it has.
   const fetch = async (url, o = {}) => {
     const u = new URL(url),
@@ -130,10 +131,11 @@ export function page(d) {
     if (ok === true) await cloud.push(true);
     return ok;
   };
-  P.begin = async (i, mark) => {
+  P.begin = async (i, mark, agreed = 0) => {
     await cloud.settled(5000);
-    if (store.sync().slots[i]) return 'taken';
+    if (store.changed(i, agreed)) return 'taken';
     slot = i;
+    if (agreed) store.giveUp(i);
     store.openSlot(i);
     w = World.create({ seed: 7, species: 'brambuck', name: 'Moss' });
     w.s.mark = mark;

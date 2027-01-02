@@ -176,11 +176,18 @@ kbd {
   white-space: pre-line;
 }
 #goal #main {
+  display: block;
+  width: 100%;
+  text-align: left;
   color: var(--soft);
   font-size: 14px;
   margin-top: 6px;
-  padding-top: 6px;
+  padding: 6px 0 0;
+  border-radius: 0;
   border-top: 2px solid var(--line);
+}
+#goal #main:hover {
+  color: var(--cream);
 }
 #goal .row {
   gap: 16px;
@@ -241,6 +248,166 @@ kbd {
   font-size: 13px;
   color: var(--soft);
   display: block;
+}
+/* Words in the same colors as the two parts of the bar above them. On --ink: 8.2 and 5.9. */
+.mix {
+  display: flex;
+  gap: 10px;
+}
+span.love {
+  color: var(--leaf);
+}
+span.fear {
+  color: var(--ember);
+}
+.village .todo {
+  display: block;
+  color: var(--sun);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.feel {
+  width: 100%;
+}
+.feel p {
+  display: flex;
+  gap: 14px;
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--soft);
+}
+.title .play {
+  gap: 22px;
+  margin: 6px 0 4px;
+}
+.title .play .go {
+  font-size: 26px;
+  padding: 16px 56px;
+}
+.slots[hidden] {
+  display: none;
+}
+/* Points to where the thing in your hand should go. */
+#toward {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 2px solid var(--sun);
+  border-radius: 22px;
+  color: var(--cream);
+  pointer-events: none;
+}
+#toward[hidden] {
+  display: none;
+}
+#toward.left {
+  flex-direction: row-reverse;
+}
+#toward svg {
+  color: var(--sun);
+}
+/* A village starts to believe. */
+#moment {
+  position: absolute;
+  left: 50%;
+  top: 168px;
+  width: min(520px, calc(100vw - 28px));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 6px solid var(--leaf);
+  animation: arrive 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+#moment.fear {
+  border-color: var(--ember);
+}
+#moment[hidden] {
+  display: none;
+}
+#moment svg {
+  flex: none;
+}
+#moment h2 {
+  color: var(--sun);
+  font-size: 24px;
+}
+#moment p {
+  font-size: 15px;
+  margin-top: 3px;
+}
+#moment .row {
+  margin-top: 9px;
+  gap: 16px;
+}
+#moment .rays {
+  transform-origin: 60px 56px;
+  animation: glimmer 1.6s ease-in-out infinite alternate;
+}
+@keyframes arrive {
+  from {
+    transform: translateX(-50%) scale(0.86);
+    opacity: 0;
+  }
+}
+@keyframes glimmer {
+  from {
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+}
+@media (max-height: 700px) {
+  #moment {
+    top: 150px;
+  }
+}
+.grown {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.grown img {
+  border-radius: 18px;
+  flex: none;
+}
+.win h2 {
+  color: var(--sun);
+}
+.win .facts {
+  margin: 8px 0;
+  gap: 8px;
+}
+/* News that has gone by. */
+.log {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.log li {
+  border-left: 5px solid var(--soft);
+  padding: 2px 10px;
+}
+.log .good {
+  border-color: var(--leaf);
+}
+.log .bad {
+  border-color: var(--ember);
+}
+/* For screen readers only. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 #nav {
   position: absolute;
@@ -918,6 +1085,25 @@ kbd {
   background: var(--sun);
   color: var(--ink);
 }
+.isle.tied b {
+  background: none;
+  color: #e3f1f0;
+  max-width: 150px;
+  text-wrap: balance;
+}
+.isle.tied[aria-pressed='true'] b {
+  background: var(--sun);
+  color: var(--ink);
+}
+.sofar > div:has([data-way]) {
+  cursor: pointer;
+}
+.sofar > div:has([data-way]):hover {
+  background: #2c5661;
+}
+.sofar .link {
+  justify-self: start;
+}
 .isle.here b::after {
   content: ' (here)';
 }
@@ -1002,6 +1188,12 @@ kbd {
     400 17px/1.2 Caprasimo,
     serif;
   color: #8fdcd3;
+}
+#helpers #sayshow {
+  position: static;
+  cursor: pointer;
+  border-radius: 0;
+  margin-top: 4px;
 }
 #says.u b {
   color: #e2b3ec;
@@ -1970,6 +2162,8 @@ i.new {
 .tussling #judge,
 .tussling #beast,
 .tussling #storm,
+.tussling #shaper,
+.tussling #shapebtn,
 .tussling #chartbtn {
   display: none;
 }
