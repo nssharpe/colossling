@@ -5,6 +5,7 @@ import { BEADS, beadCount } from './sim/small.js';
 import { ownOpen, WILD_IDS } from './sim/unmade.js';
 import { KNOTS } from './sim/knots.js';
 import { MIRACLES } from './sim/world.js';
+import { wayTo } from './ways.js';
 import { ISLES } from './sim/isles.js';
 import { TITANS, awake } from './sim/titans.js';
 import { PERILS } from './sim/perils.js';
@@ -21,7 +22,7 @@ const OWN_LOOK = { land: ['#f6e6bd', '#ead09a'] }; // how the Unmade Isle is dra
 const SECRET = {
   rivals: 'You’ll know when you meet one. Sail somewhere new.',
   knots: 'There’s an old stone door on every island. What’s behind them?',
-  wild: 'This comes later. Undo a Knot first. They’re behind the old doors.',
+  wild: 'You can do this now. Undo one Knot, and something big comes up out of the sea. Knots are behind the old stone doors.',
 };
 const TINT_NAMES = ['Red', 'Yellow', 'Cream', 'Teal', 'Blue', 'Violet', 'Ink', 'Pink'];
 const $ = (s, r = document) => r.querySelector(s);
@@ -130,7 +131,8 @@ export class Panels {
     const s = this.w.s;
     return !Object.keys(s.atlas).some((id) => id !== 'own') && Object.keys(ISLES).some((id) => canSail(s, id));
   }
-  chart() {
+  // `mark` is an island to point out, if somebody asked where something is.
+  chart(mark) {
     if (!this.g.playing || this.g.sailing) return;
     if (this.w.s.trial) return this.ui.toast('Finish the challenge first, or give up on it.', 'plain', 'reply');
     if (this.open) return void this.close();
@@ -148,7 +150,7 @@ export class Panels {
         ...Object.entries(ISLES),
         ...(ownOpen(s) ? [['own', { ...ISLES.own, name: s.own?.name || ISLES.own.name, look: OWN_LOOK }]] : []),
       ];
-    let pick = s.isle;
+    let pick = mark && all.some(([id]) => id === mark) ? mark : s.isle;
     const el = this.card(
       `<header class="bar-head"><h1>Sea chart</h1><span class="row"><button data-a="sofar">${done.pct}% done. See what’s left</button><button data-a="close">Close</button></span></header>
 <div class="chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ROADS.filter(
@@ -169,18 +171,25 @@ ${all
       known = here || can || p.visited;
     return `<button class="isle ${here ? 'here' : ''} ${p.done ? 'done' : ''} ${known ? '' : 'far'}" data-i="${id}" style="left:${SPOTS[id][0]}%;top:${SPOTS[id][1]}%"><svg viewBox="0 0 80 70" width="74" height="65" aria-hidden="true"><path d="${BLOBS[id]}" fill="${known ? I.look.land[1] : '#3d6670'}" fill-rule="evenodd" stroke="${known ? I.look.land[0] : '#54808a'}" stroke-width="5"/></svg><b>${known ? I.name : '?'}</b></button>`;
   })
-  .join('')}</div><div id="isleinfo"></div>`,
+  .join(
+    '',
+  )}${ownOpen(s) || !n ? '' : `<button class="isle tied" data-i="tied" style="left:${SPOTS.own[0]}%;top:${SPOTS.own[1]}%"><svg viewBox="0 0 80 70" width="74" height="65" aria-hidden="true"><path d="${BLOBS.own}" fill="none" stroke="#a9cdd2" stroke-width="2.5" stroke-dasharray="1 6" stroke-linecap="round"/></svg><b>Something is down here. It’s tied.</b></button>`}</div><div id="isleinfo"></div>`,
       { wide: true, cls: 'sea' },
     );
     this.charting = true;
     const info = () => {
+      el.querySelectorAll('.isle').forEach((b) => b.setAttribute('aria-pressed', b.dataset.i === pick));
+      if (pick === 'tied') {
+        $('#isleinfo').innerHTML =
+          `<div><h2>Something is tied down</h2><p>It’s big, and it’s been at the bottom of the sea for a very long time. One Knot would let it up. The Knots are behind the old stone doors, and there’s one of those on every island.</p></div>${s.spots.door ? '<button class="big go" data-door>Show me the door</button>' : ''}`;
+        return;
+      }
       const id = pick,
         I = ISLES[id],
         p = progress(s, id),
         here = id === s.isle,
         can = canSail(s, id),
         known = here || can || p.visited;
-      el.querySelectorAll('.isle').forEach((b) => b.setAttribute('aria-pressed', b.dataset.i === id));
       if (id === 'own') {
         const met = Object.keys(s.own?.met || {}).length;
         $('#isleinfo').innerHTML =
@@ -210,6 +219,10 @@ ${all
       } else if (b.dataset.i) {
         pick = b.dataset.i;
         info();
+      } else if ('door' in b.dataset) {
+        this.ui.home.back = null;
+        this.close();
+        this.g.controls.seeTo(s.spots.door.x, s.spots.door.z, 30);
       } else if (b.dataset.go) {
         this.open = this.charting = false;
         this.g.sail(b.dataset.go);
@@ -220,16 +233,20 @@ ${all
   sofar() {
     if (!this.g.playing || this.g.sailing || this.g.paused || this.w.s.trial || this.w.s.tussle) return;
     const t = tally(this.w.s),
-      bar = (n, of) => `<span class="bar"><i style="width:${(n / of) * 100}%"></i></span>`;
-    this.card(
-      `<header class="bar-head"><h1>${t.pct}% done</h1><button data-a="close">Close</button></header>${bar(t.n, t.of)}<p class="lead">${t.n >= t.of ? 'That’s everything there is. All of it.' : `${t.n} of ${t.of} things. Here’s where the rest of them are.`}</p><div class="sofar">${[...t.parts.filter((p) => p.n < p.of), ...t.parts.filter((p) => p.n >= p.of)].map((p) => `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.hidden ? 'Something you haven’t found yet' : p.name}<b>${p.hidden ? '?' : `${p.n} of ${p.of}`}</b></h2>${bar(p.n, p.of)}<p>${p.hidden ? SECRET[p.id] : p.left || 'Every one of them.'}</p></div>`).join('')}</div>${
+      bar = (n, of) => `<span class="bar"><i style="width:${(n / of) * 100}%"></i></span>`,
+      way = (p) =>
+        p.n < p.of && wayTo(this.w, p.id, this.g.controls.cam.focus)
+          ? `<button class="link" data-way="${p.id}" aria-label="Show me: ${p.hidden ? 'something you haven’t found yet' : p.name}">Show me</button>`
+          : '';
+    const el = this.card(
+      `<header class="bar-head"><h1>${t.pct}% done</h1><button data-a="close">Close</button></header>${bar(t.n, t.of)}<p class="lead">${t.n >= t.of ? 'That’s everything there is. All of it.' : `${t.n} of ${t.of} things. Here’s where the rest of them are.`}</p><div class="sofar">${[...t.parts.filter((p) => p.n < p.of), ...t.parts.filter((p) => p.n >= p.of)].map((p) => `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.hidden ? 'Something you haven’t found yet' : p.name}<b>${p.hidden ? '?' : `${p.n} of ${p.of}`}</b></h2>${bar(p.n, p.of)}<p>${p.hidden ? SECRET[p.id] : p.left || 'Every one of them.'}</p>${way(p)}</div>`).join('')}</div>${
         this.w.s.tiny || ravelOpen(this.w.s)
           ? `<h2 class="fun">Just for fun</h2><p>${this.w.s.tiny?.been ? 'Things to do while you’re small, and under the doors.' : 'Things to do once you’ve gone small, and under the doors. Press X on any island to go small.'} They don’t change the number at the top.</p><div class="sofar">${extras(
               this.w.s,
             )
               .map(
                 (p) =>
-                  `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.name}<b>${p.n} of ${p.of}</b></h2>${bar(p.n, p.of)}</div>`,
+                  `<div class="${p.n >= p.of ? 'all' : ''}"><h2>${p.name}<b>${p.n} of ${p.of}</b></h2>${bar(p.n, p.of)}${way(p)}</div>`,
               )
               .join('')}</div>`
           : ''
@@ -237,6 +254,29 @@ ${all
       { wide: true, cls: 'donecard' },
     );
     this.charting = !!this.ui.home.back;
+    el.onclick = (e) => {
+      if (e.target.closest('[data-a="close"]')) return void this.close();
+      const id =
+        e.target.closest('[data-way]')?.dataset.way ||
+        $('[data-way]', e.target.closest('.sofar > div') || el)?.dataset.way;
+      if (id && e.target.closest('.sofar > div')) this.go(wayTo(this.w, id, this.g.controls.cam.focus), id);
+    };
+  }
+  // Closes whatever's up and goes there. `way` comes from ways.js.
+  go(way, what) {
+    if (!way) return;
+    this.ui.home.back = null;
+    this.close();
+    if (way.at) {
+      const { x, z } = way.at,
+        hidden = what === 'shells' || what === 'finery'; // finding those is the game, so only the right part of the island
+      this.g.controls.seeTo(x + (hidden ? 7 : 0), z + (hidden ? 7 : 0), hidden ? 42 : 30);
+      if (what === 'shells')
+        this.ui.toast('There’s a singing shell around here somewhere. Look for something pink.', 'plain', 'reply');
+    } else if (way.isle) this.chart(way.isle);
+    else if (way.village) this.village(way.village);
+    else if (way.guide) this.ui.shaper.guide();
+    else if (way.small) this.ui.small.enter();
   }
   // All forty winks.
   forty(w) {

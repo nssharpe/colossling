@@ -176,11 +176,18 @@ kbd {
   white-space: pre-line;
 }
 #goal #main {
+  display: block;
+  width: 100%;
+  text-align: left;
   color: var(--soft);
   font-size: 14px;
   margin-top: 6px;
-  padding-top: 6px;
+  padding: 6px 0 0;
+  border-radius: 0;
   border-top: 2px solid var(--line);
+}
+#goal #main:hover {
+  color: var(--cream);
 }
 #goal .row {
   gap: 16px;
@@ -971,6 +978,25 @@ span.fear {
 .isle[aria-pressed='true'] b {
   background: var(--sun);
   color: var(--ink);
+}
+.isle.tied b {
+  background: none;
+  color: #e3f1f0;
+  max-width: 150px;
+  text-wrap: balance;
+}
+.isle.tied[aria-pressed='true'] b {
+  background: var(--sun);
+  color: var(--ink);
+}
+.sofar > div:has([data-way]) {
+  cursor: pointer;
+}
+.sofar > div:has([data-way]):hover {
+  background: #2c5661;
+}
+.sofar .link {
+  justify-self: start;
 }
 .isle.here b::after {
   content: ' (here)';

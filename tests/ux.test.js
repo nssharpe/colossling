@@ -5,6 +5,10 @@ import { play, save, open, el } from './lib/page.js';
 import { two } from './lib/cloudlab.js';
 import * as store from '../js/store.js';
 import { startAt } from '../tools/pace.mjs';
+import { wayTo } from '../js/ways.js';
+import { tally, extras } from '../js/sim/tally.js';
+import { canSail } from '../js/sim/voyage.js';
+import { KNOTS } from '../js/sim/knots.js';
 import { stopWith } from '../js/panels.js';
 import { PERILS } from '../js/sim/perils.js';
 import { News, Habits, stay } from '../js/news.js';
@@ -280,4 +284,97 @@ test('news isn’t used up behind a card or during a fight, and can be looked up
   ui.tickNews(0.1);
   assert.equal(ui.news.up[0].text, 'A baby!');
   assert.match(ui.panels.journal(), /What happened lately.*A baby!.*A boat &lt;b&gt;has&lt;\/b&gt; landed/s);
+});
+// Two wishes open at once on the first island, with a village still to win.
+function wishes() {
+  const w = open(save('v1-pim'));
+  w.s.wishes.lesson = 99;
+  w.s.won = null;
+  w.s.wishes.open = { child: { ...(w.s.wishes.open.child || { fid: w.s.folk[0].id }) }, strays: { ids: [] } };
+  w.s.villages[1].faithful = false;
+  return w;
+}
+test('a remark doesn’t take your story off the goal card while you’re busy with it', () => {
+  const w = wishes(),
+    { ui } = play(w);
+  ui.enter();
+  const first = ui.goal.title;
+  assert.equal(ui.story, 'child');
+  $('#showme').onclick();
+  ui.suggest('strays');
+  ui.hud(true);
+  assert.equal(ui.goal.title, first);
+  assert.equal($('#other').textContent, 'See the new wish');
+  w.s.t += 61;
+  ui.suggest('strays');
+  ui.hud(true);
+  assert.notEqual(ui.goal.title, first, 'after a quiet minute it may');
+});
+test('how to win a village can be looked up while a wish is on the card', () => {
+  const w = wishes(),
+    { ui } = play(w);
+  ui.enter();
+  assert.match($('#main').textContent, /Main goal: win over .*How\?/);
+  $('#main').onclick();
+  assert.match(ui.goal.title, /^Win over/);
+  assert.match(ui.goal.text, /reaches/);
+  ui.hud(true);
+  assert.match(ui.goal.title, /^Win over/, 'and it stays there');
+  assert.equal($('#other').textContent, 'See 2 wishes');
+  $('#other').onclick();
+  assert.equal(ui.story, 'child');
+});
+test('the goal card doesn’t change under the pointer', () => {
+  const w = wishes(),
+    { ui } = play(w);
+  ui.enter();
+  const first = ui.goal.title;
+  let over = true;
+  ui.pointed = () => over;
+  delete w.s.wishes.open.child;
+  ui.hud(true);
+  assert.equal(ui.goal.title, first);
+  over = false;
+  ui.hud(true);
+  assert.notEqual(ui.goal.title, first);
+});
+test('on a won island, the goal card says what a Knot is for', () => {
+  const w = open(save('v1-won')),
+    { ui } = play(w);
+  w.s.wishes.open = {};
+  w.s.spots.door.open = true;
+  ui.enter();
+  assert.match(ui.goal.text, /tied down under the sea.*One Knot would let it up/);
+  w.s.knots[Object.keys(KNOTS)[0]] = { t: 1 };
+  w.s.own ||= { name: 'Somewhere' };
+  ui.hud(true);
+  assert.match(ui.goal.text, /something new to build with/);
+});
+test('every unfinished line of the progress list leads somewhere', () => {
+  for (const name of ['v1-pim', 'v1-won', 'v5-tide', 'v4-snow']) {
+    const w = open(save(name));
+    for (const p of [...tally(w.s).parts, ...extras(w.s)]) {
+      if (p.n >= p.of) continue;
+      const way = wayTo(w, p.id);
+      if (!way) {
+        assert.ok(
+          ['rivals', 'stories', 'giants', 'ravel', 'winks', 'gold'].includes(p.id),
+          `${name}: nowhere to go for ${p.id}`,
+        );
+        continue;
+      }
+      if (way.at) assert.ok(Number.isFinite(way.at.x + way.at.z));
+      if (way.isle) assert.ok(canSail(w.s, way.isle), `${name}: can’t get to ${way.isle} for ${p.id}`);
+    }
+  }
+});
+test('before the first Knot, the sea chart shows that something is down there, and how to let it up', () => {
+  const w = open(save('v1-won')),
+    { ui } = play(w);
+  ui.panels.chart();
+  assert.match($('#screen').innerHTML, /It’s tied\./);
+  press({ i: 'tied' });
+  assert.match($('#isleinfo').innerHTML, /One Knot would let it up/);
+  press({ i: 'home' });
+  assert.match($('#isleinfo').innerHTML, /Hearthshell/);
 });

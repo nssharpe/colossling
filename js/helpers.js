@@ -353,9 +353,8 @@ export class Helpers {
       );
     }
     const v = s.villages.find((o) => !o.faithful && o.pop);
-    const ids = Object.keys(q.open),
-      id = ids[(this.ui.pick || 0) % (ids.length || 1)];
-    if (id) say(line(TALE_TALK[id]));
+    const id = this.ui.story;
+    if (TALE_TALK[id]) say(line(TALE_TALK[id]));
     if (c?.hunger > 0.75)
       say(p ? '{n} is hungry. Set some food down by its feet.' : 'Feed {n} before it feeds itself.');
     if (v) {
@@ -541,10 +540,10 @@ export class Helpers {
       if (q) {
         this.heard[q.key] = Math.round(w.s.t);
         this.now = { ...q, i: -1 };
-        const tale = q.key.startsWith('tale_') ? Object.keys(w.s.wishes.open).indexOf(q.key.slice(5)) : -1;
-        if (tale >= 0) this.ui.pick = tale;
+        const tale = q.key.startsWith('tale_') && q.key.slice(5);
+        if (tale && w.s.wishes.open[tale]) this.ui.suggest(tale);
         this.line();
-      } // the wish they're talking about comes up on the panel
+      } // the wish they're talking about comes up on the panel, unless the player is in the middle of another
     }
     const ring =
         innerWidth < 1100 && document.body.classList.contains('tussling')

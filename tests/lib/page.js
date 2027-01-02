@@ -130,6 +130,7 @@ export function play(world) {
       view: { own: null },
     };
   g.ui = new UI(g);
+  Object.assign(g.ui.helpers, { drawn: true, view: { render() {} } });
   g.controls = new Controls(el('#scene'), g);
   const key = (code, k, on = body) => {
     const e = {

@@ -30,7 +30,8 @@ import { KnotRoom, KNOT_HTML, knotsOn } from './knots.js';
 import { Small, SMALL_HTML } from './small.js';
 import { DreamRoom, DREAM_HTML } from './dream.js';
 import { Shaper, SHAPER_HTML } from './shaper.js';
-import { WILD_IDS } from './sim/unmade.js';
+import { WILD_IDS, ownOpen } from './sim/unmade.js';
+import { ISLES } from './sim/isles.js';
 import { tally } from './sim/tally.js';
 import { RIVALS, rivalHere } from './sim/rivals.js';
 
@@ -96,7 +97,7 @@ export class UI {
     this.root.innerHTML = `
 <div id="hud" hidden>
   <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div>
-  <p id="newgoal" class="unseen" aria-live="polite"></p><section id="goal" class="panel"><h2></h2><p></p><p id="main" hidden></p><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
+  <p id="newgoal" class="unseen" aria-live="polite"></p><section id="goal" class="panel"><h2></h2><p></p><button class="link" id="main" hidden></button><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
   <div id="top"><div id="villages"></div>
     <section id="storm" class="panel" hidden aria-live="polite"><b></b> <span></span> <button class="link" id="seestorm" hidden>Show me</button></section>
     <section id="giant" class="panel" hidden><header><b></b><button class="link" id="seegiant">Show me</button></header><div class="gauge"><i class="calm"></i><i class="hurt"></i></div><div class="ends"><span id="gc"></span><span id="gh"></span></div><p></p></section>
@@ -130,7 +131,12 @@ export class UI {
     };
     $('#showme').onclick = () => {
       const p = this.goalSpot();
+      this.busy = game.world.s.t;
       if (p) game.controls.seeTo(p.x, p.z, 30);
+    };
+    $('#main').onclick = () => {
+      if (this.goal?.mainIs === 'chart') return this.panels.chart();
+      this.turnTo('main');
     };
     // Keyboard or mouse? After the keyboard, closing a card puts you back on the button that opened it.
     addEventListener('keydown', () => (this.byKey = true), true);
@@ -168,8 +174,8 @@ export class UI {
       this.hud(true);
     };
     $('#other').onclick = () => {
-      this.pick = (this.pick || 0) + 1;
-      this.hud(true);
+      const open = Object.keys(game.world.s.wishes.open);
+      this.turnTo(open.includes(this.newer) ? this.newer : open[(open.indexOf(this.story) + 1) % open.length]);
     };
     $('#mindbtn').onclick = () => this.toggleMind();
     $('#menubtn').onclick = () => this.toggleMenu();
@@ -486,6 +492,8 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     document.body.classList.remove('finale', 'trialing');
     this.hide();
     $('#hud').hidden = false;
+    this.goal = this.wish = this.newer = null;
+    this.busy = undefined;
     this.news.clear();
     this.lines = [];
     $('#toasts').innerHTML = '';
@@ -568,6 +576,56 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     }
   }
 
+  // ---- the goal card ----
+  // Which wish is on the card, or 'main'. It stays until it's settled or the player turns to another.
+  get story() {
+    const s = this.g.world.s,
+      open = Object.keys(s.wishes.open);
+    if (open.includes(this.wish)) return this.wish;
+    if (!open.length) return (this.wish = null);
+    const main = s.villages.some((v) => !v.faithful) || awake(s.titan);
+    // A wish that turns up while they're busy with the main goal waits on the card's second line.
+    if (main && (this.wish === 'main' || (!this.wish && this.working))) return (this.wish = 'main');
+    return (this.wish = open[0]);
+  }
+  // Has the player done anything about what's on the card in the last minute?
+  get working() {
+    return this.g.world.s.t - (this.busy ?? -1e9) < 60;
+  }
+  // The player asked for this one.
+  turnTo(id) {
+    this.wish = id;
+    if (id === this.newer) this.newer = null;
+    this.busy = this.g.world.s.t;
+    this.goal = null;
+    this.hud(true);
+  }
+  // Somebody else brought it up. It only comes onto the card if nobody's in the middle of something.
+  suggest(id) {
+    if (id === this.story) return;
+    if (this.working || this.pointed()) this.newer = id;
+    else this.wish = id;
+  }
+  // Is the mouse on the card? (A finger leaves "hover" behind after every tap, so that doesn't count.)
+  pointed() {
+    return matchMedia('(hover: hover)').matches && $('#goal').matches(':hover');
+  }
+  // The goal to show. It never changes under the pointer, though it won't wait forever.
+  goalShown() {
+    const next = this.goalNow(),
+      w = this.g.world,
+      c = this.g.controls.cam?.focus,
+      on = this.goal;
+    if (on && on.title === next.title) {
+      const near = next.at && c && Math.hypot(c.x - next.at.x, c.z - next.at.z) < 16;
+      if (on.text !== next.text || (near && w.hand.hold)) this.busy = w.s.t;
+    } else if (on && this.pointed()) {
+      this.waiting = this.waiting ?? performance.now();
+      if (performance.now() - this.waiting < 8000) return on;
+    }
+    this.waiting = undefined;
+    return (this.goal = next);
+  }
   goalNow() {
     if (this.shaper.here) return this.shaper.goal();
     const w = this.g.world,
@@ -583,14 +641,15 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     }
     const left = w.s.villages.filter((v) => !v.faithful),
       ids = Object.keys(q.open),
-      id = ids[(this.pick || 0) % (ids.length || 1)];
+      id = this.story;
     const main = left[0]
-      ? `Main goal: win over ${left[0].name}, ${Math.round(belief(left[0]))}/${need(left[0])}`
+      ? `Main goal: win over ${left[0].name}, ${Math.round(belief(left[0]))} of ${need(left[0])}. How?`
       : awake(T)
-        ? `Main goal: settle ${TITANS[T.id].name}`
+        ? `Main goal: settle ${TITANS[T.id].name}. How?`
         : null;
-    const isles = !main && w.s.won && this.panels.unsailed ? 'More islands are waiting. Open the sea chart (T).' : null;
-    if (id) {
+    const isles = !main && w.s.won && this.panels.unsailed ? 'More islands are waiting. Open the sea chart.' : null,
+      more = { main: isles, mainIs: 'chart' };
+    if (id && id !== 'main') {
       const o = wishInfo(w, id);
       return {
         title: o.title,
@@ -598,16 +657,19 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
         at: o.at,
         more: ids.length - 1,
         main: main || isles,
+        mainIs: main ? 'main' : 'chart',
       };
     }
     if (left.length)
       return {
+        more: ids.length,
         title: `Win over ${left[0].name}`,
         text: `Call your creature there so your power reaches, then amaze people. Kindness works. So does terror. Repeats impress them less.`,
         at: left[0],
       };
     if (awake(T))
       return {
+        more: ids.length,
         title: `Settle ${TITANS[T.id].name}`,
         text: `Every village here believes in you. Only ${TITANS[T.id].name} doesn’t. Make friends with it, or beat it. Your creature can help with either.`,
         at: T,
@@ -619,12 +681,26 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
         at: T,
       };
     const D = w.s.spots.door,
-      tied = knotsOn(w.s.isle).filter((id) => !w.s.knots[id]).length;
-    if (w.s.won && D?.open && tied)
+      tied = knotsOn(w.s.isle).filter((id) => !w.s.knots[id]).length,
+      own = ownOpen(w.s),
+      knots = {
+        title: own ? `${w.isle.name} is yours` : 'Something is tied down',
+        text: own
+          ? `${tied === 1 ? 'One Knot is' : `${tied} Knots are`} still tied up behind the old door here. Each one you undo sends something new to build with on ${w.s.own?.name || ISLES.own.name}.`
+          : 'Something big is tied down under the sea. One Knot would let it up.',
+        at: D,
+        ...more,
+      };
+    if (w.s.won && D?.open && tied) return { ...knots, text: `${knots.text} Click the old door to go down.` };
+    if (w.s.won && this.panels.unsailed)
       return {
         title: `${w.isle.name} is yours`,
-        text: `${tied === 1 ? 'One Knot is' : `${tied} Knots are`} still tied up behind the old door here. Click the door to go down.`,
-        at: D,
+        text: 'Open the sea chart (T) when you’re ready to see what else is out there.',
+      };
+    if (w.s.won && D && tied)
+      return {
+        ...knots,
+        text: `${knots.text} The Knots are behind the old stone door. Each picture stone in front of it wants something.`,
       };
     if (w.s.won && this.panels.chartReady && w.s.isle !== 'crown')
       return {
@@ -638,7 +714,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     return id === 'dance' && this.g.world.s.isle === 'own' ? 'dancing' : ACTIONS[id].say;
   }
   goalSpot() {
-    const a = this.goalNow().at;
+    const a = (this.goal || this.goalNow()).at;
     return a ? { x: a.x, z: a.z } : null;
   }
 
@@ -648,7 +724,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     this.lastHud = now;
     const w = this.g.world,
       s = w.s,
-      goal = this.goalNow();
+      goal = this.goalShown();
     this.nudge(w);
     this.put('#goal h2', goal.title);
     this.put('#goal p', goal.text);
@@ -657,7 +733,17 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     if (goal.main) this.put('#main', goal.main);
     $('#skip').hidden = s.isle === 'own' || s.wishes.quick || !!s.won || s.wishes.lesson >= LESSONS.length;
     $('#other').hidden = !goal.more;
-    if (goal.more) this.put('#other', goal.more === 1 ? 'See the other wish' : `See ${goal.more} other wishes`);
+    if (goal.more) {
+      const on = this.story !== 'main';
+      this.put(
+        '#other',
+        this.newer && s.wishes.open[this.newer]
+          ? 'See the new wish'
+          : goal.more === 1
+            ? `See the ${on ? 'other ' : ''}wish`
+            : `See ${goal.more} ${on ? 'other ' : ''}wishes`,
+      );
+    }
     // Read out once when it's a new goal, and not again each time a number in it goes up.
     if (goal.title !== this.goalWas) {
       this.goalWas = goal.title;
