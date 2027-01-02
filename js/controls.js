@@ -417,10 +417,10 @@ export class Controls {
     }
   }
   // A close look at the creature, then back to a comfortable height unless the player has taken over.
-  closeUp(c, dist, secs) {
+  closeUp(c, dist, secs, pitch = 0.3) {
     this.flyTo(c.x, c.z, dist);
     this.follow = false;
-    this.want.pitch = 0.3;
+    this.want.pitch = pitch;
     const low = this.want.pitch;
     if (secs) setTimeout(() => this.easeBack(low), secs * 1000);
   }
@@ -648,10 +648,10 @@ export class Controls {
     };
   }
 
-  // Is your creature standing in front of something you're meant to hit? Then it goes see-through, and stays so a moment longer.
+  // Is your creature standing in front of something you're meant to hit, or are being shown? Then it goes see-through, and stays so a moment longer.
   hides(dt) {
     const T = this.world.s.trial,
-      aims = T?.targets || T?.pins,
+      aims = T?.targets || T?.pins || this.g.ui.little.shown,
       c = this.world.s.creature;
     if (!aims || !c) return false;
     const o = this.g.view.camera.position,

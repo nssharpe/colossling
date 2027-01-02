@@ -200,6 +200,19 @@ test('rubbing the egg opens it, and only an egg', () => {
   run(w, 1);
 });
 
+test('your creature steps back from a new little one before it bends down to look', () => {
+  const w = open();
+  run(w, 1500, () => w.s.little?.st === 'egg');
+  const c = w.s.creature;
+  run(w, 30, () => c.plan?.kid === 'brood' && c.plan.i > 0);
+  c.plan = c.order = null;
+  for (let i = 0; i < 40 && !kid(w); i++) rubNest(w, 0.1);
+  assert.equal(c.plan?.kid, 'meet');
+  const apart = () => Math.sqrt((c.x - w.s.little.x) ** 2 + (c.z - w.s.little.z) ** 2) / c.size;
+  run(w, 9, () => c.anim === 'grab');
+  assert.equal(c.anim, 'grab');
+  assert.ok(apart() > 1.2, `bends down ${apart().toFixed(2)} of its size away`);
+});
 test('you can always call it away from its errands, and it tries again later', () => {
   const w = open();
   run(w, 130, () => w.s.creature.plan?.kid === 'stick');
@@ -656,6 +669,7 @@ test('it comes with you, wherever you’ve got to with it', () => {
   assert.equal(w.s.little.n, n, 'the sticks came along');
   assert.ok(nest(w) && dist2(w.s.little.x, w.s.little.z, w.isle.spire.x, w.isle.spire.z) < 30);
   assert.equal(got[0].st, 'moved');
+  assert.equal(got[0].n, n, 'and how many, because one stick isn’t news until somebody’s mentioned it');
   run(w, 1500, () => w.s.little.st === 'egg');
   const species = w.s.little.species;
   w = w.sail('tide');

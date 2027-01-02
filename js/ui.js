@@ -248,6 +248,7 @@ export class UI {
         C = game.controls;
       this.busy = game.world.s.t;
       if (!p) return;
+      this.clearView();
       const it = (this.goal || this.goalNow()).at === c;
       C.seeTo(p.x, p.z, it ? 13 + 5 * c.size : 30);
       if (it) C.follow = true; // it won't wait for you, so the view goes along with it
@@ -258,7 +259,7 @@ export class UI {
     };
     $('#ideas').onclick = () => {
       game.wake();
-      this.helpers.poke((this.asked = this.asked === 'p' ? 'u' : 'p'));
+      this.helpers.poke((this.asked = this.asked === 'p' ? 'u' : 'p'), true);
     };
     $('#main').onclick = () => {
       if (this.goal?.mainIs === 'chart') return this.panels.chart();
@@ -494,7 +495,12 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     const f = document.createElement('input');
     f.type = 'file';
     f.accept = '.json,application/json';
+    // Kept on the page while it's open: a browser may tidy away one that isn't, and the file picked goes with it.
+    f.hidden = true;
+    this.picking?.remove();
+    document.body.append((this.picking = f));
     f.onchange = async () => {
+      f.remove();
       if (!f.files[0]) return;
       const text = await f.files[0].text();
       await cloud.settled(5000);
@@ -656,6 +662,12 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     if (html) el.innerHTML = text;
     else el.textContent = text;
     this.news.add(el.textContent.trim(), tone, kind, { el, log });
+  }
+  // Somebody has asked to be shown something, so nothing that can wait stands in front of it.
+  clearView() {
+    this.news.hush();
+    this.helpers.quiet();
+    this.news.tick(0, 0, true);
   }
   // Time only passes for the news while it can be read: not behind a card, and not during a fight.
   tickNews(dt) {
@@ -1137,7 +1149,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
 
   label(hit, x, y) {
     const T = this.g.world.s.tussle;
-    if (T && T.st !== 'after') hit = null;
+    if ((T && T.st !== 'after') || this.little.shy) hit = null;
     const l = $('#label');
     let t = '';
     {

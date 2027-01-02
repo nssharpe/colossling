@@ -5,6 +5,7 @@ import { tight } from './screen.js';
 import { words } from './words.js';
 import {
   IDEAS,
+  LETTER_TALK,
   TROUBLE_TALK,
   TALK,
   DOOR_TALK,
@@ -28,6 +29,7 @@ import { wayTo } from './ways.js';
 import { met, pacing } from './pace.js';
 import { awake } from './sim/titans.js';
 import { TITANS } from './sim/titans.js';
+import { LETTERS } from './sim/letters.js';
 import { loadAll, sync, saveAll } from './store.js';
 import { HelpersView, sculptPair } from './view/helpersView.js';
 import { clamp } from './util.js';
@@ -129,6 +131,10 @@ export class Helpers {
     if (s.wishes.lesson >= LESSONS.length && !s.heard?.hello) this.say('helloAgain');
     else if (!s.creature) this.say('hello');
     if (ISLE_TALK[s.isle]) this.say(`isle_${s.isle}`, {}, ISLE_TALK[s.isle]);
+  }
+  // Something they were waiting to say isn't true any more.
+  drop(key) {
+    this.queue = this.queue.filter((q) => q.key !== key);
   }
   quiet() {
     this.queue = [];
@@ -381,6 +387,10 @@ export class Helpers {
     if (fire) say(line(TROUBLE_TALK.burning).replace('{v}', fire.v.name), fire.way);
     if (c && s.t - (this.ateAt ?? -1e9) < 60) say(line(TROUBLE_TALK.ate), { at: { x: c.x, z: c.z } });
     if (out.length) return out; // first things first
+    // With a letter on the card, that's what they're being asked about.
+    const O = s.post?.open;
+    if (O?.read && this.ui.post.up && LETTERS[O.id].isle === s.isle)
+      say(line(LETTER_TALK[O.id][O.v === 'wicked' ? 1 : 0]));
     if (s.isle === 'own') {
       const b = this.ui.shaper.nearest();
       if (b)
@@ -534,8 +544,9 @@ export class Helpers {
       add('wardrobe', {}, { mind: 'wardrobe' });
     return out;
   }
-  poke(who) {
-    if (this.now && this.now.key !== 'answer' && this.now.lines[this.now.i]?.who === who) return this.line(); // a click on whoever is talking moves things along
+  // `asked` is the Ideas button, which wants an answer. A click on one of them might only mean "go on".
+  poke(who, asked = false) {
+    if (!asked && this.now && this.now.key !== 'answer' && this.now.lines[this.now.i]?.who === who) return this.line(); // a click on whoever is talking moves things along
     const list = this.advice(who),
       idle = this.trouble ? [] : POKE.idle.filter((l) => l[0] === who).map((l) => ({ text: l.slice(2) })),
       said = (this.lately ||= { p: [], u: [] })[who],

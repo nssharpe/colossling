@@ -831,3 +831,55 @@ test('answering a letter from the rack in the Spire takes you outside and can sh
   assert.equal(ui.home.on, false, 'and it stays outside when the letter’s put down');
   assert.equal(shown.length, 1);
 });
+test('asked for ideas with a letter on the card, Posset and Urk talk about the letter', async () => {
+  const { LETTER_TALK } = await import('../js/talk.js'),
+    { LETTERS } = await import('../js/sim/letters.js');
+  assert.deepEqual(Object.keys(LETTER_TALK).sort(), Object.keys(LETTERS).sort());
+  for (const [id, two] of Object.entries(LETTER_TALK)) {
+    assert.equal(two.length, 2, id);
+    for (const lines of two) assert.deepEqual(lines.map((l) => l.slice(0, 2)), ['p:', 'u:'], id); // prettier-ignore
+  }
+  const w = await withLetter('ladder'),
+    { ui } = play(w);
+  w.s.post.open.read = true;
+  Object.defineProperty(ui.post, 'up', { get: () => true });
+  const v = w.s.post.open.v === 'wicked' ? 1 : 0,
+    fill = (l) => l.slice(2).replaceAll('{n}', w.s.creature.name);
+  assert.equal(ui.helpers.advice('p')[0].text, fill(LETTER_TALK.ladder[v][0]));
+  assert.equal(ui.helpers.advice('u')[0].text, fill(LETTER_TALK.ladder[v][1]));
+});
+test('how a letter ended is said before ordinary news, and so is what they kept', () => {
+  const news = new News();
+  for (const t of ['A baby!', 'Another baby!', 'A new wish.']) news.add(t);
+  news.add('They ate it all.', 'good', 'first');
+  news.add('They’re keeping the plate.', 'plain', 'first');
+  const said = [];
+  for (let i = 0; i < 400; i++) for (const n of news.tick(0.1, 1)) if (!said.includes(n.text)) said.push(n.text);
+  assert.deepEqual(said.slice(0, 2), ['They ate it all.', 'They’re keeping the plate.']);
+  assert.match(readFileSync(new URL('../js/post.js', import.meta.url), 'utf8'), /to remember it by: \$\{k\}\.`, 'plain', 'first'\)/); // prettier-ignore
+});
+test('asking to be shown something clears away what’s in front of it, but not a warning', () => {
+  const news = new News();
+  news.add('Back on Hearthshell.');
+  news.add('A storm is coming.', 'bad', 'first');
+  news.tick(0.1, 3);
+  news.hush();
+  assert.deepEqual(news.up.map((n) => n.text), ['A storm is coming.']); // prettier-ignore
+  assert.ok(
+    news.log.some((n) => n.text === 'Back on Hearthshell.'),
+    'it can still be read in the log',
+  );
+});
+test('choosing where a grown little one will live for good asks a second time', () => {
+  const w = startAt('ember'),
+    { ui } = play(w),
+    card = ui.little,
+    asked = [];
+  w.s.little = { st: 'up', t: 0, n: 0, kin: [], name: 'Scrap', species: 'owlmoth', align: 0, size: 1.4, age: 1e5, like: {}, seen: {}, did: {}, day: 1, book: [], mark: 0 }; // prettier-ignore
+  w.step(0.1);
+  card.sure = (isle) => asked.push(isle);
+  card.askSea();
+  document.querySelector('#screen').onclick?.({ target: { closest: () => ({ dataset: { isle: 'home' } }) } });
+  assert.deepEqual(asked, ['home']);
+  assert.equal(w.s.little.st, 'up', 'and it hasn’t gone anywhere yet');
+});

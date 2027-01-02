@@ -932,7 +932,7 @@ class Game {
       this.controls.update(real);
       (this.wear ||= new Handwear(this.hand, true)).set(this.world.s.tiny?.hand);
       this.wear.update(performance.now() / 1000);
-      this.hand.group.visible &&= this.playing && !this.paused;
+      this.hand.group.visible &&= this.playing && !this.paused && !this.ui.little.shy;
     }
     const m = this.world.s.creature,
       S = this.world.s;

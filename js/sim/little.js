@@ -446,7 +446,7 @@ function lookAround(w, R) {
     const moved = L.isle !== s.isle;
     if (moved || w.h(L.x, L.z) < 0.3) {
       Object.assign(L, nestSpot(w), { isle: s.isle });
-      tell(w, 'moved', { egg: L.st === 'egg', isle: moved });
+      tell(w, 'moved', { egg: L.st === 'egg', isle: moved, n: L.n });
     }
   }
 }
@@ -690,12 +690,19 @@ function warm(w, R, L, n, by) {
   };
   // A moment for the two of them, before there's anything to copy.
   const c = w.s.creature;
-  if (calm(w) && !c.order && !c.hold && dist2(c.x, c.z, L.x, L.z) < 14 + bulk(c) && !(c.plan && !c.plan.kid))
+  if (calm(w) && !c.order && !c.hold && dist2(c.x, c.z, L.x, L.z) < 14 + bulk(c) && !(c.plan && !c.plan.kid)) {
+    // It steps back first, so that its nose comes down in front of the little one and not on top of it.
+    const to = angleTo(L.x, L.z, c.x, c.z),
+      r = 1.2 + bulk(c) * 1.5,
+      x = L.x + Math.sin(to) * r,
+      z = L.z + Math.cos(to) * r;
     errand(w, 'meet', 'saying hello to somebody new', [
-      { do: 'goto', x: L.x, z: L.z, near: near(c, 0.9) },
-      { do: 'anim', name: 'grab', t: 4.4 }, // all the way down, for a proper look
-      { do: 'anim', name: 'look', t: 2 },
+      w.h(x, z) > 0.3 ? { do: 'goto', x, z, near: 0.8 } : { do: 'goto', x: L.x, z: L.z, near: near(c, 0.9) },
+      { do: 'anim', name: 'look', t: 1.2 },
+      { do: 'anim', name: 'grab', t: 4 }, // all the way down, for a proper look
+      { do: 'anim', name: 'look', t: 1.5 },
     ]);
+  }
   s.creature.glad = 4;
   page(s, L, `${L.name}, one minute old`);
   w.fx('hatch', L.x, L.z);

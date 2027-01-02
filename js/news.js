@@ -42,6 +42,10 @@ export class News {
     this.up = this.up.filter((n) => n.text !== text);
     this.next = this.next.filter((n) => n.text !== text);
   }
+  // Take down what's showing, except what can't wait. It's all still in the log.
+  hush() {
+    this.up = this.up.filter((n) => n.kind === 'first');
+  }
   // `room` is how many lines fit. With `hush`, nothing new is said and nothing goes stale.
   tick(dt, room = 3, hush = false) {
     for (const n of this.up) n.left -= dt;

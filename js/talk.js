@@ -803,3 +803,218 @@ export const DEEP_NOTES = [
   'It says “nearly”. It looks as if it has been saying that for some time.',
   'A very small bow, for practice.',
 ];
+
+// What they think about the letter on the card: Posset knows how to do it properly, and Urk knows how not to.
+// [answering after you were kind there, answering after you weren't]
+export const LETTER_TALK = {
+  shop: [
+    [
+      'p:Walk {n} right up against that pie and wait for the crunch. Crusts are brave, but they aren’t that brave.',
+      'u:Or roar at the line until there isn’t one. No line, no problem, all the pie.',
+    ],
+    [
+      'p:Call {n} to the pie, and then don’t help. Twenty seconds is a long time to look at a pie. I’d be very proud.',
+      'u:It’s a pie. It’s right there. Nobody ever wrote a song about somebody who didn’t eat a pie.',
+    ],
+  ],
+  sculptor: [
+    [
+      'p:Press M and give {n} something to wear. Then call it over to the marker, and tell it that it looks lovely.',
+      'u:Give them a good scare halfway through. I’d like to see a statue with that face.',
+    ],
+    [
+      'p:Go small, find the block, and stand still. Think about something slow. I think about me.',
+      'u:One little roar and you’ll have a whole garden of people running away. That’s a collection.',
+    ],
+  ],
+  patrol: [
+    [
+      'p:Somebody in Reedmere will play if you go small and ask. Look behind things. Then look behind them again.',
+      'u:A patrol that’s looking for shapes, in the dark, and you’ve got {n}. I’m only saying what we’re all thinking.',
+    ],
+    [
+      'p:Wait for dark, and call {n} to Reedmere. It only has to stand there. Standing there can be very kind.',
+      'u:They’ve put the thing they’re scared of in charge of the gate. Nobody checks my work either.',
+    ],
+  ],
+  committee: [
+    [
+      'p:Press H and sit down at the thumb piano. Any tune will do. They’ve waited a year, they aren’t going to be picky.',
+      'u:They want noise? Lightning’s a noise.',
+    ],
+    [
+      'p:Twenty-four wood, into Reedmere’s storehouse. Whole trees count, and {n} can help you carry.',
+      'u:A refund! Give them another roar. That one’s free too.',
+    ],
+  ],
+  teacup: [
+    [
+      'p:Go small and walk up to the little door. Then wait. It takes her a while to find her slippers.',
+      'u:Knock with a Quake. She’ll hear that.',
+    ],
+    [
+      'p:Frost on the kettle, and then Frost again. Draw it right over the top.',
+      'u:Or put a Fireball under it and give them tea that fights back.',
+    ],
+  ],
+  sticks: [
+    [
+      'p:The ball’s beside the Spire. Three good throws to the marker. It doesn’t mind if you miss. It likes the running.',
+      'u:Throw it in the crater. Then we’ll find out how much it really likes fetching.',
+    ],
+    [
+      'p:Call {n} to her and let it be quiet. Some things are too big to say, and standing there says them.',
+      'u:She’s being polite. Throw a rock. Let’s see how polite.',
+    ],
+  ],
+  ladder: [
+    [
+      'p:The marker’s exactly halfway. I measured. It took me since Tuesday.',
+      'u:Just give it to one of them. Either one. Then sit back, because that’s dinner and a show.',
+    ],
+    [
+      'p:Lift Uncle Brack gently, and put him down gently in Sootholm. He’ll say he knew the way.',
+      'u:He’s lost, he’s loud, and he’d go such a long way if you threw him.',
+    ],
+  ],
+  scarf: [
+    [
+      'p:Three balls of wool, over to Icicle Row. He’ll ask for them back. He told you he would.',
+      'u:Fetch him three more woollops. Let’s see how big this gets before somebody cries.',
+    ],
+    [
+      'p:Go small, climb on {n}, and ride from flag to flag. Hold on with both fingers.',
+      'u:Nobody said the lake had to be frozen the whole way through. Or you could freeze him to it.',
+    ],
+  ],
+  bongs: [
+    [
+      'p:Wait until it’s dark, and then cast Slumber on the bell. Bells need their sleep too.',
+      'u:Hit it with Lightning. Four thousand bongs, all at once. Get it over with.',
+    ],
+    [
+      'p:Thirty wood would do it. Or click the village’s name and help them put something up. Something with a door.',
+      'u:What’s left standing over there? Exactly. Finish the job.',
+    ],
+  ],
+  sledders: [
+    [
+      'p:Climb on {n}, ride up to the high flag, and then all the way down. Somebody should scream a little. It’s good manners.',
+      'u:They want to go downhill fast. You’ve got a throwing arm. I don’t see why it needs an animal.',
+    ],
+    [
+      'p:Go small, ask somebody in the Row for a game, and look for feet. They always forget about feet.',
+      'u:One good roar and you’d know exactly where they are. So would everybody.',
+    ],
+  ],
+  socks: [
+    [
+      'p:The chest’s on the sand near Eelmarket. Carry it home to Stiltsby, and mind the water on the way.',
+      'u:Drop it in the sea. Let them walk in circles. It’s exercise.',
+    ],
+    [
+      'p:Go small and look at the boots. All three pairs. Stay by each one long enough to be sure.',
+      'u:You don’t need proof. You need Lightning and a loud voice.',
+    ],
+  ],
+  pardon: [
+    [
+      'p:I think it’s trying to give something back. Throw the whelk out by the fish, and let’s see its face.',
+      'u:Throw it at the village. Then they can stop saying “pardon” and start saying “help”.',
+    ],
+    [
+      'p:Pick up the hat and throw it out to sea. I’m sure it’ll suit whoever’s out there.',
+      'u:It’s big, it’s slow, and it’s right next to the beach. I’ve got one word for you, and it’s Fireball.',
+    ],
+  ],
+  eels: [
+    [
+      'p:Praise {n} whenever it dances, and it’ll want to again. Then move your hand right away, and don’t peek.',
+      'u:Lightning goes lovely with water. Ask the eels. Ask them quickly.',
+    ],
+    [
+      'p:Three helpings of food, set down at the marker. Nicely. They’ve asked for the table, not the floor.',
+      'u:Number three on the list says no lightning. So that’s the first thing I’d try.',
+    ],
+  ],
+  overdue: [
+    [
+      'p:It’s in the dunes on the far side. Carry it to the marker, and keep it well away from {n}. It does look delicious.',
+      'u:Let {n} have a look at it. It loves books. It’ll get right through that one.',
+    ],
+    [
+      'p:Do three kind things by Wellspring, and make them different ones. Water, food and a dance, say. It’s a good chapter.',
+      'u:Three dreadful things, all different. That’s the book I’d buy.',
+    ],
+  ],
+  pemble: [
+    [
+      'p:Lift him out of the boat and take him home to Dunmarrow. He’ll tell you it was a long voyage. Say yes.',
+      'u:A Gust would get that boat moving. I didn’t say where.',
+    ],
+    [
+      'p:You have to lose, so do everything wrong. Brace when you should jump. {n} won’t mind once it’s explained.',
+      'u:Win. Flatten it. It’s straw, and he said it’d be lovely.',
+    ],
+  ],
+  shade: [
+    [
+      'p:Four trees, set down softly at the marker. Or draw a Grove there, and they’ll come up by themselves.',
+      'u:They want to sit somewhere dark? A Fireball leaves everything nice and black.',
+    ],
+    [
+      'p:Call {n} to Dunmarrow and wait for it to dance. It can’t watch people dancing for long and not join in.',
+      'u:Eleven steps to keep you away. Go and make it twelve.',
+    ],
+  ],
+  mayor: [
+    [
+      'p:Go small, and stand right up against each of the crooked trees. They don’t speak up. They’re shy.',
+      'u:Burn them and tell him they said nothing. Trees can’t argue. Not after.',
+    ],
+    [
+      'p:Five young trees, set down gently at the marker, or a Grove. They’ll be polite if they’re brought up nicely.',
+      'u:They’re talking about you. Are you going to stand for that? You’ve got Fireball.',
+    ],
+  ],
+  moths: [
+    [
+      'p:Press M and make {n} as bright as you can. Then take it along, and let it dance.',
+      'u:Bring it along and have it roar. Best party trick there is. Very short party.',
+    ],
+    [
+      'p:Hang the Lanterns at the marker, not in the village. They’ll go wherever it’s brightest. So would I.',
+      'u:It’s only curtains. Scare the mayor out of his barrel, that’s what I’d do.',
+    ],
+  ],
+  grandmothers: [
+    [
+      'p:Ride {n} into the village and Roar. A friendly one. Or bring the Dawn, if you’d like it gentler.',
+      'u:Nine days of quiet, and they want it to stop? Slumber. Put the grandmothers under too.',
+    ],
+    [
+      'p:Call {n} to the village, go small, stand beside it and hum. They need to see that it sleeps. Everything does.',
+      'u:They’ve got saucepans. You’ve got {n}. Roar once and count how many get dropped.',
+    ],
+  ],
+  again: [
+    [
+      'p:Put your hand near Stillwater, and then don’t do anything for a whole minute. I’m good at this one. Watch me.',
+      'u:They’d stop if something blew up. People generally do.',
+    ],
+    [
+      'p:Go small, walk right into the middle, and just be there. You don’t have to say anything clever.',
+      'u:“Run” is a good word. It’s short, and it works. Go and remind them what it’s for.',
+    ],
+  ],
+  colors: [
+    [
+      'p:Press M and paint {n} any color you like. Then call it to Stillwater, and let them have a good long look.',
+      'u:Show them orange. The hot kind. That’s two colors, if you count the black afterward.',
+    ],
+    [
+      'p:The sticks are at the marker, down by the water. Fireball, right on top, and nowhere else.',
+      'u:The roofs are closer. They’d have a much better view.',
+    ],
+  ],
+};

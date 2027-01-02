@@ -95,7 +95,7 @@ export class Post {
         this.front = this.behind ? false : null;
         this.g.sound('call');
         const at = VILLAGE[L.vid].name;
-        say(`A letter for you, from ${low(L.from)}${L.from.includes(at) ? '' : ` in ${at}`}.`);
+        say((this.came = `A letter for you, from ${low(L.from)}${L.from.includes(at) ? '' : ` in ${at}`}.`));
       } else if (e.st === 'later') say('Back in the pile. They don’t mind waiting.', 'plain', 'reply');
       else if (e.st === 'more') {
         this.g.sound('call');
@@ -106,11 +106,11 @@ export class Post {
       else if (e.st === 'done') {
         const bad = e.good === -1;
         this.g.sound(bad ? 'no' : 'faithful');
-        say(`${e.alone ? `${me} answered that one. ` : ''}${e.text}`, bad ? 'bad' : 'good');
+        say(`${e.alone ? `${me} answered that one. ` : ''}${e.text}`, bad ? 'bad' : 'good', 'first');
         if (e.at) {
           w.fx(bad ? 'poof' : 'mend', e.at.x, e.at.z);
           const k = KEEPSAKES[e.at.look][0].replaceAll('{n}', me);
-          say(`${VILLAGE[L.vid].name} is keeping something to remember it by: ${k}.`);
+          say(`${VILLAGE[L.vid].name} is keeping something to remember it by: ${k}.`, 'plain', 'first');
         }
       }
     });
@@ -147,6 +147,8 @@ export class Post {
     $('#readit').hidden = !up;
     if (up) this.ui.put('#readit', !this.P.open.read ? 'Read the letter' : G.away ? 'Go there' : 'Read it again');
     $('#turnover').hidden = !this.P.open || (up && !this.rest);
+    $('#turnover').classList.toggle('mail', !up);
+    $('#hud').classList.toggle('lettered', up && !!this.P.open.read);
     this.ui.put('#turnover', up ? 'What else?' : 'See the letter');
     this.errand();
   }
@@ -159,7 +161,7 @@ export class Post {
       return {
         ...G,
         title: `A letter from ${VILLAGE[L.vid].name}`,
-        text: `${L.from} has written to you${G.away ? ` from ${ISLES[G.away].name}` : ''}. You’d better see what it says.`,
+        text: `There’s a letter for you, from ${low(L.from)}${G.away ? `, on ${ISLES[G.away].name}` : ''}. You’d better see what it says.`,
       };
     return G;
   }
@@ -197,6 +199,8 @@ export class Post {
       after = ps < 0 ? [] : L.lines.slice(ps),
       p = (t) => `<p>${ink(t, L.hand)}</p>`;
     if (open) s.post.open.read = true;
+    if (this.came) this.ui.unsay(this.came);
+    this.came = null;
     const text = over
       ? `<p><b>How it went:</b> ${esc(over.text)}</p><p class="soft">${VILLAGE[LETTERS[id].vid].name} still has ${esc(KEEPSAKES[keepsake(id, s.post.done[id])][0].replaceAll('{n}', s.creature?.name || 'your creature'))}.</p>`
       : open && !away

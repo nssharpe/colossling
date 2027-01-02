@@ -28,7 +28,7 @@ const $ = (s, r = document) => r.querySelector(s),
   kind = (L) => `${alignWord(L.align)} little ${SPECIES[L.species].name.toLowerCase()}`;
 const feels = (o) =>
   o > 0.6 ? 'loves it' : o > 0.25 ? 'likes it' : o > 0 ? 'open to it' : o > -0.35 ? 'doesn’t like it' : 'won’t do it';
-export const LITTLE_HTML = `<div id="little" hidden><header><b></b><button class="link" id="lkmore">About it</button></header><p></p>
+export const LITTLE_HTML = `<div id="little" hidden><header><b></b><button class="link" id="lkfind">Show me</button><button class="link" id="lkmore">About it</button></header><p></p>
 <div class="row" id="lkjudge"><button id="lkgood">Good!</button><button id="lkbad">Bad!</button></div>
 <button class="quiet" id="lkname" hidden>Give it a name</button><button class="quiet" id="lksea" hidden>Out to sea?</button></div>`;
 
@@ -37,6 +37,8 @@ export class LittleCard {
     this.ui = ui;
     this.g = game;
     this.wait = null; // seconds until it asks what somebody new is called
+    this.looking = 0; // until when you're being shown where it is
+    this.aside = null; // the hand is keeping out of the way, until then or until it's moved
   }
   get w() {
     return this.g.world;
@@ -48,8 +50,32 @@ export class LittleCard {
     $('#lkgood').onclick = () => this.judge(1);
     $('#lkbad').onclick = () => this.judge(-1);
     $('#lkmore').onclick = () => this.ui.openMind('little');
+    $('#lkfind').onclick = () => this.find();
     $('#lkname').onclick = () => this.askName();
     $('#lksea').onclick = () => this.askSea();
+  }
+
+  // Where has it got to? You're shown it from the side your creature isn't on.
+  find() {
+    const w = this.w,
+      c = w.s.creature,
+      b = kidBody(w) || nest(w);
+    if (!b || this.g.paused) return;
+    this.ui.clearView();
+    this.watch(b, c ? angleTo(c.x, c.z, b.x, b.z) + 0.5 : this.g.controls.want.yaw, 9 + (b.size || 1) * 2, 6, 0.5);
+    this.looking = performance.now() + 6000;
+  }
+  // What you're being shown, so that your creature can go see-through if it's in the way.
+  get shown() {
+    const b = performance.now() < this.looking && (kidBody(this.w) || nest(this.w));
+    return b ? [b] : null;
+  }
+  // Is the hand being kept off the thing you're looking at?
+  get shy() {
+    const a = this.aside,
+      m = this.g.controls.mouse;
+    if (a && (performance.now() > a.until || Math.hypot(m.x - a.x, m.y - a.y) > 50)) this.aside = null;
+    return !!this.aside;
   }
 
   // ---- the card -------------------------------------------------------------------------------------------
@@ -228,12 +254,12 @@ export class LittleCard {
   }
 
   // Two moments worth getting the view right for. `from` is the side of it you're looking from.
-  watch(b, from, dist, secs) {
+  watch(b, from, dist, secs, pitch) {
     const C = this.g.controls,
       turn = from - C.want.yaw;
     if (!this.g.playing || this.w.s.trial || this.w.s.tussle || this.w.hand.hold || this.w.hand.charge || this.w.small)
       return;
-    C.closeUp(b, dist, secs);
+    C.closeUp(b, dist, secs, pitch);
     C.want.yaw += Math.atan2(Math.sin(turn), Math.cos(turn));
   }
   // You helped it out of its egg, so it asks you, once there's a quiet moment. Until then there's a button on its card.
@@ -278,13 +304,26 @@ export class LittleCard {
     s.onclick = (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      if (b.dataset.isle) {
-        this.ui.panels.close();
-        letGo(w, b.dataset.isle);
-      } else {
+      if (b.dataset.isle) this.sure(b.dataset.isle);
+      else {
         notYet(w);
         this.ui.panels.close();
       }
+    };
+  }
+
+  sure(isle) {
+    const w = this.w,
+      L = kid(w);
+    const s = this.ui.panels.card(
+      `<h1>${esc(L.name)} on ${ISLES[isle].name}?</h1><p class="lead">It’ll live there from now on. You can always visit, but it won’t come back to live with you.</p><div class="row"><button class="big go" data-a="yes">Yes, off you go</button><button class="big" data-a="back">Not there</button></div>`,
+    );
+    s.onclick = (e) => {
+      const a = e.target.closest('button')?.dataset.a;
+      if (a === 'yes') {
+        this.ui.panels.close();
+        if (kid(w) === L && grown(w)) letGo(w, isle);
+      } else if (a === 'back') this.askSea();
     };
   }
 
@@ -354,7 +393,9 @@ export class LittleCard {
       if (e.st === 'stick') {
         if (e.n === 2) ui.helpers.say('sticks');
         if (e.n === 5) ui.helpers.say('moreSticks');
-      } else if (e.st === 'moved')
+      } else if (e.st === 'moved' && !e.egg && e.n < 2)
+        return; // nobody has mentioned any sticks yet
+      else if (e.st === 'moved')
         say(
           e.isle
             ? `${big} has brought the ${e.egg ? 'egg' : 'sticks'} along.`
@@ -369,11 +410,25 @@ export class LittleCard {
         say(`The egg has opened. ${big} looks very surprised.`, 'good');
         if (e.by === 'you') {
           // Close enough to see its face, for as long as the two of them are busy looking at each other.
-          this.wait = 7;
+          this.wait = 9;
           const c = w.s.creature,
             b = kidBody(w);
-          this.watch(b, angleTo(b.x, b.z, c.x, c.z) + Math.PI / 2, 9 + c.size * 1.1, 6.5);
+          // From the side, with your hand out of the way, so there's one of them at each end of the picture.
+          const m = this.g.controls.mouse;
+          this.aside = { until: performance.now() + 8000, x: m.x, y: m.y };
+          ui.clearView();
+          const to = angleTo(b.x, b.z, c.x, c.z),
+            k = 0.3 + c.size * 0.3; // a little of the way toward its parent
+          this.watch(
+            { x: b.x + Math.sin(to) * k, z: b.z + Math.cos(to) * k },
+            to + Math.PI * 0.62,
+            7 + c.size * 0.8,
+            8,
+            0.36,
+          );
+          this.looking = performance.now() + 8000;
         }
+        ui.helpers.drop('newEgg');
         ui.helpers.say('hatchling');
       } else if (e.st === 'tried') {
         // The first go at anything is news. After that you'll have to watch it.
