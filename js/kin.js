@@ -37,7 +37,7 @@ import {
   whyNoVisit,
   workOf,
 } from './sim/kin.js';
-import { clamp, dist2 } from './util.js';
+import { angleTo, clamp, dist2 } from './util.js';
 
 const $ = (s, r = document) => r.querySelector(s),
   esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`),
@@ -394,9 +394,10 @@ export class KinCard {
       ui.helpers.say('grownwant');
     } else if (e.st === 'wantstep') g.sound('store');
     else if (e.st === 'perch') {
-      // The two of them, from low down, so you can see how tall that is.
-      const c = w.s.creature;
-      ui.little.watch(c, g.controls.want.yaw, 10 + c.size * 6, e.secs, 0.2);
+      // The two of them, with the Spire behind, so you can see how tall that is.
+      const c = w.s.creature,
+        S = w.isle.spire;
+      ui.little.watch(c, angleTo(S.x, S.z, c.x, c.z) + 0.35, 14 + c.size * 9, e.secs, 0.3);
     } else if (e.st === 'got') {
       g.sound('faithful');
       say(e.text, e.good ? 'good' : 'bad');

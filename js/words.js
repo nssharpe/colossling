@@ -71,6 +71,7 @@ const SAY = [
 
   // The little one.
   ['G or a stroke: good. B or a quick flick: bad', 'Stroke it: good. A quick flick: bad'],
+  ['press on it, and sweep quickly', 'put a finger on it, and sweep quickly'],
 
   // Places, and being small.
   ['Click it, or press H.', 'Tap it.'],
