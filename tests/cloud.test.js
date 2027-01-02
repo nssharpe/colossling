@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { server, device, page, two, apart } from './lib/cloudlab.js';
+import { server, device, page, helper, two, apart } from './lib/cloudlab.js';
 const old = JSON.parse(readFileSync(new URL('./saves/v1-pim.json', import.meta.url), 'utf8')),
   v1 = old.slots?.find(Boolean).state || old.slot?.state || old.state || old;
 
@@ -211,4 +211,48 @@ test('an island shaped on one computer has the same hills on the other', async (
   await b.play('mine');
   await a.load(0);
   assert.ok(Math.abs(a.world().terrain.land.H[3070] - 14) < 0.3);
+});
+test('closing the tab sends the last stretch, and nobody is asked to choose over it', async () => {
+  const { a, b, da, S } = await two();
+  helper(da);
+  await a.load(0);
+  await a.play('A1');
+  await a.close('A2');
+  assert.equal((await S.marks())[0], 'A2');
+  assert.equal(await b.load(0), 'A2');
+  await b.play('B1');
+  const again = page(da); // it never heard that A2 had arrived
+  assert.equal(again.store.sync().slots[0].dirty, true);
+  assert.equal(await again.load(0), 'B1');
+  assert.equal((await S.marks())[0], 'B1');
+  await again.play('A3');
+  assert.equal(await b.load(0), 'A3');
+});
+test('the last stretch didn’t get there, and nobody else has played: it just carries on', async () => {
+  const { a, da, S } = await two();
+  helper(da);
+  await a.load(0);
+  da.down = () => true;
+  await a.close('A2');
+  da.down = () => false;
+  const again = page(da);
+  assert.equal(await again.load(0), 'A2');
+  assert.equal((await S.marks())[0], 'A2');
+});
+test('when both really have played on, the player is still asked', async () => {
+  const { a, b, da } = await two();
+  helper(da);
+  await a.load(0);
+  da.down = (w) => (/POST/.test(w) ? 'after' : false);
+  await a.play('A1'); // arrives, but this page isn't told
+  da.down = () => true;
+  await a.close('A2'); // doesn't
+  da.down = () => false;
+  assert.equal(await b.load(0), 'A1');
+  await b.play('B1');
+  const again = page(da);
+  assert.equal(await again.load(0), 'choose');
+  assert.equal(again.has(), 'A2');
+  await again.cloud.takeTheirs(0);
+  assert.equal(again.has(), 'B1');
 });

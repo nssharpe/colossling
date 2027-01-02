@@ -90,6 +90,31 @@ export function device(srv) {
     },
   };
 }
+// The real service worker on a device, for what happens once the page has gone.
+const swCode = readFileSync(`${root}web/sw.js`, 'utf8');
+export function helper(d) {
+  const on = {},
+    jobs = [];
+  new Function('self', 'fetch', 'caches', swCode)(
+    { addEventListener: (k, f) => (on[k] = f), location: 'https://nssharpe.github.io/colossling/sw.js' },
+    async (url, o) => {
+      const u = new URL(url);
+      if (d.down(`${o.method} ${u.pathname}${u.search}`) === true) throw new Error('network');
+      return worker.fetch(
+        new Request(`http://x${u.pathname}${u.search}`, {
+          ...o,
+          headers: { ...o.headers, Origin: 'https://nssharpe.github.io' },
+        }),
+        d.srv.env,
+      );
+    },
+    {},
+  );
+  d.helper = {
+    postMessage: (data) => on.message({ data: structuredClone(data), waitUntil: (p) => jobs.push(p) }),
+    done: () => Promise.all(jobs),
+  };
+}
 export function page(d) {
   const module = { exports: {} },
     location = { protocol: 'https:', hostname: 'nssharpe.github.io', search: '', hash: '', pathname: '/' };
@@ -116,7 +141,13 @@ export function page(d) {
     module.exports,
     d.storage,
     location,
-    {},
+    {
+      serviceWorker: {
+        get controller() {
+          return d.helper;
+        },
+      },
+    },
     () => {},
     fetch,
   );
@@ -151,6 +182,16 @@ export function page(d) {
     w.s.mark = mark;
     w.s.t += 60;
     return keep();
+  };
+  // The tab is closed: the game is saved here, and there's no time for anything else. What's handed to the service worker still goes.
+  P.close = async (mark) => {
+    if (mark) {
+      w.s.mark = mark;
+      w.s.t += 20;
+      store.writeSlot(slot, w.save());
+    }
+    cloud.leave();
+    await d.helper?.done();
   };
   P.world = (next) => (next ? (w = next) : w);
   P.has = (i = 0) => store.sync().slots[i]?.state.mark;

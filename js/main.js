@@ -75,7 +75,10 @@ class Game {
     );
     addEventListener('resize', () => this.resize());
     this.resize();
-    addEventListener('pagehide', () => this.save(true));
+    addEventListener('pagehide', () => {
+      this.save(true);
+      cloud.leave();
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.away = Date.now();
