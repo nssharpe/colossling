@@ -4,10 +4,12 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
-  "d1_databases": [{ "binding": "DB", "database_name": "colossling-saves", "database_id": "bd6fce4f-50ee-4eef-9af8-7668dd6eca46" }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "colossling-saves", "database_id": "bd6fce4f-50ee-4eef-9af8-7668dd6eca46" },
+  ],
   "ratelimits": [
     { "name": "TRIES", "namespace_id": "7421", "simple": { "limit": 12, "period": 60 } },
-    { "name": "SENDS", "namespace_id": "7422", "simple": { "limit": 60, "period": 60 } }
+    { "name": "SENDS", "namespace_id": "7422", "simple": { "limit": 60, "period": 60 } },
   ],
-  "observability": { "enabled": false }
+  "observability": { "enabled": false },
 }

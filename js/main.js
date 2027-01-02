@@ -27,197 +27,799 @@ import { PAINTS, theBall } from './sim/play.js';
 import { knotsOn } from './knots.js';
 import { clamp } from './util.js';
 
-const STEP = 1 / 60, spotV = new THREE.Vector3();
+const STEP = 1 / 60,
+  spotV = new THREE.Vector3();
 const canvas = document.getElementById('scene');
 
 class Game {
   constructor() {
-    this.world = null; this.playing = false; this.paused = false; this.slot = 0; this.acc = 0; this.saveIn = 20; this.quality = 0; this.slow = 0;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-    this.view = new IslandView(r); this.hand = new HandView(); this.view.scene.add(this.hand.group);
-    this.ui = new UI(this); this.controls = new Controls(canvas, this); audio.mood.on = loadAll().settings.sound; audio.mood.music = loadAll().settings.music;
-    audio.setEar((x, z) => { const v = spotV.set(x, 0, z).applyMatrix4(this.view.camera.matrixWorldInverse), d = v.length() || 1; return { pan: v.x / d * 1.2, d }; });
-    addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && !b.disabled) audio.play('press'); }, true);
-    addEventListener('resize', () => this.resize()); this.resize();
-    addEventListener('pagehide', () => this.save(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.away = Date.now(); this.save(true); } else this.back(); audio.hush(document.hidden); });
-    this.last = performance.now(); r.setAnimationLoop(() => this.frame());
+    this.world = null;
+    this.playing = false;
+    this.paused = false;
+    this.slot = 0;
+    this.acc = 0;
+    this.saveIn = 20;
+    this.quality = 0;
+    this.slow = 0;
+    const r = (this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+    }));
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.12;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    this.view = new IslandView(r);
+    this.hand = new HandView();
+    this.view.scene.add(this.hand.group);
+    this.ui = new UI(this);
+    this.controls = new Controls(canvas, this);
+    audio.mood.on = loadAll().settings.sound;
+    audio.mood.music = loadAll().settings.music;
+    audio.setEar((x, z) => {
+      const v = spotV.set(x, 0, z).applyMatrix4(this.view.camera.matrixWorldInverse),
+        d = v.length() || 1;
+      return { pan: (v.x / d) * 1.2, d };
+    });
+    addEventListener(
+      'click',
+      (e) => {
+        const b = e.target.closest?.('button');
+        if (b && !b.disabled) audio.play('press');
+      },
+      true,
+    );
+    addEventListener('resize', () => this.resize());
+    this.resize();
+    addEventListener('pagehide', () => this.save(true));
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.away = Date.now();
+        this.save(true);
+      } else this.back();
+      audio.hush(document.hidden);
+    });
+    this.last = performance.now();
+    r.setAnimationLoop(() => this.frame());
     // A quiet island behind the title.
-    this.attach(World.create({ seed: 7 })); if (!this.ui.account.start()) this.ui.title();
+    this.attach(World.create({ seed: 7 }));
+    if (!this.ui.account.start()) this.ui.title();
   }
   // A laptop left open and picked up again: has the game been played on another computer since?
-  async back() { if (!this.playing || Date.now() - this.away < 60000) return; const w = this.world; if (await cloud.behind(this.slot) && this.playing && this.world === w) this.elsewhere(); }
-  resize() { const most = Math.min(devicePixelRatio, 1.5, Math.sqrt(2.5e6 / (innerWidth * innerHeight))); this.renderer.setPixelRatio(most * [1, 0.86, 0.74, 0.62, 0.56][this.quality]); this.renderer.setSize(innerWidth, innerHeight, false); this.view.camera.aspect = innerWidth / innerHeight; this.view.camera.updateProjectionMatrix(); }
-  sound(n, o) { audio.play(n, o); }
+  async back() {
+    if (!this.playing || Date.now() - this.away < 60000) return;
+    const w = this.world;
+    if ((await cloud.behind(this.slot)) && this.playing && this.world === w) this.elsewhere();
+  }
+  resize() {
+    const most = Math.min(devicePixelRatio, 1.5, Math.sqrt(2.5e6 / (innerWidth * innerHeight)));
+    this.renderer.setPixelRatio(most * [1, 0.86, 0.74, 0.62, 0.56][this.quality]);
+    this.renderer.setSize(innerWidth, innerHeight, false);
+    this.view.camera.aspect = innerWidth / innerHeight;
+    this.view.camera.updateProjectionMatrix();
+  }
+  sound(n, o) {
+    audio.play(n, o);
+  }
   // Tells the music and the sea what's going on, and makes the creature's footsteps.
   hear(dt) {
-    const w = this.world, S = w.s, c = S.creature, T = S.titan, F = S.tussle, M = audio.mood, C = this.controls.cam; if ((this.earIn = (this.earIn || 0) - dt) < 0) {
-      this.earIn = 0.25; let sea = 0; for (let i = 0; i < 8; i++) if (w.h(C.focus.x + Math.sin(i * 0.785) * 22, C.focus.z + Math.cos(i * 0.785) * 22) < 0.2) sea++; const high = clamp((C.dist - 40) / 90), knots = this.ui.knots.on;
-      Object.assign(M, { align: S.god.align, night: w.night, size: c?.size, creature: c?.align, species: c?.species, isle: S.isle, tune: S.tune?.length ? (this.tuned === S.tune ? M.tune : ((this.tuned = S.tune), S.tune.map(([i, d]) => [i === null ? null : DEGREE[i], d]))) : null, storm: S.peril?.on ? 1 : 0, quiet: S.peril?.on && w.isle.hazard === 'silence' ? 1 : 0, giant: T && !T.done && T.st !== 'sleep' ? 1 : 0, place: knots ? 'knots' : this.ui.dream.on ? 'dream' : this.ui.home.on ? 'room' : this.playing ? '' : 'title',
-        undone: knots ? knotsOn(S.isle).filter((id) => S.knots[id]).length : 0, fight: F && F.st !== 'down' && F.st !== 'after' ? 1 : 0, heat: F ? 1 - Math.min(F.me.puff / F.me.full, F.it.puff / F.it.full) : 0, sea: clamp(sea / 8 + high * 0.4) * (1 - high * 0.55), high, folk: C.dist < 46 ? S.folk.filter((f) => Math.hypot(f.x - C.focus.x, f.z - C.focus.z) < 13).length : 0 });
+    const w = this.world,
+      S = w.s,
+      c = S.creature,
+      T = S.titan,
+      F = S.tussle,
+      M = audio.mood,
+      C = this.controls.cam;
+    if ((this.earIn = (this.earIn || 0) - dt) < 0) {
+      this.earIn = 0.25;
+      let sea = 0;
+      for (let i = 0; i < 8; i++)
+        if (w.h(C.focus.x + Math.sin(i * 0.785) * 22, C.focus.z + Math.cos(i * 0.785) * 22) < 0.2) sea++;
+      const high = clamp((C.dist - 40) / 90),
+        knots = this.ui.knots.on;
+      Object.assign(M, {
+        align: S.god.align,
+        night: w.night,
+        size: c?.size,
+        creature: c?.align,
+        species: c?.species,
+        isle: S.isle,
+        tune: S.tune?.length
+          ? this.tuned === S.tune
+            ? M.tune
+            : ((this.tuned = S.tune), S.tune.map(([i, d]) => [i === null ? null : DEGREE[i], d]))
+          : null,
+        storm: S.peril?.on ? 1 : 0,
+        quiet: S.peril?.on && w.isle.hazard === 'silence' ? 1 : 0,
+        giant: T && !T.done && T.st !== 'sleep' ? 1 : 0,
+        place: knots ? 'knots' : this.ui.dream.on ? 'dream' : this.ui.home.on ? 'room' : this.playing ? '' : 'title',
+        undone: knots ? knotsOn(S.isle).filter((id) => S.knots[id]).length : 0,
+        fight: F && F.st !== 'down' && F.st !== 'after' ? 1 : 0,
+        heat: F ? 1 - Math.min(F.me.puff / F.me.full, F.it.puff / F.it.full) : 0,
+        sea: clamp(sea / 8 + high * 0.4) * (1 - high * 0.55),
+        high,
+        folk: C.dist < 46 ? S.folk.filter((f) => Math.hypot(f.x - C.focus.x, f.z - C.focus.z) < 13).length : 0,
+      });
     }
-    if (!c || this.paused || !this.playing) { this.foot = null; return; } const f = this.foot ||= { x: c.x, z: c.z, go: 0 }, d = Math.hypot(c.x - f.x, c.z - f.z); f.x = c.x; f.z = c.z; f.go = d > 3 ? 0 : f.go + d; const stride = 0.75 + c.size * 0.55;
-    if (f.go > stride) { f.go %= stride; if (w.h(c.x, c.z) > -0.1) audio.play('step', { x: c.x, z: c.z, v: clamp(0.1 + c.size * 0.16, 0.1, 0.95), rate: 1.5 / (0.6 + c.size * 0.45) }); else if (Math.random() < 0.5) audio.play('plop', { x: c.x, z: c.z, v: 0.35, rate: 0.9 }); }
+    if (!c || this.paused || !this.playing) {
+      this.foot = null;
+      return;
+    }
+    const f = (this.foot ||= { x: c.x, z: c.z, go: 0 }),
+      d = Math.hypot(c.x - f.x, c.z - f.z);
+    f.x = c.x;
+    f.z = c.z;
+    f.go = d > 3 ? 0 : f.go + d;
+    const stride = 0.75 + c.size * 0.55;
+    if (f.go > stride) {
+      f.go %= stride;
+      if (w.h(c.x, c.z) > -0.1)
+        audio.play('step', {
+          x: c.x,
+          z: c.z,
+          v: clamp(0.1 + c.size * 0.16, 0.1, 0.95),
+          rate: 1.5 / (0.6 + c.size * 0.45),
+        });
+      else if (Math.random() < 0.5) audio.play('plop', { x: c.x, z: c.z, v: 0.35, rate: 0.9 });
+    }
   }
-  wake() { audio.wake(); }
-  setSound(on) { sync().settings.sound = on; saveAll(); audio.wake(); audio.setSound(on); }
+  wake() {
+    audio.wake();
+  }
+  setSound(on) {
+    sync().settings.sound = on;
+    saveAll();
+    audio.wake();
+    audio.setSound(on);
+  }
 
-  setMusic(on) { sync().settings.music = on; saveAll(); audio.wake(); audio.setMusic(on); }
-  fullScreen() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
+  setMusic(on) {
+    sync().settings.music = on;
+    saveAll();
+    audio.wake();
+    audio.setMusic(on);
+  }
+  fullScreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  }
   // Where a point in the world falls on the page, or null if it's behind you.
-  onScreen(x, y, z) { const v = spotV.set(x, y, z).project(this.view.camera); return v.z > 1 ? null : { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
-  picture(creature, opts) { return creature.wild || creature.deco || creature.tree ? snapshot(this.renderer, creature, opts) : portrait(this.renderer, creature, opts); }
+  onScreen(x, y, z) {
+    const v = spotV.set(x, y, z).project(this.view.camera);
+    return v.z > 1 ? null : { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
+  }
+  picture(creature, opts) {
+    return creature.wild || creature.deco || creature.tree
+      ? snapshot(this.renderer, creature, opts)
+      : portrait(this.renderer, creature, opts);
+  }
 
-  attach(world) { if (this.ui.small.on) this.ui.small.reset(); this.world = world; this.view.setWorld(world); this.shadows(this.quality < 4); this.listen(world); }
+  attach(world) {
+    if (this.ui.small.on) this.ui.small.reset();
+    this.world = world;
+    this.view.setWorld(world);
+    this.shadows(this.quality < 4);
+    this.listen(world);
+  }
   // Gets an island ready to draw while a card is up. Until then the picture stands still.
   async settle() {
-    const f = this.world.s.egg || this.world.s.creature; this.still = true;
-    try { await Promise.all([this.view.prepare(f.species), this.ui.helpers.prepare()]); } catch (e) { console.warn(e); } finally { this.still = false; }
+    const f = this.world.s.egg || this.world.s.creature;
+    this.still = true;
+    try {
+      await Promise.all([this.view.prepare(f.species), this.ui.helpers.prepare()]);
+    } catch (e) {
+      console.warn(e);
+    } finally {
+      this.still = false;
+    }
   }
   async start(slot, species, name) {
-    if (this.starting) return; this.starting = true; this.wake(); keepSafe(); this.ui.loading(); await cloud.settled(5000); this.starting = false;
+    if (this.starting) return;
+    this.starting = true;
+    this.wake();
+    keepSafe();
+    this.ui.loading();
+    await cloud.settled(5000);
+    this.starting = false;
     // A game from another computer, or another window, may have landed here while the egg was being picked.
-    if (sync().slots[slot]) return this.ui.title(TAKEN); setTimeout(async () => { this.slot = slot; openSlot(slot); this.attach(World.create({ seed: 7, species, name })); await this.settle(); this.begin(); }, 60);
+    if (sync().slots[slot]) return this.ui.title(TAKEN);
+    setTimeout(async () => {
+      this.slot = slot;
+      openSlot(slot);
+      this.attach(World.create({ seed: 7, species, name }));
+      await this.settle();
+      this.begin();
+    }, 60);
   }
   async load(slot) {
-    this.wake(); keepSafe(); this.ui.loading('Finding your island…');
-    if (cloud.player()) { if (Date.now() - cloud.cloud.saved > 30000) await cloud.pull(5000); if (cloud.cloud.clash[slot]) return this.ui.account.choose(slot); if (!sync().slots[slot]) return this.ui.title(); }
+    this.wake();
+    keepSafe();
+    this.ui.loading('Finding your island…');
+    if (cloud.player()) {
+      if (Date.now() - cloud.cloud.saved > 30000) await cloud.pull(5000);
+      if (cloud.cloud.clash[slot]) return this.ui.account.choose(slot);
+      if (!sync().slots[slot]) return this.ui.title();
+    }
     setTimeout(async () => {
-      try { const w = World.load(openSlot(slot)); if (!w) throw new Error('unknown save'); this.slot = slot; this.attach(w); await this.settle(); this.begin(); }
-      catch (e) { console.warn(e); this.playing = false; this.attach(World.create({ seed: 7 })); this.ui.title('That island could not be opened. Your other islands are fine.'); }
+      try {
+        const w = World.load(openSlot(slot));
+        if (!w) throw new Error('unknown save');
+        this.slot = slot;
+        this.attach(w);
+        await this.settle();
+        this.begin();
+      } catch (e) {
+        console.warn(e);
+        this.playing = false;
+        this.attach(World.create({ seed: 7 }));
+        this.ui.title('That island could not be opened. Your other islands are fine.');
+      }
     }, 60);
   }
   // Off along the shell road to another island. The game is saved first, so a hiccup loses nothing.
   sail(id) {
-    const w = this.world; if (!this.playing || this.sailing || !canSail(w.s, id)) return; this.ui.shaper.putBack(); this.controls.cancel(); this.controls.setCasting(false); w.s.trial = null; this.save(true); if (!this.playing) return; this.sound('chime'); this.ui.panels.voyage(w.s.isle, id); this.paused = this.sailing = true; const off = performance.now();
+    const w = this.world;
+    if (!this.playing || this.sailing || !canSail(w.s, id)) return;
+    this.ui.shaper.putBack();
+    this.controls.cancel();
+    this.controls.setCasting(false);
+    w.s.trial = null;
+    this.save(true);
+    if (!this.playing) return;
+    this.sound('chime');
+    this.ui.panels.voyage(w.s.isle, id);
+    this.paused = this.sailing = true;
+    const off = performance.now();
     setTimeout(async () => {
-      try { const next = w.sail(id); if (ISLES[id].titan) warmTitan(ISLES[id].titan); this.attach(next); await this.settle(); setTimeout(() => { this.begin(); this.ui.panels.arrive(next); }, Math.max(0, 2900 - (performance.now() - off))); }
-      catch (e) { console.warn(e); this.sailing = false; this.load(this.slot); }
+      try {
+        const next = w.sail(id);
+        if (ISLES[id].titan) warmTitan(ISLES[id].titan);
+        this.attach(next);
+        await this.settle();
+        setTimeout(
+          () => {
+            this.begin();
+            this.ui.panels.arrive(next);
+          },
+          Math.max(0, 2900 - (performance.now() - off)),
+        );
+      } catch (e) {
+        console.warn(e);
+        this.sailing = false;
+        this.load(this.slot);
+      }
     }, 500);
   }
-  begin() { this.warned = undefined; const f = this.world.s.egg || this.world.s.creature; this.view.warmUp(f.species); warmPortrait(this.renderer, f.species); readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
-    this.playing = true; this.paused = this.sailing = false; this.reckon(); this.controls.cancel(); this.controls.setCasting(false); this.controls.follow = false; Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 }); if (this.world.s.isle === 'own') Object.assign(this.controls.want, { x: 4, z: 16, dist: 48, yaw: 0.25, pitch: 0.72 }); this.ui.enter(); this.ui.home.prepare(); this.ui.knots.prepare(); this.ui.small.prepare(); this.save();
+  begin() {
+    this.warned = undefined;
+    const f = this.world.s.egg || this.world.s.creature;
+    this.view.warmUp(f.species);
+    warmPortrait(this.renderer, f.species);
+    readShape(SHAPES.circle.map(([x, y]) => [x * 200, y * 200]));
+    this.playing = true;
+    this.paused = this.sailing = false;
+    this.reckon();
+    this.controls.cancel();
+    this.controls.setCasting(false);
+    this.controls.follow = false;
+    Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 });
+    if (this.world.s.isle === 'own')
+      Object.assign(this.controls.want, { x: 4, z: 16, dist: 48, yaw: 0.25, pitch: 0.72 });
+    this.ui.enter();
+    this.ui.home.prepare();
+    this.ui.knots.prepare();
+    this.ui.small.prepare();
+    this.save();
     if (this.world.s.won && !this.world.s.won.seen) this.finale(this.world, 1500); // closed the game before the ending came up
   }
   // One last look at the creature before the story ends.
   finale(w, ms, fireworks) {
-    this.ui.small.leave(); const c = w.s.creature, C = this.controls; if (!this.ui.panels.close() && this.paused) this.ui.hide(), this.paused = false; C.cancel(); C.setCasting(false); C.closeUp(c, 9 + 5 * c.size); C.follow = true;
-    document.body.classList.add('finale'); fireworks?.(c, Math.floor(ms / 400));
-    setTimeout(() => { if (this.world === w && this.playing && !w.s.won.seen) this.ui.ending(w); }, ms);
+    this.ui.small.leave();
+    const c = w.s.creature,
+      C = this.controls;
+    if (!this.ui.panels.close() && this.paused) (this.ui.hide(), (this.paused = false));
+    C.cancel();
+    C.setCasting(false);
+    C.closeUp(c, 9 + 5 * c.size);
+    C.follow = true;
+    document.body.classList.add('finale');
+    fireworks?.(c, Math.floor(ms / 400));
+    setTimeout(() => {
+      if (this.world === w && this.playing && !w.s.won.seen) this.ui.ending(w);
+    }, ms);
   }
-  quit() { this.save(true); this.playing = false; this.paused = false; this.ui.title(); }
+  quit() {
+    this.save(true);
+    this.playing = false;
+    this.paused = false;
+    this.ui.title();
+  }
   save(now) {
-    if (!this.playing || !this.world) return; const held = this.ui.shaper.moving, own = this.world.s.own; if (held) own.deco.push(held); // something being moved is still yours
-    const ok = writeSlot(this.slot, this.world.save()); if (held) own.deco.pop(); if (ok === true) cloud.push(now); if (ok === true || this.warned === ok) return; this.warned = ok;
-    if (ok !== 'elsewhere') return this.ui.toast('This browser isn’t letting the game save.', 'bad'); this.elsewhere();
+    if (!this.playing || !this.world) return;
+    const held = this.ui.shaper.moving,
+      own = this.world.s.own;
+    if (held) own.deco.push(held); // something being moved is still yours
+    const ok = writeSlot(this.slot, this.world.save());
+    if (held) own.deco.pop();
+    if (ok === true) cloud.push(now);
+    if (ok === true || this.warned === ok) return;
+    this.warned = ok;
+    if (ok !== 'elsewhere') return this.ui.toast('This browser isn’t letting the game save.', 'bad');
+    this.elsewhere();
   }
   // Anything done here from now on would be lost, so stop.
   elsewhere() {
-    this.controls.cancel(); this.controls.setCasting(false);
-    this.ui.panels.card('<h1>Played somewhere else</h1><p class="lead">These islands have been played in another window or on another computer since you opened them here. That newer game is safe.</p><p>Carry on there, or open the newer game here from the title.</p><div class="row"><button class="big go" data-a="title">Back to the title</button></div>').onclick = (e) => { if (e.target.closest('[data-a="title"]')) { this.ui.panels.open = false; this.paused = false; this.ui.title(); } };
+    this.controls.cancel();
+    this.controls.setCasting(false);
+    this.ui.panels.card(
+      '<h1>Played somewhere else</h1><p class="lead">These islands have been played in another window or on another computer since you opened them here. That newer game is safe.</p><p>Carry on there, or open the newer game here from the title.</p><div class="row"><button class="big go" data-a="title">Back to the title</button></div>',
+    ).onclick = (e) => {
+      if (e.target.closest('[data-a="title"]')) {
+        this.ui.panels.open = false;
+        this.paused = false;
+        this.ui.title();
+      }
+    };
     this.playing = false;
   }
-  pickMiracle(m) { if (!this.playing || this.paused || this.world.s.tussle) return; if (this.world.s.trial?.ask) return this.ui.toast('This one has to be drawn. Hold the button and draw the shape.', 'plain'); this.controls.setCasting(false); if (this.world.hand.charge === m) { this.world.hand.charge = null; return; } if (this.world.charge(m)) this.world.hand.charge = m; else this.sound('no'); }
+  pickMiracle(m) {
+    if (!this.playing || this.paused || this.world.s.tussle) return;
+    if (this.world.s.trial?.ask)
+      return this.ui.toast('This one has to be drawn. Hold the button and draw the shape.', 'plain');
+    this.controls.setCasting(false);
+    if (this.world.hand.charge === m) {
+      this.world.hand.charge = null;
+      return;
+    }
+    if (this.world.charge(m)) this.world.hand.charge = m;
+    else this.sound('no');
+  }
 
   listen(w) {
-    const fireworks = (at, n) => { for (let i = 0; i < n; i++) setTimeout(() => { if (this.world === w && !this.paused) w.fx('party', at.x + Math.cos(i * 2.4) * 8, at.z + Math.sin(i * 2.4) * 8, { y: w.h(at.x, at.z) + 6 + (i % 3) * 2, dark: at.fear === undefined ? w.s.god.align < -0.1 : at.fear > at.love }); }, i * 350); };
-    this.ui.helpers.listen(w); this.ui.bouts.listen(w); this.ui.shaper.listen(w); this.ui.small.listen(w);
-    const ui = this.ui, say = (t, k) => { if (this.playing) ui.toast(t, k); }, rich = (t, k) => { if (this.playing) ui.toast(t, k, true); }, me = () => w.s.creature?.name || 'Your creature', told = {};
-    w.on('sfx', (e) => { if (e.x === undefined || Math.hypot(e.x - this.controls.cam.focus.x, e.z - this.controls.cam.focus.z) < 55 + this.controls.cam.dist) this.sound(e.name, e); });
+    const fireworks = (at, n) => {
+      for (let i = 0; i < n; i++)
+        setTimeout(() => {
+          if (this.world === w && !this.paused)
+            w.fx('party', at.x + Math.cos(i * 2.4) * 8, at.z + Math.sin(i * 2.4) * 8, {
+              y: w.h(at.x, at.z) + 6 + (i % 3) * 2,
+              dark: at.fear === undefined ? w.s.god.align < -0.1 : at.fear > at.love,
+            });
+        }, i * 350);
+    };
+    this.ui.helpers.listen(w);
+    this.ui.bouts.listen(w);
+    this.ui.shaper.listen(w);
+    this.ui.small.listen(w);
+    const ui = this.ui,
+      say = (t, k) => {
+        if (this.playing) ui.toast(t, k);
+      },
+      rich = (t, k) => {
+        if (this.playing) ui.toast(t, k, true);
+      },
+      me = () => w.s.creature?.name || 'Your creature',
+      told = {};
+    w.on('sfx', (e) => {
+      if (
+        e.x === undefined ||
+        Math.hypot(e.x - this.controls.cam.focus.x, e.z - this.controls.cam.focus.z) < 55 + this.controls.cam.dist
+      )
+        this.sound(e.name, e);
+    });
     w.on('toast', (e) => say(e.text, e.tone));
-    w.on('grab', (e) => { this.sound('grab'); if (e.kind === 'folk') this.sound('yelp'); });
-    w.on('outOfReach', () => { this.sound('no'); say(w.s.creature ? 'Your power doesn’t reach that far. Call your creature there (C) and it will.' : 'Your power doesn’t reach that far yet.'); });
-    w.on('cast', (e) => this.sound({ rain: 'rain', lightning: 'thunder', fireball: 'whoosh', gust: 'wind', slumber: 'sigh', quake: 'crack', skyfall: 'chime', flock: 'giggle', mighty: 'faithful', dawn: 'faithful', echo: 'chime' }[e.m] || 'miracle'));
-    w.on('hatched', (c) => { setTimeout(() => { if (this.world === w && this.playing) this.ui.home.prepare(); }, 9000); // so the first visit home doesn't stall
-      const C = this.controls; C.shy = 3.5; c.ry = C.cam.yaw; C.closeUp(c, 10, 4); this.sound('learned'); setTimeout(() => this.sound('hello'), 700); say(`${c.name} has hatched!`, 'good'); });
-    w.on('did', ({ id }) => { if (id === 'scare') this.sound('roar'); 
+    w.on('grab', (e) => {
+      this.sound('grab');
+      if (e.kind === 'folk') this.sound('yelp');
+    });
+    w.on('outOfReach', () => {
+      this.sound('no');
+      say(
+        w.s.creature
+          ? 'Your power doesn’t reach that far. Call your creature there (C) and it will.'
+          : 'Your power doesn’t reach that far yet.',
+      );
+    });
+    w.on('cast', (e) =>
+      this.sound(
+        {
+          rain: 'rain',
+          lightning: 'thunder',
+          fireball: 'whoosh',
+          gust: 'wind',
+          slumber: 'sigh',
+          quake: 'crack',
+          skyfall: 'chime',
+          flock: 'giggle',
+          mighty: 'faithful',
+          dawn: 'faithful',
+          echo: 'chime',
+        }[e.m] || 'miracle',
+      ),
+    );
+    w.on('hatched', (c) => {
+      setTimeout(() => {
+        if (this.world === w && this.playing) this.ui.home.prepare();
+      }, 9000); // so the first visit home doesn't stall
+      const C = this.controls;
+      C.shy = 3.5;
+      c.ry = C.cam.yaw;
+      C.closeUp(c, 10, 4);
+      this.sound('learned');
+      setTimeout(() => this.sound('hello'), 700);
+      say(`${c.name} has hatched!`, 'good');
+    });
+    w.on('did', ({ id }) => {
+      if (id === 'scare') this.sound('roar');
       // Bad behavior is always news. A good habit is only worth mentioning now and then.
-      const m = ACTIONS[id].moral; if (m < 0 || (m > 0 && w.s.t - (told[id] ?? -999) > 150)) { told[id] = w.s.t; say(`${me()} was ${ui.doing(id)}.`, m > 0 ? 'good' : 'bad'); }
+      const m = ACTIONS[id].moral;
+      if (m < 0 || (m > 0 && w.s.t - (told[id] ?? -999) > 150)) {
+        told[id] = w.s.t;
+        say(`${me()} was ${ui.doing(id)}.`, m > 0 ? 'good' : 'bad');
+      }
     });
     w.on('learn', (e) => {
       if (e.asleep) return say(`${me()} smiles in its sleep. Praise it when it’s awake and has just done something.`);
       if (!e.id) return say(e.good ? `${me()} enjoyed that.` : `${me()} doesn’t know what it did wrong.`);
       ui.unsay(`${me()} was ${ui.doing(e.id)}.`);
       if (e.same) return rich(`${esc(me())} already knows how you feel about <b>${ui.doing(e.id)}</b>.`);
-      const bar = (v) => `<span class="op"><i class="${v > 0 ? 'yes' : 'no'}" style="${v > 0 ? `left:50%;width:${v * 50}%` : `right:50%;width:${-v * 50}%`}"></i></span>`;
-      rich(`${esc(me())} ${e.stopped ? 'stopped, and ' : ''}now likes <b>${ui.doing(e.id)}</b> ${e.good ? 'more' : 'less'} ${bar(e.after)}`, e.good ? 'good' : 'bad');
+      const bar = (v) =>
+        `<span class="op"><i class="${v > 0 ? 'yes' : 'no'}" style="${v > 0 ? `left:50%;width:${v * 50}%` : `right:50%;width:${-v * 50}%`}"></i></span>`;
+      rich(
+        `${esc(me())} ${e.stopped ? 'stopped, and ' : ''}now likes <b>${ui.doing(e.id)}</b> ${e.good ? 'more' : 'less'} ${bar(e.after)}`,
+        e.good ? 'good' : 'bad',
+      );
     });
     w.on('noticed', ({ id }) => rich(`${esc(me())} saw you, and is thinking about <b>${ui.doing(id)}</b>.`, 'plain'));
-    w.on('creatureLearned', ({ m }) => { this.sound('learned'); say(`${me()} has learned ${MIRACLES[m].name} by watching you!`, 'good'); });
-    w.on('learnedMiracle', ({ m }) => { this.sound('learned'); say(`You learned ${MIRACLES[m].name}. ${MIRACLES[m].text}.`, 'good'); });
-    w.on('faithful', (v) => { this.sound('faithful'); say(`${v.name} believes in you!`, 'good'); fireworks(v, 7); });
-    w.on('answered', ({ v, want }) => { say(`${v.name} asked for ${want}, and got it. They won’t forget.`, 'good'); w.fx('hearts', v.x, v.z, { y: w.h(v.x, v.z) + 4 }); });
+    w.on('creatureLearned', ({ m }) => {
+      this.sound('learned');
+      say(`${me()} has learned ${MIRACLES[m].name} by watching you!`, 'good');
+    });
+    w.on('learnedMiracle', ({ m }) => {
+      this.sound('learned');
+      say(`You learned ${MIRACLES[m].name}. ${MIRACLES[m].text}.`, 'good');
+    });
+    w.on('faithful', (v) => {
+      this.sound('faithful');
+      say(`${v.name} believes in you!`, 'good');
+      fireworks(v, 7);
+    });
+    w.on('answered', ({ v, want }) => {
+      say(`${v.name} asked for ${want}, and got it. They won’t forget.`, 'good');
+      w.fx('hearts', v.x, v.z, { y: w.h(v.x, v.z) + 4 });
+    });
     w.on('lostFaith', (v) => say(`${v.name} has stopped believing in you.`, 'bad'));
-    w.on('job', ({ e, job }) => say(`${e.name} is now a ${{ farm: 'farmer', wood: 'woodcutter', build: 'builder' }[job]}.`));
-    w.on('born', ({ v, c }) => { if (v.faithful) { this.sound('born'); say(`A baby in ${v.name}! Welcome, ${c.name}.`); } });
-    w.on('lesson', (e) => { this.sound('store'); if (e.finished && ui.helpers.level === 'off') say('That’s everything you need. The rest is up to you.', 'good'); });
-    w.on('wish', ({ id, more }) => { this.sound('call'); const o = wishInfo(w, id); say(more ? `“${o.title}” isn’t over yet. There’s a new part to it.` : `A wish from ${w.s.villages.find((v) => v.id === o.vid).name}: ${o.title}`); });
-    w.on('dropped', (e) => { const home = homeOf(w, e), v = w.s.villages.find((o) => dist2(o.x, o.z, e.x, e.z) < 22); if (home && v && v !== home) say(`This is ${v.name}. ${e.name} lives in ${home.name}.`); });
-    w.on('wishDone', ({ id, res, text, good, alone, title }) => { this.sound(good === -1 ? 'no' : 'faithful'); say(`${alone ? `${me()} settled “${title}”. ` : ''}${text.replaceAll('{n}', me())}`, good === -1 ? 'bad' : 'good'); if (id === 'festival' && res === 'won') fireworks(w.s.villages.find((v) => v.id === 'reedmere'), 9); });
-    w.on('changed', ({ text, tone }) => { const c = w.s.creature; this.sound('learned'); say(text, tone); w.fx(tone === 'bad' ? 'cross' : 'mend', c.x, c.z, { y: c.y + 1.4 * c.size }); });
-    w.on('won', () => { this.sound('faithful'); const egg = Object.keys(SPECIES).find((k) => SPECIES[k].from === w.s.isle); if (this.playing && egg && addEgg(egg)) w.s.won.egg = egg; setTimeout(() => { if (this.world === w && this.playing) this.finale(w, 6500, fireworks); }, w.s.titan ? 3500 : 0); });
+    w.on('job', ({ e, job }) =>
+      say(`${e.name} is now a ${{ farm: 'farmer', wood: 'woodcutter', build: 'builder' }[job]}.`),
+    );
+    w.on('born', ({ v, c }) => {
+      if (v.faithful) {
+        this.sound('born');
+        say(`A baby in ${v.name}! Welcome, ${c.name}.`);
+      }
+    });
+    w.on('lesson', (e) => {
+      this.sound('store');
+      if (e.finished && ui.helpers.level === 'off') say('That’s everything you need. The rest is up to you.', 'good');
+    });
+    w.on('wish', ({ id, more }) => {
+      this.sound('call');
+      const o = wishInfo(w, id);
+      say(
+        more
+          ? `“${o.title}” isn’t over yet. There’s a new part to it.`
+          : `A wish from ${w.s.villages.find((v) => v.id === o.vid).name}: ${o.title}`,
+      );
+    });
+    w.on('dropped', (e) => {
+      const home = homeOf(w, e),
+        v = w.s.villages.find((o) => dist2(o.x, o.z, e.x, e.z) < 22);
+      if (home && v && v !== home) say(`This is ${v.name}. ${e.name} lives in ${home.name}.`);
+    });
+    w.on('wishDone', ({ id, res, text, good, alone, title }) => {
+      this.sound(good === -1 ? 'no' : 'faithful');
+      say(
+        `${alone ? `${me()} settled “${title}”. ` : ''}${text.replaceAll('{n}', me())}`,
+        good === -1 ? 'bad' : 'good',
+      );
+      if (id === 'festival' && res === 'won')
+        fireworks(
+          w.s.villages.find((v) => v.id === 'reedmere'),
+          9,
+        );
+    });
+    w.on('changed', ({ text, tone }) => {
+      const c = w.s.creature;
+      this.sound('learned');
+      say(text, tone);
+      w.fx(tone === 'bad' ? 'cross' : 'mend', c.x, c.z, { y: c.y + 1.4 * c.size });
+    });
+    w.on('won', () => {
+      this.sound('faithful');
+      const egg = Object.keys(SPECIES).find((k) => SPECIES[k].from === w.s.isle);
+      if (this.playing && egg && addEgg(egg)) w.s.won.egg = egg;
+      setTimeout(
+        () => {
+          if (this.world === w && this.playing) this.finale(w, 6500, fireworks);
+        },
+        w.s.titan ? 3500 : 0,
+      );
+    });
     // ---- the wider sea ----
     w.on('titan', ({ id, st, tired, kind, who }) => {
       const T = TITANS[id];
-      if (st === 'wake') { this.sound('giant'); say(T.wake, 'bad'); ui.focusGiant(); this.controls.flyTo(w.s.titan.x, w.s.titan.z, 58 * w.s.titan.size + 12); this.controls.want.pitch = 0.5; }
-      else if (st === 'calmer' && tired && w.s.t - (told.tired ?? -99) > 12) { told.tired = w.s.t; say(`${T.name} has had enough ${MIRACLES[kind]?.name || (kind === 'dance' ? 'cuddling' : 'food')} for now. Try something else it likes.`); }
-      else if (st === 'happy' || st === 'beaten') { this.sound(st === 'happy' ? 'sigh' : 'boom'); say(T[st], st === 'happy' ? 'good' : 'bad'); setTimeout(() => audio.sing(w.s.verses.length), 1400); fireworks(w.s.titan, 7); void who; }
+      if (st === 'wake') {
+        this.sound('giant');
+        say(T.wake, 'bad');
+        ui.focusGiant();
+        this.controls.flyTo(w.s.titan.x, w.s.titan.z, 58 * w.s.titan.size + 12);
+        this.controls.want.pitch = 0.5;
+      } else if (st === 'calmer' && tired && w.s.t - (told.tired ?? -99) > 12) {
+        told.tired = w.s.t;
+        say(
+          `${T.name} has had enough ${MIRACLES[kind]?.name || (kind === 'dance' ? 'cuddling' : 'food')} for now. Try something else it likes.`,
+        );
+      } else if (st === 'happy' || st === 'beaten') {
+        this.sound(st === 'happy' ? 'sigh' : 'boom');
+        say(T[st], st === 'happy' ? 'good' : 'bad');
+        setTimeout(() => audio.sing(w.s.verses.length), 1400);
+        fireworks(w.s.titan, 7);
+        void who;
+      }
     });
-    w.on('peril', ({ kind, st, harm }) => { const P = PERILS[kind]; if (st === 'warn') { this.sound('wind'); say(P.warn, 'bad'); } else if (st === 'on') { this.sound(kind === 'eruption' ? 'boom' : kind === 'murks' ? 'giggle' : 'wind'); } else if (st === 'stopped') { this.sound('learned'); say(P.won, 'good'); } else say(`It’s over. ${harm ? P.cost : 'Nothing was lost, this time.'}`, harm ? 'bad' : 'plain'); });
-    w.on('trial', (e) => { if (e.st === 'start') { this.sound('call'); ui.panels.trialOn(e.id); } else { this.controls.setCasting(false); if (e.medal) this.sound('medal'); if (this.playing) ui.panels.trialOver(e); } });
-    w.on('shell', ({ n, of, line, who }) => { this.sound('chime'); say(`${who === 'creature' ? `${me()} found a shell! ` : ''}The shell sings: “${line}” (${n} of ${of})`, 'good'); });
-    w.on('finery', ({ id }) => { this.sound('learned'); setTimeout(() => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under Mind, then Wardrobe.`, 'good'), 900); });
-    w.on('ravel', ({ prize }) => { if (prize) { if (prize.paint) ui.freshPaint = prize.paint; setTimeout(() => this.sound('medal'), 700); } }); w.on('goldthread', () => setTimeout(() => this.sound('chime'), 350));
+    w.on('peril', ({ kind, st, harm }) => {
+      const P = PERILS[kind];
+      if (st === 'warn') {
+        this.sound('wind');
+        say(P.warn, 'bad');
+      } else if (st === 'on') {
+        this.sound(kind === 'eruption' ? 'boom' : kind === 'murks' ? 'giggle' : 'wind');
+      } else if (st === 'stopped') {
+        this.sound('learned');
+        say(P.won, 'good');
+      } else say(`It’s over. ${harm ? P.cost : 'Nothing was lost, this time.'}`, harm ? 'bad' : 'plain');
+    });
+    w.on('trial', (e) => {
+      if (e.st === 'start') {
+        this.sound('call');
+        ui.panels.trialOn(e.id);
+      } else {
+        this.controls.setCasting(false);
+        if (e.medal) this.sound('medal');
+        if (this.playing) ui.panels.trialOver(e);
+      }
+    });
+    w.on('shell', ({ n, of, line, who }) => {
+      this.sound('chime');
+      say(`${who === 'creature' ? `${me()} found a shell! ` : ''}The shell sings: “${line}” (${n} of ${of})`, 'good');
+    });
+    w.on('finery', ({ id }) => {
+      this.sound('learned');
+      setTimeout(
+        () => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under Mind, then Wardrobe.`, 'good'),
+        900,
+      );
+    });
+    w.on('ravel', ({ prize }) => {
+      if (prize) {
+        if (prize.paint) ui.freshPaint = prize.paint;
+        setTimeout(() => this.sound('medal'), 700);
+      }
+    });
+    w.on('goldthread', () => setTimeout(() => this.sound('chime'), 350));
     // ---- playing ----
-    w.on('ball', (e) => { if (e.st === 'new') ui.helpers.say('ball'); else if (e.st === 'caught') { this.sound('cheer'); say(`${me()} caught it!`, 'good'); } else if (e.st === 'back') { if (e.n > 1) say(e.best ? `${e.n} times back and forth. That’s a record!` : `${e.n} times back and forth.`, e.best ? 'good' : 'plain'); } });
-    w.on('ball', (e) => { if (e.st === 'thrown') this.controls.watch(theBall(w)); }); w.on('skipping', (e) => this.controls.watch(e, true));
-    w.on('noball', ({ st }) => { if (w.s.t - (told.noball ?? -99) < 12) return; told.noball = w.s.t; say({ asleep: `${me()} is asleep. It’ll want to play when it wakes up.`, tired: `${me()} is too tired to play just now.`, far: `${me()} is too far away to notice. Call it over with C.`, told: `${me()} thinks it isn’t allowed to play with the ball. You told it so.` }[st]); });
-    w.on('skips', ({ n, best }) => { ui.helpers.say('skips'); if (n > 1) say(`${n} skips${best ? '. Your best yet!' : '.'}`, best ? 'good' : 'plain'); });
-    w.on('statue', (e) => { this.sound(e.st === 'up' ? 'learned' : 'crash'); say(e.st === 'up' ? `${e.v} has carved a statue of ${me()}.` : `${e.v} has pulled down its statue of ${me()}.`, e.st === 'up' ? 'good' : 'bad'); ui.helpers.say(e.st === 'up' ? 'carved' : 'toppled'); });
-    w.on('door', (e) => { if (e.st === 'lit') say(e.n < e.of ? `A picture stone is glowing. ${e.n} of ${e.of}.` : 'Every stone is glowing.', 'good'); else { ui.freshPaint = e.paint; ui.helpers.say('dooropen'); ui.knots.prepare(); fireworks(w.s.spots.door, 5); setTimeout(() => say(`The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under Mind, then Wardrobe.`, 'good'), 2600); } });
+    w.on('ball', (e) => {
+      if (e.st === 'new') ui.helpers.say('ball');
+      else if (e.st === 'caught') {
+        this.sound('cheer');
+        say(`${me()} caught it!`, 'good');
+      } else if (e.st === 'back') {
+        if (e.n > 1)
+          say(
+            e.best ? `${e.n} times back and forth. That’s a record!` : `${e.n} times back and forth.`,
+            e.best ? 'good' : 'plain',
+          );
+      }
+    });
+    w.on('ball', (e) => {
+      if (e.st === 'thrown') this.controls.watch(theBall(w));
+    });
+    w.on('skipping', (e) => this.controls.watch(e, true));
+    w.on('noball', ({ st }) => {
+      if (w.s.t - (told.noball ?? -99) < 12) return;
+      told.noball = w.s.t;
+      say(
+        {
+          asleep: `${me()} is asleep. It’ll want to play when it wakes up.`,
+          tired: `${me()} is too tired to play just now.`,
+          far: `${me()} is too far away to notice. Call it over with C.`,
+          told: `${me()} thinks it isn’t allowed to play with the ball. You told it so.`,
+        }[st],
+      );
+    });
+    w.on('skips', ({ n, best }) => {
+      ui.helpers.say('skips');
+      if (n > 1) say(`${n} skips${best ? '. Your best yet!' : '.'}`, best ? 'good' : 'plain');
+    });
+    w.on('statue', (e) => {
+      this.sound(e.st === 'up' ? 'learned' : 'crash');
+      say(
+        e.st === 'up' ? `${e.v} has carved a statue of ${me()}.` : `${e.v} has pulled down its statue of ${me()}.`,
+        e.st === 'up' ? 'good' : 'bad',
+      );
+      ui.helpers.say(e.st === 'up' ? 'carved' : 'toppled');
+    });
+    w.on('door', (e) => {
+      if (e.st === 'lit')
+        say(e.n < e.of ? `A picture stone is glowing. ${e.n} of ${e.of}.` : 'Every stone is glowing.', 'good');
+      else {
+        ui.freshPaint = e.paint;
+        ui.helpers.say('dooropen');
+        ui.knots.prepare();
+        fireworks(w.s.spots.door, 5);
+        setTimeout(
+          () =>
+            say(
+              `The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under Mind, then Wardrobe.`,
+              'good',
+            ),
+          2600,
+        );
+      }
+    });
     w.on('marked', () => ui.helpers.say('marked'));
-    w.on('knack', () => { this.sound('learned'); say(`${me()} is ready for a new knack. Pick one in its panel.`, 'good'); });
-    w.on('knackChosen', ({ k }) => { this.sound('faithful'); say(`${me()} now has ${KNACKS[k].name}. ${KNACKS[k].text}`, 'good'); });
-    w.on('project', ({ v, kind }) => { this.sound('store'); say(`${v.name} has started on a ${TOWN[kind].name.toLowerCase()}.`, 'good'); });
+    w.on('knack', () => {
+      this.sound('learned');
+      say(`${me()} is ready for a new knack. Pick one in its panel.`, 'good');
+    });
+    w.on('knackChosen', ({ k }) => {
+      this.sound('faithful');
+      say(`${me()} now has ${KNACKS[k].name}. ${KNACKS[k].text}`, 'good');
+    });
+    w.on('project', ({ v, kind }) => {
+      this.sound('store');
+      say(`${v.name} has started on a ${TOWN[kind].name.toLowerCase()}.`, 'good');
+    });
   }
 
-  simulate(dt) { this.acc = Math.min(this.acc + dt, 0.12); while (this.acc >= STEP) { this.world.step(STEP); this.acc -= STEP; } }
-  frame() { const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (dt <= 0) return; this.tune(dt); this.tick(dt); }
+  simulate(dt) {
+    this.acc = Math.min(this.acc + dt, 0.12);
+    while (this.acc >= STEP) {
+      this.world.step(STEP);
+      this.acc -= STEP;
+    }
+  }
+  frame() {
+    const now = performance.now(),
+      dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    if (dt <= 0) return;
+    this.tune(dt);
+    this.tick(dt);
+  }
   // How much is done, worked out every few seconds. Every tenth of the way gets a mention.
   reckon() {
-    this.tallyIn = 3; const s = this.world.s, t = tally(s), was = this.done; this.done = { ...t, w: this.world }; if (!s.creature) return;
-    if (t.pct === 100 && !s.ever.all) { s.ever.all = true; this.sound('faithful'); const w = this.world, c = s.creature; for (let i = 0; i < 24; i++) setTimeout(() => { if (this.world === w && !this.paused) w.fx('party', c.x + Math.cos(i * 2.4) * 9, c.z + Math.sin(i * 2.4) * 9, { y: w.h(c.x, c.z) + 7 + (i % 3) * 2 }); }, i * 170); setTimeout(() => this.ui.panels.everything(this.world), 4200); }
-    else if (was?.w === this.world && Math.floor(t.pct / 10) > Math.floor(was.pct / 10)) { this.sound('chime'); this.ui.toast(`You’ve done ${Math.floor(t.pct / 10) * 10}% of everything.`, 'good'); }
+    this.tallyIn = 3;
+    const s = this.world.s,
+      t = tally(s),
+      was = this.done;
+    this.done = { ...t, w: this.world };
+    if (!s.creature) return;
+    if (t.pct === 100 && !s.ever.all) {
+      s.ever.all = true;
+      this.sound('faithful');
+      const w = this.world,
+        c = s.creature;
+      for (let i = 0; i < 24; i++)
+        setTimeout(() => {
+          if (this.world === w && !this.paused)
+            w.fx('party', c.x + Math.cos(i * 2.4) * 9, c.z + Math.sin(i * 2.4) * 9, {
+              y: w.h(c.x, c.z) + 7 + (i % 3) * 2,
+            });
+        }, i * 170);
+      setTimeout(() => this.ui.panels.everything(this.world), 4200);
+    } else if (was?.w === this.world && Math.floor(t.pct / 10) > Math.floor(was.pct / 10)) {
+      this.sound('chime');
+      this.ui.toast(`You’ve done ${Math.floor(t.pct / 10) * 10}% of everything.`, 'good');
+    }
   }
   // One frame of game and picture. Tests call this directly.
   tick(dt) {
-    if (!this.world || this.still) return; this.hear(dt);
+    if (!this.world || this.still) return;
+    this.hear(dt);
     if (this.ui.home.on) return this.ui.home.tick(dt); // indoors: the island waits
-    if (this.ui.knots.on) return this.ui.knots.tick(dt); if (this.ui.dream.on) return this.ui.dream.tick(dt);
-    if (!this.playing) { this.controls.want.yaw += dt * 0.04; Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 }); }
+    if (this.ui.knots.on) return this.ui.knots.tick(dt);
+    if (this.ui.dream.on) return this.ui.dream.tick(dt);
+    if (!this.playing) {
+      this.controls.want.yaw += dt * 0.04;
+      Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 });
+    }
     if (!this.paused) this.simulate(dt);
-    const small = this.ui.small; if (small.on) { small.update(this.paused ? 0 : dt); this.hand.group.visible = false; } else { this.controls.update(dt); (this.wear ||= new Handwear(this.hand, true)).set(this.world.s.tiny?.hand); this.wear.update(performance.now() / 1000); this.hand.group.visible &&= this.playing && !this.paused; }
-    const m = this.world.s.creature, S = this.world.s;
+    const small = this.ui.small;
+    if (small.on) {
+      small.update(this.paused ? 0 : dt);
+      this.hand.group.visible = false;
+    } else {
+      this.controls.update(dt);
+      (this.wear ||= new Handwear(this.hand, true)).set(this.world.s.tiny?.hand);
+      this.wear.update(performance.now() / 1000);
+      this.hand.group.visible &&= this.playing && !this.paused;
+    }
+    const m = this.world.s.creature,
+      S = this.world.s;
     if (this.playing && (this.tallyIn = (this.tallyIn ?? 0) - dt) < 0) this.reckon();
-    if (this.playing) { const g = this.ui.goalNow().at; this.view.setMarker(g ? { x: g.x, z: g.z, lift: g === m ? 3.4 * m.size + 1 : g === S.titan ? 13 : g.kind === 'store' ? 7.5 : 5 } : null); this.ui.hud(); const c = this.controls; this.ui.label(small.on || c.mode === 'pan' || c.mode === 'orbit' || this.paused || c.mouse.onLand === false ? null : c.hit, c.mouse.x, c.mouse.y); if (!this.paused && (this.saveIn -= dt) < 0) { this.saveIn = 20; this.save(); } } else this.view.setMarker(null);
-    this.view.update(this.paused ? 0.0001 : dt, this.controls.cam); small.pose(this.paused ? 0 : dt); this.renderer.render(this.view.scene, this.view.camera); if (small.on) small.develop(this.renderer.domElement); this.ui.bubble(); this.ui.names(); this.ui.helpers.update(dt); this.ui.helpers.draw(dt);
+    if (this.playing) {
+      const g = this.ui.goalNow().at;
+      this.view.setMarker(
+        g
+          ? { x: g.x, z: g.z, lift: g === m ? 3.4 * m.size + 1 : g === S.titan ? 13 : g.kind === 'store' ? 7.5 : 5 }
+          : null,
+      );
+      this.ui.hud();
+      const c = this.controls;
+      this.ui.label(
+        small.on || c.mode === 'pan' || c.mode === 'orbit' || this.paused || c.mouse.onLand === false ? null : c.hit,
+        c.mouse.x,
+        c.mouse.y,
+      );
+      if (!this.paused && (this.saveIn -= dt) < 0) {
+        this.saveIn = 20;
+        this.save();
+      }
+    } else this.view.setMarker(null);
+    this.view.update(this.paused ? 0.0001 : dt, this.controls.cam);
+    small.pose(this.paused ? 0 : dt);
+    this.renderer.render(this.view.scene, this.view.camera);
+    if (small.on) small.develop(this.renderer.domElement);
+    this.ui.bubble();
+    this.ui.names();
+    this.ui.helpers.update(dt);
+    this.ui.helpers.draw(dt);
   }
   // Sharpness follows what this computer can manage: down a step when frames run long, back up after a calm spell. If a step up
   // turns out to be too much, wait longer before trying it again. Shadows go last.
   tune(dt) {
     // One long frame is a hitch; several in a row mean this computer is struggling.
-    this.hitch = dt > 0.09 ? (this.hitch || 0) + 1 : 0; if (document.hidden || this.hitch === 1) return;
-    this.pace = this.pace ? this.pace + (dt - this.pace) * 0.04 : 0.016; this.since = (this.since || 0) + dt; this.slow = this.pace > 0.0215 ? this.slow + dt : Math.max(0, this.slow - dt * 2); this.calm = this.pace < 0.0178 ? (this.calm || 0) + dt : 0;
-    if (this.slow > 3.5 && this.quality < 4) { if (this.rose && this.since < 25) this.patience = Math.min(900, (this.patience || 30) * 3); this.sharp(this.quality + 1); this.rose = false; } else if (this.calm > (this.patience || 30) && this.quality > 0) { this.sharp(this.quality - 1); this.rose = true; }
+    this.hitch = dt > 0.09 ? (this.hitch || 0) + 1 : 0;
+    if (document.hidden || this.hitch === 1) return;
+    this.pace = this.pace ? this.pace + (dt - this.pace) * 0.04 : 0.016;
+    this.since = (this.since || 0) + dt;
+    this.slow = this.pace > 0.0215 ? this.slow + dt : Math.max(0, this.slow - dt * 2);
+    this.calm = this.pace < 0.0178 ? (this.calm || 0) + dt : 0;
+    if (this.slow > 3.5 && this.quality < 4) {
+      if (this.rose && this.since < 25) this.patience = Math.min(900, (this.patience || 30) * 3);
+      this.sharp(this.quality + 1);
+      this.rose = false;
+    } else if (this.calm > (this.patience || 30) && this.quality > 0) {
+      this.sharp(this.quality - 1);
+      this.rose = true;
+    }
   }
   // Shadows stop being drawn, and what's left of them fades to nothing. Turning them off in three.js itself would mean making every shader again: ten seconds of frozen game.
-  shadows(on) { this.renderer.shadowMap.autoUpdate = on; this.view.sun.shadow.intensity = on ? 1 : 0; }
+  shadows(on) {
+    this.renderer.shadowMap.autoUpdate = on;
+    this.view.sun.shadow.intensity = on ? 1 : 0;
+  }
   sharp(q) {
-    const was = this.quality; this.quality = q; this.slow = this.calm = this.since = 0; this.pace = 0.0185; this.view.lean = q > 2; this.resize();
-    if ((q > 3) !== (was > 3)) this.shadows(q < 4);
+    const was = this.quality;
+    this.quality = q;
+    this.slow = this.calm = this.since = 0;
+    this.pace = 0.0185;
+    this.view.lean = q > 2;
+    this.resize();
+    if (q > 3 !== was > 3) this.shadows(q < 4);
   }
 }
 
 const game = new Game();
 // For playtesting: run the game forward without waiting for the screen.
-window.colossling = { game, run(secs, dt = STEP) { for (let t = 0; t < secs; t += dt) game.world.step(dt); game.tick(1 / 60); }, draw(n = 1) { for (let i = 0; i < n; i++) game.tick(1 / 30); } };
+window.colossling = {
+  game,
+  run(secs, dt = STEP) {
+    for (let t = 0; t < secs; t += dt) game.world.step(dt);
+    game.tick(1 / 60);
+  },
+  draw(n = 1) {
+    for (let i = 0; i < n; i++) game.tick(1 / 30);
+  },
+};

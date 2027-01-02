@@ -5,9 +5,13 @@ import { clamp, lerp } from '../util.js';
 
 // A blob is { a, r } (ball or, with r: [x,y,z], an egg) or { a, b, r, r2 } (a tapered sausage).
 function blobDistance(q, x, y, z) {
-  const px = x - q.a[0], py = y - q.a[1], pz = z - q.a[2];
+  const px = x - q.a[0],
+    py = y - q.a[1],
+    pz = z - q.a[2];
   if (q.b) {
-    const bx = q.b[0] - q.a[0], by = q.b[1] - q.a[1], bz = q.b[2] - q.a[2];
+    const bx = q.b[0] - q.a[0],
+      by = q.b[1] - q.a[1],
+      bz = q.b[2] - q.a[2];
     const h = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz));
     return Math.hypot(px - bx * h, py - by * h, pz - bz * h) - lerp(q.r, q.r2 ?? q.r, h);
   }
@@ -26,12 +30,14 @@ function roughDistance(q, c) {
 }
 
 export function sculpt(blobs, { cell = 0.05, melt = 0.12, boneSharp = 11, toneSharp = 26 } = {}) {
-  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  const lo = [1e9, 1e9, 1e9],
+    hi = [-1e9, -1e9, -1e9];
   for (const q of blobs) {
     for (const p of [q.a, q.b].filter(Boolean)) {
       for (let i = 0; i < 3; i++) {
         const r = (Array.isArray(q.r) ? q.r[i] : Math.max(q.r, q.r2 ?? 0)) + 0.14;
-        lo[i] = Math.min(lo[i], p[i] - r); hi[i] = Math.max(hi[i], p[i] + r);
+        lo[i] = Math.min(lo[i], p[i] - r);
+        hi[i] = Math.max(hi[i], p[i] + r);
       }
     }
   }
@@ -39,71 +45,154 @@ export function sculpt(blobs, { cell = 0.05, melt = 0.12, boneSharp = 11, toneSh
   const fieldOf = (list, x, y, z) => {
     let d = 1e9;
     for (let i = 0; i < list.length; i++) {
-      const q = list[i], e = blobDistance(q, x, y, z), k = q.melt ?? melt, gap = d > e ? d - e : e - d;
+      const q = list[i],
+        e = blobDistance(q, x, y, z),
+        k = q.melt ?? melt,
+        gap = d > e ? d - e : e - d;
       if (e < d) d = e;
-      if (gap < k) { const h = (k - gap) / k; d -= h * h * k * 0.25; }
+      if (gap < k) {
+        const h = (k - gap) / k;
+        d -= h * h * k * 0.25;
+      }
     }
     return d;
   };
   // Blobs that can matter inside each coarse block, so far-away ones are never measured.
-  const B = 8, span = cell * B, bx = Math.ceil(nx / B), by = Math.ceil(ny / B), blocks = [];
+  const B = 8,
+    span = cell * B,
+    bx = Math.ceil(nx / B),
+    by = Math.ceil(ny / B),
+    blocks = [];
   const blockOf = (x, y, z) => {
-    const i = clamp(Math.floor((x - lo[0]) / span), 0, bx - 1), j = clamp(Math.floor((y - lo[1]) / span), 0, by - 1), k = Math.max(0, Math.floor((z - lo[2]) / span)), n = i + bx * (j + by * k);
+    const i = clamp(Math.floor((x - lo[0]) / span), 0, bx - 1),
+      j = clamp(Math.floor((y - lo[1]) / span), 0, by - 1),
+      k = Math.max(0, Math.floor((z - lo[2]) / span)),
+      n = i + bx * (j + by * k);
     if (!blocks[n]) {
-      const c = [lo[0] + (i + 0.5) * span, lo[1] + (j + 0.5) * span, lo[2] + (k + 0.5) * span], far = span * 0.87 + 0.3;
-      const ds = blobs.map((q) => roughDistance(q, c)), near = Math.min(...ds);
+      const c = [lo[0] + (i + 0.5) * span, lo[1] + (j + 0.5) * span, lo[2] + (k + 0.5) * span],
+        far = span * 0.87 + 0.3;
+      const ds = blobs.map((q) => roughDistance(q, c)),
+        near = Math.min(...ds);
       blocks[n] = blobs.filter((_, m) => ds[m] < Math.max(far, near + far));
     }
     return blocks[n];
   };
   const field = (x, y, z) => fieldOf(blockOf(x, y, z), x, y, z);
   const v = new Float32Array(nx * ny * nz);
-  for (let k = 0, n = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, n++) v[n] = field(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);
+  for (let k = 0, n = 0; k < nz; k++)
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++, n++) v[n] = field(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);
 
   const at = (i, j, k) => i + nx * (j + ny * k);
   const cellVert = new Int32Array(nx * ny * nz).fill(-1);
   const pos = [];
-  const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    const c = [];
-    let inside = 0;
-    for (let n = 0; n < 8; n++) { c[n] = v[at(i + (n & 1), j + ((n >> 1) & 1), k + (n >> 2))]; if (c[n] < 0) inside++; }
-    if (inside === 0 || inside === 8) continue;
-    let sx = 0, sy = 0, sz = 0, m = 0;
-    for (const [a, b] of EDGES) {
-      if ((c[a] < 0) === (c[b] < 0)) continue;
-      const t = c[a] / (c[a] - c[b]);
-      sx += lerp(a & 1, b & 1, t); sy += lerp((a >> 1) & 1, (b >> 1) & 1, t); sz += lerp(a >> 2, b >> 2, t); m++;
-    }
-    cellVert[at(i, j, k)] = pos.length / 3;
-    pos.push(lo[0] + (i + sx / m) * cell, lo[1] + (j + sy / m) * cell, lo[2] + (k + sz / m) * cell);
-  }
+  const EDGES = [
+    [0, 1],
+    [2, 3],
+    [4, 5],
+    [6, 7],
+    [0, 2],
+    [1, 3],
+    [4, 6],
+    [5, 7],
+    [0, 4],
+    [1, 5],
+    [2, 6],
+    [3, 7],
+  ];
+  for (let k = 0; k < nz - 1; k++)
+    for (let j = 0; j < ny - 1; j++)
+      for (let i = 0; i < nx - 1; i++) {
+        const c = [];
+        let inside = 0;
+        for (let n = 0; n < 8; n++) {
+          c[n] = v[at(i + (n & 1), j + ((n >> 1) & 1), k + (n >> 2))];
+          if (c[n] < 0) inside++;
+        }
+        if (inside === 0 || inside === 8) continue;
+        let sx = 0,
+          sy = 0,
+          sz = 0,
+          m = 0;
+        for (const [a, b] of EDGES) {
+          if (c[a] < 0 === c[b] < 0) continue;
+          const t = c[a] / (c[a] - c[b]);
+          sx += lerp(a & 1, b & 1, t);
+          sy += lerp((a >> 1) & 1, (b >> 1) & 1, t);
+          sz += lerp(a >> 2, b >> 2, t);
+          m++;
+        }
+        cellVert[at(i, j, k)] = pos.length / 3;
+        pos.push(lo[0] + (i + sx / m) * cell, lo[1] + (j + sy / m) * cell, lo[2] + (k + sz / m) * cell);
+      }
   const index = [];
-  const quad = (a, b, c, d, flip) => { if (Math.min(a, b, c, d) < 0) return; if (flip) index.push(a, c, b, a, d, c); else index.push(a, b, c, a, c, d); };
-  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
-    const s = v[at(i, j, k)] < 0;
-    if (s !== v[at(i + 1, j, k)] < 0) quad(cellVert[at(i, j - 1, k - 1)], cellVert[at(i, j, k - 1)], cellVert[at(i, j, k)], cellVert[at(i, j - 1, k)], !s);
-    if (s !== v[at(i, j + 1, k)] < 0) quad(cellVert[at(i - 1, j, k - 1)], cellVert[at(i - 1, j, k)], cellVert[at(i, j, k)], cellVert[at(i, j, k - 1)], !s);
-    if (s !== v[at(i, j, k + 1)] < 0) quad(cellVert[at(i - 1, j - 1, k)], cellVert[at(i, j - 1, k)], cellVert[at(i, j, k)], cellVert[at(i - 1, j, k)], !s);
-  }
+  const quad = (a, b, c, d, flip) => {
+    if (Math.min(a, b, c, d) < 0) return;
+    if (flip) index.push(a, c, b, a, d, c);
+    else index.push(a, b, c, a, c, d);
+  };
+  for (let k = 1; k < nz - 1; k++)
+    for (let j = 1; j < ny - 1; j++)
+      for (let i = 1; i < nx - 1; i++) {
+        const s = v[at(i, j, k)] < 0;
+        if (s !== v[at(i + 1, j, k)] < 0)
+          quad(
+            cellVert[at(i, j - 1, k - 1)],
+            cellVert[at(i, j, k - 1)],
+            cellVert[at(i, j, k)],
+            cellVert[at(i, j - 1, k)],
+            !s,
+          );
+        if (s !== v[at(i, j + 1, k)] < 0)
+          quad(
+            cellVert[at(i - 1, j, k - 1)],
+            cellVert[at(i - 1, j, k)],
+            cellVert[at(i, j, k)],
+            cellVert[at(i, j, k - 1)],
+            !s,
+          );
+        if (s !== v[at(i, j, k + 1)] < 0)
+          quad(
+            cellVert[at(i - 1, j - 1, k)],
+            cellVert[at(i, j - 1, k)],
+            cellVert[at(i, j, k)],
+            cellVert[at(i - 1, j, k)],
+            !s,
+          );
+      }
 
   const count = pos.length / 3;
-  const normal = new Float32Array(count * 3), tone = new Float32Array(count * 3);
-  const skinIndex = new Uint16Array(count * 4), skinWeight = new Float32Array(count * 4);
+  const normal = new Float32Array(count * 3),
+    tone = new Float32Array(count * 3);
+  const skinIndex = new Uint16Array(count * 4),
+    skinWeight = new Float32Array(count * 4);
   const bones = 1 + Math.max(...blobs.map((q) => q.bone || 0));
   const bw = new Float32Array(bones);
   for (let n = 0; n < count; n++) {
-    let x = pos[n * 3], y = pos[n * 3 + 1], z = pos[n * 3 + 2];
+    let x = pos[n * 3],
+      y = pos[n * 3 + 1],
+      z = pos[n * 3 + 2];
     const e = cell * 0.6;
-    let gx = field(x + e, y, z) - field(x - e, y, z), gy = field(x, y + e, z) - field(x, y - e, z), gz = field(x, y, z + e) - field(x, y, z - e);
-    const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
+    let gx = field(x + e, y, z) - field(x - e, y, z),
+      gy = field(x, y + e, z) - field(x, y - e, z),
+      gz = field(x, y, z + e) - field(x, y, z - e);
+    const gl = Math.hypot(gx, gy, gz) || 1;
+    gx /= gl;
+    gy /= gl;
+    gz /= gl;
     const d = field(x, y, z); // slide onto the true surface
-    x -= gx * d; y -= gy * d; z -= gz * d;
-    pos[n * 3] = x; pos[n * 3 + 1] = y; pos[n * 3 + 2] = z;
+    x -= gx * d;
+    y -= gy * d;
+    z -= gz * d;
+    pos[n * 3] = x;
+    pos[n * 3 + 1] = y;
+    pos[n * 3 + 2] = z;
     normal.set([gx, gy, gz], n * 3);
     bw.fill(0);
-    const local = blockOf(x, y, z), ds = local.map((q) => blobDistance(q, x, y, z));
-    const near = Math.min(...ds), t = [0, 0, 0, 0]; // tone 3 is horn
+    const local = blockOf(x, y, z),
+      ds = local.map((q) => blobDistance(q, x, y, z));
+    const near = Math.min(...ds),
+      t = [0, 0, 0, 0]; // tone 3 is horn
     local.forEach((q, i) => {
       bw[q.bone || 0] = Math.max(bw[q.bone || 0], Math.exp(-(ds[i] - near) * boneSharp));
       t[q.tone || 0] += Math.exp(-(ds[i] - near) * toneSharp) * (q.paint ?? 1);
@@ -112,7 +201,10 @@ export function sculpt(blobs, { cell = 0.05, melt = 0.12, boneSharp = 11, toneSh
     tone.set([t[0] / ts, t[1] / ts, t[2] / ts], n * 3);
     const top = [...bw.keys()].sort((a, b) => bw[b] - bw[a]).slice(0, 4);
     const sum = top.reduce((a, b) => a + bw[b], 0);
-    top.forEach((b, i) => { skinIndex[n * 4 + i] = b; skinWeight[n * 4 + i] = bw[b] / sum; });
+    top.forEach((b, i) => {
+      skinIndex[n * 4 + i] = b;
+      skinWeight[n * 4 + i] = bw[b] / sum;
+    });
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -130,70 +222,142 @@ export function sculpt(blobs, { cell = 0.05, melt = 0.12, boneSharp = 11, toneSh
 // or on `like`, a body point's own bones. `tone` is [main, belly, accent] and whatever is missing from 1 is horn.
 // `fx` is [always lit, lit when wicked, turns to horn when wicked]. Both can be functions of (u, v).
 export function graft(g, pieces, { fx = null, warp = null } = {}) {
-  const n0 = g.attributes.position.count, n = n0 + pieces.reduce((k, q) => k + q.nu * (q.nv + 1), 0), src = g.attributes;
-  const P = [0, 1, 2].map(() => new Float32Array(n * 3)), tone = new Float32Array(n * 3), aFx = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), idx = [...g.index.array], soft = new Float32Array(n * 4);
+  const n0 = g.attributes.position.count,
+    n = n0 + pieces.reduce((k, q) => k + q.nu * (q.nv + 1), 0),
+    src = g.attributes;
+  const P = [0, 1, 2].map(() => new Float32Array(n * 3)),
+    tone = new Float32Array(n * 3),
+    aFx = new Float32Array(n * 3),
+    si = new Uint16Array(n * 4),
+    sw = new Float32Array(n * 4),
+    idx = [...g.index.array],
+    soft = new Float32Array(n * 4);
   for (const p of P) p.set(src.position.array);
-  tone.set(src.aTone.array); si.set(src.skinIndex.array); sw.set(src.skinWeight.array);
+  tone.set(src.aTone.array);
+  si.set(src.skinIndex.array);
+  sw.set(src.skinWeight.array);
   for (let i = 0; i < n0; i++) {
-    const x = src.position.getX(i), y = src.position.getY(i), z = src.position.getZ(i), no = [src.normal.getX(i), src.normal.getY(i), src.normal.getZ(i)];
+    const x = src.position.getX(i),
+      y = src.position.getY(i),
+      z = src.position.getZ(i),
+      no = [src.normal.getX(i), src.normal.getY(i), src.normal.getZ(i)];
     if (fx) aFx.set(fx(x, y, z, no), i * 3);
     if (warp) for (const m of [1, 2]) P[m].set(warp(x, y, z, m, no), i * 3);
   }
   let base = n0;
   for (const q of pieces) {
-    for (let j = 0; j <= q.nv; j++) for (let i = 0; i < q.nu; i++) {
-      const k = base + j * q.nu + i, u = i / q.nu, v = j / q.nv;
-      for (let m = 0; m < 3; m++) P[m].set(q.at(u, v, m), k * 3);
-      tone.set(typeof q.tone === 'function' ? q.tone(u, v) : q.tone, k * 3); if (q.fx) aFx.set(typeof q.fx === 'function' ? q.fx(u, v) : q.fx, k * 3);
-      if (q.like !== undefined) for (let b = 0; b < 4; b++) { si[k * 4 + b] = src.skinIndex.array[q.like * 4 + b]; sw[k * 4 + b] = src.skinWeight.array[q.like * 4 + b]; } else { si[k * 4] = q.bone; sw[k * 4] = 1; }
-      if (q.soft) soft.set([...q.out, q.soft], k * 4);
-      if (j < q.nv) { const r = base + j * q.nu + ((i + 1) % q.nu), up = q.nu; idx.push(k, r, k + up, r, r + up, k + up); }
-    }
+    for (let j = 0; j <= q.nv; j++)
+      for (let i = 0; i < q.nu; i++) {
+        const k = base + j * q.nu + i,
+          u = i / q.nu,
+          v = j / q.nv;
+        for (let m = 0; m < 3; m++) P[m].set(q.at(u, v, m), k * 3);
+        tone.set(typeof q.tone === 'function' ? q.tone(u, v) : q.tone, k * 3);
+        if (q.fx) aFx.set(typeof q.fx === 'function' ? q.fx(u, v) : q.fx, k * 3);
+        if (q.like !== undefined)
+          for (let b = 0; b < 4; b++) {
+            si[k * 4 + b] = src.skinIndex.array[q.like * 4 + b];
+            sw[k * 4 + b] = src.skinWeight.array[q.like * 4 + b];
+          }
+        else {
+          si[k * 4] = q.bone;
+          sw[k * 4] = 1;
+        }
+        if (q.soft) soft.set([...q.out, q.soft], k * 4);
+        if (j < q.nv) {
+          const r = base + j * q.nu + ((i + 1) % q.nu),
+            up = q.nu;
+          idx.push(k, r, k + up, r, r + up, k + up);
+        }
+      }
     base += q.nu * (q.nv + 1);
   }
   const N = P.map((p) => {
     const o = new Float32Array(n * 3);
     for (let f = 0; f < idx.length; f += 3) {
-      const a = idx[f] * 3, b = idx[f + 1] * 3, c = idx[f + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
-      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
-      for (const i of [a, b, c]) { o[i] += x; o[i + 1] += y; o[i + 2] += z; }
+      const a = idx[f] * 3,
+        b = idx[f + 1] * 3,
+        c = idx[f + 2] * 3,
+        ux = p[b] - p[a],
+        uy = p[b + 1] - p[a + 1],
+        uz = p[b + 2] - p[a + 2],
+        vx = p[c] - p[a],
+        vy = p[c + 1] - p[a + 1],
+        vz = p[c + 2] - p[a + 2];
+      const x = uy * vz - uz * vy,
+        y = uz * vx - ux * vz,
+        z = ux * vy - uy * vx;
+      for (const i of [a, b, c]) {
+        o[i] += x;
+        o[i + 1] += y;
+        o[i + 2] += z;
+      }
     }
     for (let i = 0; i < n; i++) {
-      let l = Math.hypot(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]) || 1; const w = soft[i * 4 + 3];
+      let l = Math.hypot(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]) || 1;
+      const w = soft[i * 4 + 3];
       for (let k = 0; k < 3; k++) o[i * 3 + k] = o[i * 3 + k] / l + soft[i * 4 + k] * w;
-      if (w) { l = Math.hypot(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]) || 1; for (let k = 0; k < 3; k++) o[i * 3 + k] /= l; }
+      if (w) {
+        l = Math.hypot(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]) || 1;
+        for (let k = 0; k < 3; k++) o[i * 3 + k] /= l;
+      }
     }
     return o;
   });
-  for (const m of [1, 2]) for (let i = 0; i < n * 3; i++) { P[m][i] -= P[0][i]; N[m][i] -= N[0][i]; }
+  for (const m of [1, 2])
+    for (let i = 0; i < n * 3; i++) {
+      P[m][i] -= P[0][i];
+      N[m][i] -= N[0][i];
+    }
   N[0].set(src.normal.array);
-  const out = new THREE.BufferGeometry(), put = (k, a, w) => out.setAttribute(k, new THREE.BufferAttribute(a, w));
-  put('position', P[0], 3); put('normal', N[0], 3); put('aTone', tone, 3); put('aFx', aFx, 3); put('skinIndex', si, 4); put('skinWeight', sw, 4); out.setIndex(idx); out.userData.skin = n0; // points before this are the sculpted body
-  out.morphTargetsRelative = true; out.morphAttributes.position = [1, 2].map((m) => new THREE.BufferAttribute(P[m], 3)); out.morphAttributes.normal = [1, 2].map((m) => new THREE.BufferAttribute(N[m], 3));
+  const out = new THREE.BufferGeometry(),
+    put = (k, a, w) => out.setAttribute(k, new THREE.BufferAttribute(a, w));
+  put('position', P[0], 3);
+  put('normal', N[0], 3);
+  put('aTone', tone, 3);
+  put('aFx', aFx, 3);
+  put('skinIndex', si, 4);
+  put('skinWeight', sw, 4);
+  out.setIndex(idx);
+  out.userData.skin = n0; // points before this are the sculpted body
+  out.morphTargetsRelative = true;
+  out.morphAttributes.position = [1, 2].map((m) => new THREE.BufferAttribute(P[m], 3));
+  out.morphAttributes.normal = [1, 2].map((m) => new THREE.BufferAttribute(N[m], 3));
   return out;
 }
 
 // Body points at least `gap` apart that pass `keep`, for scattering tufts over a body.
 export function scatter(g, gap, keep) {
-  const { position: p, normal: n } = g.attributes, out = [], g2 = gap * gap;
-  for (let s = 0, i = 0; s < p.count; s++, i = (i + 1597) % p.count) { // a big stride, so they don't start in rows
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), no = [n.getX(i), n.getY(i), n.getZ(i)];
-    if (keep(x, y, z, no) && !out.some((q) => (q.p[0] - x) ** 2 + (q.p[1] - y) ** 2 + (q.p[2] - z) ** 2 < g2)) out.push({ i, p: [x, y, z], n: no });
+  const { position: p, normal: n } = g.attributes,
+    out = [],
+    g2 = gap * gap;
+  for (let s = 0, i = 0; s < p.count; s++, i = (i + 1597) % p.count) {
+    // a big stride, so they don't start in rows
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i),
+      no = [n.getX(i), n.getY(i), n.getZ(i)];
+    if (keep(x, y, z, no) && !out.some((q) => (q.p[0] - x) ** 2 + (q.p[1] - y) ** 2 + (q.p[2] - z) ** 2 < g2))
+      out.push({ i, p: [x, y, z], n: no });
   }
   return out;
 }
 
 // joints: [name, parentName | null, [x, y, z] in body space]
 export function makeSkeleton(joints) {
-  const bones = {}, list = [], where = {};
+  const bones = {},
+    list = [],
+    where = {};
   for (const [name, parent, p] of joints) {
     const b = new THREE.Bone();
-    b.name = name; where[name] = p;
+    b.name = name;
+    where[name] = p;
     const q = parent ? where[parent] : [0, 0, 0];
     b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
     b.userData.rest = b.position.clone();
     if (parent) bones[parent].add(b);
-    bones[name] = b; list.push(b);
+    bones[name] = b;
+    list.push(b);
   }
   return { bones, list, index: Object.fromEntries(list.map((b, i) => [b.name, i])), where };
 }
@@ -273,20 +437,46 @@ diffuseColor.rgb = coat;`;
 // bodies that went through graft(): horn color, lit places, dapples that glow and a lit seam down the belly.
 export function coatMaterial(opts = {}) {
   const u = {
-    uMain: { value: new THREE.Color('#999') }, uBelly: { value: new THREE.Color('#ddd') }, uAccent: { value: new THREE.Color('#777') },
-    uGlow: { value: new THREE.Color('#fff') }, uGood: { value: 0 }, uEvil: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 },
+    uMain: { value: new THREE.Color('#999') },
+    uBelly: { value: new THREE.Color('#ddd') },
+    uAccent: { value: new THREE.Color('#777') },
+    uGlow: { value: new THREE.Color('#fff') },
+    uGood: { value: 0 },
+    uEvil: { value: 0 },
+    uTime: { value: 0 },
+    uFlash: { value: 0 },
     uScale: { value: opts.scale ?? 1 },
   };
-  if (opts.marks) Object.assign(u, { uPaint: { value: new THREE.Vector2() }, uTint: { value: new THREE.Color('#fff') }, uMark1: { value: new THREE.Vector3() }, uMark2: { value: new THREE.Vector3() }, uTall: { value: opts.tall ?? 2.5 } });
-  if (opts.grafted) Object.assign(u, { uHorn: { value: new THREE.Color('#777') }, uLit: { value: new THREE.Color('#fff') }, uSeam: { value: opts.seam ?? 0 }, uSpots: { value: opts.spots ?? 0 } });
+  if (opts.marks)
+    Object.assign(u, {
+      uPaint: { value: new THREE.Vector2() },
+      uTint: { value: new THREE.Color('#fff') },
+      uMark1: { value: new THREE.Vector3() },
+      uMark2: { value: new THREE.Vector3() },
+      uTall: { value: opts.tall ?? 2.5 },
+    });
+  if (opts.grafted)
+    Object.assign(u, {
+      uHorn: { value: new THREE.Color('#777') },
+      uLit: { value: new THREE.Color('#fff') },
+      uSeam: { value: opts.seam ?? 0 },
+      uSpots: { value: opts.spots ?? 0 },
+    });
   const m = new THREE.MeshStandardMaterial({ roughness: opts.roughness ?? 0.82, metalness: 0 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aTone; varying vec3 vTone; varying vec3 vBind;')
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aTone; varying vec3 vTone; varying vec3 vBind;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTone = aTone; vBind = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vTone; varying vec3 vBind; uniform vec3 uMain, uBelly, uAccent, uGlow; uniform float uGood, uEvil, uTime, uFlash, uScale;${NOISE}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vTone; varying vec3 vBind; uniform vec3 uMain, uBelly, uAccent, uGlow; uniform float uGood, uEvil, uTime, uFlash, uScale;${NOISE}`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
 vec3 bp = vBind * uScale;
 vec3 coat = uMain * vTone.x + uBelly * vTone.y + uAccent * vTone.z;
 float fur = n3(bp * vec3(16., 7., 16.)), mottle = n3(bp * 4.3 + 2.);
@@ -296,29 +486,58 @@ coat = mix(coat, uBelly * 1.06, dapple * .7);
 float veil = 1. - abs(n3(bp * 2.6 + 9.) * 2. - 1.); veil = min(veil, 1. - abs(n3(bp * 3.7 + 21.) * 1.2 - .6) * .6);
 float crack = smoothstep(.94, .99, veil) * uEvil;
 coat *= 1. - .35 * uEvil * smoothstep(.75, .95, veil);
-diffuseColor.rgb = coat;`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+diffuseColor.rgb = coat;`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
 float rim = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 2.6);
 totalEmissiveRadiance += uGlow * crack * (1.5 + .5 * sin(uTime * 2.2 + vBind.y * 5.));
-totalEmissiveRadiance += coat * rim * (.22 + .5 * uGood) + uGlow * rim * uEvil * .22 + uGlow * uFlash * .5;`);
+totalEmissiveRadiance += coat * rim * (.22 + .5 * uGood) + uGlow * rim * uEvil * .22 + uGlow * uFlash * .5;`,
+      );
     if (opts.grafted) {
-      s.vertexShader = s.vertexShader.replace('attribute vec3 aTone;', 'attribute vec3 aTone; attribute vec3 aFx; varying vec3 vFx;').replace('vTone = aTone;', 'vTone = aTone; vFx = aFx;');
-      s.fragmentShader = s.fragmentShader.replace('varying vec3 vTone;', 'varying vec3 vTone; varying vec3 vFx; uniform vec3 uHorn, uLit; uniform float uSeam, uSpots;')
-        .replace('+ uAccent * vTone.z;', '+ uAccent * vTone.z + uHorn * max(0., 1. - vTone.x - vTone.y - vTone.z); coat = mix(coat, uHorn, vFx.z * uEvil);')
-        .replace('coat = mix(coat, uBelly * 1.06, dapple * .7);', `if (uSpots > 0.) { // round lit spots instead of soft patches
+      s.vertexShader = s.vertexShader
+        .replace('attribute vec3 aTone;', 'attribute vec3 aTone; attribute vec3 aFx; varying vec3 vFx;')
+        .replace('vTone = aTone;', 'vTone = aTone; vFx = aFx;');
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          'varying vec3 vTone;',
+          'varying vec3 vTone; varying vec3 vFx; uniform vec3 uHorn, uLit; uniform float uSeam, uSpots;',
+        )
+        .replace(
+          '+ uAccent * vTone.z;',
+          '+ uAccent * vTone.z + uHorn * max(0., 1. - vTone.x - vTone.y - vTone.z); coat = mix(coat, uHorn, vFx.z * uEvil);',
+        )
+        .replace(
+          'coat = mix(coat, uBelly * 1.06, dapple * .7);',
+          `if (uSpots > 0.) { // round lit spots instead of soft patches
   vec3 k = bp * 5.4, c = floor(k), o = (vec3(h31(c), h31(c + 3.1), h31(c + 7.7)) - .5) * .42; float r = .13 + .2 * h31(c + 5.);
   dapple = smoothstep(r, r * .62, length(fract(k) - .5 - o)) * step(.36, h31(c + 11.)) * smoothstep(.3, .8, vTone.x) * max(uGood, .34 * (1. - uEvil * 2.));
 }
-coat = mix(coat, uBelly * 1.06, dapple * .7);`)
-        .replace('totalEmissiveRadiance += coat * rim', `float seam = smoothstep(.05, .012, abs(vBind.x + (n3(bp * 9.) - .5) * .05)) * smoothstep(.45, .9, vTone.y) * smoothstep(uSeam, uSeam - .14, vBind.y);
+coat = mix(coat, uBelly * 1.06, dapple * .7);`,
+        )
+        .replace(
+          'totalEmissiveRadiance += coat * rim',
+          `float seam = smoothstep(.05, .012, abs(vBind.x + (n3(bp * 9.) - .5) * .05)) * smoothstep(.45, .9, vTone.y) * smoothstep(uSeam, uSeam - .14, vBind.y);
 totalEmissiveRadiance += uLit * (vFx.x + seam * (1.1 + .3 * sin(uTime * 1.4))) + uGlow * (vFx.y * uEvil * (.12 + 1.5 * smoothstep(.42, .74, n3(bp * vec3(7., 5., 7.) + vec3(0., uTime * .12, 0.)))) + dapple * uSpots);
-totalEmissiveRadiance += coat * rim`);
+totalEmissiveRadiance += coat * rim`,
+        );
     }
     if (opts.marks) {
-      s.vertexShader = s.vertexShader.replace('varying vec3 vBind;', 'varying vec3 vBind; varying vec3 vBindN;').replace('vBind = position;', 'vBind = position; vBindN = normal;');
-      s.fragmentShader = s.fragmentShader.replace('varying vec3 vBind;', 'varying vec3 vBind; varying vec3 vBindN; uniform vec3 uMark1, uMark2, uTint; uniform vec2 uPaint; uniform float uTall;')
+      s.vertexShader = s.vertexShader
+        .replace('varying vec3 vBind;', 'varying vec3 vBind; varying vec3 vBindN;')
+        .replace('vBind = position;', 'vBind = position; vBindN = normal;');
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          'varying vec3 vBind;',
+          'varying vec3 vBind; varying vec3 vBindN; uniform vec3 uMark1, uMark2, uTint; uniform vec2 uPaint; uniform float uTall;',
+        )
         .replace(/float crack = smoothstep/, `${PAINT}\nfloat crack = smoothstep`)
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${MARKS}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .24, uMark1.z);')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${MARKS}`)
+        .replace(
+          '#include <roughnessmap_fragment>',
+          '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .24, uMark1.z);',
+        )
         .replace('float rim = pow', 'totalEmissiveRadiance += shine;\nfloat rim = pow');
     }
   };

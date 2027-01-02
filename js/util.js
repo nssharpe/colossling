@@ -28,7 +28,9 @@ export function makeRng(seed) {
   next.range = (lo, hi) => lo + next() * (hi - lo);
   next.pick = (arr) => arr[Math.floor(next() * arr.length)];
   next.getState = () => a;
-  next.setState = (v) => { a = v >>> 0; };
+  next.setState = (v) => {
+    a = v >>> 0;
+  };
   return next;
 }
 
@@ -39,17 +41,28 @@ function hash2(ix, iz, seed) {
 }
 // Smooth value noise in 0..1.
 export function noise2(x, z, seed = 0) {
-  const ix = Math.floor(x), iz = Math.floor(z);
-  const fx = x - ix, fz = z - iz;
-  const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+  const ix = Math.floor(x),
+    iz = Math.floor(z);
+  const fx = x - ix,
+    fz = z - iz;
+  const u = fx * fx * (3 - 2 * fx),
+    v = fz * fz * (3 - 2 * fz);
   return lerp(
     lerp(hash2(ix, iz, seed), hash2(ix + 1, iz, seed), u),
-    lerp(hash2(ix, iz + 1, seed), hash2(ix + 1, iz + 1, seed), u), v);
+    lerp(hash2(ix, iz + 1, seed), hash2(ix + 1, iz + 1, seed), u),
+    v,
+  );
 }
 export function fbm(x, z, seed = 0, oct = 4) {
-  let s = 0, a = 0.5, n = 0;
+  let s = 0,
+    a = 0.5,
+    n = 0;
   for (let i = 0; i < oct; i++) {
-    s += a * noise2(x, z, seed + i * 17); n += a; a *= 0.5; x *= 2.03; z *= 2.03;
+    s += a * noise2(x, z, seed + i * 17);
+    n += a;
+    a *= 0.5;
+    x *= 2.03;
+    z *= 2.03;
   }
   return s / n;
 }
@@ -57,6 +70,15 @@ export function fbm(x, z, seed = 0, oct = 4) {
 // walked off an edge. m: { hop, up }, and slip, which whoever lets you walk off an edge sets to true.
 const SLACK = 0.15;
 export function hopNow(m, dt) {
-  m.ask = m.hop ? SLACK : Math.max(0, (m.ask || 0) - dt); m.hop = false; if (m.up) m.off = (m.off || 0) + dt; else { m.off = 0; m.slip = false; }
-  if (!m.ask || (m.up && !(m.slip && m.off < SLACK))) return false; m.ask = 0; m.slip = false; return true;
+  m.ask = m.hop ? SLACK : Math.max(0, (m.ask || 0) - dt);
+  m.hop = false;
+  if (m.up) m.off = (m.off || 0) + dt;
+  else {
+    m.off = 0;
+    m.slip = false;
+  }
+  if (!m.ask || (m.up && !(m.slip && m.off < SLACK))) return false;
+  m.ask = 0;
+  m.slip = false;
+  return true;
 }

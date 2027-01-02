@@ -33,18 +33,62 @@ import { tally } from './sim/tally.js';
 import { RIVALS, rivalHere } from './sim/rivals.js';
 
 const $ = (s, r = document) => r.querySelector(s);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const glyph = (shape, size = 34) => `<svg viewBox="-6 -6 112 112" width="${size}" height="${size}" aria-hidden="true"><polyline points="${SHAPES[shape].map(([x, y]) => `${(x * 100).toFixed(1)},${(y * 100).toFixed(1)}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const eggArt = (sp) => { const [a, b] = eggColors(sp); return `<svg viewBox="0 0 100 124" width="84" height="104" aria-hidden="true"><path d="M50 4C76 4 94 48 94 76c0 27-19 44-44 44S6 103 6 76C6 48 24 4 50 4z" fill="${a}"/><g fill="${b}"><ellipse cx="34" cy="46" rx="11" ry="14"/><ellipse cx="66" cy="66" rx="14" ry="11"/><ellipse cx="33" cy="88" rx="13" ry="10"/><ellipse cx="62" cy="28" rx="7" ry="8"/><ellipse cx="70" cy="98" rx="8" ry="6"/></g><path d="M28 22c-8 10-13 24-15 36" stroke="#fff" stroke-opacity=".55" stroke-width="6" stroke-linecap="round" fill="none"/></svg>`; };
-const ITEM_NAMES = { pie: 'A very large pie', postbag: 'Postbag', letter: 'Letter', cake: 'Cake', warmegg: 'Warm egg', kettle: 'The kettle', bell: 'Bell', mitten: 'Mitten', ferry: 'Little ferry', chest: 'Chest', pearl: 'Pearl', shard: 'Glass shard', spirehat: 'A hat, extremely large', kitestand: 'Kite stand', lamp: 'Lamp', shadow: 'Somebody’s shadow', bellstone: 'Bellstone', spring: 'Hot spring', springfull: 'Hot spring', sixlegs: 'Somebody with six legs' };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const glyph = (shape, size = 34) =>
+  `<svg viewBox="-6 -6 112 112" width="${size}" height="${size}" aria-hidden="true"><polyline points="${SHAPES[shape].map(([x, y]) => `${(x * 100).toFixed(1)},${(y * 100).toFixed(1)}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const eggArt = (sp) => {
+  const [a, b] = eggColors(sp);
+  return `<svg viewBox="0 0 100 124" width="84" height="104" aria-hidden="true"><path d="M50 4C76 4 94 48 94 76c0 27-19 44-44 44S6 103 6 76C6 48 24 4 50 4z" fill="${a}"/><g fill="${b}"><ellipse cx="34" cy="46" rx="11" ry="14"/><ellipse cx="66" cy="66" rx="14" ry="11"/><ellipse cx="33" cy="88" rx="13" ry="10"/><ellipse cx="62" cy="28" rx="7" ry="8"/><ellipse cx="70" cy="98" rx="8" ry="6"/></g><path d="M28 22c-8 10-13 24-15 36" stroke="#fff" stroke-opacity=".55" stroke-width="6" stroke-linecap="round" fill="none"/></svg>`;
+};
+const ITEM_NAMES = {
+  pie: 'A very large pie',
+  postbag: 'Postbag',
+  letter: 'Letter',
+  cake: 'Cake',
+  warmegg: 'Warm egg',
+  kettle: 'The kettle',
+  bell: 'Bell',
+  mitten: 'Mitten',
+  ferry: 'Little ferry',
+  chest: 'Chest',
+  pearl: 'Pearl',
+  shard: 'Glass shard',
+  spirehat: 'A hat, extremely large',
+  kitestand: 'Kite stand',
+  lamp: 'Lamp',
+  shadow: 'Somebody’s shadow',
+  bellstone: 'Bellstone',
+  spring: 'Hot spring',
+  springfull: 'Hot spring',
+  sixlegs: 'Somebody with six legs',
+};
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 export const TAKEN = 'A newer game turned up in that slot while you were choosing, so nothing was changed.';
 // A saved game might be damaged, and the title screen has to come up anyway.
-const doneIn = (s) => { try { return tally(s).pct; } catch { return 0; } };
+const doneIn = (s) => {
+  try {
+    return tally(s).pct;
+  } catch {
+    return 0;
+  }
+};
 export class UI {
   constructor(game) {
-    this.g = game; this.glyph = glyph; this.panels = new Panels(this, game); this.account = new Account(this, game); this.helpers = new Helpers(this, game); this.bouts = new Bouts(this, game); this.home = new Home(this, game); this.knots = new KnotRoom(this, game); this.small = new Small(this, game); this.dream = new DreamRoom(this, game); this.shaper = new Shaper(this, game); this.root = $('#ui'); this.lastHud = 0; this.toasts = [];
+    this.g = game;
+    this.glyph = glyph;
+    this.panels = new Panels(this, game);
+    this.account = new Account(this, game);
+    this.helpers = new Helpers(this, game);
+    this.bouts = new Bouts(this, game);
+    this.home = new Home(this, game);
+    this.knots = new KnotRoom(this, game);
+    this.small = new Small(this, game);
+    this.dream = new DreamRoom(this, game);
+    this.shaper = new Shaper(this, game);
+    this.root = $('#ui');
+    this.lastHud = 0;
+    this.toasts = [];
     this.root.innerHTML = `
 <div id="hud" hidden>
   <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div>
@@ -74,209 +118,847 @@ export class UI {
   <svg id="demo" viewBox="0 0 200 200" hidden aria-hidden="true"><circle cx="100" cy="100" r="78"/><circle class="go" cx="100" cy="100" r="78"/><g><circle class="tip" cx="100" cy="22" r="11"/></g></svg>
 </div>
 <div id="screen" hidden></div>`;
-    $('#seestorm').onclick = () => { const p = PERILS[game.world.isle.hazard]?.at?.(game.world); if (p) game.controls.flyTo(p.x, p.z, 46); };
-    $('#showme').onclick = () => { const p = this.goalSpot(); if (p) game.controls.seeTo(p.x, p.z, 30); };
-    $('#chartbtn').onclick = () => this.panels.chart(); $('#donebtn').onclick = () => this.panels.sofar(); $('#knackbtn').onclick = () => this.panels.knacks(); $('#quittrial').onclick = () => this.panels.quitTrial(); $('#seegiant').onclick = () => { const T = game.world.s.titan; if (T) game.controls.frame([-6, 6].flatMap((o) => [0, 12].map((up) => ({ x: T.x + o * T.size, z: T.z, y: T.y + up * T.size }))), T.ry, 0.62, 34, 275, 225); };
-    $('#villages').onclick = (e) => { const v = e.target.closest('[data-v]'); if (v) this.panels.village(v.dataset.v); else if (e.target.closest('[data-guide]')) this.shaper.guide(); };
-    this.helpers.hook(); this.bouts.hook(); this.home.hook(); this.knots.hook(); this.small.hook(); this.dream.hook(); this.shaper.hook(); $('#skip').onclick = () => { game.world.s.wishes.quick = true; this.hud(true); };
-    $('#other').onclick = () => { this.pick = (this.pick || 0) + 1; this.hud(true); };
-    $('#mindbtn').onclick = () => this.toggleMind(); $('#menubtn').onclick = () => this.toggleMenu(); $('#castbtn').onclick = () => game.controls.setCasting(!game.controls.casting);
-    $('#good').onclick = () => game.controls.judge(1); $('#bad').onclick = () => game.controls.judge(-1);
+    $('#seestorm').onclick = () => {
+      const p = PERILS[game.world.isle.hazard]?.at?.(game.world);
+      if (p) game.controls.flyTo(p.x, p.z, 46);
+    };
+    $('#showme').onclick = () => {
+      const p = this.goalSpot();
+      if (p) game.controls.seeTo(p.x, p.z, 30);
+    };
+    $('#chartbtn').onclick = () => this.panels.chart();
+    $('#donebtn').onclick = () => this.panels.sofar();
+    $('#knackbtn').onclick = () => this.panels.knacks();
+    $('#quittrial').onclick = () => this.panels.quitTrial();
+    $('#seegiant').onclick = () => {
+      const T = game.world.s.titan;
+      if (T)
+        game.controls.frame(
+          [-6, 6].flatMap((o) => [0, 12].map((up) => ({ x: T.x + o * T.size, z: T.z, y: T.y + up * T.size }))),
+          T.ry,
+          0.62,
+          34,
+          275,
+          225,
+        );
+    };
+    $('#villages').onclick = (e) => {
+      const v = e.target.closest('[data-v]');
+      if (v) this.panels.village(v.dataset.v);
+      else if (e.target.closest('[data-guide]')) this.shaper.guide();
+    };
+    this.helpers.hook();
+    this.bouts.hook();
+    this.home.hook();
+    this.knots.hook();
+    this.small.hook();
+    this.dream.hook();
+    this.shaper.hook();
+    $('#skip').onclick = () => {
+      game.world.s.wishes.quick = true;
+      this.hud(true);
+    };
+    $('#other').onclick = () => {
+      this.pick = (this.pick || 0) + 1;
+      this.hud(true);
+    };
+    $('#mindbtn').onclick = () => this.toggleMind();
+    $('#menubtn').onclick = () => this.toggleMenu();
+    $('#castbtn').onclick = () => game.controls.setCasting(!game.controls.casting);
+    $('#good').onclick = () => game.controls.judge(1);
+    $('#bad').onclick = () => game.controls.judge(-1);
     // Small, and standing by its head. The rest is on the buttons down there.
-    $('#dreambtn').onclick = () => { const c = this.g.world?.s.creature; if (!c || c.anim !== 'sleep') return; const d = 1 + bulk(c) * 1.1; this.small.enter({ x: c.x + Math.sin(c.ry + 0.7) * d, z: c.z + Math.cos(c.ry + 0.7) * d }); };
-    $('#findbtn').onclick = () => { game.controls.follow = !game.controls.follow; };
-    $('#callbtn').onclick = () => { const c = game.controls.cam.focus; game.controls.ground = { x: c.x, y: c.y, z: c.z }; game.controls.call(); };
-    $('#slots').innerHTML = Object.entries(MIRACLES).map(([k, m], i) => `<button data-m="${k}" title="${m.name}: ${m.text}. Costs ${m.cost} Wonder.">${glyph(m.shape)}<span>${m.name}</span><kbd${i < 9 ? '' : ' class="shift" title="Shift and this number"'}>${i < 9 ? i + 1 : i - 8}</kbd></button>`).join('');
-    $('#slots').onclick = (e) => { const b = e.target.closest('button'); if (b) game.pickMiracle(b.dataset.m); };
-    this.root.addEventListener('click', (e) => { if (e.target.closest('button')) { game.wake(); if (game.playing && !game.paused) e.target.closest('button').blur(); } });
+    $('#dreambtn').onclick = () => {
+      const c = this.g.world?.s.creature;
+      if (!c || c.anim !== 'sleep') return;
+      const d = 1 + bulk(c) * 1.1;
+      this.small.enter({ x: c.x + Math.sin(c.ry + 0.7) * d, z: c.z + Math.cos(c.ry + 0.7) * d });
+    };
+    $('#findbtn').onclick = () => {
+      game.controls.follow = !game.controls.follow;
+    };
+    $('#callbtn').onclick = () => {
+      const c = game.controls.cam.focus;
+      game.controls.ground = { x: c.x, y: c.y, z: c.z };
+      game.controls.call();
+    };
+    $('#slots').innerHTML = Object.entries(MIRACLES)
+      .map(
+        ([k, m], i) =>
+          `<button data-m="${k}" title="${m.name}: ${m.text}. Costs ${m.cost} Wonder.">${glyph(m.shape)}<span>${m.name}</span><kbd${i < 9 ? '' : ' class="shift" title="Shift and this number"'}>${i < 9 ? i + 1 : i - 8}</kbd></button>`,
+      )
+      .join('');
+    $('#slots').onclick = (e) => {
+      const b = e.target.closest('button');
+      if (b) game.pickMiracle(b.dataset.m);
+    };
+    this.root.addEventListener('click', (e) => {
+      if (e.target.closest('button')) {
+        game.wake();
+        if (game.playing && !game.paused) e.target.closest('button').blur();
+      }
+    });
   }
 
   // ---- menus -------------------------------------------------------------------------------------
-  show(html) { const s = $('#screen'); s.innerHTML = html; s.hidden = false; return s; }
-  hide() { $('#screen').hidden = true; $('#screen').innerHTML = ''; }
+  show(html) {
+    const s = $('#screen');
+    s.innerHTML = html;
+    s.hidden = false;
+    return s;
+  }
+  hide() {
+    $('#screen').hidden = true;
+    $('#screen').innerHTML = '';
+  }
   title(problem = '') {
-    this.home?.reset(); this.knots?.reset(); this.small?.reset(); this.dream?.reset();
-    document.body.classList.remove('finale'); $('#hud').hidden = true; const d = sync();
-    const s = this.show(`<div class="card title"><h1>Colossling</h1><p class="lead">You are the hand over a scatter of small islands. Raise something enormous.</p>${problem ? `<p class="problem">${problem}</p>` : ''}
-<div class="slots">${d.slots.map((x, i) => x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${cloud.cloud.clash[i] ? 'Played on two computers. Choose which to keep' : `${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min${x.state?.creature ? ` · ${doneIn(x.state)}% done` : ''}`}</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Start over</button></span></div>` : !cloud.ready() ? `<div class="slot"><button class="big new" disabled><strong>Slot ${i + 1}</strong><span>Waiting for your games</span></button></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`).join('')}</div>
+    this.home?.reset();
+    this.knots?.reset();
+    this.small?.reset();
+    this.dream?.reset();
+    document.body.classList.remove('finale');
+    $('#hud').hidden = true;
+    const d = sync();
+    const s = this
+      .show(`<div class="card title"><h1>Colossling</h1><p class="lead">You are the hand over a scatter of small islands. Raise something enormous.</p>${problem ? `<p class="problem">${problem}</p>` : ''}
+<div class="slots">${d.slots.map((x, i) => (x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${cloud.cloud.clash[i] ? 'Played on two computers. Choose which to keep' : `${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min${x.state?.creature ? ` · ${doneIn(x.state)}% done` : ''}`}</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Start over</button></span></div>` : !cloud.ready() ? `<div class="slot"><button class="big new" disabled><strong>Slot ${i + 1}</strong><span>Waiting for your games</span></button></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`)).join('')}</div>
 ${this.account.line()}
 <div class="row"><button class="link" id="snd"></button><button class="link" id="full">Full screen</button></div></div>`);
     $('#full', s).onclick = () => this.g.fullScreen();
     // Draw each creature's picture a moment later, so the menu itself appears at once.
-    const faces = [...s.querySelectorAll('[data-face]')], next = () => { const f = faces.shift(); if (!f || !f.isConnected) return; const c = d.slots[+f.dataset.face]?.state.creature; if (c) f.src = this.g.picture(c, { px: 120, close: true, room: c.size }); setTimeout(next, 30); }; setTimeout(next, 60);
-    const snd = $('#snd', s), label = () => { snd.textContent = d.settings.sound ? 'Sound is on' : 'Sound is off'; }; label(); snd.onclick = () => { this.g.setSound(!d.settings.sound); label(); };
-    s.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.load) this.g.load(+b.dataset.load); else if (b.dataset.a) this.account.act(b.dataset.a); else if (b.dataset.new) this.pickEgg(+b.dataset.new); else if (b.dataset.clear) this.confirmClear(+b.dataset.clear); else if (b.dataset.save) this.saveFile(+b.dataset.save); else if (b.dataset.open) this.openFile(+b.dataset.open); };
+    const faces = [...s.querySelectorAll('[data-face]')],
+      next = () => {
+        const f = faces.shift();
+        if (!f || !f.isConnected) return;
+        const c = d.slots[+f.dataset.face]?.state.creature;
+        if (c) f.src = this.g.picture(c, { px: 120, close: true, room: c.size });
+        setTimeout(next, 30);
+      };
+    setTimeout(next, 60);
+    const snd = $('#snd', s),
+      label = () => {
+        snd.textContent = d.settings.sound ? 'Sound is on' : 'Sound is off';
+      };
+    label();
+    snd.onclick = () => {
+      this.g.setSound(!d.settings.sound);
+      label();
+    };
+    s.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.load) this.g.load(+b.dataset.load);
+      else if (b.dataset.a) this.account.act(b.dataset.a);
+      else if (b.dataset.new) this.pickEgg(+b.dataset.new);
+      else if (b.dataset.clear) this.confirmClear(+b.dataset.clear);
+      else if (b.dataset.save) this.saveFile(+b.dataset.save);
+      else if (b.dataset.open) this.openFile(+b.dataset.open);
+    };
     this.account.opened();
   }
   saveFile(i) {
-    const x = sync().slots[i], a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pack(i)], { type: 'application/json' })); a.download = `Colossling ${x.name.replace(/[^\p{L}\p{N} _-]/gu, '') || 'save'}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    const x = sync().slots[i],
+      a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([pack(i)], { type: 'application/json' }));
+    a.download = `Colossling ${x.name.replace(/[^\p{L}\p{N} _-]/gu, '') || 'save'}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
   openFile(i) {
-    const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json';
-    f.onchange = async () => { if (!f.files[0]) return; const text = await f.files[0].text(); await cloud.settled(5000); if (sync().slots[i]) return this.title(TAKEN); const bad = unpack(text, i, (st) => { try { return !!World.load(structuredClone(st)); } catch { return false; } }); if (!bad) cloud.push(true); this.title(bad || ''); }; f.click();
+    const f = document.createElement('input');
+    f.type = 'file';
+    f.accept = '.json,application/json';
+    f.onchange = async () => {
+      if (!f.files[0]) return;
+      const text = await f.files[0].text();
+      await cloud.settled(5000);
+      if (sync().slots[i]) return this.title(TAKEN);
+      const bad = unpack(text, i, (st) => {
+        try {
+          return !!World.load(structuredClone(st));
+        } catch {
+          return false;
+        }
+      });
+      if (!bad) cloud.push(true);
+      this.title(bad || '');
+    };
+    f.click();
   }
   confirmClear(i) {
-    const x = loadAll().slots[i], s = this.show(`<div class="card"><h1>Start over?</h1><p class="lead">${esc(x.name)} and all of their islands will be gone${cloud.player() ? ' from every computer you sign in on. For a while you can still get them back under Your account' : ' for good'}.</p><div class="row"><button class="big" data-a="no">Keep ${esc(x.name)}</button><button class="big danger" data-a="yes">Start over</button></div></div>`);
-    s.onclick = (e) => { const a = e.target.closest('button')?.dataset.a; if (a === 'yes') { if (cloud.cloud.clash[i]) return this.account.choose(i); clearSlot(i); cloud.push(true); this.pickEgg(i); } else if (a === 'no') this.title(); };
+    const x = loadAll().slots[i],
+      s = this.show(
+        `<div class="card"><h1>Start over?</h1><p class="lead">${esc(x.name)} and all of their islands will be gone${cloud.player() ? ' from every computer you sign in on. For a while you can still get them back under Your account' : ' for good'}.</p><div class="row"><button class="big" data-a="no">Keep ${esc(x.name)}</button><button class="big danger" data-a="yes">Start over</button></div></div>`,
+      );
+    s.onclick = (e) => {
+      const a = e.target.closest('button')?.dataset.a;
+      if (a === 'yes') {
+        if (cloud.cloud.clash[i]) return this.account.choose(i);
+        clearSlot(i);
+        cloud.push(true);
+        this.pickEgg(i);
+      } else if (a === 'no') this.title();
+    };
   }
   pickEgg(i) {
-    let sp = 'brambuck'; const have = Object.entries(SPECIES).filter(([k, v]) => !v.from || loadAll().eggs.includes(k)), more = Object.keys(SPECIES).length - have.length;
-    const s = this.show(`<div class="card wide"><h1>Choose an egg</h1><div class="eggs ${have.length > 3 ? 'many' : ''}" role="radiogroup">${have.map(([k, v]) => `<button role="radio" class="egg" data-s="${k}">${eggArt(k)}<strong>${v.name}</strong><span>${v.blurb}</span></button>`).join('')}</div>${more ? `<p class="soft">${more === 1 ? 'One more kind of egg is' : `${more} more kinds of egg are`} waiting on the far islands.</p>` : ''}
+    let sp = 'brambuck';
+    const have = Object.entries(SPECIES).filter(([k, v]) => !v.from || loadAll().eggs.includes(k)),
+      more = Object.keys(SPECIES).length - have.length;
+    const s = this
+      .show(`<div class="card wide"><h1>Choose an egg</h1><div class="eggs ${have.length > 3 ? 'many' : ''}" role="radiogroup">${have.map(([k, v]) => `<button role="radio" class="egg" data-s="${k}">${eggArt(k)}<strong>${v.name}</strong><span>${v.blurb}</span></button>`).join('')}</div>${more ? `<p class="soft">${more === 1 ? 'One more kind of egg is' : `${more} more kinds of egg are`} waiting on the far islands.</p>` : ''}
 <label class="name">Give it a name, or skip this<input maxlength="16" autocomplete="off" spellcheck="false" placeholder="Brambuck"></label><div class="row"><button class="link" data-a="back">Back</button><button class="big go" data-a="go">Begin</button></div></div>`);
-    const mark = () => { s.querySelectorAll('.egg').forEach((b) => b.setAttribute('aria-checked', b.dataset.s === sp)); $('input', s).placeholder = SPECIES[sp].name; }; mark();
-    s.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) { sp = b.dataset.s; mark(); } else if (b.dataset.a === 'back') this.title(); else if (b.dataset.a === 'go') this.g.start(i, sp, $('input', s).value.trim()); };
-    s.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('input')) this.g.start(i, sp, e.target.value.trim()); };
+    const mark = () => {
+      s.querySelectorAll('.egg').forEach((b) => b.setAttribute('aria-checked', b.dataset.s === sp));
+      $('input', s).placeholder = SPECIES[sp].name;
+    };
+    mark();
+    s.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.s) {
+        sp = b.dataset.s;
+        mark();
+      } else if (b.dataset.a === 'back') this.title();
+      else if (b.dataset.a === 'go') this.g.start(i, sp, $('input', s).value.trim());
+    };
+    s.onkeydown = (e) => {
+      if (e.key === 'Enter' && e.target.matches('input')) this.g.start(i, sp, e.target.value.trim());
+    };
   }
-  loading(text = 'Raising the island…') { this.show(`<div class="card"><p class="lead">${text}</p></div>`); }
+  loading(text = 'Raising the island…') {
+    this.show(`<div class="card"><p class="lead">${text}</p></div>`);
+  }
   toggleMenu() {
     if (!this.g.playing || this.g.sailing || this.panels.close()) return;
-    if (this.g.paused) { this.g.paused = false; this.hide(); return; }
-    this.g.controls.cancel(); this.g.paused = true; const d = loadAll();
+    if (this.g.paused) {
+      this.g.paused = false;
+      this.hide();
+      return;
+    }
+    this.g.controls.cancel();
+    this.g.paused = true;
+    const d = loadAll();
     const s = this.show(`<div class="card wide"><h1>Paused</h1><div class="help">
 <p><kbd>Drag</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move the view</p><p><kbd>Right-drag</kbd> or <kbd>Q</kbd> <kbd>E</kbd> turn</p><p><kbd>Scroll</kbd> or <kbd>R</kbd> <kbd>F</kbd> zoom</p><p><kbd>Click and hold</kbd> pick things up. Let go to drop, or fling to throw</p><p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> while holding, or lean on the edge of the screen, to carry things far</p>
 <p><kbd>Space</kbd> then hold the button and draw a miracle</p><p><kbd>1</kbd> to <kbd>9</kbd> pick a miracle without drawing. <kbd>Shift</kbd> and a number for the second row</p><p><kbd>C</kbd> call your creature to the hand</p><p><kbd>V</kbd> follow your creature</p>
 <p><kbd>G</kbd> <kbd>B</kbd> say good or bad</p><p><kbd>M</kbd> its mind, wardrobe, paint and scrapbook</p><p><kbd>T</kbd> sea chart, once you’ve won an island</p><p><kbd>H</kbd> go home, inside the Spire</p><p><kbd>X</kbd> go small, and grow back</p><p><kbd>P</kbd> how much you’ve done so far</p><p><kbd>1</kbd> to <kbd>4</kbd> make the call in a tussle</p><p>Click a village’s name at the top to build things there</p></div><div class="row"><button class="link" data-a="snd">${d.settings.sound ? 'Sound is on' : 'Sound is off'}</button><button class="link" data-a="mus">${d.settings.music ? 'Music is on' : 'Music is off'}</button><button class="link" data-a="full">Full screen</button><button class="link" data-a="sofar">See how much you’ve done</button><button class="link" data-a="help">${Helpers.label(this.helpers.level)}</button><button class="big" data-a="quit">Save and quit</button><button class="big go" data-a="back">Keep playing</button></div></div>`);
-    s.onclick = (e) => { const b = e.target.closest('button'), a = b?.dataset.a; if (a === 'back') this.toggleMenu(); else if (a === 'quit') this.g.quit(); else if (a === 'snd') { this.g.setSound(!d.settings.sound); b.textContent = d.settings.sound ? 'Sound is on' : 'Sound is off'; } else if (a === 'mus') { this.g.setMusic(!d.settings.music); b.textContent = d.settings.music ? 'Music is on' : 'Music is off'; } else if (a === 'full') this.g.fullScreen(); else if (a === 'sofar') { this.toggleMenu(); this.panels.sofar(); } else if (a === 'help') { b.textContent = Helpers.label(this.helpers.cycle()); if (this.helpers.level !== 'off' && !this.helpers.view) this.helpers.enter(); } };
+    s.onclick = (e) => {
+      const b = e.target.closest('button'),
+        a = b?.dataset.a;
+      if (a === 'back') this.toggleMenu();
+      else if (a === 'quit') this.g.quit();
+      else if (a === 'snd') {
+        this.g.setSound(!d.settings.sound);
+        b.textContent = d.settings.sound ? 'Sound is on' : 'Sound is off';
+      } else if (a === 'mus') {
+        this.g.setMusic(!d.settings.music);
+        b.textContent = d.settings.music ? 'Music is on' : 'Music is off';
+      } else if (a === 'full') this.g.fullScreen();
+      else if (a === 'sofar') {
+        this.toggleMenu();
+        this.panels.sofar();
+      } else if (a === 'help') {
+        b.textContent = Helpers.label(this.helpers.cycle());
+        if (this.helpers.level !== 'off' && !this.helpers.view) this.helpers.enter();
+      }
+    };
   }
   ending(w) {
-    this.g.controls.cancel(); this.g.controls.setCasting(false); this.panels.open = false; $('#mind').hidden = true; document.body.classList.remove('finale'); w.s.won.seen = true;
-    const c = w.s.creature, room = Math.max(1, c.size), pic = (o) => this.g.picture(o, { px: 200, room }), then = pic({ species: c.species, align: 0, size: 1 }), now = pic(c);
-    this.g.paused = true; const st = w.s.stats, E = isleEnding(w), more = w.s.isle !== 'crown' && this.panels.chartReady, s = this.show(`<div class="card wide"><h1>${E.title}</h1><div class="then"><figure><img src="${then}" alt=""><figcaption>The day it hatched</figcaption></figure><figure><img src="${now}" alt=""><figcaption>${esc(c.name)} now</figcaption></figure><div>${E.lines.filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join('')}</div></div>
+    this.g.controls.cancel();
+    this.g.controls.setCasting(false);
+    this.panels.open = false;
+    $('#mind').hidden = true;
+    document.body.classList.remove('finale');
+    w.s.won.seen = true;
+    const c = w.s.creature,
+      room = Math.max(1, c.size),
+      pic = (o) => this.g.picture(o, { px: 200, room }),
+      then = pic({ species: c.species, align: 0, size: 1 }),
+      now = pic(c);
+    this.g.paused = true;
+    const st = w.s.stats,
+      E = isleEnding(w),
+      more = w.s.isle !== 'crown' && this.panels.chartReady,
+      s = this
+        .show(`<div class="card wide"><h1>${E.title}</h1><div class="then"><figure><img src="${then}" alt=""><figcaption>The day it hatched</figcaption></figure><figure><img src="${now}" alt=""><figcaption>${esc(c.name)} now</figcaption></figure><div>${E.lines
+        .filter(Boolean)
+        .map((p) => `<p>${esc(p)}</p>`)
+        .join('')}</div></div>
 <div class="tally"><div><b>${alignWord(w.s.god.align)}</b><span>you</span></div><div><b>${alignWord(w.s.creature.align)}</b><span>${esc(w.s.creature.name)}</span></div><div><b>${Number(st.born)}</b><span>born</span></div><div><b>${Number(st.thrown)}</b><span>${st.thrown === 1 ? 'person' : 'people'} thrown</span></div><div><b>${Number(st.eaten)}</b><span>${st.eaten === 1 ? 'person' : 'people'} eaten</span></div><div><b>${ageName(c)}</b><span>${c.size.toFixed(1)} times hatchling size</span></div></div>${w.s.won.egg ? `<p class="news">You found a ${SPECIES[w.s.won.egg].name} egg! You can hatch it the next time you start a new game.</p>` : ''}${E.next ? `<p class="lead">${E.next}</p>` : ''}<div class="row"><button class="big ${more ? '' : 'go'}" data-a="stay">Keep playing here</button>${more ? '<button class="big go" data-a="chart">Open the sea chart</button>' : ''}</div></div>`);
-    s.onclick = (e) => { const a = e.target.closest('button')?.dataset.a; if (!a) return; this.hide(); this.g.paused = false; this.g.controls.follow = false; this.g.controls.easeBack(); if (a === 'chart') this.panels.chart(); };
+    s.onclick = (e) => {
+      const a = e.target.closest('button')?.dataset.a;
+      if (!a) return;
+      this.hide();
+      this.g.paused = false;
+      this.g.controls.follow = false;
+      this.g.controls.easeBack();
+      if (a === 'chart') this.panels.chart();
+    };
   }
 
   // ---- in play -----------------------------------------------------------------------------------
-  enter() { this.home.reset(); this.knots.reset(); this.small.reset(); this.dream.reset(); this.panels.open = false; document.body.classList.remove('finale', 'trialing'); this.hide(); $('#hud').hidden = false; $('#toasts').innerHTML = ''; $('#mind').hidden = true; this.setCasting(false); this.shaper.enter(); this.hud(true); this.helpers.enter(); }
-  toast(text, tone = 'plain', html = false) {
-    const st = this.g.world?.s.tussle?.st; if (st && st !== 'after' && this.g.playing) { this.held = [...(this.held || []), [text, tone, html]].slice(-3); return; } // news waits until the fight is over
-    const box = $('#toasts'), t = document.createElement('div'); t.className = `toast ${tone}`; if (html) t.innerHTML = text; else t.textContent = text;
-    if ([...box.children].some((c) => c.textContent === t.textContent)) return;
-    box.append(t); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, 3200 + t.textContent.length * 38);
+  enter() {
+    this.home.reset();
+    this.knots.reset();
+    this.small.reset();
+    this.dream.reset();
+    this.panels.open = false;
+    document.body.classList.remove('finale', 'trialing');
+    this.hide();
+    $('#hud').hidden = false;
+    $('#toasts').innerHTML = '';
+    $('#mind').hidden = true;
+    this.setCasting(false);
+    this.shaper.enter();
+    this.hud(true);
+    this.helpers.enter();
   }
-  focusGiant() { this.hud(true); }
-  unsay(text) { for (const t of [...$('#toasts').children]) if (t.textContent === text) t.remove(); }
+  toast(text, tone = 'plain', html = false) {
+    const st = this.g.world?.s.tussle?.st;
+    if (st && st !== 'after' && this.g.playing) {
+      this.held = [...(this.held || []), [text, tone, html]].slice(-3);
+      return;
+    } // news waits until the fight is over
+    const box = $('#toasts'),
+      t = document.createElement('div');
+    t.className = `toast ${tone}`;
+    if (html) t.innerHTML = text;
+    else t.textContent = text;
+    if ([...box.children].some((c) => c.textContent === t.textContent)) return;
+    box.append(t);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(
+      () => {
+        t.classList.add('out');
+        setTimeout(() => t.remove(), 400);
+      },
+      3200 + t.textContent.length * 38,
+    );
+  }
+  focusGiant() {
+    this.hud(true);
+  }
+  unsay(text) {
+    for (const t of [...$('#toasts').children]) if (t.textContent === text) t.remove();
+  }
   setCasting(on) {
-    const h = $('#drawhint'); document.body.classList.toggle('casting', on); h.hidden = !on; $('#castbtn').setAttribute('aria-pressed', on);
-    if (on) { const k = this.g.world.s.god.skills; h.innerHTML = `<b>Hold the mouse button and draw a shape</b><div>${Object.entries(MIRACLES).filter(([m]) => k[m]).map(([, m]) => `<span>${glyph(m.shape, 30)}${m.name}</span>`).join('')}</div>`; }
+    const h = $('#drawhint');
+    document.body.classList.toggle('casting', on);
+    h.hidden = !on;
+    $('#castbtn').setAttribute('aria-pressed', on);
+    if (on) {
+      const k = this.g.world.s.god.skills;
+      h.innerHTML = `<b>Hold the mouse button and draw a shape</b><div>${Object.entries(MIRACLES)
+        .filter(([m]) => k[m])
+        .map(([, m]) => `<span>${glyph(m.shape, 30)}${m.name}</span>`)
+        .join('')}</div>`;
+    }
     if (on) $('#mind').hidden = true;
     this.drawTrail([]);
   }
   drawTrail(pts) {
-    const c = $('#trail'); if (c.width !== innerWidth || c.height !== innerHeight) { c.width = innerWidth; c.height = innerHeight; } const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); if (pts.length < 2) return;
-    x.lineCap = x.lineJoin = 'round'; for (const [w, s] of [[18, 'rgba(255,210,100,.35)'], [7, '#fff6d8']]) { x.lineWidth = w; x.strokeStyle = s; x.beginPath(); pts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.stroke(); }
+    const c = $('#trail');
+    if (c.width !== innerWidth || c.height !== innerHeight) {
+      c.width = innerWidth;
+      c.height = innerHeight;
+    }
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, c.width, c.height);
+    if (pts.length < 2) return;
+    x.lineCap = x.lineJoin = 'round';
+    for (const [w, s] of [
+      [18, 'rgba(255,210,100,.35)'],
+      [7, '#fff6d8'],
+    ]) {
+      x.lineWidth = w;
+      x.strokeStyle = s;
+      x.beginPath();
+      pts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1]));
+      x.stroke();
+    }
   }
 
   goalNow() {
     if (this.shaper.here) return this.shaper.goal();
-    const w = this.g.world, q = w.s.wishes, T = w.s.titan;
-    if (!w.s.won && q.lesson < LESSONS.length) { const l = LESSONS[q.lesson]; return { title: `First steps, ${q.lesson + 1} of ${LESSONS.length}`, text: typeof l.text === 'function' ? l.text(w) : l.text, at: l.at && l.at(w) }; }
-    const left = w.s.villages.filter((v) => !v.faithful), ids = Object.keys(q.open), id = ids[(this.pick || 0) % (ids.length || 1)];
-    const main = left[0] ? `Main goal: win over ${left[0].name}, ${Math.round(belief(left[0]))}/${need(left[0])}` : awake(T) ? `Main goal: settle ${TITANS[T.id].name}` : null;
+    const w = this.g.world,
+      q = w.s.wishes,
+      T = w.s.titan;
+    if (!w.s.won && q.lesson < LESSONS.length) {
+      const l = LESSONS[q.lesson];
+      return {
+        title: `First steps, ${q.lesson + 1} of ${LESSONS.length}`,
+        text: typeof l.text === 'function' ? l.text(w) : l.text,
+        at: l.at && l.at(w),
+      };
+    }
+    const left = w.s.villages.filter((v) => !v.faithful),
+      ids = Object.keys(q.open),
+      id = ids[(this.pick || 0) % (ids.length || 1)];
+    const main = left[0]
+      ? `Main goal: win over ${left[0].name}, ${Math.round(belief(left[0]))}/${need(left[0])}`
+      : awake(T)
+        ? `Main goal: settle ${TITANS[T.id].name}`
+        : null;
     const isles = !main && w.s.won && this.panels.unsailed ? 'More islands are waiting. Open the sea chart (T).' : null;
-    if (id) { const o = wishInfo(w, id); return { title: o.title, text: o.text.replaceAll('{n}', w.s.creature?.name || 'your creature'), at: o.at, more: ids.length - 1, main: main || isles }; }
-    if (left.length) return { title: `Win over ${left[0].name}`, text: `Call your creature there so your power reaches, then amaze people. Kindness works. So does terror. Repeats impress them less.`, at: left[0] };
-    if (awake(T)) return { title: `Settle ${TITANS[T.id].name}`, text: `Every village here believes in you. Only ${TITANS[T.id].name} doesn’t. Make friends with it, or beat it. Your creature can help with either.`, at: T };
-    if (T && !T.done) return { title: 'Something is stirring', text: 'Every village here believes in you, and the ground has started to hum. Get ready.', at: T };
-    const D = w.s.spots.door, tied = knotsOn(w.s.isle).filter((id) => !w.s.knots[id]).length; if (w.s.won && D?.open && tied) return { title: `${w.isle.name} is yours`, text: `${tied === 1 ? 'One Knot is' : `${tied} Knots are`} still tied up behind the old door here. Click the door to go down.`, at: D };
-    if (w.s.won && this.panels.chartReady && w.s.isle !== 'crown') return { title: `${w.isle.name} is yours`, text: 'Open the sea chart (T) when you’re ready to see what else is out there.' };
+    if (id) {
+      const o = wishInfo(w, id);
+      return {
+        title: o.title,
+        text: o.text.replaceAll('{n}', w.s.creature?.name || 'your creature'),
+        at: o.at,
+        more: ids.length - 1,
+        main: main || isles,
+      };
+    }
+    if (left.length)
+      return {
+        title: `Win over ${left[0].name}`,
+        text: `Call your creature there so your power reaches, then amaze people. Kindness works. So does terror. Repeats impress them less.`,
+        at: left[0],
+      };
+    if (awake(T))
+      return {
+        title: `Settle ${TITANS[T.id].name}`,
+        text: `Every village here believes in you. Only ${TITANS[T.id].name} doesn’t. Make friends with it, or beat it. Your creature can help with either.`,
+        at: T,
+      };
+    if (T && !T.done)
+      return {
+        title: 'Something is stirring',
+        text: 'Every village here believes in you, and the ground has started to hum. Get ready.',
+        at: T,
+      };
+    const D = w.s.spots.door,
+      tied = knotsOn(w.s.isle).filter((id) => !w.s.knots[id]).length;
+    if (w.s.won && D?.open && tied)
+      return {
+        title: `${w.isle.name} is yours`,
+        text: `${tied === 1 ? 'One Knot is' : `${tied} Knots are`} still tied up behind the old door here. Click the door to go down.`,
+        at: D,
+      };
+    if (w.s.won && this.panels.chartReady && w.s.isle !== 'crown')
+      return {
+        title: `${w.isle.name} is yours`,
+        text: 'Open the sea chart (T) when you’re ready to see what else is out there.',
+      };
     return { title: `${w.isle.name} is yours`, text: 'What will you do with it?' };
   }
   // What it's up to, in words. Nobody lives on the Unmade Isle to dance for.
-  doing(id) { return id === 'dance' && this.g.world.s.isle === 'own' ? 'dancing' : ACTIONS[id].say; }
-  goalSpot() { const a = this.goalNow().at; return a ? { x: a.x, z: a.z } : null; }
+  doing(id) {
+    return id === 'dance' && this.g.world.s.isle === 'own' ? 'dancing' : ACTIONS[id].say;
+  }
+  goalSpot() {
+    const a = this.goalNow().at;
+    return a ? { x: a.x, z: a.z } : null;
+  }
 
   hud(force) {
-    const now = performance.now(); if (!force && now - this.lastHud < 150) return; this.lastHud = now;
-    const w = this.g.world, s = w.s, goal = this.goalNow();
+    const now = performance.now();
+    if (!force && now - this.lastHud < 150) return;
+    this.lastHud = now;
+    const w = this.g.world,
+      s = w.s,
+      goal = this.goalNow();
     this.nudge(w);
-    this.put('#goal h2', goal.title); this.put('#goal p', goal.text); $('#showme').hidden = !goal.at; $('#main').hidden = !goal.main; if (goal.main) this.put('#main', goal.main); $('#skip').hidden = s.isle === 'own' || s.wishes.quick || !!s.won || s.wishes.lesson >= LESSONS.length; $('#other').hidden = !goal.more; if (goal.more) this.put('#other', goal.more === 1 ? 'See the other wish' : `See ${goal.more} other wishes`);
-    const html = s.isle === 'own' ? `<button class="village panel" data-guide title="Who lives here, and who might"><b>Field guide</b><span>${Object.keys(s.own.met).length} of ${WILD_IDS.length} moved in</span></button>` : s.villages.map((v) => { const b = belief(v), want = { food: 'wants food', wood: 'wants wood', rain: 'wants rain', wonder: 'wants a miracle' }[v.want]; return `<button class="village panel ${v.faithful ? 'ours' : ''}" data-v="${esc(v.id)}" title="${esc(v.name)}: stores and buildings"><b>${esc(v.name)}</b><span class="bar two" title="Love ${Math.round(v.love)}, fear ${Math.round(v.fear)}"><i class="love" style="width:${Number(v.love)}%"></i><i class="fear" style="width:${Number(v.fear)}%"></i>${v.faithful ? '' : `<u style="left:${need(v)}%"></u>${v.rival ? `<u class="theirs" style="left:${Math.round(v.rival)}%"></u>` : ''}`}</span><span class="small">${!v.pop ? 'Empty. A boat is on its way' : v.faithful ? `Believes · ${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}` : `Belief ${Math.round(b)} of ${need(v)}`}${want && v.pop ? ` · ${want}` : ''}</span></button>`; }).join('');
-    if (html !== this.vh) { this.vh = html; $('#villages').innerHTML = html; }
-    this.panels.hud(); this.bouts.hud(); $('#donebtn').hidden = $('#homebtn').hidden; this.put('#donebtn', `${this.g.done?.pct ?? 0}%`); if (this.held?.length && !s.tussle) { const h = this.held; this.held = null; setTimeout(() => { if (this.g.world === w) h.forEach((a) => this.toast(...a)); }, 2600); } $('#homebtn').hidden = !this.home.ready || !!s.trial || !!s.tussle; $('#smallbtn').hidden = !this.small.ready || $('#homebtn').hidden; $('#smallbtn').classList.toggle('fresh', !s.tiny.been);
-    const c = s.creature; $('#beast').hidden = !c;
-    if (c) {
-      this.put('#beast h2', c.name); this.put('#thought', `${cap(creatureThought(c).replace(/^is /, ''))}${c.plan?.why && !c.order ? ` (${c.plan.why})` : ''}`);
-      $('#alignment i').style.left = `${50 + c.align * 47}%`; this.put('#alignment b', alignWord(c.align)); for (const [id, v] of [['#nh', 1 - c.hunger], ['#ne', c.energy]]) { $(id).style.width = `${v * 100}%`; $(id).classList.toggle('low', v < 0.25); }
-      // Usually both buttons are about the same deed. When B would stop the next one instead, say so.
-      const f = feedbackTarget(w), n = feedbackTarget(w, -1), soon = n?.soon; $('#judge').hidden = !f && !n; $('#good').hidden = !f;
-      if (f || n) this.put('#judge p', [f && `${f.now ? 'Right now' : 'Just now'}: ${this.doing(f.id)}`, soon && `Next: ${this.doing(n.id)}. B stops it`].filter(Boolean).join('. '));
-      $('#dreambtn').hidden = c.anim !== 'sleep' || !this.small.ready;
-      $('#findbtn').setAttribute('aria-pressed', !!this.g.controls.follow); if (!$('#mind').hidden) this.mind();
+    this.put('#goal h2', goal.title);
+    this.put('#goal p', goal.text);
+    $('#showme').hidden = !goal.at;
+    $('#main').hidden = !goal.main;
+    if (goal.main) this.put('#main', goal.main);
+    $('#skip').hidden = s.isle === 'own' || s.wishes.quick || !!s.won || s.wishes.lesson >= LESSONS.length;
+    $('#other').hidden = !goal.more;
+    if (goal.more) this.put('#other', goal.more === 1 ? 'See the other wish' : `See ${goal.more} other wishes`);
+    const html =
+      s.isle === 'own'
+        ? `<button class="village panel" data-guide title="Who lives here, and who might"><b>Field guide</b><span>${Object.keys(s.own.met).length} of ${WILD_IDS.length} moved in</span></button>`
+        : s.villages
+            .map((v) => {
+              const b = belief(v),
+                want = { food: 'wants food', wood: 'wants wood', rain: 'wants rain', wonder: 'wants a miracle' }[
+                  v.want
+                ];
+              return `<button class="village panel ${v.faithful ? 'ours' : ''}" data-v="${esc(v.id)}" title="${esc(v.name)}: stores and buildings"><b>${esc(v.name)}</b><span class="bar two" title="Love ${Math.round(v.love)}, fear ${Math.round(v.fear)}"><i class="love" style="width:${Number(v.love)}%"></i><i class="fear" style="width:${Number(v.fear)}%"></i>${v.faithful ? '' : `<u style="left:${need(v)}%"></u>${v.rival ? `<u class="theirs" style="left:${Math.round(v.rival)}%"></u>` : ''}`}</span><span class="small">${!v.pop ? 'Empty. A boat is on its way' : v.faithful ? `Believes · ${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}` : `Belief ${Math.round(b)} of ${need(v)}`}${want && v.pop ? ` · ${want}` : ''}</span></button>`;
+            })
+            .join('');
+    if (html !== this.vh) {
+      this.vh = html;
+      $('#villages').innerHTML = html;
     }
-    $('#wonder i').style.width = `${(s.god.wonder / (s.god.max || 100)) * 100}%`; this.put('#wonder b', Math.floor(s.god.wonder));
+    this.panels.hud();
+    this.bouts.hud();
+    $('#donebtn').hidden = $('#homebtn').hidden;
+    this.put('#donebtn', `${this.g.done?.pct ?? 0}%`);
+    if (this.held?.length && !s.tussle) {
+      const h = this.held;
+      this.held = null;
+      setTimeout(() => {
+        if (this.g.world === w) h.forEach((a) => this.toast(...a));
+      }, 2600);
+    }
+    $('#homebtn').hidden = !this.home.ready || !!s.trial || !!s.tussle;
+    $('#smallbtn').hidden = !this.small.ready || $('#homebtn').hidden;
+    $('#smallbtn').classList.toggle('fresh', !s.tiny.been);
+    const c = s.creature;
+    $('#beast').hidden = !c;
+    if (c) {
+      this.put('#beast h2', c.name);
+      this.put(
+        '#thought',
+        `${cap(creatureThought(c).replace(/^is /, ''))}${c.plan?.why && !c.order ? ` (${c.plan.why})` : ''}`,
+      );
+      $('#alignment i').style.left = `${50 + c.align * 47}%`;
+      this.put('#alignment b', alignWord(c.align));
+      for (const [id, v] of [
+        ['#nh', 1 - c.hunger],
+        ['#ne', c.energy],
+      ]) {
+        $(id).style.width = `${v * 100}%`;
+        $(id).classList.toggle('low', v < 0.25);
+      }
+      // Usually both buttons are about the same deed. When B would stop the next one instead, say so.
+      const f = feedbackTarget(w),
+        n = feedbackTarget(w, -1),
+        soon = n?.soon;
+      $('#judge').hidden = !f && !n;
+      $('#good').hidden = !f;
+      if (f || n)
+        this.put(
+          '#judge p',
+          [
+            f && `${f.now ? 'Right now' : 'Just now'}: ${this.doing(f.id)}`,
+            soon && `Next: ${this.doing(n.id)}. B stops it`,
+          ]
+            .filter(Boolean)
+            .join('. '),
+        );
+      $('#dreambtn').hidden = c.anim !== 'sleep' || !this.small.ready;
+      $('#findbtn').setAttribute('aria-pressed', !!this.g.controls.follow);
+      if (!$('#mind').hidden) this.mind();
+    }
+    $('#wonder i').style.width = `${(s.god.wonder / (s.god.max || 100)) * 100}%`;
+    this.put('#wonder b', Math.floor(s.god.wonder));
     // The first six always show. The rest appear once you've been past the first island, or know them.
-    const wide = this.panels.chartReady; $('#slots').classList.toggle('many', wide);
-    for (const [i, b] of [...$('#slots').children].entries()) { const m = b.dataset.m, have = !!s.god.skills[m]; b.hidden = !have && !(i < 6 || wide); b.classList.toggle('unknown', !have); b.classList.toggle('poor', have && s.god.wonder < w.costOf(m)); b.setAttribute('aria-pressed', w.hand.charge === m); }
+    const wide = this.panels.chartReady;
+    $('#slots').classList.toggle('many', wide);
+    for (const [i, b] of [...$('#slots').children].entries()) {
+      const m = b.dataset.m,
+        have = !!s.god.skills[m];
+      b.hidden = !have && !(i < 6 || wide);
+      b.classList.toggle('unknown', !have);
+      b.classList.toggle('poor', have && s.god.wonder < w.costOf(m));
+      b.setAttribute('aria-pressed', w.hand.charge === m);
+    }
   }
   // During the lessons, whatever has to be pressed next breathes a little, and the first shape draws itself.
   nudge(w) {
-    const q = w.s.wishes, id = w.s.isle !== 'own' && !w.s.won && !q.quick && LESSONS[q.lesson]?.id, C = this.g.controls, casting = C.casting, on = { castbtn: id === 'cast' && !casting && !w.hand.charge, good: id === 'teach', bad: id === 'teach', callbtn: id === 'call' };
-    for (const k in on) $(`#${k}`).classList.toggle('nudge', !!on[k]); $('#demo').toggleAttribute('hidden', !(id === 'cast' && casting && !C.mode)); // an svg has no .hidden of its own
+    const q = w.s.wishes,
+      id = w.s.isle !== 'own' && !w.s.won && !q.quick && LESSONS[q.lesson]?.id,
+      C = this.g.controls,
+      casting = C.casting,
+      on = {
+        castbtn: id === 'cast' && !casting && !w.hand.charge,
+        good: id === 'teach',
+        bad: id === 'teach',
+        callbtn: id === 'call',
+      };
+    for (const k in on) $(`#${k}`).classList.toggle('nudge', !!on[k]);
+    $('#demo').toggleAttribute('hidden', !(id === 'cast' && casting && !C.mode)); // an svg has no .hidden of its own
   }
-  put(sel, text) { const e = $(sel); text = String(text); if (e.textContent !== text) e.textContent = text; }
+  put(sel, text) {
+    const e = $(sel);
+    text = String(text);
+    if (e.textContent !== text) e.textContent = text;
+  }
 
   label(hit, x, y) {
-    const T = this.g.world.s.tussle; if (T && T.st !== 'after') hit = null;
-    const l = $('#label'); let t = '';
-    { const w = this.g.world, h = w.hand.hold && w.get(w.hand.hold), R = h && rivalHere(w), D = R && RIVALS[R.id]; // about to be a present?
-      if (D && !R.done && D.things[h.kind] && !h.item && (w.hand.far || 0) > 2.5 && Math.hypot(w.hand.x - R.x, w.hand.z - R.z) < 6.5) { hit = null; t = `<b>${D.name}</b> ${h.kind === 'ball' ? 'Let go to share the ball' : 'Let go here, and it’s a present'}`; } }
+    const T = this.g.world.s.tussle;
+    if (T && T.st !== 'after') hit = null;
+    const l = $('#label');
+    let t = '';
+    {
+      const w = this.g.world,
+        h = w.hand.hold && w.get(w.hand.hold),
+        R = h && rivalHere(w),
+        D = R && RIVALS[R.id]; // about to be a present?
+      if (
+        D &&
+        !R.done &&
+        D.things[h.kind] &&
+        !h.item &&
+        (w.hand.far || 0) > 2.5 &&
+        Math.hypot(w.hand.x - R.x, w.hand.z - R.z) < 6.5
+      ) {
+        hit = null;
+        t = `<b>${D.name}</b> ${h.kind === 'ball' ? 'Let go to share the ball' : 'Let go here, and it’s a present'}`;
+      }
+    }
     if (hit && !this.g.world.hand.hold && !this.g.controls.casting) {
-      const e = hit.e, w = this.g.world, Y = w.s.creature?.name || 'your creature';
+      const e = hit.e,
+        w = this.g.world,
+        Y = w.s.creature?.name || 'your creature';
       if (hit.type === 'folk') t = `<b>${esc(e.name)}</b> ${esc(folkThought(w, e))}`;
       else if (hit.type === 'wild' || hit.type === 'deco') t = this.shaper.label(hit);
-      else if (hit.type === 'store') { const v = w.s.villages.find((o) => o.id === e.vid); t = `<b>${esc(v.name)} storehouse</b> ${Math.floor(v.food)} food, ${Math.floor(v.wood)} wood`; }
-      else if (hit.type === 'house') t = e.burn > 0 ? '<b>On fire!</b> Make it rain' : e.progress < 1 ? `<b>New home</b> ${Math.round(e.progress * 100)}% built` : e.hp < 0.6 ? '<b>Damaged home</b> Mend would fix it' : '';
-      else if (hit.type === 'glyph') t = e.found ? `<b>${MIRACLES[e.m].name}</b> You know this one` : '<b>A carved stone</b> Click to learn its miracle';
+      else if (hit.type === 'store') {
+        const v = w.s.villages.find((o) => o.id === e.vid);
+        t = `<b>${esc(v.name)} storehouse</b> ${Math.floor(v.food)} food, ${Math.floor(v.wood)} wood`;
+      } else if (hit.type === 'house')
+        t =
+          e.burn > 0
+            ? '<b>On fire!</b> Make it rain'
+            : e.progress < 1
+              ? `<b>New home</b> ${Math.round(e.progress * 100)}% built`
+              : e.hp < 0.6
+                ? '<b>Damaged home</b> Mend would fix it'
+                : '';
+      else if (hit.type === 'glyph')
+        t = e.found
+          ? `<b>${MIRACLES[e.m].name}</b> You know this one`
+          : '<b>A carved stone</b> Click to learn its miracle';
       else if (hit.type === 'shell') t = '<b>Singing shell</b> Click to hear it';
       else if (hit.type === 'trial') t = `<b>${TRIALS[e.id].name}</b> Click to have a go`;
-      else if (hit.type === 'door') t = e.open ? `<b>The old door</b> ${knotsOn(w.s.isle).filter((id) => w.s.knots[id]).length} of 3 Knots undone${ravelOpen(w.s) ? `, and the Long Ravel from floor ${w.s.ravel.n + 1}` : ''}. Click to go down` : `<b>The old door</b> “${DOORS[w.s.isle].rhyme}”`;
-      else if (hit.type === 'want') t = e.lit ? '<b>Glowing</b> This one is happy' : `<b>A picture stone</b> It wants ${WANTS[e.want].say}`;
-      else if (hit.type === 'statue') t = `<b>${esc(Y)}, day ${Number(e.statue.day)}</b> Carved by the people of ${esc(e.name)}`;
-      else if (hit.type === 'titan') t = `<b>${TITANS[e.id].name}</b> ${e.done === 'happy' ? 'A friend' : e.done ? 'Has had enough' : e.st === 'sleep' ? 'Fast asleep. Probably best' : TITANS[e.id].title}`;
-      else if (TOWN[hit.type]) t = `<b>${TOWN[hit.type].name}</b> ${e.burn > 0 ? 'On fire! Make it rain' : e.progress < 1 ? `${Math.round(e.progress * 100)}% built` : e.hp < 0.6 ? 'Damaged. Mend would fix it' : TOWN[hit.type].text}`;
-      else if (hit.type === 'rival') t = `<b>${RIVALS[e.id].name}</b> ${e.done === 'friend' ? 'A friend' : RIVALS[e.id].title}. Click to find out more`;
-      else if (hit.type === 'pet') t = `<b>${RIVALS[w.s.rival.id].pet}</b> ${w.s.rival.done === 'friend' ? 'Would love a friendly tussle' : `${RIVALS[w.s.rival.id].name}’s creature`}`;
+      else if (hit.type === 'door')
+        t = e.open
+          ? `<b>The old door</b> ${knotsOn(w.s.isle).filter((id) => w.s.knots[id]).length} of 3 Knots undone${ravelOpen(w.s) ? `, and the Long Ravel from floor ${w.s.ravel.n + 1}` : ''}. Click to go down`
+          : `<b>The old door</b> “${DOORS[w.s.isle].rhyme}”`;
+      else if (hit.type === 'want')
+        t = e.lit ? '<b>Glowing</b> This one is happy' : `<b>A picture stone</b> It wants ${WANTS[e.want].say}`;
+      else if (hit.type === 'statue')
+        t = `<b>${esc(Y)}, day ${Number(e.statue.day)}</b> Carved by the people of ${esc(e.name)}`;
+      else if (hit.type === 'titan')
+        t = `<b>${TITANS[e.id].name}</b> ${e.done === 'happy' ? 'A friend' : e.done ? 'Has had enough' : e.st === 'sleep' ? 'Fast asleep. Probably best' : TITANS[e.id].title}`;
+      else if (TOWN[hit.type])
+        t = `<b>${TOWN[hit.type].name}</b> ${e.burn > 0 ? 'On fire! Make it rain' : e.progress < 1 ? `${Math.round(e.progress * 100)}% built` : e.hp < 0.6 ? 'Damaged. Mend would fix it' : TOWN[hit.type].text}`;
+      else if (hit.type === 'rival')
+        t = `<b>${RIVALS[e.id].name}</b> ${e.done === 'friend' ? 'A friend' : RIVALS[e.id].title}. Click to find out more`;
+      else if (hit.type === 'pet')
+        t = `<b>${RIVALS[w.s.rival.id].pet}</b> ${w.s.rival.done === 'friend' ? 'Would love a friendly tussle' : `${RIVALS[w.s.rival.id].name}’s creature`}`;
       else if (hit.type === 'spire') t = '<b>The Spire</b> Your home. Click to go in';
-      else if (hit.type === 'thing' && e.kind === 'whelk') t = `<b>Whelk: ${MIRACLES[e.m].name}</b> Throw it to use it once, or bring it to the Spire to keep`;
+      else if (hit.type === 'thing' && e.kind === 'whelk')
+        t = `<b>Whelk: ${MIRACLES[e.m].name}</b> Throw it to use it once, or bring it to the Spire to keep`;
       else if (hit.type === 'egg') t = '<b>Hold and rub</b> Back and forth, to warm it';
-      else if (hit.type === 'thing') t = { boulder: '<b>Huge boulder</b> Too heavy for you', woollop: '<b>Woollop</b> Hum.', food: `<b>Food</b> ${Math.floor(e.amount)}`, poop: '<b>Well.</b> Good for crops, at least', murk: '<b>Murk</b> Fling it, or shine a Lantern on it', glim: '<b>Glim</b> Used to be a murk. Feels much better', cinder: '<b>Hot cinder</b> Rain or Frost will cool it', snowball: '<b>Snowball</b> You know what to do', ball: `<b>Woolly ball</b> Throw it for ${esc(Y)}` }[e.kind] || (e.kind === 'item' ? `<b>${ITEM_NAMES[e.look] || 'Something interesting'}</b>` : ''); if (e.look === 'mumblefish') t = '<b>Mumblefish</b> Far too heavy for you. Not for a bubble'; if (e.look === 'bigshroom') t = '<b>Very large mushroom</b> Too heavy for you';
+      else if (hit.type === 'thing')
+        t =
+          {
+            boulder: '<b>Huge boulder</b> Too heavy for you',
+            woollop: '<b>Woollop</b> Hum.',
+            food: `<b>Food</b> ${Math.floor(e.amount)}`,
+            poop: '<b>Well.</b> Good for crops, at least',
+            murk: '<b>Murk</b> Fling it, or shine a Lantern on it',
+            glim: '<b>Glim</b> Used to be a murk. Feels much better',
+            cinder: '<b>Hot cinder</b> Rain or Frost will cool it',
+            snowball: '<b>Snowball</b> You know what to do',
+            ball: `<b>Woolly ball</b> Throw it for ${esc(Y)}`,
+          }[e.kind] || (e.kind === 'item' ? `<b>${ITEM_NAMES[e.look] || 'Something interesting'}</b>` : '');
+      if (e.look === 'mumblefish') t = '<b>Mumblefish</b> Far too heavy for you. Not for a bubble';
+      if (e.look === 'bigshroom') t = '<b>Very large mushroom</b> Too heavy for you';
     }
-    l.hidden = !t; if (t) { if (this.lt !== t) { this.lt = t; l.innerHTML = t; } const B = $('#beast'), r = !B.hidden && B.getBoundingClientRect(), W = l.offsetWidth, ly = Math.max(8, y - 54); let lx = Math.min(innerWidth - W - 8, x + 26); if (r && ly < r.bottom + 6 && lx + W > r.left - 6) lx = Math.min(lx, r.left - W - 8); l.style.transform = `translate(${lx}px, ${ly}px)`; }
+    l.hidden = !t;
+    if (t) {
+      if (this.lt !== t) {
+        this.lt = t;
+        l.innerHTML = t;
+      }
+      const B = $('#beast'),
+        r = !B.hidden && B.getBoundingClientRect(),
+        W = l.offsetWidth,
+        ly = Math.max(8, y - 54);
+      let lx = Math.min(innerWidth - W - 8, x + 26);
+      if (r && ly < r.bottom + 6 && lx + W > r.left - 6) lx = Math.min(lx, r.left - W - 8);
+      l.style.transform = `translate(${lx}px, ${ly}px)`;
+    }
   }
 
   // What the creature has in mind, floating over its head: a picture of the plan, or a question once it has done something
   // you might have feelings about.
   // Village names, floating over the roofs: from high up, and whenever something is being carried to one.
   names() {
-    const w = this.g.world, box = $('#names'), on = !!w?.s.creature && !this.g.paused && !w.s.trial && (w.hand.hold || this.g.controls.cam.dist > 44); if (!on) { box.hidden = true; return; } box.hidden = false;
-    if (box.children.length !== w.s.villages.length || box.dataset.isle !== w.s.isle) { box.dataset.isle = w.s.isle; box.innerHTML = w.s.villages.map((v) => `<b>${esc(v.name)}</b>`).join(''); }
-    w.s.villages.forEach((v, i) => { const p = this.g.onScreen(v.x, w.h(v.x, v.z) + 6.5, v.z), low = this.g.onScreen(v.x, w.h(v.x, v.z), v.z), b = box.children[i], ok = p && low && low.y > 150 && p.y < innerHeight - 130 && p.x > 60 && p.x < innerWidth - 60; b.hidden = !ok; if (ok) p.y = Math.max(p.y, 142); // below the cards along the top
-      if (ok) b.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`; });
+    const w = this.g.world,
+      box = $('#names'),
+      on = !!w?.s.creature && !this.g.paused && !w.s.trial && (w.hand.hold || this.g.controls.cam.dist > 44);
+    if (!on) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    if (box.children.length !== w.s.villages.length || box.dataset.isle !== w.s.isle) {
+      box.dataset.isle = w.s.isle;
+      box.innerHTML = w.s.villages.map((v) => `<b>${esc(v.name)}</b>`).join('');
+    }
+    w.s.villages.forEach((v, i) => {
+      const p = this.g.onScreen(v.x, w.h(v.x, v.z) + 6.5, v.z),
+        low = this.g.onScreen(v.x, w.h(v.x, v.z), v.z),
+        b = box.children[i],
+        ok = p && low && low.y > 150 && p.y < innerHeight - 130 && p.x > 60 && p.x < innerWidth - 60;
+      b.hidden = !ok;
+      if (ok) p.y = Math.max(p.y, 142); // below the cards along the top
+      if (ok) b.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
+    });
   }
   bubble() {
-    const b = $('#bubble'), w = this.g.world, c = w?.s.creature, busy = !c || this.g.paused || w.s.trial || this.g.controls.casting || c.anim === 'sleep' && !c.plan; let html = '';
-    if (!busy) { const asks = c.ask > w.s.t && feedbackTarget(w); if (c.order || c.sad > 0) html = ''; else if (asks) html = `<b class="q">?</b>${thought(asks.id)}`; else if (c.plan && c.plan.id !== 'watch' && c.plan.id !== 'explore') html = thought(c.plan.id); else if (!c.plan && c.hunger > 0.8) html = `<span class="pic">${picture('food', 30)}</span>`; }
-    if (html !== this.bh) { this.bh = html; if (html) { b.innerHTML = html; b.classList.toggle('asking', html.includes('class="q"')); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; } }
-    let at = null; if (html) { const k = c.size * (c.big || 1); const tall = c.species === 'brambuck' ? 3.25 : 2.8; at = this.g.onScreen(c.x, c.y + tall * k + 0.4, c.z);
+    const b = $('#bubble'),
+      w = this.g.world,
+      c = w?.s.creature,
+      busy = !c || this.g.paused || w.s.trial || this.g.controls.casting || (c.anim === 'sleep' && !c.plan);
+    let html = '';
+    if (!busy) {
+      const asks = c.ask > w.s.t && feedbackTarget(w);
+      if (c.order || c.sad > 0) html = '';
+      else if (asks) html = `<b class="q">?</b>${thought(asks.id)}`;
+      else if (c.plan && c.plan.id !== 'watch' && c.plan.id !== 'explore') html = thought(c.plan.id);
+      else if (!c.plan && c.hunger > 0.8) html = `<span class="pic">${picture('food', 30)}</span>`;
+    }
+    if (html !== this.bh) {
+      this.bh = html;
+      if (html) {
+        b.innerHTML = html;
+        b.classList.toggle('asking', html.includes('class="q"'));
+        b.style.animation = 'none';
+        void b.offsetWidth;
+        b.style.animation = '';
+      }
+    }
+    let at = null;
+    if (html) {
+      const k = c.size * (c.big || 1);
+      const tall = c.species === 'brambuck' ? 3.25 : 2.8;
+      at = this.g.onScreen(c.x, c.y + tall * k + 0.4, c.z);
       // Close up there's no room above it, so the thought sits beside its head, clear of the panels along the top.
-      if (at && at.y < 158) { const head = this.g.onScreen(c.x, c.y + 2 * k, c.z), foot = this.g.onScreen(c.x, c.y, c.z); if (!head || !foot || head.y < 40) at = null; else { const wide = (foot.y - head.y) * 0.36 + 46; at.x = head.x + (head.x + wide < innerWidth - 330 ? wide : -wide); at.y = clamp(head.y, 158, innerHeight - 130); } } if (at && at.x > innerWidth - 310 && at.y - 60 < $('#beast').getBoundingClientRect().bottom) at.x = innerWidth - 310; } b.hidden = !at || at.x < 60 || at.x > innerWidth - 60 || at.y < 70 || at.y > innerHeight - 120; if (!b.hidden) b.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
+      if (at && at.y < 158) {
+        const head = this.g.onScreen(c.x, c.y + 2 * k, c.z),
+          foot = this.g.onScreen(c.x, c.y, c.z);
+        if (!head || !foot || head.y < 40) at = null;
+        else {
+          const wide = (foot.y - head.y) * 0.36 + 46;
+          at.x = head.x + (head.x + wide < innerWidth - 330 ? wide : -wide);
+          at.y = clamp(head.y, 158, innerHeight - 130);
+        }
+      }
+      if (at && at.x > innerWidth - 310 && at.y - 60 < $('#beast').getBoundingClientRect().bottom)
+        at.x = innerWidth - 310;
+    }
+    b.hidden = !at || at.x < 60 || at.x > innerWidth - 60 || at.y < 70 || at.y > innerHeight - 120;
+    if (!b.hidden) b.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
   }
 
   // While the wardrobe is open the creature stands beside it, facing you.
-  fit() { const m = $('#mind'), C = this.g.controls, c = this.g.world.s.creature, on = !m.hidden && this.panels.tab === 'wardrobe' && !this.home.on; if (on && !C.fitting) { C.follow = false; C.want.dist = 8 + c.size * (c.big || 1) * 4.2; C.want.pitch = 0.32; C.want.yaw = c.ry; } if (!on && C.fitting) C.easeBack(); C.fitting = on; }
-  closeMind() { const m = $('#mind'), was = !m.hidden; m.hidden = true; if (was) this.fit(); return was; }
-  openMind(tab) { const m = $('#mind'); this.panels.tab = tab; m.hidden = false; this.mind(); m.scrollTop = 0; this.fit(); }
-  toggleMind() { const m = $('#mind'); if (!this.g.world?.s.creature) return; m.hidden = !m.hidden; if (!m.hidden) { this.mind(); m.scrollTop = 0; } this.fit(); }
+  fit() {
+    const m = $('#mind'),
+      C = this.g.controls,
+      c = this.g.world.s.creature,
+      on = !m.hidden && this.panels.tab === 'wardrobe' && !this.home.on;
+    if (on && !C.fitting) {
+      C.follow = false;
+      C.want.dist = 8 + c.size * (c.big || 1) * 4.2;
+      C.want.pitch = 0.32;
+      C.want.yaw = c.ry;
+    }
+    if (!on && C.fitting) C.easeBack();
+    C.fitting = on;
+  }
+  closeMind() {
+    const m = $('#mind'),
+      was = !m.hidden;
+    m.hidden = true;
+    if (was) this.fit();
+    return was;
+  }
+  openMind(tab) {
+    const m = $('#mind');
+    this.panels.tab = tab;
+    m.hidden = false;
+    this.mind();
+    m.scrollTop = 0;
+    this.fit();
+  }
+  toggleMind() {
+    const m = $('#mind');
+    if (!this.g.world?.s.creature) return;
+    m.hidden = !m.hidden;
+    if (!m.hidden) {
+      this.mind();
+      m.scrollTop = 0;
+    }
+    this.fit();
+  }
   mind() {
-    const P = this.panels, c = this.g.world.s.creature, tabs = `<div class="mindtop"><header><h2>${esc(c.name)}</h2><button class="link" id="mindx">Close</button></header><div class="tabs" role="tablist">${[['learned', 'Learned'], ['wardrobe', 'Wardrobe'], ['album', 'Scrapbook'], ['journal', 'Journal']].map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${P.tab === k}">${n}${k === 'wardrobe' && this.freshPaint ? ' <i class="new">New</i>' : ''}</button>`).join('')}</div></div>`, html = tabs + (P.tab === 'wardrobe' ? P.wardrobe() : P.tab === 'journal' ? P.journal() : P.tab === 'album' ? P.album() : this.learned(c));
-    if (html === this.mh) return; this.mh = html; const m = $('#mind'); m.innerHTML = html; if (P.tab === 'wardrobe' || P.tab === 'album') P.fill(m);
-    m.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'mindx') { m.hidden = true; this.fit(); } else if (b.dataset.tab) { P.tab = b.dataset.tab; m.scrollTop = 0; this.mind(); this.fit(); } else if (b.dataset.w && !b.getAttribute('aria-disabled')) { wear(this.g.world, b.dataset.w); this.mind(); } else if (b.dataset.p !== undefined) { if (b.dataset.p === this.freshPaint) this.freshPaint = null; paint(this.g.world, b.dataset.p); this.mind(); } else if (b.dataset.c) { const p = c.paint?.p || 'spots'; paint(this.g.world, p, Number(b.dataset.c)); this.mind(); } };
+    const P = this.panels,
+      c = this.g.world.s.creature,
+      tabs = `<div class="mindtop"><header><h2>${esc(c.name)}</h2><button class="link" id="mindx">Close</button></header><div class="tabs" role="tablist">${[
+        ['learned', 'Learned'],
+        ['wardrobe', 'Wardrobe'],
+        ['album', 'Scrapbook'],
+        ['journal', 'Journal'],
+      ]
+        .map(
+          ([k, n]) =>
+            `<button role="tab" data-tab="${k}" aria-selected="${P.tab === k}">${n}${k === 'wardrobe' && this.freshPaint ? ' <i class="new">New</i>' : ''}</button>`,
+        )
+        .join('')}</div></div>`,
+      html =
+        tabs +
+        (P.tab === 'wardrobe'
+          ? P.wardrobe()
+          : P.tab === 'journal'
+            ? P.journal()
+            : P.tab === 'album'
+              ? P.album()
+              : this.learned(c));
+    if (html === this.mh) return;
+    this.mh = html;
+    const m = $('#mind');
+    m.innerHTML = html;
+    if (P.tab === 'wardrobe' || P.tab === 'album') P.fill(m);
+    m.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.id === 'mindx') {
+        m.hidden = true;
+        this.fit();
+      } else if (b.dataset.tab) {
+        P.tab = b.dataset.tab;
+        m.scrollTop = 0;
+        this.mind();
+        this.fit();
+      } else if (b.dataset.w && !b.getAttribute('aria-disabled')) {
+        wear(this.g.world, b.dataset.w);
+        this.mind();
+      } else if (b.dataset.p !== undefined) {
+        if (b.dataset.p === this.freshPaint) this.freshPaint = null;
+        paint(this.g.world, b.dataset.p);
+        this.mind();
+      } else if (b.dataset.c) {
+        const p = c.paint?.p || 'spots';
+        paint(this.g.world, p, Number(b.dataset.c));
+        this.mind();
+      }
+    };
   }
   learned(c) {
-    const rows = Object.keys(ACTIONS).filter((id) => !ACTIONS[id].quiet).map((id) => [id, opinion(c.mind, id)]).filter(([, o]) => Math.abs(o) > 0.06).sort((a, b) => b[1] - a[1]);
-    const word = (o) => o > 0.7 ? 'loves it' : o > 0.3 ? 'likes it' : o > 0 ? 'open to it' : o > -0.3 ? 'not sure' : o > -0.7 ? 'avoids it' : 'never';
-    const known = this.g.world.s.god.skills, skills = Object.entries(MIRACLES).filter(([k]) => !SOLO.has(k) && (known[k] || c.mind.skills[k])).map(([k, m]) => { const v = c.mind.skills[k] || 0; return `<span class="${v >= 1 ? 'known' : ''}">${glyph(m.shape, 26)}${m.name}<em>${v >= 1 ? 'knows it' : v > 0 ? `${Math.round(v * 100)}% learned` : 'not yet'}</em></span>`; }).join('');
+    const rows = Object.keys(ACTIONS)
+      .filter((id) => !ACTIONS[id].quiet)
+      .map((id) => [id, opinion(c.mind, id)])
+      .filter(([, o]) => Math.abs(o) > 0.06)
+      .sort((a, b) => b[1] - a[1]);
+    const word = (o) =>
+      o > 0.7
+        ? 'loves it'
+        : o > 0.3
+          ? 'likes it'
+          : o > 0
+            ? 'open to it'
+            : o > -0.3
+              ? 'not sure'
+              : o > -0.7
+                ? 'avoids it'
+                : 'never';
+    const known = this.g.world.s.god.skills,
+      skills = Object.entries(MIRACLES)
+        .filter(([k]) => !SOLO.has(k) && (known[k] || c.mind.skills[k]))
+        .map(([k, m]) => {
+          const v = c.mind.skills[k] || 0;
+          return `<span class="${v >= 1 ? 'known' : ''}">${glyph(m.shape, 26)}${m.name}<em>${v >= 1 ? 'knows it' : v > 0 ? `${Math.round(v * 100)}% learned` : 'not yet'}</em></span>`;
+        })
+        .join('');
     return `${rows.length ? `<ul>${rows.map(([id, o]) => `<li><span>${cap(ACTIONS[id].say)}</span><span class="op"><i style="${o > 0 ? `left:50%;width:${o * 50}%` : `right:50%;width:${-o * 50}%`}" class="${o > 0 ? 'yes' : 'no'}"></i></span><em>${word(o)}</em></li>`).join('')}</ul>` : '<p>Nothing yet. Praise or scold it right after it does something, or let it watch you.</p>'}<h3>Miracles it has picked up by watching</h3><div class="skills">${skills}</div>`;
   }
 }

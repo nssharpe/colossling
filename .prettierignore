@@ -1,0 +1,11 @@
+vendor/
+docs/
+dist/
+node_modules/
+fonts/
+tests/saves/
+js/sim/raveldata.js
+js/sim/knotdata.js
+package-lock.json
+server/.wrangler/
+*.md
