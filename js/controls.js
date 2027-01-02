@@ -404,10 +404,11 @@ export class Controls {
   frame(points, yaw, pitch, min = 26, clear = 195, foot = 160) {
     const W = innerWidth,
       H = innerHeight,
+      fit = Math.min(1, H / 720), // a phone on its side has less at the top and the bottom, and less room too
       tan = Math.tan((46 * Math.PI) / 360),
       wide = tan * (W / H),
-      top = 1 - (2 * clear) / H,
-      low = -1 + (2 * foot) / H,
+      top = 1 - (2 * clear * fit) / H,
+      low = -1 + (2 * foot * fit) / H,
       side = 0.8;
     const sy = Math.sin(yaw),
       cy = Math.cos(yaw),

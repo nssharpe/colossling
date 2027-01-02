@@ -119,3 +119,18 @@ test('when the phone takes the finger away, things are put down gently', () => {
   assert.equal(w.hand.hold, null);
   assert.ok(!t.thrown);
 });
+
+test('a thing flicked by finger still flies', () => {
+  const { w, run, c, at, touch } = touchscreen(),
+    t = w.addThing('woollop', c.want.x, c.want.z, { size: 1 });
+  run(0.2);
+  const p = at(t.x, t.z, 0.6);
+  touch('down', p);
+  run(0.4);
+  for (let i = 1; i <= 7; i++) {
+    touch('move', [p[0] + i * 35, p[1] - i * 5]);
+    run(1 / 60);
+  }
+  touch('up', [p[0] + 245, p[1] - 35]);
+  assert.ok(t.thrown);
+});
