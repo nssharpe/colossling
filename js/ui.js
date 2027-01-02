@@ -6,7 +6,7 @@ import { ACTIONS, SPECIES, opinion, alignWord } from './sim/brain.js';
 import { bulk, feedbackTarget, creatureThought } from './sim/creature.js';
 import { folkThought } from './sim/village.js';
 import { LESSONS, wishInfo, isleEnding } from './sim/wishes.js';
-import { met, goalFirst } from './pace.js';
+import { met, goalFirst, roomy } from './pace.js';
 import { takeTo } from './ways.js';
 import { Settings, SETTINGS_HTML } from './settings.js';
 import { TITANS, awake } from './sim/titans.js';
@@ -659,7 +659,14 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
         m.hidden = true;
     }
     // The first knack isn't a button to notice. The creature comes up close, and then it's the player's choice.
-    if (c?.choices?.length && !c.knacks?.length && w.s.heard?.firstknack === undefined && this.free && m.hidden) {
+    if (
+      c?.choices?.length &&
+      !c.knacks?.length &&
+      w.s.heard?.firstknack === undefined &&
+      this.free &&
+      m.hidden &&
+      roomy(w.s)
+    ) {
       this.knackIn = (this.knackIn ?? 2.5) - dt;
       if (this.knackIn < 1.4 && !this.knackSeen) {
         this.knackSeen = true;

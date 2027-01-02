@@ -256,9 +256,6 @@ kbd {
   display: flex;
   gap: 10px;
 }
-.mix span:empty {
-  display: none;
-}
 span.love {
   color: var(--leaf);
 }
@@ -471,6 +468,7 @@ body.calm *::after {
 @media (max-height: 760px) {
   .bigtext #hud {
     --text: min(1.15, var(--asked));
+    font-size: calc(16px * var(--text));
   }
   .bigtext #says {
     left: 318px; /* beside the goal card, which now comes down to where Posset is */
@@ -1025,6 +1023,15 @@ body.calm *::after {
 }
 .trialing #drawhint {
   display: none;
+}
+#drawhint em {
+  font-style: normal;
+  color: var(--sun);
+}
+#drawhint p {
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--soft);
 }
 #drawhint span {
   display: grid;
@@ -3881,13 +3888,4 @@ i.new {
 }
 #fresh[hidden] {
   display: none;
-}
-#drawhint em {
-  font-style: normal;
-  color: var(--sun);
-}
-#drawhint p {
-  margin-top: 3px;
-  font-size: 14px;
-  color: var(--soft);
 }
