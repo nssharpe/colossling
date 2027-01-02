@@ -114,6 +114,14 @@ export const TALK = {
     'p:Everyone hides from you and runs to {n}. It makes up its own mind, you know.',
     'u:Upstaged by your own pet. I’d be furious.',
   ],
+  wonders: [
+    'p:{n} isn’t sure when you mean. Tap a picture to tell it. Leave it be, and it’ll take that as always.',
+    'u:It’s asking a question. Be careful how you answer. That’s how it gets opinions.',
+  ],
+  exception: [
+    'p:It remembered when! All by itself! I only taught mine “left.”',
+    'u:It follows instructions with conditions in them now. Next it’ll want to see them in writing.',
+  ],
   copied: [
     'p:{n} learned a miracle just by watching you!',
     'u:Now there are two of you. Has anybody thought about that?',

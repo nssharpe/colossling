@@ -2,7 +2,19 @@
 // learning themselves are in brain.js.
 import { clamp, dist2, angleTo, dampAngle } from '../util.js';
 import { SOLO } from './miracles.js';
-import { ACTIONS, SPECIES, newMind, decide, teach, observe, watchMiracle, shiftAlign, opinion } from './brain.js';
+import {
+  ACTIONS,
+  SPECIES,
+  TAUGHT,
+  newMind,
+  decide,
+  appeal,
+  teach,
+  observe,
+  watchMiracle,
+  shiftAlign,
+  opinion,
+} from './brain.js';
 import { villageOf } from './village.js';
 import { TITANS, awake, sootheTitan, hitTitan, titanMood } from './titans.js';
 import { has, maxSize, findShell } from './growth.js';
@@ -10,6 +22,7 @@ import { finished } from './voyage.js';
 import { TALES, stepOf } from './tales.js';
 import { ballCaught, ballBack, nearDoor } from './play.js';
 import { tussling } from './tussle.js';
+import { tagsFor, tagsNow, because, teachWhen, wonder, keeps, only, tagWords } from './when.js';
 import { ridden, hiding, hideSelf } from './small.js';
 
 // How big it is right now, counting the Mighty miracle.
@@ -354,10 +367,22 @@ function choose(w, c) {
     if (p) plans[id] = p;
     return !!p;
   });
+  ctx.tags = Object.fromEntries(possible.map((id) => [id, tagsFor(w, c, id, ctx.v)]));
   const best = decide(c.mind, ctx, possible, w.rand);
   if (!best) return;
   c.plan = plans[best.id];
-  c.plan.why = best.why;
+  c.plan.vid = ctx.v.id;
+  const yes = because(c.mind, best.id, ctx.tags[best.id], 1);
+  c.plan.why = yes && best.why === TAUGHT ? `you said ${tagWords(yes, (v) => villageOf(w, v)?.name)}` : best.why;
+  // Something it would have done, if this weren't exactly when you said not to.
+  const wish = possible.find((id) => {
+    const no = because(c.mind, id, ctx.tags[id], -1);
+    return (
+      no &&
+      appeal(c.mind, id, ctx).total - only(c.mind, id, ctx.tags[id]) * 1.35 > appeal(c.mind, best.id, ctx).total + 0.15
+    );
+  });
+  if (wish) keeps(w, c, wish, because(c.mind, wish, ctx.tags[wish], -1), true);
   c.recent[best.id] = Math.min(1.4, (c.recent[best.id] || 0) + 0.8);
   if (!ACTIONS[best.id].quiet) w.emit('intends', { id: best.id, why: best.why });
 }
@@ -1056,7 +1081,10 @@ function endPlan(w, c) {
 // Remember this as the thing you'd be praising or scolding, and let the world react.
 function note(w, c) {
   const id = c.plan.id;
-  c.last = { id, at: w.s.t, credit: c.plan.credit };
+  const tags = tagsNow(w, c, id, c.plan),
+    yes = because(c.mind, id, tags, 1);
+  c.last = { id, at: w.s.t, credit: c.plan.credit, tags };
+  if (yes) keeps(w, c, id, yes, false);
   c.did ||= {};
   c.did[id] = (c.did[id] || 0) + 1;
   if (ACTIONS[id].moral && !c.sad) c.ask = w.s.t + 3.2;
@@ -1114,15 +1142,16 @@ export function feedback(w, amount) {
     room = clamp(1.6 - Math.abs(used), 0, 1);
   f.holder.credit = used + amount * room;
   const school = w.s.villages.some((v) => dist2(v.x, v.z, c.x, c.z) < 45 && w.town(v, 'school'));
-  const res = teach(
-    c.mind,
-    f.id,
-    amount * room,
-    SPECIES[c.species].learn * (has(c, 'cleverclogs') ? 1.35 : 1) * (school ? 1.3 : 1),
-  );
+  const rate = SPECIES[c.species].learn * (has(c, 'cleverclogs') ? 1.35 : 1) * (school ? 1.3 : 1),
+    tags = (!f.now && f.holder.tags) || tagsNow(w, c, f.id, c.plan);
+  let res = teachWhen(c.mind, f.id, tags, amount * room, rate);
+  if (!res) {
+    res = teach(c.mind, f.id, amount * room, rate);
+    if (room > 0.3) wonder(w, c, f.id, tags, amount * room * rate, res.from);
+  }
   // Caught in the act: it stops.
   if (!good && f.now) {
-    c.last = { id: f.id, at: w.s.t, credit: f.holder.credit };
+    c.last = { id: f.id, at: w.s.t, credit: f.holder.credit, tags };
     dropHeld(w, c);
     c.plan = null;
     c.think = 2;
@@ -1131,6 +1160,7 @@ export function feedback(w, amount) {
   // What you encourage says something about you too.
   const m = ACTIONS[f.id].moral;
   if (m && room > 0) w.s.god.align = shiftAlign(w.s.god.align, good ? m * 0.4 : -m * 0.3, 0.05);
+  res.rate = rate * room;
   w.emit('learn', { ...res, good, same: Math.abs(res.after - res.before) < 0.004 });
   return res;
 }
@@ -1174,7 +1204,7 @@ export function feedCreature(w, e) {
     ? 'eat_food'
     : { food: 'eat_food', tree: 'eat_tree', woollop: 'eat_woollop', folk: 'eat_folk' }[e.kind];
   if (!id || (id !== 'eat_food' && c.hunger < 0.3)) return false;
-  if (id === 'eat_folk' && (c.mind.act.eat_folk || 0) < -0.4) {
+  if (id === 'eat_folk' && (c.mind.act.eat_folk || 0) + only(c.mind, id, tagsNow(w, c, id)) < -0.4) {
     w.toast(`${c.name} looks at ${e.name} and shakes its head. You taught it better.`, 'good');
     return false;
   }
