@@ -124,8 +124,8 @@ class Game {
       .catch((e) => console.warn(e))
       .then(() => {
         this.waiting = false;
-        this.ahead();
       });
+    this.woken.then(() => this.ahead()).catch((e) => console.warn(e)); // only a head start, so the title does without
   }
   // While somebody reads the title: a creature, which is most of the wait when a game is opened, and then Posset and Urk.
   ahead() {
