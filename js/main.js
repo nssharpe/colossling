@@ -435,6 +435,7 @@ class Game {
     w.on('grab', (e) => {
       this.sound('grab');
       if (e.kind === 'folk') this.sound('yelp');
+      if (e.kind === 'tree') this.sound('root', { rate: 1.15 / (0.7 + 0.3 * (e.size || 1)) });
     });
     w.on('outOfReach', () => {
       this.sound('no');
@@ -448,6 +449,13 @@ class Game {
       this.sound(
         {
           rain: 'rain',
+          bounty: 'bounty',
+          grove: 'grove',
+          mend: 'mending',
+          ward: 'shield',
+          lantern: 'lamp',
+          frost: 'ice',
+          bubble: 'bloop',
           lightning: 'thunder',
           fireball: 'whoosh',
           gust: 'wind',
@@ -511,8 +519,12 @@ class Game {
     w.on('answered', ({ v, want }) => {
       say(`${v.name} asked for ${want}, and got it. They won’t forget.`, 'good');
       w.fx('hearts', v.x, v.z, { y: w.h(v.x, v.z) + 4 });
+      this.sound('cheer', { x: v.x, z: v.z });
     });
-    w.on('lostFaith', (v) => say(`${v.name} has stopped believing in you.`, 'bad'));
+    w.on('lostFaith', (v) => {
+      this.sound('lost');
+      say(`${v.name} has stopped believing in you.`, 'bad');
+    });
     w.on('job', ({ e, job }) =>
       say(`${e.name} is now a ${{ farm: 'farmer', wood: 'woodcutter', build: 'builder' }[job]}.`),
     );
@@ -618,7 +630,10 @@ class Game {
       } else if (st === 'stopped') {
         this.sound('learned');
         say(P.won, 'good');
-      } else say(`It’s over. ${harm ? P.cost : 'Nothing was lost, this time.'}`, harm ? 'bad' : 'plain');
+      } else {
+        this.sound('calm');
+        say(`It’s over. ${harm ? P.cost : 'Nothing was lost, this time.'}`, harm ? 'bad' : 'plain');
+      }
     });
     w.on('trial', (e) => {
       if (e.st === 'start') {
@@ -680,6 +695,7 @@ class Game {
     });
     w.on('skips', ({ n, best }) => {
       ui.helpers.say('skips');
+      if (best && n > 2) this.sound('ding');
       if (n > 1) say(`${n} skips${best ? '. Your best yet!' : '.'}`, best ? 'good' : 'plain');
     });
     w.on('statue', (e) => {
