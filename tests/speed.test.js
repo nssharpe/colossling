@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
+import { Sharp, STEPS } from '../js/sharp.js';
 
 const root = `${import.meta.dirname}/../`.replaceAll('\\', '/'),
   // The drawing code finds three.js by an address only the page knows, so it's packed first.
@@ -35,4 +36,56 @@ test('a body made a little at a time is the same as one made at once, and the pa
   clearInterval(t);
   assert.equal(sum(slow), sum(sculpt(BLOBS, { cell: 0.03 })));
   assert.ok(turns > 2, `${turns}`);
+});
+// What the picture goes through: `parts` are [seconds, step => time for one picture]. Gives the steps it was at.
+function looks(...parts) {
+  const S = new Sharp(),
+    out = [];
+  let log = [[0, 0]];
+  for (const [secs, f] of parts) {
+    for (let t = 0; t < secs;) {
+      const dt = f(S.q);
+      t += dt;
+      const q = S.frame(dt);
+      if (q !== null) log.push([t, q]);
+    }
+    out.push({ end: S.q, steps: log.map((x) => x[1]), last: log.at(-1)?.[0] ?? 0 });
+    log = [];
+  }
+  return out;
+}
+test('a picture held at 30, 50, 60 or 120 a second by the screen or the browser stays sharp', () => {
+  for (const hz of [50, 60, 120]) assert.deepEqual(looks([600, () => 1 / hz])[0].steps, [0], `${hz}`);
+  const [low, after] = looks([600, () => 1 / 30], [60, () => 1 / 60]);
+  assert.equal(low.end, 0);
+  assert.ok(low.last < 30 && low.steps.length < 8, `it tries once and gives up: ${low.steps} by ${low.last}`);
+  assert.deepEqual(after.steps, []);
+});
+test('it comes back after a busy spell, on a 50 a second screen too', () => {
+  for (const hz of [50, 60]) {
+    const [, busy, later] = looks([20, () => 1 / hz], [8, () => 1 / 22], [90, () => 1 / hz]);
+    assert.ok(busy.end > 0);
+    assert.equal(later.end, 0, `${hz}`);
+    assert.ok(later.last < 60, `${later.last}`);
+  }
+});
+test('a slow processor keeps a sharp picture, and only the shadows go if that helps', () => {
+  const [plain] = looks([300, () => 1 / 40]);
+  assert.equal(plain.end, 0);
+  assert.ok(plain.last < 30);
+  const [shady] = looks([300, (q) => (q > 3 ? 1 / 47 : 1 / 38)]);
+  assert.equal(STEPS[shady.end].size, 1);
+  assert.equal(STEPS[shady.end].shadows, false);
+});
+test('a slow graphics chip finds the sharpest step it can manage, and doesn’t keep changing', () => {
+  for (const enough of [1, 2, 3]) {
+    const [found, later] = looks(
+      [60, (q) => (q >= enough && q < 5 ? 1 / 60 : 1 / 33)],
+      [900, (q) => (q >= enough && q < 5 ? 1 / 60 : 1 / 33)],
+    );
+    assert.equal(later.end, enough);
+    assert.ok(found.steps.length < 8 && later.steps.length < 14, `${enough}: ${found.steps} then ${later.steps}`);
+  }
+  // One that can't manage 60 at any step, but does better the less there is to draw.
+  assert.equal(looks([200, (q) => [0.06, 0.05, 0.042, 0.035, 0.029, 0.058][q]])[0].end, 4);
 });
