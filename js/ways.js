@@ -1,7 +1,7 @@
 // Where the rest of everything is. For one line of the progress list, the nearest place to go and do some of it:
 //   { at: { x, z } }   somewhere on this island        { isle }   another island, on the sea chart
 //   { village: id }    a village's card                { guide }  the field guide
-//   { small: true }    something you have to be small for
+//   { small: true }    something you have to be small for      { mind: tab }  the panel about your creature
 // Nothing here touches the page.
 import { ISLES } from './sim/isles.js';
 import { progress, canSail } from './sim/voyage.js';

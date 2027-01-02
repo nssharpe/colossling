@@ -286,6 +286,74 @@ export const TALK = {
   ],
 };
 
+// Said as often as it happens: a village that believes in you is in trouble.
+export const TROUBLE_TALK = {
+  burning: [
+    'p:{v} is burning, and they believe in you! Rain puts a fire out. So does Frost.',
+    'u:They’re all looking up. Guess who at.',
+  ],
+  ate: [
+    'p:{n} has just eaten somebody! Tell it no, right now. Press B, or give it a swat.',
+    'u:That’s one less person to look up at you. Feed it something that hasn’t got a name.',
+  ],
+};
+// What to do with an island that’s already yours. Each comes with something to show. {v} a village, {b} a building, {t} what it’s
+// for or a challenge’s name, {k} a picture on the list and {h} its hint, {o} the island you shape, {f} a floor of the Ravel.
+export const IDEAS = {
+  knot: [
+    'p:There’s a Knot tied up behind the old door. Undo just one, and something big comes up out of the sea.',
+    'u:Something’s tied to the sea floor, and it’s been tugging all night. Undo a Knot. Some of us need sleep.',
+  ],
+  knotMore: [
+    'p:There are still Knots behind the old door here. Each one sends something new to build with.',
+    'u:More string behind that door. I’d love a word with whoever keeps tying it.',
+  ],
+  town: [
+    'p:{v} has wood to spare. How about a {b}? {t}',
+    'u:{v} is sitting on a heap of wood, waiting to be told what to do. Tell them to build a {b}.',
+  ],
+  trial: [
+    'p:Have you tried “{t}” yet? You can’t really lose. You just do it again, with more giggling.',
+    'u:“{t}.” There’s a clock, and there are medals. I’d be very good at it if I had arms.',
+  ],
+  dream: [
+    'p:When {n} is asleep, you can go small and climb in by its ear. There are winks to find in its dreams.',
+    'u:{n} dreams all day and never tells us anything. Go in and look. Bring me back a wink.',
+  ],
+  small: [
+    'p:There are lost beads on this island, too tiny for your big hand. Go small, and listen for humming.',
+    'u:Go small and play hide and seek in the village. Nobody’s allowed to hide behind me. It’s been tried.',
+  ],
+  pics: [
+    'p:There’s a list of pictures to take while you’re small. “{k}” is a good one. {h}',
+    'u:Somebody wants a picture called “{k}.” Go small and press P. If they want my good side, it’s all of me.',
+  ],
+  own: [
+    'p:{o} is waiting for you. A pond, some trees, a hill with a view, and somebody will move in.',
+    'u:You’ve got an island that’s mostly sand, and you’re standing on this one. Go and dig something.',
+  ],
+  turnBad: [
+    'p:{n} turned out so kind! There’s another side to it, if you’re ever curious. It all depends what you praise.',
+    'u:Bored of {n} being lovely? Praise it when it’s rude. It’ll look quite different in no time.',
+  ],
+  turnGood: [
+    'p:It’s never too late for {n}. Praise every kind thing it does, even the tiny ones, and watch its looks change.',
+    'u:{n} could go soft, if you praised it for being nice. I’m not saying do it. I’m saying it’d work.',
+  ],
+  shells: [
+    'p:There’s a singing shell here that you haven’t heard yet. Look for something pink that glitters.',
+    'u:Somebody hid shells all over this island. One of them is singing at me. Please find it.',
+  ],
+  wardrobe: [
+    'p:{n} has things in the Wardrobe that it’s never worn. A hat can change a whole day.',
+    'u:{n} owns clothes, and walks around with nothing on. I’m the one who has to look at it.',
+  ],
+  ravel: [
+    'p:The rope under the old door goes on down. I’m sure it’s lovely at the bottom.',
+    'u:You stopped at floor {f}. I’m not judging. The rope might be.',
+  ],
+};
+
 // One each, the first time you land on an island.
 export const ISLE_TALK = {
   own: [

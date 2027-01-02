@@ -5,6 +5,7 @@ import { play, save, open, el } from './lib/page.js';
 import { two } from './lib/cloudlab.js';
 import * as store from '../js/store.js';
 import { startAt } from '../tools/pace.mjs';
+import { IDEAS } from '../js/talk.js';
 import { wayTo } from '../js/ways.js';
 import { tally, extras } from '../js/sim/tally.js';
 import { canSail } from '../js/sim/voyage.js';
@@ -377,4 +378,56 @@ test('before the first Knot, the sea chart shows that something is down there, a
   assert.match($('#isleinfo').innerHTML, /One Knot would let it up/);
   press({ i: 'home' });
   assert.match($('#isleinfo').innerHTML, /Hearthshell/);
+});
+test('on a won island Posset and Urk have plenty of ideas, each with something to show', () => {
+  const w = open(save('v1-won')),
+    { ui } = play(w),
+    H = ui.helpers;
+  w.s.wishes.open = {};
+  w.s.spots.door.open = true;
+  w.s.villages[0].wood = 50;
+  w.s.creature.align = 0.8;
+  w.s.bag = ['scarf'];
+  w.s.creature.wear = {};
+  ui.enter();
+  for (const who of ['p', 'u']) {
+    const shown = H.advice(who).filter((o) => o.way);
+    assert.ok(shown.length >= 9, `${who} has ${shown.length}`);
+    for (const o of shown) assert.doesNotMatch(o.text, /\{\w\}|undefined/);
+  }
+  for (const k of Object.keys(IDEAS)) assert.equal(IDEAS[k].map((l) => l[0]).join(''), 'pu', k);
+  for (let i = 0; i < 6 && !H.now?.way; i++) {
+    H.now = null;
+    H.poke('p');
+  }
+  assert.equal($('#sayshow').hidden, false);
+});
+test('nobody says it’s going well while a village that believes in you burns or is eaten', () => {
+  const w = open(save('v1-won')),
+    { ui } = play(w),
+    H = ui.helpers,
+    v = w.s.villages[0];
+  ui.enter();
+  w.s.heard.eaten = 1;
+  H.notice();
+  H.queue = [];
+  const house = w.s.buildings.find((b) => b.vid === v.id && b.kind === 'house');
+  house.burn = 0.5;
+  H.notice();
+  const q = H.queue[0];
+  assert.equal(q.key, 'burning');
+  assert.match(q.lines[0].text, new RegExp(v.name));
+  assert.deepEqual(q.way, { at: { x: house.x, z: house.z } });
+  for (let i = 0; i < 12; i++) {
+    H.poke('p');
+    assert.match(H.now.lines[0].text, /burning/);
+    H.now = null;
+  }
+  house.burn = 0;
+  H.queue = [];
+  w.s.stats.eaten++;
+  H.notice();
+  assert.equal(H.queue[0].key, 'ate', 'the second time somebody is eaten counts too');
+  H.poke('u');
+  assert.match(H.now.lines[0].text, /one less person/);
 });
