@@ -1970,6 +1970,8 @@ i.new {
 .tussling #judge,
 .tussling #beast,
 .tussling #storm,
+.tussling #shaper,
+.tussling #shapebtn,
 .tussling #chartbtn {
   display: none;
 }

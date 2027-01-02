@@ -24,7 +24,7 @@ import {
 } from './sim/unmade.js';
 import { KNOTS } from './sim/knots.js';
 import { ISLES } from './sim/isles.js';
-import { dist2 } from './util.js';
+import { dist2, letter } from './util.js';
 
 const $ = (s, r = document) => r.querySelector(s),
   esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -137,6 +137,7 @@ export class Shaper {
       !this.g.controls.casting &&
       !this.w.hand.charge &&
       !this.w.hand.hold &&
+      !this.w.s.tussle &&
       !this.ui.home.on &&
       !this.ui.knots.on
     );
@@ -474,26 +475,28 @@ export class Shaper {
     this.ry = (this.ry + a) % 6.2832;
   }
   key(e) {
-    if (!this.here || this.ui.panels.open || this.g.paused || this.ui.small.on) return false;
-    const z = e.code === 'KeyZ';
-    if (z && this.on) {
+    if (!this.here || this.ui.panels.open || this.g.paused || this.ui.small.on || this.ui.bouts.busy) return false;
+    const L = letter(e),
+      near = { Comma: ',', Period: '.', BracketLeft: '[', BracketRight: ']' }[e.code],
+      sign = /^[,.[\]]$/.test(e.key) ? e.key : L ? '' : near; // what's printed on it, or else where it is
+    if (L === 'z' && this.on) {
       e.preventDefault();
       if (!e.repeat) this.back();
       return true;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
-    if (e.code === 'KeyL') {
+    if (L === 'l') {
       if (!e.repeat) this.toggle();
       return true;
     }
     if (!this.on) return false;
-    if (e.code === 'Comma' || e.code === 'Period') {
-      this.turn(e.code === 'Comma' ? 0.2618 : -0.2618);
+    if (sign === ',' || sign === '.') {
+      this.turn(sign === ',' ? 0.2618 : -0.2618);
       return true;
     }
-    if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+    if (sign) {
       const K = Object.keys(SIZES),
-        i = K.indexOf(this.size) + (e.code === 'BracketLeft' ? -1 : 1);
+        i = K.indexOf(this.size) + (sign === '[' ? -1 : 1);
       if (K[i]) {
         this.size = K[i];
         this.draw();

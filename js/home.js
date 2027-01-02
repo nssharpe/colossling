@@ -9,6 +9,7 @@ import { SHELF } from './sim/whelks.js';
 import { goldCount, roomFor } from './sim/ravel.js';
 import { shellArt } from './bouts.js';
 import { Thumb, THUMB_HTML } from './thumb.js';
+import { letter } from './util.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -180,7 +181,7 @@ export class Home {
   key(e) {
     if (!this.on) return false;
     if (this.thumb.key(e)) return true;
-    if (e.code === 'Escape' || e.code === 'KeyH') {
+    if (e.code === 'Escape' || letter(e) === 'h') {
       if (!$('#homeinfo').hidden) this.close();
       else if (!this.ui.closeMind()) this.leave();
     }

@@ -198,7 +198,8 @@ export class UI {
     this.root.addEventListener('click', (e) => {
       if (e.target.closest('button')) {
         game.wake();
-        if (game.playing && !game.paused) e.target.closest('button').blur();
+        // Clicked with the mouse, it lets go of the keyboard, or the next Space would press it again. Pressed from the keyboard, it stays put.
+        if (e.detail > 0 && $('#screen').hidden) e.target.closest('button').blur();
       }
     });
   }

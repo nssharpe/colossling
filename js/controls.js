@@ -1,7 +1,7 @@
 // Turns the mouse, trackpad, keyboard or fingers into the hand and the camera.
 import * as THREE from 'three';
 const up3 = new THREE.Vector3();
-import { clamp, damp, dampAngle, dist2 } from './util.js';
+import { clamp, damp, dampAngle, dist2, letter, pressing } from './util.js';
 import { readShape } from './shapes.js';
 import { MIRACLES } from './sim/world.js';
 import { feedback, callCreature } from './sim/creature.js';
@@ -475,9 +475,9 @@ export class Controls {
       (this.g.ui.home.key(e) || this.g.ui.knots.key(e) || this.g.ui.dream.key(e) || this.g.ui.small.key(e))
     )
       return;
-    if (e.code === 'KeyP' && this.g.ui.panels.open && document.querySelector('.donecard'))
-      return void this.g.ui.panels.close();
-    if (e.code === 'KeyT' && this.g.ui.panels.open && this.g.ui.panels.charting) return void this.g.ui.panels.close();
+    const L = letter(e);
+    if (L === 'p' && this.g.ui.panels.open && document.querySelector('.donecard')) return void this.g.ui.panels.close();
+    if (L === 't' && this.g.ui.panels.open && this.g.ui.panels.charting) return void this.g.ui.panels.close();
     if (this.g.ui.shaper.key(e)) return;
     if (e.code === 'Escape') {
       if (this.g.paused) this.g.ui.toggleMenu();
@@ -487,7 +487,7 @@ export class Controls {
       else this.g.ui.toggleMenu();
       return;
     }
-    if (this.g.paused || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.g.paused || e.ctrlKey || e.metaKey || e.altKey || pressing(e)) return;
     this.keys.add(e.code);
     this.g.wake();
     if (e.repeat) return;
@@ -502,14 +502,14 @@ export class Controls {
       e.target.blur?.();
       this.setCasting(!this.casting);
     } else if (n >= 1 && n <= order.length) this.g.pickMiracle(order[n - 1]);
-    else if (e.code === 'KeyC') this.call();
-    else if (e.code === 'KeyV' && c) this.follow = !this.follow;
-    else if (e.code === 'KeyM') this.g.ui.toggleMind();
-    else if (e.code === 'KeyT') this.g.ui.panels.chart();
-    else if (e.code === 'KeyH') this.g.ui.home.enter();
-    else if (e.code === 'KeyP') this.g.ui.panels.sofar();
-    else if (e.code === 'KeyG') this.judge(1);
-    else if (e.code === 'KeyB') this.judge(-1);
+    else if (L === 'c') this.call();
+    else if (L === 'v' && c) this.follow = !this.follow;
+    else if (L === 'm') this.g.ui.toggleMind();
+    else if (L === 't') this.g.ui.panels.chart();
+    else if (L === 'h') this.g.ui.home.enter();
+    else if (L === 'p') this.g.ui.panels.sofar();
+    else if (L === 'g') this.judge(1);
+    else if (L === 'b') this.judge(-1);
   }
   // Where the pointer is. Pointing at a giant means the giant, not the ground behind it.
   spot() {

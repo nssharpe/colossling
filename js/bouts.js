@@ -60,6 +60,10 @@ export class Bouts {
     C.flyTo(R.x, R.z, 24 + 4 * k);
     C.want.pitch = 0.34;
   }
+  // During a tussle, and for a moment after, the number keys are calls and nothing else.
+  get busy() {
+    return !!this.w.s.tussle || performance.now() - (this.ended ?? -1e9) < 1500;
+  }
   // Keys and clicks during a tussle. True if it was dealt with here.
   key(e) {
     const T = this.w.s.tussle,

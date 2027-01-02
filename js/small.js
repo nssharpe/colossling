@@ -1,6 +1,6 @@
 // Going small: what the keys and the mouse do down there, where the camera goes, and the few words on the screen.
 import * as THREE from 'three';
-import { clamp, damp, dampAngle, lerp } from './util.js';
+import { clamp, damp, dampAngle, lerp, letter, pressing } from './util.js';
 import { WalkerView, crown } from './view/walkerView.js';
 import {
   canShrink,
@@ -193,7 +193,7 @@ export class Small {
   key(e) {
     if (!this.on) {
       if (
-        e.code === 'KeyX' &&
+        letter(e) === 'x' &&
         !e.repeat &&
         !e.ctrlKey &&
         !e.metaKey &&
@@ -207,24 +207,26 @@ export class Small {
       return false;
     }
     if (this.g.paused || e.ctrlKey || e.metaKey || e.altKey) return false;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
+    if (pressing(e)) return true;
+    if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
     this.keys.add(e.code);
     this.g.wake();
     if (e.repeat) return true;
-    if (e.code === 'Escape' || e.code === 'KeyX') {
+    const L = letter(e);
+    if (e.code === 'Escape' || L === 'x') {
       if (this.fitting) this.bits(false);
       else if (!$('#small .photo').hidden && e.code === 'Escape') this.photoT = 0;
       else if (!$('#small .chat').hidden && this.ask) this.shut();
       else this.leave();
     } else if (e.code === 'Space') this.w.small.hop = true;
-    else if (e.code === 'KeyE' || e.code === 'Enter') this.act('use');
-    else if (e.code === 'KeyF') this.act('ride');
-    else if (e.code === 'KeyN') this.act('hum');
-    else if (e.code === 'KeyC') this.act('call');
-    else if (e.code === 'KeyR') this.act('roar');
-    else if (e.code === 'KeyY' && this.ask) this.act('yes');
-    else if (e.code === 'KeyP') this.act('snap');
-    else if (e.code === 'KeyB') this.act('bits');
+    else if (L === 'e' || e.code === 'Enter') this.act('use');
+    else if (L === 'f') this.act('ride');
+    else if (L === 'n') this.act('hum');
+    else if (L === 'c') this.act('call');
+    else if (L === 'r') this.act('roar');
+    else if (L === 'y' && this.ask) this.act('yes');
+    else if (L === 'p') this.act('snap');
+    else if (L === 'b') this.act('bits');
     return true;
   }
   down(e) {
