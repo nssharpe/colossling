@@ -5068,14 +5068,21 @@ html:not(.fingers) #shaper [data-a='turn'] {
 }
 #little header {
   display: flex;
+  flex-wrap: wrap; /* a long name has a line to itself */
   gap: 2px 12px;
 }
 #little header b {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+#little header span,
+#kin header span {
+  display: flex;
+  gap: 12px;
 }
 /* A phone on its side: with a letter to answer, the whelks wait below until the world can be seen. */
 @media (max-height: 520px) and (min-width: 641px) {
@@ -5085,9 +5092,6 @@ html:not(.fingers) #shaper [data-a='turn'] {
   /* Two creatures on one short card: what they're doing and what you can tell them, and the bars are in the book. */
   #beast:has(#little:not([hidden])) > :is(.needs, #alignment, #knackbtn) {
     display: none;
-  }
-  #beast:has(#little:not([hidden])) > #little header {
-    flex-wrap: wrap;
   }
   #beast:has(#little:not([hidden])) > #little header b {
     flex: 1 0 100%;
@@ -5103,11 +5107,13 @@ html:not(.fingers) #shaper [data-a='turn'] {
 }
 #kin header {
   display: flex;
+  flex-wrap: wrap; /* a long name has a line to itself */
   gap: 2px 12px;
 }
 #kin header b {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5273,9 +5279,6 @@ html:not(.fingers) #shaper [data-a='turn'] {
 @media (max-height: 520px) and (min-width: 641px) {
   #beast:has(#kin:not([hidden])) > :is(.needs, #alignment, #knackbtn) {
     display: none;
-  }
-  #beast:has(#kin:not([hidden])) > #kin header {
-    flex-wrap: wrap;
   }
   #beast:has(#kin:not([hidden])) > #kin header b {
     flex: 1 0 100%;

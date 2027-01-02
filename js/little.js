@@ -32,7 +32,7 @@ const $ = (s, r = document) => r.querySelector(s),
   kind = (L) => `${alignWord(L.align)} little ${SPECIES[L.species].name.toLowerCase()}`;
 const feels = (o) =>
   o > 0.6 ? 'loves it' : o > 0.25 ? 'likes it' : o > 0 ? 'open to it' : o > -0.35 ? 'doesn’t like it' : 'won’t do it';
-export const LITTLE_HTML = `<div id="little" hidden><header><b></b><button class="link" id="lkfind">Show me</button><button class="link" id="lkmore">About it</button></header><p></p>
+export const LITTLE_HTML = `<div id="little" hidden><header><b></b><span><button class="link" id="lkfind">Show me</button><button class="link" id="lkmore">About it</button></span></header><p></p>
 <div class="row" id="lkjudge"><button id="lkgood">Good!</button><button id="lkbad">Bad!</button></div>
 <button class="quiet" id="lkname" hidden>Give it a name</button><button class="quiet" id="lksea" hidden>Out to sea?</button></div>${KIN_HTML}`;
 
@@ -76,7 +76,7 @@ export class LittleCard {
   // What you're being shown, so that your creature can go see-through if it's in the way.
   get shown() {
     const b = performance.now() < this.looking && (kidBody(this.w) || nest(this.w));
-    return b ? [b] : null;
+    return b ? [b] : this.kin.shown;
   }
   // Is the hand being kept off the thing you're looking at?
   get shy() {

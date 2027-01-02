@@ -44,7 +44,7 @@ const $ = (s, r = document) => r.querySelector(s),
   cap = (s) => s[0].toUpperCase() + s.slice(1),
   kind = (K) => `${alignWord(K.align)} ${SPECIES[K.species].name.toLowerCase()}`,
   list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
-export const KIN_HTML = `<div id="kin" hidden><header><b></b><button class="link" id="knfind">Show me</button><button class="link" id="knmore">Together</button></header><p></p><ul class="hints"></ul></div>`;
+export const KIN_HTML = `<div id="kin" hidden><header><b></b><span><button class="link" id="knfind">Show me</button><button class="link" id="knmore">Together</button></span></header><p></p><ul class="hints"></ul></div>`;
 const hints = (W) =>
   W.hints
     .map(
@@ -73,6 +73,11 @@ export class KinCard {
     if (this.g.paused) return;
     this.ui.clearView();
     this.g.controls.seeTo(b.x, b.z, 13 + b.size * 5);
+    this.seen = { b, until: performance.now() + 6000 };
+  }
+  // Your creature goes see-through if it's standing in the way of that.
+  get shown() {
+    return this.seen && performance.now() < this.seen.until ? [this.seen.b] : null;
   }
 
   // ---- the strip under your creature's card --------------------------------------------------------------
@@ -345,6 +350,11 @@ export class KinCard {
         }</div>${why ? `<p class="soft">${esc(why)}</p>` : ''}</section>`;
       })
       .join('');
+  }
+  // And a line on the sea chart.
+  isleLine(isle) {
+    const K = this.w.s.little?.kin?.find((k) => k.isle === isle);
+    return K ? `<li>${esc(K.name)} lives here, in ${homeOf(this.w.s, K)}</li>` : '';
   }
   // A button on that page. True if it was one of these.
   press(b) {
