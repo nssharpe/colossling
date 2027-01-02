@@ -247,7 +247,7 @@ kbd {
   background: var(--cream);
 }
 .small {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
   display: block;
 }
@@ -786,7 +786,7 @@ body.calm *::after {
 .ends {
   display: flex;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
   margin-top: 5px;
 }
@@ -798,7 +798,7 @@ body.calm *::after {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 .needs .bar i {
@@ -1036,7 +1036,7 @@ body.calm *::after {
 #drawhint span {
   display: grid;
   justify-items: center;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.25;
 }
 #drawhint svg {
@@ -1066,7 +1066,7 @@ body.calm *::after {
 }
 #mind em {
   font-style: normal;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 #mind p {
@@ -1112,7 +1112,7 @@ body.calm *::after {
   display: grid;
   justify-items: center;
   text-align: center;
-  font-size: 13px;
+  font-size: 14px;
   background: #0f262d;
   color: var(--soft);
   border-radius: 10px;
@@ -1157,7 +1157,7 @@ body.calm *::after {
   padding: 9px 11px;
 }
 .wardrobe span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 .wardrobe [aria-pressed='true'] span {
@@ -1722,7 +1722,7 @@ figcaption {
   font-size: 19px;
 }
 .eggs.many span {
-  font-size: 13px;
+  font-size: 14px;
 }
 .egg[aria-checked='true'] {
   border-color: var(--sun);
@@ -2048,7 +2048,7 @@ input::placeholder {
 }
 .album figcaption {
   padding: 8px 10px 10px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.35;
   color: var(--cream);
 }
@@ -2335,7 +2335,7 @@ i.new {
     serif;
 }
 #tussle .calls span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 #tussle .calls kbd {
@@ -2425,7 +2425,7 @@ i.new {
   padding: 5px 10px;
 }
 #shelf span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
   margin-right: 3px;
 }
@@ -2694,7 +2694,7 @@ i.new {
   padding: 8px 4px;
 }
 #knot .tabs span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--soft);
 }
 #knot .kinds {
@@ -2730,7 +2730,7 @@ i.new {
   gap: 6px;
 }
 #knot blockquote footer {
-  font-size: 13px;
+  font-size: 14px;
   color: #6a4f35;
 }
 #knot ul {
@@ -3057,7 +3057,7 @@ i.new {
 #picks p {
   flex-basis: 100%;
   text-align: center;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--soft);
 }
 .fieldguide {
@@ -3094,7 +3094,7 @@ i.new {
 }
 .wildling span {
   color: var(--soft);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .wildling em {
   color: var(--sun);
@@ -3102,7 +3102,7 @@ i.new {
 }
 .wildling button {
   background: var(--ink);
-  font-size: 13.5px;
+  font-size: 14px;
   padding: 5px 12px;
   margin-top: auto;
 }
@@ -3146,7 +3146,7 @@ i.new {
   gap: 2px;
   padding: 0;
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--cream);
 }
 .wildling li.yes {
