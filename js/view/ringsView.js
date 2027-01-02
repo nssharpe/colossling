@@ -15,8 +15,9 @@ const PARTS = 96,
   TONES = ['', 'main', 'belly', 'accent', 'horn', 'glow', 'magic'];
 const GROW = `attribute vec4 root; attribute vec2 more; uniform vec4 uGrow[${PARTS / 4}]; uniform vec3 uHinge; uniform float uFan;
 float ringGrow() { int i = int(root.w + .5); return uGrow[i / 4][i % 4]; }
-mat2 ringFold() { float a = more.x * (1. - uFan), c = cos(a), s = sin(a); return mat2(c, s, -s, c); }`,
+mat2 ringFold() { float a = (more.x > 10. ? more.x - 20. : more.x) * (1. - uFan), c = cos(a), s = sin(a); return mat2(c, s, -s, c); }`,
   PLACE = `#include <begin_vertex>
+if (more.x > 10.) transformed = mix(root.xyz, transformed, smoothstep(.25, 1., uFan));
 if (more.x != 0.) { transformed -= uHinge; transformed.xy = ringFold() * transformed.xy; transformed = uHinge + transformed * ringGrow() * mix(.56, 1., uFan); }
 else transformed = root.xyz + (transformed - root.xyz) * ringGrow();`;
 function ringPaint(u) {
@@ -1066,7 +1067,7 @@ const WAYS = {
         ['shin', 0.14, 0.72, 'legs'],
       ]) {
         const F = S.limb(bone + q);
-        if (!F?.b) continue;
+        if (!F?.b || (S.sp === 'drowsel' && bone === 'shin')) continue; // its shins are lost in the fur
         const d = unit(plus(F.b, F.a, -1)),
           e1 = unit([d[1], -d[0], 0]),
           e2 = [d[1] * e1[2] - d[2] * e1[1], d[2] * e1[0] - d[0] * e1[2], d[0] * e1[1] - d[1] * e1[0]],
@@ -1083,7 +1084,7 @@ const WAYS = {
           const c = mixed(F.a, F.b, lerp(t0, t1, Math.floor(n / A) / (T - 1))),
             w = way(((n % A) / A) * TAU),
             p = S.cast(c, w, 0, 0.05, lerp(F.r, F.r2 ?? F.r, 0.5) * 1.3 + S.thick * 2).p;
-          return Math.hypot(...plus(p, c, -1));
+          return Math.min(Math.hypot(...plus(p, c, -1)), lerp(F.r, F.r2 ?? F.r, 0.5) * 1.3 + 0.03);
         });
         for (let n = 0; n < 2; n++)
           far = far.map((v, i) => {
@@ -1528,20 +1529,31 @@ const WAYS = {
               color: shade('#8f8a88', '#ffffff'),
               fx: (u, v) => [0, 0.12 * v, 0.15],
             }),
-            lid(
-              0.115 * S.fan * 0.72,
-              bad
-                ? ['glow', '#1a1420', 'glow']
-                : side === 'good'
-                  ? ['#fff3c8', '#ffab3d', '#3fb0c6', '#1f5f86']
-                  : ['belly', '#d98d4a', '#3c6f86', '#22384a'],
-              [0, len * 0.81 - 0.115, -0.335],
-              [0, 0.6, -0.8],
-            ),
-          );
-        for (const o of g.children) o.position.z -= 0.008 * (i % 2) + rank * 0.005;
+          ),
+          back = 0.008 * (i % 2) + rank * 0.005,
+          fold = open - shut || 0.001,
+          eye = lid(
+            0.115 * S.fan * 0.72,
+            bad
+              ? ['glow', '#1a1420', 'glow']
+              : side === 'good'
+                ? ['#fff3c8', '#ffab3d', '#3fb0c6', '#1f5f86']
+                : ['belly', '#d98d4a', '#3c6f86', '#22384a'],
+            [0, 0, 0],
+            [0, 0.6, -0.8],
+          ),
+          up = len * 0.81 - 0.115;
+        for (const o of g.children) o.position.z -= back;
         g.rotation.z = -open;
-        put(4, { bone: 'hips', at: [0, y, z], side, fold: open - shut || 0.001 }, g);
+        put(4, { bone: 'hips', at: [0, y, z], side, fold }, g);
+        // The eye on each one only opens when the fan does. 20 more than its turn is how the shader knows.
+        const e = group(eye);
+        e.rotation.z = -open;
+        put(
+          4,
+          { bone: 'hips', at: [Math.sin(open) * up, y + Math.cos(open) * up, z - 0.335 - back], side, fold: fold + 20 },
+          e,
+        );
       }
     }
   },
@@ -2014,7 +2026,7 @@ const lid = (r, cols, at, n) => {
       return set(
         bit(new THREE.SphereGeometry(r * k, 10, 5), c, c === 'glow' ? [0.7, 0, 0] : [0.06, 0, 0.3]),
         [0, 0, r * i * 0.1],
-        [1, 0.34 + i * 0.1, 1.25],
+        [1, [0.22, 0.34, 0.44, 0.52][i] / k, 1.25], // each one stands clear of the last, or it would never be seen
       );
     }),
   );
@@ -2395,13 +2407,21 @@ export class RingsView {
     m.visible = false;
     m.bind(this.skeleton, view.mesh.bindMatrix);
     this.range = [0, 3];
-    m.onBeforeRender = m.onBeforeShadow = () => m.geometry.setDrawRange(...this.range); // others may be sharing its shape
+    // Others may be sharing its shape.
+    m.onBeforeShadow = () => m.geometry.setDrawRange(...this.range);
+    m.onBeforeRender = (r, scene, cam) => {
+      m.geometry.setDrawRange(...this.range);
+      (this.eye ||= new THREE.Vector3()).setFromMatrixPosition(cam.matrixWorld);
+    };
     // For statues, which are cast from every point where it is.
     m.getVertexPosition = (i, p) => {
       const a = m.geometry.attributes,
         k = this.grown(a.root.getW(i)),
-        f = a.more.getX(i) * (1 - u.uFan.value);
+        eye = a.more.getX(i) > 10,
+        f = (a.more.getX(i) - (eye ? 20 : 0)) * (1 - u.uFan.value);
       p.fromBufferAttribute(a.position, i);
+      X.set(a.root.getX(i), a.root.getY(i), a.root.getZ(i));
+      if (eye) p.lerp(X, 1 - smoothstep(0.25, 1, u.uFan.value));
       if (f) {
         const c = Math.cos(f),
           s = Math.sin(f);
@@ -2410,7 +2430,6 @@ export class RingsView {
           .multiplyScalar(k * lerp(0.56, 1, u.uFan.value))
           .add(u.uHinge.value);
       } else {
-        X.set(a.root.getX(i), a.root.getY(i), a.root.getZ(i));
         p.sub(X).multiplyScalar(k).add(X);
       }
       return m.applyBoneTransform(i, p);
@@ -2473,11 +2492,11 @@ export class RingsView {
       side = { good, evil, mid: 1 - smoothstep(0.3, 0.85, Math.max(good, evil)), '': 1 },
       wear = c.wear || {},
       cover = {
-        head: wear.head ? 0.5 : 1,
+        head: wear.head ? 0 : 1,
         arms: wear.arms ? 0 : 1,
         legs: wear.legs ? 0 : 1,
         back: wear.back ? 0 : 1,
-        tree: wear.back === 'basket' ? 0.8 : 1,
+        tree: wear.back === 'basket' ? 0 : { sunhat: 0.45, toadcap: 0.6 }[wear.head] || (wear.head ? 0.9 : 1), // not through the brim
         cape: wear.back === 'cape' ? 0 : 1,
         mane: wear.neck ? 0.86 : 1,
         garden: now.t > 1 || wear.back ? 0 : 1,
@@ -2521,19 +2540,27 @@ export class RingsView {
             ? 0.72
             : 0;
     u.uFan.value = first ? open : damp(u.uFan.value, open, open ? 3.4 : 2, dt);
-    this.turn(c, t, g, e, first);
+    this.turn(c, dt, g, e, first);
   }
   // What goes around it, and the lights.
-  turn(c, t, g, e, first) {
-    const { b, v: view, glows, now } = this;
+  turn(c, dt, g, e, first) {
+    const { b, v: view, glows, now, t } = this;
     if (first) view.group.updateMatrixWorld(true);
     const place = (bone, at) => view.group.worldToLocal(view.b[bone].localToWorld(X.set(...at))),
       here = place('chest', [0, 0, 0]).clone(),
       top = place('head', [0, 0.45, 0]).clone();
-    b.orbit.position.set(here.x, here.y + 0.06 * Math.sin(t * 0.8), here.z);
+    // When it lies down the stones keep their distance, and the ring comes down to lie around it.
+    const z = (this.down = first
+      ? c.anim === 'sleep'
+        ? 1
+        : 0
+      : damp(this.down || 0, c.anim === 'sleep' ? 1 : 0, 1.4, dt));
+    b.orbit.position.set(here.x, lerp(here.y, here.y * 0.55, z) + 0.06 * Math.sin(t * 0.8), here.z + 0.25 * z);
     b.orbit.rotation.set(0.09 * Math.sin(t * 0.5), t * 0.42, 0.09 * Math.cos(t * 0.4));
-    b.hoop.position.set(here.x, here.y - 0.12, here.z);
-    b.hoop.rotation.set(0.2 + 0.05 * Math.sin(t * 0.6), 0, 0.14 + 0.05 * Math.cos(t * 0.5));
+    b.orbit.scale.setScalar(1 + 0.5 * z);
+    b.hoop.position.set(here.x, lerp(here.y - 0.12, 0.1, z), here.z + 0.25 * z);
+    b.hoop.rotation.set((0.2 + 0.05 * Math.sin(t * 0.6)) * (1 - z), 0, (0.14 + 0.05 * Math.cos(t * 0.5)) * (1 - z));
+    b.hoop.scale.setScalar(1 + 0.3 * z);
     b.hoop.rotateY(-t * 0.22);
     const sky = SITE[view.species].sky,
       aside = c.wear?.back === 'kite' ? -1 : 1; // it makes room for a kite
@@ -2553,7 +2580,13 @@ export class RingsView {
         top.z + 0.18 + 0.05 * Math.cos(t * 1.3),
       ];
     b.star.position.set(...mixed(free, tied, held));
-    b.star.rotation.set(0, 0.5 * Math.sin(t * 0.6) * (1 - held), (0.16 + 0.1 * held) * Math.sin(t * (1.1 + held)));
+    // It has a good side, and it keeps that toward whoever's looking.
+    const look = this.eye && !first ? view.group.worldToLocal(X.copy(this.eye)).sub(b.star.position) : X.set(0, 0, 1);
+    b.star.rotation.set(
+      0,
+      Math.atan2(look.x, look.z) + 0.35 * Math.sin(t * 0.6) * (1 - held),
+      (0.16 + 0.1 * held) * Math.sin(t * (1.1 + held)),
+    );
     const w = place('handL', [0, 0, 0]);
     b.sag.position.copy(b.star.position).lerp(w, 0.5);
     b.sag.position.y -= 0.3;
