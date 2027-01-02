@@ -90,7 +90,9 @@ export async function grow(text) {
 }
 
 // ---- signing in and out ------------------------------------------------------------------------------
-function enter(o) {
+// `here` says whether the card that asked is still on the screen. If not, a game may be open by now, and its saves must stay put.
+function enter(o, here) {
+  if (here && !here()) throw new Trouble('left');
   me = { token: o.token, id: o.id, name: o.name };
   try {
     localStorage.setItem(ME, JSON.stringify(me));
@@ -101,12 +103,12 @@ function enter(o) {
   cloud.clash = {};
   cloud.saved = 0;
 }
-export async function join(code, name, word) {
-  enter(await call('POST', '/join', { code, name, key: await scramble(name, word) }));
+export async function join(code, name, word, here) {
+  enter(await call('POST', '/join', { code, name, key: await scramble(name, word) }), here);
   await pull();
 }
-export async function signIn(name, word) {
-  enter(await call('POST', '/in', { name, key: await scramble(name, word) }));
+export async function signIn(name, word, here) {
+  enter(await call('POST', '/in', { name, key: await scramble(name, word) }), here);
   await pull();
 }
 export const invitation = (code) => call('GET', `/invite?c=${encodeURIComponent(code)}`);
@@ -446,6 +448,7 @@ export const goBack = (i, rev) =>
 export const SAY = {
   'two-copies': 'This game was played on two computers. Choose which one to keep first.',
   offline: 'No internet just now. Your game is safe on this computer and will catch up later.',
+  left: 'You left before that was done. Sign in again from the title.',
   'bad-invite': 'That invitation has been used, or isn’t quite right.',
   'name-taken': 'Somebody has that name already. Try another.',
   'bad-name': 'Use 2 to 20 letters or numbers for your name.',

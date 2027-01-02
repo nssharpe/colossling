@@ -272,3 +272,20 @@ test('if the older game had to be put back online, a signed-in player still has 
   assert.equal(await b.load(0), 'A3');
   assert.deepEqual(again.store.aside(), []);
 });
+test('signing in that finishes after the player has gone off to play changes nothing here', async () => {
+  const { S, a } = await two();
+  await a.load(0);
+  await a.play('A1');
+  const c = page(device(S));
+  await c.begin(0, 'local');
+  let here = true;
+  const going = c.cloud.signIn('kid', 'secret1', () => here);
+  here = false;
+  await assert.rejects(going, /left/);
+  assert.equal(c.cloud.player(), null);
+  assert.equal(await c.play('local2'), true);
+  assert.equal(c.has(), 'local2');
+  assert.equal((await S.marks())[0], 'A1');
+  await c.cloud.signIn('kid', 'secret1', () => true);
+  assert.equal(c.has(), 'A1');
+});

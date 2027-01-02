@@ -205,8 +205,9 @@ export class Shelf {
         if (known && (+s.at || 0) <= this.from[i]) continue; // moved before, and the page closed before the note was left
         if (known && mine && (mine.at !== this.from[i] || !follows(s, mine))) {
           // Both have been played on, or theirs is another game altogether. Ours stays, and theirs is set aside whole unless
-          // the server has it.
-          if (!(this.box && s.dirty === false) && !this.aside('spare', pack(s))) this.still[i] = s;
+          // the server has it. With no room for that, the whole old record is left as it is. (`still` is only for a game that
+          // is also the one in memory: the next save would take it for moved, and write over it.)
+          if (!(this.box && s.dirty === false) && !this.aside('spare', pack(s))) safe = false;
           continue;
         }
       }

@@ -334,8 +334,14 @@ export class UI {
       } catch {
         /* then it has to be asked for */
       }
-      if (!tried && !this.g.playing && $('#screen .title')) return fresh.update();
-      bar.hidden = false;
+      // Nobody has done anything yet but look at the title, and nothing is waiting for room to be saved.
+      const idle = () =>
+          !this.g.playing && !$('#screen').hidden && !!$('#screen .title') && !this.settings.on && $('#unsaved').hidden,
+        offer = () => {
+          bar.hidden = false;
+        };
+      if (tried || !idle()) return offer();
+      fresh.update(idle).then((gone) => gone || offer());
     };
     bar.onclick = async (e) => {
       const b = e.target.closest('button');

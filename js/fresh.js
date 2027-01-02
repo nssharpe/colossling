@@ -25,14 +25,17 @@ export async function look() {
   }
   return found;
 }
-// The browser may have put the old page away for a while, so fetch the new one past it first.
-export async function update() {
+// The browser may have put the old page away for a while, so fetch the new one past it first. That can take a while, so `still`
+// is asked again before the page goes. False when the moment has passed.
+export async function update(still = () => true) {
   try {
     await fetch(location.pathname, { cache: 'reload', signal: AbortSignal.timeout(20000) });
   } catch {
     /* the reload below will say so */
   }
+  if (!still()) return false;
   location.reload();
+  return true;
 }
 
 export const canInstall = () => !!waiting;

@@ -217,6 +217,37 @@ test('Esc goes back one step from every screen before the game, even from a box 
     assert.match(html(), /card title/);
   }
 });
+test('there’s no way back out of a form while its answer is on the way', async () => {
+  const { ui, g, key } = play(open(save('v1-won')));
+  g.playing = false;
+  globalThis.FormData = class extends Map {
+    constructor() {
+      super();
+    }
+  };
+  let done, here;
+  const s = ui.account.form('<h1>Sign in</h1>', {
+      say: 'Sign in',
+      act: (d, still) => {
+        here = still;
+        return new Promise((ok, no) => (done = no));
+      },
+    }),
+    f = s.querySelector('form'),
+    back = () => f.onclick({ target: { closest: (q) => /back/.test(q), matches: () => false } });
+  const sent = f.onsubmit({ preventDefault() {} });
+  back();
+  key('Escape');
+  assert.match(s.innerHTML, /Sign in/, 'still there');
+  assert.equal(here(), true);
+  g.playing = true;
+  assert.equal(here(), false, 'a game is being played, so its saves must stay where they are');
+  g.playing = false;
+  done(new Error('offline'));
+  await sent;
+  back();
+  assert.match(s.innerHTML, /card title/, 'and afterward there is');
+});
 test('news waits for room instead of pushing out what’s being read, and stays long enough to read', () => {
   const n = new News(),
     says = () => n.up.map((o) => o.text).join(' ');

@@ -300,6 +300,30 @@ test('pictures make room oldest first, and only as many as it takes', async () =
   assert.equal(A.keep('third', 'z', pic('D')), true);
   assert.deepEqual(left(), ['a', '']);
 });
+test('a game played in two windows is never lost, even with no room to set one aside', async () => {
+  for (const full of [true, false]) {
+    fresh({ [OLD]: before([slot('v1-pim.json', 5), null, null]) });
+    const old = await oldPage();
+    old.openSlot(0);
+    const S = await page();
+    S.openSlot(0);
+    assert.equal(S.writeSlot(0, { ...state('v1-pim.json'), t: 5000 }), true);
+    const mine = S.pack(0);
+    // The old window was halfway through a save of its own, from before the note was left.
+    box[OLD] = before([slot('v1-pim.json', 9, { state: { ...state('v1-pim.json'), t: 7777 } }), null, null]);
+    if (full) room = size() + 50;
+    else for (let k = 1; k <= 9; k++) box[`colossling:2:here:spare${k}`] = mine.replace('5000', `600${k}`);
+    S.sync();
+    for (let k = 1; k < 4; k++) S.writeSlot(0, { ...state('v1-pim.json'), t: 5000 + k });
+    assert.equal(JSON.parse(box[OLD]).slots[0].state.t, 7777, 'still there, in the old place');
+    // As soon as there's room, it's offered to the player.
+    room = Infinity;
+    delete box['colossling:2:here:spare4'];
+    const again = await page();
+    assert.ok(again.sync() && again.aside().some((a) => /7777/.test(a.text)));
+    assert.equal(again.sync().slots[0].state.t, 5003);
+  }
+});
 test('settings have a place of their own, are tidied on the way in, and reach every open window', async () => {
   fresh({
     [OLD]: before([slot('v1-pim.json', 5), null, null], {

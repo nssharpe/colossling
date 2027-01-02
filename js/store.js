@@ -52,7 +52,7 @@ export function writeSlot(i, state) {
     e = state.egg,
     old = sync().slots[i],
     was = old?.at || 0;
-  if (was > (seen[i] ?? was)) return 'elsewhere';
+  if (seen[i] === undefined || was > seen[i]) return 'elsewhere'; // not opened since the box was changed: this is somebody else's place
   mem.slots[i] = {
     at: (seen[i] = Math.max(Date.now(), was + 1)),
     name: c ? c.name : e.name,
