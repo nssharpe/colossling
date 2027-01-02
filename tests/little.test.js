@@ -491,6 +491,16 @@ test('nor does a grown one living there, with its yard and a wish granted, or an
       b = rest(alone);
     // What a visitor does leave is a whelk on your shelf.
     assert.ok((a.shelf || []).length <= (b.shelf || []).length + 1);
+    // And family is one of the things that earns rings, so the big one may be a ring further on. Nothing else about it may differ.
+    assert.ok(a.creature.ring.at.little > (b.creature.ring.at.little || 0), 'family counts toward a ring');
+    assert.ok(
+      a.creature.rings.length - b.creature.rings.length <= 1,
+      `${a.creature.rings.length} rings, not ${b.creature.rings.length}`,
+    );
+    for (const o of [a, b]) {
+      delete o.creature.ring;
+      delete o.creature.rings;
+    }
     delete a.shelf;
     delete b.shelf;
     assert.deepEqual(a, b);
