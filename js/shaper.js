@@ -110,7 +110,7 @@ export const SHAPER_HTML = `<button id="shapebtn" class="panel" title="Shape the
   )
   .join(
     '',
-  )}</div><div class="row"><button data-a="undo" title="Take back the last thing you did (Z)">Undo <kbd>Z</kbd></button><button data-a="off" title="Use miracles instead (L)">Miracles <kbd>L</kbd></button></div></div></div></section>`;
+  )}</div><div class="row"><button data-a="turn" title="Turn what you’re placing">Turn</button><button data-a="undo" title="Take back the last thing you did (Z)">Undo <kbd>Z</kbd></button><button data-a="off" title="Use miracles instead (L)">Miracles <kbd>L</kbd></button></div></div></div></section>`;
 
 export class Shaper {
   constructor(ui, game) {
@@ -156,6 +156,7 @@ export class Shaper {
         this.size = b.dataset.z;
         this.draw();
       } else if (b.dataset.a === 'undo') this.back();
+      else if (b.dataset.a === 'turn') this.turn(0.5236);
       else if (b.dataset.a === 'off') this.toggle(false);
       else if (b.dataset.a === 'guide') this.guide();
       else if (b.dataset.p) {
@@ -231,6 +232,7 @@ export class Shaper {
     }
     s.querySelectorAll('[data-t]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.t === this.tool));
     s.querySelectorAll('[data-z]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.z === this.size));
+    $('[data-a=turn]', s).hidden = this.tool !== 'put';
     $('.sizes', s).classList.toggle('off', this.tool === 'hand' || this.tool === 'put');
     const P = $('#picks'),
       S = this.w.s,

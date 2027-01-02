@@ -485,6 +485,8 @@ export class Controls {
   }
   // Go and look at something small, from whichever side no tree or house is in front of it.
   seeTo(x, z, dist) {
+    // An upright phone sees only a narrow strip, so it stands further back, to keep what's around the place in the picture.
+    if (dist > 24) dist *= Math.max(1, Math.min(1.6, (0.8 * innerHeight) / innerWidth));
     const w = this.world,
       p = Math.max(0.5, this.want.pitch),
       y = w.h(x, z) + 0.5,
@@ -933,8 +935,12 @@ export class Controls {
     const piece = sh.working && sh.tool === 'put' ? sh.radius : 0;
     this.lay = damp(this.lay || 0, piece ? 1 : 0, 14, dt);
     if (piece) this.room = piece;
+    // Stroking by finger: it's smaller and reaches in from below, so you can see the face you're making happy. When the
+    // finger lifts, it gets right out of the way.
+    this.under = damp(this.under || 0, mode === 'stroke' && byFinger() ? 1 : 0, 12, dt);
+    this.gone = damp(this.gone || 0, this.fingers.size ? 0 : 1, 7, dt);
     const V = this.g.hand,
-      S = k * 1.65 * (1 - 0.42 * this.lay),
+      S = k * 1.65 * (1 - 0.42 * this.lay) * (1 - 0.4 * this.under),
       tilt = (mode === 'stroke' ? -0.25 : held ? 0.25 : 0) - clamp(1.05 - c.pitch, 0, 0.85) * (held ? 0.25 : 1); // seen from low down, the hand lifts its fingers so it still looks like a hand
     V.group.visible = m.inside;
     V.group.rotation.y = c.yaw + Math.PI;
@@ -953,6 +959,11 @@ export class Controls {
       g.z += Math.cos(y) * S * off * 0.85;
       g.addScaledVector(up3.setFromMatrixColumn(this.g.view.camera.matrixWorld, 1), -0.3 * S * off);
     }
+    if (this.under > 0.001)
+      V.group.position.addScaledVector(
+        up3.setFromMatrixColumn(this.g.view.camera.matrixWorld, 1),
+        -S * this.under * (1.1 + 1.6 * this.gone),
+      );
     if (this.lay > 0.001) {
       const g = V.group.position,
         y = c.yaw,

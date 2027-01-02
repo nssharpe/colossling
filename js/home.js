@@ -1,4 +1,5 @@
 // Going home: the room inside the Spire, and what you can do there. The island holds its breath while you're in.
+import { words } from './words.js';
 import { tally } from './sim/tally.js';
 import { HomeView, settled } from './view/homeView.js';
 import { MIRACLES } from './sim/world.js';
@@ -121,7 +122,7 @@ export class Home {
     for (const b of el.querySelectorAll('.tag')) {
       const [name, , use] = SPOT_LIST[b.dataset.h];
       b.firstChild.textContent = name || s.creature.name;
-      b.lastChild.textContent = use.replace('{n}', s.creature.name);
+      b.lastChild.textContent = words(use).replace('{n}', s.creature.name);
       if (b.dataset.h === 'tangle') b.hidden = !Object.keys(s.knots).length;
     }
     this.ui.put(
@@ -234,7 +235,7 @@ export class Home {
   }
   tell(html) {
     const i = $('#homeinfo');
-    i.innerHTML = `${html}<button class="link" data-h="shut">Close</button>`;
+    i.innerHTML = words(`${html}<button class="link" data-h="shut">Close</button>`);
     i.hidden = false;
     i.querySelector('[data-h="shut"]').onclick = (e) => {
       e.stopPropagation();
