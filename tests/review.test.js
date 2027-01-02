@@ -47,8 +47,9 @@ test('two windows do not erase each other’s islands', async () => {
   const a = await import('../js/store.js?a'),
     b = await import('../js/store.js?b'),
     state = (name, mins) => ({ t: mins * 60, creature: { name, species: 'owlmoth', align: 0, size: 1 } });
+  a.openSlot(0); // as the game always does first
   a.writeSlot(0, state('Ada', 5));
-  b.loadAll();
+  b.openSlot(1);
   b.writeSlot(1, state('Bea', 60));
   a.writeSlot(0, state('Ada', 6));
   assert.deepEqual(
