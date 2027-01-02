@@ -254,6 +254,9 @@ kbd {
   display: flex;
   gap: 10px;
 }
+.village .mix > :empty {
+  display: none;
+}
 span.love {
   color: var(--leaf);
 }
