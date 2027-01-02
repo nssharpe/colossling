@@ -21,6 +21,7 @@ import { Helpers } from './helpers.js';
 import { clamp } from './util.js';
 import { thought, picture } from './pictures.js';
 import { DOORS, WANTS, paint } from './sim/play.js';
+import { ravelOpen } from './sim/ravel.js';
 import { Bouts, HTML as BOUT } from './bouts.js';
 import { Home, HOME_HTML } from './home.js';
 import { KnotRoom, KNOT_HTML, knotsOn } from './knots.js';
@@ -229,7 +230,7 @@ ${this.account.line()}
       else if (hit.type === 'glyph') t = e.found ? `<b>${MIRACLES[e.m].name}</b> You know this one` : '<b>A carved stone</b> Click to learn its miracle';
       else if (hit.type === 'shell') t = '<b>Singing shell</b> Click to hear it';
       else if (hit.type === 'trial') t = `<b>${TRIALS[e.id].name}</b> Click to have a go`;
-      else if (hit.type === 'door') t = e.open ? `<b>The old door</b> ${knotsOn(w.s.isle).filter((id) => w.s.knots[id]).length} of 3 Knots undone. Click to go down` : `<b>The old door</b> “${DOORS[w.s.isle].rhyme}”`;
+      else if (hit.type === 'door') t = e.open ? `<b>The old door</b> ${knotsOn(w.s.isle).filter((id) => w.s.knots[id]).length} of 3 Knots undone${ravelOpen(w.s) ? `, and the Long Ravel from floor ${w.s.ravel.n + 1}` : ''}. Click to go down` : `<b>The old door</b> “${DOORS[w.s.isle].rhyme}”`;
       else if (hit.type === 'want') t = e.lit ? '<b>Glowing</b> This one is happy' : `<b>A picture stone</b> It wants ${WANTS[e.want].say}`;
       else if (hit.type === 'statue') t = `<b>${esc(Y)}, day ${Number(e.statue.day)}</b> Carved by the people of ${esc(e.name)}`;
       else if (hit.type === 'titan') t = `<b>${TITANS[e.id].name}</b> ${e.done === 'happy' ? 'A friend' : e.done ? 'Has had enough' : e.st === 'sleep' ? 'Fast asleep. Probably best' : TITANS[e.id].title}`;

@@ -131,6 +131,24 @@ export const FINERY_MODELS = {
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU, front = Math.max(0, Math.cos(a)) ** 1.5, r = 0.058 + front * 0.036; parts.push(put(mesh(new THREE.SphereGeometry(r, 10, 8), cols[i % 3], [0.07, 0, 1]), [Math.sin(a) * (rx + 0.05), 0.01 - front * 0.17, Math.cos(a) * (rz + 0.05 + front * 0.05)])); }
     return onNeck(s, parts);
   },
+  // Seven little lanterns off the landings, still lit. They hang lowest in front, and swing.
+  deeplamps(s) {
+    const f = FIT[s], [rx, rz] = f.ring, parts = [], n = 9, glows = ['#8ff5dc', '#ffdf8a', '#c9b0ff'], sit = (a) => { const front = Math.max(0, Math.cos(a)) ** 1.4; return [Math.sin(a) * (rx + 0.07), 0.02 - front * 0.13, Math.cos(a) * (rz + 0.07 + front * 0.05)]; };
+    parts.push(loft(30, 6, (u, v) => { const a = u * TAU, [x, y, z] = sit(a), q = v * TAU; return [x + Math.sin(a) * Math.cos(q) * 0.018, y + Math.sin(q) * 0.018, z + Math.cos(a) * Math.cos(q) * 0.018]; }, (u, v, i) => (i % 2 ? '#caa068' : '#8a6238'), { loop: true }));
+    for (let i = 0; i < n; i++) {
+      const a = ((i - (n - 1) / 2) / n) * TAU, [x, y, z] = sit(a), k = 1.15 + Math.max(0, Math.cos(a)) * 0.6, sw = [0, 0.16, 0.8], lit = group(put(mesh(new THREE.SphereGeometry(0.062, 10, 8), glows[i % 3], [0.5, 0.16, 0]), [0, -0.115, 0], null, [1, 1.25, 1]), put(mesh(new THREE.ConeGeometry(0.075, 0.055, 8), '#d9a24a', sw), [0, -0.022, 0]), put(mesh(new THREE.CylinderGeometry(0.05, 0.036, 0.03, 8), '#b57f34', sw), [0, -0.2, 0]), [0, 1, 2, 3].map((j) => put(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 4), '#8a5f2a', sw), [Math.cos(j * 1.571 + 0.78) * 0.066, -0.115, Math.sin(j * 1.571 + 0.78) * 0.066])));
+      lit.position.set(x + Math.sin(a) * 0.03, y, z + Math.cos(a) * 0.03); lit.rotation.y = a; lit.scale.setScalar(k); parts.push(lit);
+    }
+    return onNeck(s, parts);
+  },
+  // The first one anybody tied: a shoelace, in a double bow, on something a good deal bigger than a shoe.
+  firstknot(s) {
+    const f = FIT[s], [bx, bz, by, bm] = f.rib, c = [0, f.basket[1] + 0.16, f.basket[2] + 0.14], fleck = (u, v, i, j) => ((i + j * 2) % 7 === 0 ? '#fff0d0' : j % 4 === 0 ? '#c23a2c' : '#ee5a44'), sash = (k) => ribbon(18, (v) => { const a = v * Math.PI; return [[k * (0.06 + Math.sin(a) * 0.86), 0.02 + Math.sin(a) * 0.52 + Math.sin(v * TAU) * 0.3, -0.05 - Math.sin(a) * 0.12], [0.03, 0.07 + Math.sin(a) * 0.08, 0.06]]; }, fleck, (u, v) => [0.1, Math.sin(v * Math.PI) * 0.5, 0.5], 0.045);
+    const tail = (k, l) => ribbon(14, (v) => [[k * (0.05 + v * 0.42 + Math.sin(v * 3) * 0.05), -0.04 - v * l, -0.06 - Math.sin(v * 2.4) * 0.16], [0.06 + v * 0.015, 0.02, 0.02]], (u, v, i, j) => (v > 0.9 ? '#ffd873' : fleck(u, v, i, j)), (u, v) => [v > 0.9 ? 0.35 : 0.08, v * v * 1.1, v > 0.9 ? 1 : 0.4], 0.04), short = (k) => ribbon(14, (v) => { const a = v * Math.PI; return [[k * (0.05 + Math.sin(a) * 0.4), -0.02 - Math.sin(a) * 0.06 + Math.sin(v * TAU) * 0.12, -0.13 - Math.sin(a) * 0.12], [0.02, 0.045 + Math.sin(a) * 0.035, 0.03]]; }, (u, v, i, j) => ((i + j * 2) % 7 === 0 ? '#ffffff' : '#ffcf5c'), (u, v) => [0.16, Math.sin(v * Math.PI) * 0.4, 0.7], 0.04);
+    const knot = put(mesh(new THREE.SphereGeometry(0.15, 14, 10), '#ee5a44', [0.12, 0, 0.6]), [0, 0, -0.1], null, [1.05, 0.95, 0.8]), wraps = [-0.06, 0.03].map((y) => put(mesh(new THREE.TorusGeometry(0.135, 0.026, 6, 18), '#ffcf5c', [0.3, 0, 1]), [0, y, -0.1], [Math.PI / 2, 0, 0.3]));
+    const long = Math.min(1.0, c[1] - 0.45), belt = band(bx, bz, [[0, -0.05], [0.032, -0.05], [0.04, 0], [0.032, 0.05], [0, 0.05]], (u, v, i) => (i % 5 === 0 ? '#fff0d0' : '#e8503c'), { n: 30 }), ties = paired((_, k) => mesh(twig([[k * 0.1, by - c[1], bm - bz * 0.95 - c[2]], [k * 0.07, -0.04, -0.02]], 0.03, 0.03), '#e8503c'));
+    return [{ bone: 'chest', at: c, obj: fuse(group(sash(1), sash(-1), short(1), short(-1), tail(1, long), tail(-1, long * 0.86), knot, wraps, ties), true) }, { bone: 'ribs', at: [0, by, bm], obj: fuse(group(belt), true), cling: true }];
+  },
   cape(s) {
     const f = FIT[s], [y0, z0, w0, e0] = f.back, [y1, z1, w1] = f.hem, len = y0 - y1, top = (x) => y0 - (1 - Math.cos(x * 1.3)) * 0.1, cloth = loft(16, 12, (u, v) => {
       const x = u * 2 - 1, w = lerp(w0, w1, v ** 0.8), fold = Math.sin(x * 9) * 0.04 * v, out = Math.sin(Math.min(1, v * 1.3) * Math.PI / 2);

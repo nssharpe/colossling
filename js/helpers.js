@@ -11,11 +11,12 @@ import { loadAll, sync, saveAll } from './store.js';
 import { HelpersView } from './view/helpersView.js';
 import { clamp } from './util.js';
 import { DOORS, theBall, record } from './sim/play.js';
+import { ravelOpen } from './sim/ravel.js';
 import { HINTS } from './talk.js';
 import * as audio from './audio.js';
 
 const $ = (s) => document.querySelector(s), NAMES = { p: 'Posset', u: 'Urk' };
-const NEEDED = new Set(['hello', 'helloAgain', 'egg', 'feed', 'wood', 'cast', 'teach', 'call', 'lessonsDone', 'skipped', 'wonder', 'hungry', 'famine', 'fire', 'straw', 'tussle', 'whelk', 'small']), RINGSIDE = new Set(['straw', 'tussle', 'tricked', 'wonbout', 'lostbout']); // still said when they're set to talk less
+const NEEDED = new Set(['hello', 'helloAgain', 'egg', 'feed', 'wood', 'cast', 'teach', 'call', 'lessonsDone', 'skipped', 'wonder', 'hungry', 'famine', 'fire', 'straw', 'tussle', 'whelk', 'small', 'ravel']), RINGSIDE = new Set(['straw', 'tussle', 'tricked', 'wonbout', 'lostbout']); // still said when they're set to talk less
 const useful = (k) => NEEDED.has(k) || /^(stuck_|titan_|peril_|rival_)/.test(k);
 
 export class Helpers {
@@ -82,7 +83,7 @@ export class Helpers {
     if (c && c.anim !== 'sleep' && s.tiny.been && !s.tiny.slept && h.smallBack !== undefined && s.t - h.smallBack > 150) this.say('hum');
     if (c?.anim === 'sleep' && s.tiny.been && !s.tiny.slept && h.smallBack !== undefined) this.say('asleep', {}, undefined, { again: 900 });
     if (!c) return; const g = s.god.align, a = c.align, D = s.spots.door, F = this.g.controls.cam.focus; if (D && !D.open && Math.hypot(F.x - D.x, F.z - D.z) < 16 && this.g.controls.cam.dist < 60) this.say(`door_${s.isle}`, {}, DOOR_TALK[s.isle]);
-    if (D?.open && !Object.keys(s.knots).length && s.t - (D.at || 0) > 40) this.say('knots');
+    if (D?.open && !Object.keys(s.knots).length && s.t - (D.at || 0) > 40) this.say('knots'); if (D?.open && ravelOpen(s) && !s.ravel.n) this.say('ravel');
     if (c.anim === 'sleep' || c.plan?.id === 'sleep') this.say('sleep'); if (w.night > 0.5 && s.isle !== 'gloam') this.say('night');
     if (a > 0.45) this.say('kindly'); if (a < -0.45) this.say('wicked'); if (g > 0.5) this.say('yougold'); if (g < -0.5) this.say('youdark'); if (g > 0.35 && a < -0.25) this.say('oddpair'); if (g < -0.35 && a > 0.25) this.say('oddpair2');
   }

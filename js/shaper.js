@@ -58,7 +58,7 @@ export class Shaper {
   }
   pic(look) { const L = (this.ui.panels.looks ||= []); if (L.length > 400) L.length = 0; L.push([look, { px: 64 }]); return `<img data-pic="${L.length - 1}" alt="" width="46" height="46">`; }
   // Where a present comes from, without giving away an island nobody has seen.
-  whence(k) { const f = giftFrom(k), s = this.w.s; if (f.wild) return s.own.met[f.wild] ? WILD[f.wild].name : 'A wild thing brings this one'; const seen = f.isle === s.isle || s.atlas[f.isle]; return seen ? `Undo a Knot on ${ISLES[f.isle].name}` : 'Undo a Knot on an island past the fog'; }
+  whence(k) { const f = giftFrom(k), s = this.w.s; if (f.wild) return s.own.met[f.wild] ? WILD[f.wild].name : 'A wild thing brings this one'; if (f.floor) return `A prize on floor ${f.floor}, a long way under the doors`; const seen = f.isle === s.isle || s.atlas[f.isle]; return seen ? `Undo a Knot on ${ISLES[f.isle].name}` : 'Undo a Knot on an island past the fog'; }
 
   // ---- under the pointer -------------------------------------------------------------------------------------------
   get radius() { return this.tool === 'put' ? DECO[this.what.put].r : SIZES[this.size]; }

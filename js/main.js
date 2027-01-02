@@ -167,6 +167,7 @@ class Game {
     w.on('trial', (e) => { if (e.st === 'start') { this.sound('call'); ui.panels.trialOn(e.id); } else { this.controls.setCasting(false); if (e.medal) this.sound('medal'); if (this.playing) ui.panels.trialOver(e); } });
     w.on('shell', ({ n, of, line, who }) => { this.sound('chime'); say(`${who === 'creature' ? `${me()} found a shell! ` : ''}The shell sings: “${line}” (${n} of ${of})`, 'good'); });
     w.on('finery', ({ id }) => { this.sound('learned'); setTimeout(() => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under Mind, then Wardrobe.`, 'good'), 900); });
+    w.on('ravel', ({ prize }) => { if (prize) { if (prize.paint) ui.freshPaint = prize.paint; setTimeout(() => this.sound('medal'), 700); } }); w.on('goldthread', () => setTimeout(() => this.sound('chime'), 350));
     // ---- playing ----
     w.on('ball', (e) => { if (e.st === 'new') ui.helpers.say('ball'); else if (e.st === 'caught') { this.sound('cheer'); say(`${me()} caught it!`, 'good'); } else if (e.st === 'back') { if (e.n > 1) say(e.best ? `${e.n} times back and forth. That’s a record!` : `${e.n} times back and forth.`, e.best ? 'good' : 'plain'); } });
     w.on('ball', (e) => { if (e.st === 'thrown') this.controls.watch(theBall(w)); }); w.on('skipping', (e) => this.controls.watch(e, true));

@@ -171,7 +171,7 @@ export class OwnView {
     for (const k of ['rowboat', 'lilies']) if (this.by[k]) this.put(this.sets[k], k, this.by[k]);
     for (const k in this.spins) {
       const m = this.spins[k], D = DECOS[k].spin, list = this.by[k] || []; m.visible = list.length > 0; if (!list.length) { m.count = 0; continue; }
-      list.forEach((o, i) => { const [ax, ay, az] = D.at, c = Math.cos(o.ry), s = Math.sin(o.ry), ph = o.x + o.z, f = this.fresh?.o === o ? this.fresh.t : 1, g = f < 1 ? Math.max(0.01, f) : 1, gust = 0.6 + 0.4 * Math.sin(t * 0.4 + ph * 0.1); this.v.put(m, i, o.x + ax * c + az * s, this.y.get(o) + ay, o.z - ax * s + az * c, o.ry + (D.how === 'veer' ? Math.sin(t * 0.35 + ph * 0.2) * 1.4 + Math.sin(t * 2.1) * 0.12 : D.how === 'sway' ? Math.sin(t * 0.7 + ph) * 0.3 : 0), g, g, g, D.how === 'swing' ? Math.sin(t * 1.9 + ph) * 0.34 * gust : D.how === 'sway' ? Math.sin(t * 1.6 + ph) * 0.06 : 0, D.how === 'turn' ? t * 0.8 + ph : 0); });
+      list.forEach((o, i) => { const [ax, ay, az] = D.at, c = Math.cos(o.ry), s = Math.sin(o.ry), ph = o.x + o.z, f = this.fresh?.o === o ? this.fresh.t : 1, g = f < 1 ? Math.max(0.01, f) : 1, gust = 0.6 + 0.4 * Math.sin(t * 0.4 + ph * 0.1); this.v.put(m, i, o.x + ax * c + az * s, this.y.get(o) + ay, o.z - ax * s + az * c, o.ry + (D.how === 'veer' ? Math.sin(t * 0.35 + ph * 0.2) * 1.4 + Math.sin(t * 2.1) * 0.12 : D.how === 'sway' ? Math.sin(t * 0.7 + ph) * 0.3 : D.how === 'round' ? t * 0.35 + ph : 0), g, g, g, D.how === 'swing' ? Math.sin(t * 1.9 + ph) * 0.34 * gust : D.how === 'sway' ? Math.sin(t * 1.6 + ph) * 0.06 : 0, D.how === 'turn' ? t * 0.8 + ph : 0); });
       m.count = list.length; m.instanceMatrix.needsUpdate = true;
     }
     // Lights after dark, fire, and steam.

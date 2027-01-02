@@ -21,7 +21,7 @@ from existing games.
   `titans.js` giants, `perils.js` weather, `tales.js` stories, `trials.js` challenges, `growth.js` knacks, things
   to wear and shells, `town.js` village buildings, `rivals.js` the three other hands, `tussle.js` creature fights, `whelks.js` one-use miracles corked in
   shells and the shelf they're kept on, `play.js` the ball, skipping stones, old doors, village statues, paint and the scrapbook,
-  `knots.js` the seven kinds of puzzle behind the old doors (`knotdata.js` holds the 21 chosen by `tools/knots.mjs`), `unmade.js` the island you shape
+  `knots.js` the seven kinds of puzzle behind the old doors (`knotdata.js` holds the 21 chosen by `tools/knots.mjs`), `ravel.js` the Long Ravel below them: floors, prizes, hints and gold thread (`raveldata.js` holds the hard ones, made by `tools/ravel.mjs` with `tools/knotgen.mjs` and measured by `tools/knotplayers.mjs`), `unmade.js` the island you shape
   yourself and the 24 wild things that move in, `tally.js` how much of the game is done. `small.js` is being two fingers high (walking, riding,
   beads, hide and seek, humming), `handwear.js` what the small hand can wear, `snaps.js` the pictures it's asked for, `dream.js` the courses
   inside your creature's dreams and `winks.js` what's collected there.
@@ -33,7 +33,7 @@ from existing games.
   `handwearView.js` the small hand and what it wears, `dreamView.js` the dreams.
 - `controls.js` mouse, touch and keys. `shapes.js` reads drawn miracles. `ui.js`, `panels.js` (sea chart, village, challenge,
   wardrobe, scrapbook), `bouts.js` (the fight bar, the rival's card, the strip of whelks and their news), `home.js` (going inside the Spire),
-  `knots.js` (the puzzle screen), `shaper.js` (the Unmade Isle's tools and field guide), `store.js`. `small.js` (going small), `smalltalk.js` (what giants and rivals say to somebody that size), `dream.js` (inside a dream),
+  `knots.js` (the puzzle screen: a door, the Ravel or the box of tangles), `shaper.js` (the Unmade Isle's tools and field guide), `store.js`. `small.js` (going small), `smalltalk.js` (what giants and rivals say to somebody that size), `dream.js` (inside a dream),
   `thumb.js` (the thumb piano), `album.js` (small copies of pictures, kept in the browser one album per game).
 - `audio.js` plays everything. `js/sound/` is what it plays: `band.js` the instruments, `score.js` the tunes for each island and mood, `effects.js`
   the noises. `node tools/listen.mjs` renders them to files and measures how loud they are. `helpers.js` is when Posset and Urk speak, `talk.js` is every line they say,

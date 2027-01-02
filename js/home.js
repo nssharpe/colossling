@@ -6,6 +6,7 @@ import { TITANS } from './sim/titans.js';
 import { RIVALS } from './sim/rivals.js';
 import { TRIALS } from './sim/trials.js';
 import { SHELF } from './sim/whelks.js';
+import { goldCount } from './sim/ravel.js';
 import { shellArt } from './bouts.js';
 import { Thumb, THUMB_HTML } from './thumb.js';
 
@@ -50,7 +51,7 @@ export class Home {
     if (k === 'thumb') { this.close(); this.ui.closeMind(); return this.thumb.open(); }
     if (k === 'chart') { if (!this.ui.panels.chartReady) return this.tell('<h2>Sea chart</h2><p>Mostly blank, so far. Win over all three villages here, and there’ll be more to draw.</p>'); this.leave(); this.back = w; return this.ui.panels.chart(); }
     if (k === 'sofar') { this.leave(); this.back = w; return this.ui.panels.sofar(); }
-    if (k === 'tangle') { this.leave(); return this.ui.knots.enter(true); }
+    if (k === 'tangle') { this.leave(); return this.ui.knots.enter('box'); }
     if (k === 'straw') { this.leave(); this.back = this.ui.bouts.practice() ? w : null; return; }
     if (k === 'clothes' || k === 'album') { this.close(); return this.ui.openMind(k === 'album' ? 'album' : 'wardrobe'); }
     this.ui.closeMind(); if (k === 'whelks') this.shelf(); else if (k === 'prizes') this.prizes();
@@ -63,7 +64,7 @@ export class Home {
   prizes() {
     const s = this.g.world.s, got = settled(s), M = Object.entries(TRIALS).filter(([id]) => s.medals?.[id]?.medal >= 0), was = (id) => { for (const p of [s, ...Object.values(s.atlas || {})]) if (p?.titan?.id === id) return p.titan.done; }, b = s.bouts;
     const giants = Object.keys(TITANS).filter((k) => got.has(k)).map((k) => `<li><b>${TITANS[k].name}</b>, ${was(k) === 'happy' ? 'a friend' : 'beaten'}</li>`), hands = Object.keys(RIVALS).filter((k) => got.has(k)).map((k) => `<li><b>${RIVALS[k].name}</b>, ${{ friend: 'a friend', bested: 'outdone' }[s.rivals[k].st] || 'seen off'}</li>`);
-    this.tell(`<h2>Trophies</h2>${giants.length || hands.length ? `<ul class="facts">${giants.join('')}${hands.join('')}</ul>` : '<p>Giants and other hands each leave something behind once you’ve settled things with them. The faint shapes show what’s still to come.</p>'}<p>${M.length ? `Medals: ${M.map(([id, T]) => `${T.name} (${['bronze', 'silver', 'gold'][s.medals[id].medal]})`).join(', ')}.` : 'No challenge medals yet.'}</p>${b ? `<p>Tussles won: ${Number(b.won)}. Lost: ${Number(b.lost)}, but who’s counting.</p>` : ''}<p>You’ve done ${tally(s).pct}% of everything. <button class="link" data-h="sofar">See what’s left</button></p>`);
+    this.tell(`<h2>Trophies</h2>${giants.length || hands.length ? `<ul class="facts">${giants.join('')}${hands.join('')}</ul>` : '<p>Giants and other hands each leave something behind once you’ve settled things with them. The faint shapes show what’s still to come.</p>'}${s.ravel?.n ? `<p>The Long Ravel: ${s.ravel.n} floor${s.ravel.n === 1 ? '' : 's'} down. There’s a knot in the rope by the window for every landing. Gold threads: ${goldCount(s)}.</p>` : ''}<p>${M.length ? `Medals: ${M.map(([id, T]) => `${T.name} (${['bronze', 'silver', 'gold'][s.medals[id].medal]})`).join(', ')}.` : 'No challenge medals yet.'}</p>${b ? `<p>Tussles won: ${Number(b.won)}. Lost: ${Number(b.lost)}, but who’s counting.</p>` : ''}<p>You’ve done ${tally(s).pct}% of everything. <button class="link" data-h="sofar">See what’s left</button></p>`);
   }
 
   size() { const m = $('#mind').hidden ? $('#homeinfo') : $('#mind'), side = !m.hidden && innerWidth > 900 ? m.offsetWidth / 2 : 0; if (this.W === innerWidth && this.H === innerHeight && this.side === side) return; Object.assign(this, { W: innerWidth, H: innerHeight, side }); this.view.resize(innerWidth, innerHeight, side); }

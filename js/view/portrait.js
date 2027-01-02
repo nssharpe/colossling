@@ -37,11 +37,11 @@ function take(renderer, scene, cam, side) {
 
 // c: { species, align, size, fat, str, wear, aspect }. close: head and shoulders. room: the size the picture must fit,
 // so that two pictures can share one scale.
-export function portrait(renderer, c, { px = 160, close = false, room = c.size } = {}) {
-  const key = [c.species, c.align.toFixed(1), (c.size / room).toFixed(1), (c.fat || 0).toFixed(1), px, close, c.aspect || '', ...['head', 'face', 'neck', 'back', 'arms', 'legs'].map((s) => c.wear?.[s] || ''), c.paint ? c.paint.p + c.paint.c : ''].join();
+export function portrait(renderer, c, { px = 160, close = false, room = c.size, turn = 0.35 } = {}) {
+  const key = [c.species, c.align.toFixed(1), (c.size / room).toFixed(1), (c.fat || 0).toFixed(1), px, close, turn, c.aspect || '', ...['head', 'face', 'neck', 'back', 'arms', 'legs'].map((s) => c.wear?.[s] || ''), c.paint ? c.paint.p + c.paint.c : ''].join();
   if (kept.has(key)) return kept.get(key);
   const { scene, cam } = studio(), v = sit(c.species), side = Math.min(px, innerWidth, innerHeight);
-  v.a = c.align; v.group.rotation.y = 0.35;
+  v.a = c.align; v.group.rotation.y = turn;
   const pose = { size: c.size / room, fat: c.fat ?? 0.25, str: c.str ?? 0.1, align: c.align, anim: 'idle', animT: 0, move: 0, sad: 0, glad: 0, energy: 1, hunger: 0.2, wear: c.wear, aspect: c.aspect, paint: c.paint };
   for (let i = 0; i < 24; i++) v.update(pose, 1 / 20); v.blink = 2; for (let i = 0; i < 8; i++) v.update(pose, 1 / 20);
   scene.background.set('#a9d5cf').lerp(new THREE.Color(c.align > 0 ? '#ffe2ae' : '#4a3150'), clamp(Math.abs(c.align)));

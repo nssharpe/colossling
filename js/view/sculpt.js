@@ -207,6 +207,7 @@ float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
 // Island markings, one weight each so they can fade into one another. All of it sits behind `if`s, so a plain
 // creature pays nothing for them.
 const PAINT = `
+float gWorm = 0.; vec3 dye = uTint;
 if (uPaint.x > .5) { // painted patterns, laid out in the body's own space so they stay put when it moves
   float an = atan(vBind.x, vBind.z), hh = vBind.y / uTall, m = 0.; vec3 q = vBind * uScale; vec2 g2 = vec2(an * 2.546, vBind.y * 3.2), c2 = floor(g2), f2 = fract(g2) - .5;
   float wob = (n3(q * 5.) - .5) * .12;
@@ -218,12 +219,19 @@ if (uPaint.x > .5) { // painted patterns, laid out in the body's own space so th
   else if (uPaint.x < 6.5) { vec2 s = vec2(an * 3.82, vBind.y * 5.4); s.x += mod(floor(s.y), 2.) * .5; vec2 f = fract(s) - vec2(.5, 1.); float r = length(f); m = smoothstep(.34, .4, r) * (1. - smoothstep(.5, .56, r)); }
   else if (uPaint.x < 7.5) m = smoothstep(.46, .54, fract((floor(an * 2.546 + wob) + floor(vBind.y * 4.4 + wob)) * .5) + .25);
   else if (uPaint.x < 8.5) m = (1. - smoothstep(.3, .34, length(f2))) * smoothstep(.24, .28, length(f2 - vec2(.14, .08)));
-  else m = smoothstep(.1, .2, sin(atan(vBind.x, vBind.y - uTall * .5) * 12. + wob * 5.)) * smoothstep(.12, .18, length(vec2(vBind.x, vBind.y - uTall * .5)));
-  m *= .9 * step(.35, vTone.x + vTone.y); coat = mix(coat, uTint * (.82 + .2 * fur + .12 * mottle), m);
+  else if (uPaint.x < 9.5) m = smoothstep(.1, .2, sin(atan(vBind.x, vBind.y - uTall * .5) * 12. + wob * 5.)) * smoothstep(.12, .18, length(vec2(vBind.x, vBind.y - uTall * .5)));
+  else if (uPaint.x < 10.5) { // plaits: three ropes to a band, and whichever is nearest you is the one on top
+    float y = (fract(vBind.y * 1.9) - .5) / 1.9, top = -9.; for (int i = 0; i < 3; i++) { float p = an * 5. + float(i) * 2.0944, d = abs(y - .125 * sin(p)), z = cos(p * 2.) ; if (d < .062 && z > top) { top = z; m = 1. - smoothstep(.05, .062, d); float ply = .8 + .28 * smoothstep(-.2, .5, sin(p * 7. + d * 60.)); dye = (i == 0 ? uTint : i == 1 ? mix(uTint, vec3(1., .96, .86), .68) : uTint * .42) * ply * (1. - smoothstep(.03, .062, d) * .45); } }
+  }
+  else { // glowworms: strings of little lights that wander off around the body and wander home again
+    float r0 = floor(vBind.y * 2.7), u = an * .4775 + h31(vec3(r0, 3., 1.)) * 5. + .42 * sin(uTime * .22 + r0 * 2.1), c = floor(u), x = (fract(u) - .5) * .9, y = (fract(vBind.y * 2.7) - .5) / 2.7 - .035 * sin(x * 22. - uTime * 2.4 + r0), k = clamp(floor(x / .088 + .5), -3., 3.);
+    float d = length(vec2(x - k * .088, y)), one = .55 + .45 * sin(uTime * 1.9 + k * .8 + r0 * 1.7); m = 1. - smoothstep(.07, .1, d); gWorm = (1. - smoothstep(.03, .044, d)) * (.5 + .9 * one) * step(.35, vTone.x + vTone.y); dye = uTint * mix(.95, .2, smoothstep(.03, .05, d));
+  }
+  m *= .9 * step(.35, vTone.x + vTone.y); coat = mix(coat, dye * (.82 + .2 * fur + .12 * mottle), m);
 }
 `;
 const MARKS = `
-vec3 shine = vec3(0.); float hy = vBind.y / uTall;
+vec3 shine = mix(uTint, vec3(1.), .2) * gWorm; float hy = vBind.y / uTall;
 if (uMark1.x > .003) { // ember: a fine net of lit seams, each with a scorched edge
   float w = abs(n3(bp * vec3(3.3, 2.5, 3.3) + 40.) - .5), run = .5 + .5 * sin(uTime * 1.7 - vBind.y * 5. + n3(bp * 2.) * 7.);
   coat = mix(coat, coat * vec3(.36, .2, .15), smoothstep(.08, .014, w) * .85 * uMark1.x);
