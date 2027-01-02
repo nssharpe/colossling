@@ -25,3 +25,18 @@ self.addEventListener('fetch', (e) => {
       .catch(async () => (await caches.match(key)) || Response.error()),
   );
 });
+// The last stretch of play, handed over by a page that's closing (js/cloud.js, `leave`). It's sent the way the page would have.
+self.addEventListener('message', (e) => {
+  if (e.data?.send) e.waitUntil(send(e.data).catch(() => {}));
+});
+async function send({ send: url, token, text, rest }) {
+  const squeezed = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip')),
+    b = new Uint8Array(await new Response(squeezed).arrayBuffer());
+  let s = '';
+  for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768));
+  await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ ...rest, body: btoa(s) }),
+  });
+}
