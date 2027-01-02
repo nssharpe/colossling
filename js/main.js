@@ -314,7 +314,20 @@ class Game {
     this.controls.cancel();
     this.controls.setCasting(false);
     this.controls.follow = false;
-    Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 });
+    // From far enough back to see all of it, however big it has grown. It looks up at you before it wanders off.
+    const big = this.world.s.creature ? f.size * (f.big || 1) : 1,
+      yaw = 0.5;
+    Object.assign(this.controls.want, {
+      x: f.x - 1,
+      z: f.z + 1,
+      dist: Math.max(26, 12 + 7 * big),
+      yaw,
+      pitch: clamp(0.62 - 0.05 * big, 0.36, 0.55),
+    });
+    if (this.world.s.creature && f.anim !== 'sleep' && !f.plan?.started) {
+      f.ry = yaw;
+      f.think = Math.max(f.think || 0, 3);
+    }
     if (this.world.s.isle === 'own')
       Object.assign(this.controls.want, { x: 4, z: 16, dist: 48, yaw: 0.25, pitch: 0.72 });
     this.ui.enter();

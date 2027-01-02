@@ -570,6 +570,26 @@ export class Controls {
     };
   }
 
+  // Is your creature standing in front of something you're meant to hit? Then it goes see-through, and stays so a moment longer.
+  hides(dt) {
+    const T = this.world.s.trial,
+      aims = T?.targets || T?.pins,
+      c = this.world.s.creature;
+    if (!aims || !c) return false;
+    const o = this.g.view.camera.position,
+      k = c.size * (c.big || 1),
+      hidden = aims.some((a) => {
+        const dx = a.x - o.x,
+          dz = a.z - o.z,
+          f = ((c.x - o.x) * dx + (c.z - o.z) * dz) / (dx * dx + dz * dz || 1),
+          y = (a.y ?? this.world.h(a.x, a.z)) + 1;
+        if (f < 0.05 || f > 1) return false;
+        const up = o.y + (y - o.y) * f - c.y;
+        return Math.hypot(o.x + dx * f - c.x, o.z + dz * f - c.z) < 1.1 * k + 1.2 && up < 3.3 * k && up > -1;
+      });
+    this.hid = hidden ? 1 : Math.max(0, (this.hid || 0) - dt);
+    return this.hid > 0;
+  }
   placeCamera() {
     const c = this.cam,
       cam = this.g.view.camera,
@@ -732,7 +752,8 @@ export class Controls {
 
     if (this.press) this.press.t += dt;
     this.look();
-    this.veil = this.hit?.type === 'door' && this.hit.e.open && this.behind(this.hit.e.x, this.hit.e.z, 1.5);
+    this.veil =
+      (this.hit?.type === 'door' && this.hit.e.open && this.behind(this.hit.e.x, this.hit.e.z, 1.5)) || this.hides(dt);
     const sh = this.g.ui.shaper;
     sh.tick(dt);
     if (this.g.view) this.g.view.veil = this.veil;
