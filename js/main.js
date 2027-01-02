@@ -17,9 +17,14 @@ import { Handwear } from './view/handwearView.js';
 import { DEGREE } from './sim/small.js';
 import { Controls } from './controls.js';
 import { UI, esc, TAKEN } from './ui.js';
+import { knackText } from './panels.js';
+import { startPace, met } from './pace.js';
+import { noPicture, watchPicture } from './sorry.js';
+import { Habits } from './news.js';
 import * as audio from './audio.js';
-import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe } from './store.js';
+import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe, changed, giveUp } from './store.js';
 import * as cloud from './cloud.js';
+import { unsaved } from './keeping.js';
 import * as fresh from './fresh.js';
 import { readShape, SHAPES } from './shapes.js';
 import { tally } from './sim/tally.js';
@@ -27,10 +32,16 @@ import { portrait, warmPortrait, snapshot } from './view/portrait.js';
 import { PAINTS, theBall } from './sim/play.js';
 import { knotsOn } from './knots.js';
 import { clamp, dist2 } from './util.js';
+import { Jolt } from './jolt.js';
+import { meantText, keptText } from './why.js';
 
-const STEP = 1 / 60,
+const DEV = typeof __BUILD__ === 'undefined', // tools/build.mjs sets it
+  STEP = 1 / 60,
   spotV = new THREE.Vector3();
 const canvas = document.getElementById('scene');
+// Answers to something the player has just tried to do, out of everything the rules have to say.
+const NO =
+  /^(That stays where|Far too heavy|You haven.t learned|Not enough Wonder|The shelf in the Spire is full|The echo comes back)|storehouse has no food/;
 const NEWER = 'That game was saved by a newer Colossling than this page. Reload the page and it will open.';
 
 class Game {
@@ -43,6 +54,7 @@ class Game {
     this.saveIn = 20;
     this.quality = 0;
     this.slow = 0;
+    this.painted = document.getElementById('dawn');
     const r = (this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -51,14 +63,17 @@ class Game {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.12;
     r.shadowMap.enabled = true;
+    r.debug.checkShaderErrors = DEV; // asking after every shader makes the browser stop and wait for it
     r.shadowMap.type = THREE.PCFShadowMap;
     this.view = new IslandView(r);
     this.hand = new HandView();
     this.view.scene.add(this.hand.group);
     this.ui = new UI(this);
     this.controls = new Controls(canvas, this);
+    this.jolt = new Jolt(this.controls);
     audio.mood.on = loadAll().settings.sound;
     audio.mood.music = loadAll().settings.music;
+    this.ui.settings.apply();
     audio.setEar((x, z) => {
       const v = spotV.set(x, 0, z).applyMatrix4(this.view.camera.matrixWorldInverse),
         d = v.length() || 1;
@@ -74,7 +89,10 @@ class Game {
     );
     addEventListener('resize', () => this.resize());
     this.resize();
-    addEventListener('pagehide', () => this.save(true));
+    addEventListener('pagehide', () => {
+      this.save(true);
+      cloud.leave();
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.away = Date.now();
@@ -87,6 +105,19 @@ class Game {
     // A quiet island behind the title.
     this.attach(World.create({ seed: 7 }));
     if (!this.ui.account.start()) this.ui.title();
+    this.early();
+  }
+  // Gets the title's island ready in the background. Drawing it straight away would freeze the menu until every shader is built.
+  early() {
+    this.waiting = true;
+    this.woken = Promise.race([
+      this.renderer.compileAsync(this.view.scene, this.view.camera),
+      new Promise((r) => setTimeout(r, 20000)),
+    ])
+      .catch((e) => console.warn(e))
+      .then(() => {
+        this.waiting = false;
+      });
   }
   // A laptop left open and picked up again: has the game been played on another computer since?
   async back() {
@@ -163,6 +194,11 @@ class Game {
           v: clamp(0.1 + c.size * 0.16, 0.1, 0.95),
           rate: 1.5 / (0.6 + c.size * 0.45),
         });
+      // A big one, close by, can just be felt.
+      const big = c.size * (c.big || 1),
+        eye = this.view.camera.position;
+      if (big > 2.2 && !this.ui.small.on)
+        this.jolt.hit(Math.min(0.13, (big - 2) * 0.035), 2.4 * Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z));
       else if (Math.random() < 0.5) audio.play('plop', { x: c.x, z: c.z, v: 0.35, rate: 0.9 });
     }
   }
@@ -208,6 +244,7 @@ class Game {
   async settle() {
     const f = this.world.s.egg || this.world.s.creature;
     this.still = true;
+    this.waiting = false; // the title's own wait is over
     try {
       await Promise.all([this.view.prepare(f.species), this.ui.helpers.prepare()]);
     } catch (e) {
@@ -216,7 +253,8 @@ class Game {
       this.still = false;
     }
   }
-  async start(slot, species, name) {
+  // `agreed` says which game in this slot the player has deleted to make room, if there was one.
+  async start(slot, species, name, agreed = 0) {
     if (this.starting) return;
     this.starting = true;
     this.wake();
@@ -225,12 +263,15 @@ class Game {
     await cloud.settled(5000);
     this.starting = false;
     // A game from another computer, or another window, may have landed here while the egg was being picked.
-    if (sync().slots[slot]) return this.ui.title(TAKEN);
+    const no = () => changed(slot, agreed) || (agreed && cloud.cloud.clash[slot]);
+    if (no()) return this.ui.title(TAKEN);
     setTimeout(async () => {
       this.slot = slot;
-      openSlot(slot);
       this.attach(World.create({ seed: 7, species, name }));
       await this.settle();
+      if (no()) return this.ui.title(TAKEN);
+      if (agreed) giveUp(slot); // the new island is standing, so the old game can go
+      openSlot(slot);
       this.begin();
     }, 60);
   }
@@ -296,7 +337,6 @@ class Game {
     }, 500);
   }
   begin() {
-    this.warned = undefined;
     const f = this.world.s.egg || this.world.s.creature;
     this.view.warmUp(f.species);
     warmPortrait(this.renderer, f.species);
@@ -307,7 +347,20 @@ class Game {
     this.controls.cancel();
     this.controls.setCasting(false);
     this.controls.follow = false;
-    Object.assign(this.controls.want, { x: f.x - 1, z: f.z + 1, dist: 26, yaw: 0.5, pitch: 0.55 });
+    // From far enough back to see all of it, however big it has grown. It looks up at you before it wanders off.
+    const big = this.world.s.creature ? f.size * (f.big || 1) : 1,
+      yaw = 0.5;
+    Object.assign(this.controls.want, {
+      x: f.x - 1,
+      z: f.z + 1,
+      dist: Math.max(26, 12 + 7 * big),
+      yaw,
+      pitch: clamp(0.62 - 0.05 * big, 0.36, 0.55),
+    });
+    if (this.world.s.creature && f.anim !== 'sleep' && !f.plan?.started) {
+      f.ry = yaw;
+      f.think = Math.max(f.think || 0, 3);
+    }
     if (this.world.s.isle === 'own')
       Object.assign(this.controls.want, { x: 4, z: 16, dist: 48, yaw: 0.25, pitch: 0.72 });
     this.ui.enter();
@@ -347,30 +400,30 @@ class Game {
     const ok = writeSlot(this.slot, this.world.save());
     if (held) own.deco.pop();
     if (ok === true) cloud.push(now);
-    if (ok === true || this.warned === ok) return;
-    this.warned = ok;
-    if (ok !== 'elsewhere') return this.ui.toast('This browser isn’t letting the game save.', 'bad');
-    this.elsewhere();
+    unsaved(this, !ok);
+    if (ok === 'elsewhere') this.elsewhere();
   }
   // Anything done here from now on would be lost, so stop.
   elsewhere() {
     this.controls.cancel();
     this.controls.setCasting(false);
+    const leave = () => {
+      this.ui.panels.open = false;
+      this.paused = false;
+      this.ui.title();
+    };
     this.ui.panels.card(
       '<h1>Played somewhere else</h1><p class="lead">These islands have been played in another window or on another computer since you opened them here. That newer game is safe.</p><p>Carry on there, or open the newer game here from the title.</p><div class="row"><button class="big go" data-a="title">Back to the title</button></div>',
     ).onclick = (e) => {
-      if (e.target.closest('[data-a="title"]')) {
-        this.ui.panels.open = false;
-        this.paused = false;
-        this.ui.title();
-      }
+      if (e.target.closest('[data-a="title"]')) leave();
     };
+    this.ui.back = leave;
     this.playing = false;
   }
   pickMiracle(m) {
     if (!this.playing || this.paused || this.world.s.tussle) return;
     if (this.world.s.trial?.ask)
-      return this.ui.toast('This one has to be drawn. Hold the button and draw the shape.', 'plain');
+      return this.ui.toast('This one has to be drawn. Press Space, then draw the shape.', 'plain', 'reply');
     this.controls.setCasting(false);
     if (this.world.hand.charge === m) {
       this.world.hand.charge = null;
@@ -397,13 +450,14 @@ class Game {
     this.ui.small.listen(w);
     this.ui.post.listen(w);
     const ui = this.ui,
-      say = (t, k) => {
-        if (this.playing) ui.toast(t, k);
+      say = (t, tone, kind) => {
+        if (this.playing) ui.toast(t, tone, kind);
       },
-      rich = (t, k) => {
-        if (this.playing) ui.toast(t, k, true);
+      rich = (t, tone) => {
+        if (this.playing) ui.toast(t, tone, 'reply', { html: true, log: true });
       },
       me = () => w.s.creature?.name || 'Your creature',
+      habits = new Habits(),
       told = {};
     w.on('sfx', (e) => {
       if (
@@ -412,10 +466,11 @@ class Game {
       )
         this.sound(e.name, e);
     });
-    w.on('toast', (e) => say(e.text, e.tone));
+    w.on('toast', (e) => say(e.text, e.tone, NO.test(e.text) ? 'reply' : 'plain'));
     w.on('grab', (e) => {
       this.sound('grab');
       if (e.kind === 'folk') this.sound('yelp');
+      if (e.kind === 'tree') this.sound('root', { rate: 1.15 / (0.7 + 0.3 * (e.size || 1)) });
     });
     w.on('outOfReach', () => {
       this.sound('no');
@@ -423,12 +478,21 @@ class Game {
         w.s.creature
           ? 'Your power doesn’t reach that far. Call your creature there (C) and it will.'
           : 'Your power doesn’t reach that far yet.',
+        'plain',
+        'reply',
       );
     });
     w.on('cast', (e) =>
       this.sound(
         {
           rain: 'rain',
+          bounty: 'bounty',
+          grove: 'grove',
+          mend: 'mending',
+          ward: 'shield',
+          lantern: 'lamp',
+          frost: 'ice',
+          bubble: 'bloop',
           lightning: 'thunder',
           fireball: 'whoosh',
           gust: 'wind',
@@ -456,16 +520,19 @@ class Game {
     });
     w.on('did', ({ id }) => {
       if (id === 'scare') this.sound('roar');
-      // Bad behavior is always news. A good habit is only worth mentioning now and then.
       const m = ACTIONS[id].moral;
-      if (m < 0 || (m > 0 && w.s.t - (told[id] ?? -999) > 150)) {
-        told[id] = w.s.t;
-        say(`${me()} was ${ui.doing(id)}.`, m > 0 ? 'good' : 'bad');
-      }
+      if (habits.worth(id, m, w.s.t, w.s.stats.praise + w.s.stats.scold))
+        say(`${me()} was ${ui.doing(id)}.`, m > 0 ? 'good' : 'bad', m > 0 ? 'habit' : 'plain');
     });
     w.on('learn', (e) => {
-      if (e.asleep) return say(`${me()} smiles in its sleep. Praise it when it’s awake and has just done something.`);
-      if (!e.id) return say(e.good ? `${me()} enjoyed that.` : `${me()} doesn’t know what it did wrong.`);
+      if (e.asleep)
+        return say(
+          `${me()} smiles in its sleep. Praise it when it’s awake and has just done something.`,
+          'plain',
+          'reply',
+        );
+      if (!e.id)
+        return say(e.good ? `${me()} enjoyed that.` : `${me()} doesn’t know what it did wrong.`, 'plain', 'reply');
       ui.unsay(`${me()} was ${ui.doing(e.id)}.`);
       if (e.same) return rich(`${esc(me())} already knows how you feel about <b>${ui.doing(e.id)}</b>.`);
       const bar = (v) =>
@@ -475,6 +542,11 @@ class Game {
         e.good ? 'good' : 'bad',
       );
     });
+    w.on('meant', (e) => {
+      this.sound('learned');
+      rich(meantText(e, esc(me())), 'good');
+    });
+    w.on('kept', (e) => rich(keptText(e, esc(me())), e.first ? 'good' : 'plain'));
     w.on('noticed', ({ id }) => rich(`${esc(me())} saw you, and is thinking about <b>${ui.doing(id)}</b>.`, 'plain'));
     w.on('creatureLearned', ({ m }) => {
       this.sound('learned');
@@ -486,14 +558,21 @@ class Game {
     });
     w.on('faithful', (v) => {
       this.sound('faithful');
-      say(`${v.name} believes in you!`, 'good');
-      fireworks(v, 7);
+      if (this.playing && ui.won(v)) fireworks(v, 16);
+      else {
+        say(`${v.name} believes in you!`, 'good');
+        fireworks(v, 7);
+      }
     });
     w.on('answered', ({ v, want }) => {
       say(`${v.name} asked for ${want}, and got it. They won’t forget.`, 'good');
       w.fx('hearts', v.x, v.z, { y: w.h(v.x, v.z) + 4 });
+      this.sound('cheer', { x: v.x, z: v.z });
     });
-    w.on('lostFaith', (v) => say(`${v.name} has stopped believing in you.`, 'bad'));
+    w.on('lostFaith', (v) => {
+      this.sound('lost');
+      say(`${v.name} has stopped believing in you.`, 'bad');
+    });
     w.on('job', ({ e, job }) =>
       say(`${e.name} is now a ${{ farm: 'farmer', wood: 'woodcutter', build: 'builder' }[job]}.`),
     );
@@ -505,6 +584,7 @@ class Game {
     });
     w.on('lesson', (e) => {
       this.sound('store');
+      if (e.finished) startPace(w.s);
       if (e.finished && ui.helpers.level === 'off') say('That’s everything you need. The rest is up to you.', 'good');
     });
     w.on('wish', ({ id, more }) => {
@@ -551,11 +631,17 @@ class Game {
       );
     });
     // ---- the wider sea ----
+    w.on('fx', (e) => {
+      this.jolt.fx(e, this.view.camera.position);
+      if (e.kind === 'clash') this.stop = 0.05 + 0.05 * e.k; // time holds its breath for a blink when a blow lands
+    });
     w.on('titan', ({ id, st, tired, kind, who }) => {
       const T = TITANS[id];
       if (st === 'wake') {
         this.sound('giant');
-        say(T.wake, 'bad');
+        this.jolt.rumble(0.5, 2.2);
+        this.view.tremble(w.s.titan.x, w.s.titan.z, 0.8, 60);
+        say(T.wake, 'bad', 'first');
         ui.focusGiant();
         this.controls.flyTo(w.s.titan.x, w.s.titan.z, 58 * w.s.titan.size + 12);
         this.controls.want.pitch = 0.5;
@@ -576,13 +662,29 @@ class Game {
       const P = PERILS[kind];
       if (st === 'warn') {
         this.sound('wind');
-        say(P.warn, 'bad');
+        if (ui.bannerUp)
+          ui.news.note(P.warn, 'bad'); // the banner at the top says it, and goes on saying it
+        else say(P.warn, 'bad', 'first');
       } else if (st === 'on') {
         this.sound(kind === 'eruption' ? 'boom' : kind === 'murks' ? 'giggle' : 'wind');
+        if (kind === 'tide')
+          setTimeout(() => {
+            if (this.world !== w || this.paused || !w.s.peril?.on) return;
+            this.sound('splash', { rate: 0.55 });
+            this.jolt.rumble(0.35, 1.4);
+          }, 3500);
+        if (kind === 'eruption') {
+          this.jolt.rumble(0.6, 2.6);
+          const at = w.isle.crater || { x: 0, z: 0 };
+          this.view.tremble(at.x, at.z, 0.7, 120);
+        }
       } else if (st === 'stopped') {
         this.sound('learned');
         say(P.won, 'good');
-      } else say(`It’s over. ${harm ? P.cost : 'Nothing was lost, this time.'}`, harm ? 'bad' : 'plain');
+      } else {
+        this.sound('calm');
+        say(`It’s over. ${harm ? P.cost : 'Nothing was lost, this time.'}`, harm ? 'bad' : 'plain');
+      }
     });
     w.on('trial', (e) => {
       if (e.st === 'start') {
@@ -601,7 +703,7 @@ class Game {
     w.on('finery', ({ id }) => {
       this.sound('learned');
       setTimeout(
-        () => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under Mind, then Wardrobe.`, 'good'),
+        () => say(`New for ${me()} to wear: ${FINERY[id].name}. Look under More, then Wardrobe.`, 'good'),
         900,
       );
     });
@@ -614,7 +716,7 @@ class Game {
     w.on('goldthread', () => setTimeout(() => this.sound('chime'), 350));
     // ---- playing ----
     w.on('ball', (e) => {
-      if (e.st === 'new') ui.helpers.say('ball');
+      if (e.st === 'new' && met(w.s, 'ball')) ui.helpers.say('ball');
       else if (e.st === 'caught') {
         this.sound('cheer');
         say(`${me()} caught it!`, 'good');
@@ -640,10 +742,13 @@ class Game {
           far: `${me()} is too far away to notice. Call it over with C.`,
           told: `${me()} thinks it isn’t allowed to play with the ball. You told it so.`,
         }[st],
+        'plain',
+        'reply',
       );
     });
     w.on('skips', ({ n, best }) => {
       ui.helpers.say('skips');
+      if (best && n > 2) this.sound('ding');
       if (n > 1) say(`${n} skips${best ? '. Your best yet!' : '.'}`, best ? 'good' : 'plain');
     });
     w.on('statue', (e) => {
@@ -665,7 +770,7 @@ class Game {
         setTimeout(
           () =>
             say(
-              `The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under Mind, then Wardrobe.`,
+              `The old door is open! New paint for ${me()}: ${PAINTS[e.paint]}. Look under More, then Wardrobe.`,
               'good',
             ),
           2600,
@@ -675,11 +780,15 @@ class Game {
     w.on('marked', () => ui.helpers.say('marked'));
     w.on('knack', () => {
       this.sound('learned');
-      say(`${me()} is ready for a new knack. Pick one in its panel.`, 'good');
+      say(
+        `${me()} is ready for a new knack. Pick one in its panel.`,
+        'good',
+        w.s.heard?.firstknack ? 'first' : 'plain',
+      );
     });
     w.on('knackChosen', ({ k }) => {
       this.sound('faithful');
-      say(`${me()} now has ${KNACKS[k].name}. ${KNACKS[k].text}`, 'good');
+      say(`${me()} now has ${KNACKS[k].name}. ${knackText(k)}`, 'good');
     });
     w.on('project', ({ v, kind }) => {
       this.sound('store');
@@ -701,6 +810,20 @@ class Game {
     if (dt <= 0) return;
     this.tune(dt);
     this.tick(dt);
+    if (this.painted) this.unveil();
+  }
+  // A creature's picture for the title, made without holding anything up.
+  async face(creature, opts) {
+    await this.woken;
+    await Promise.race([warmPortrait(this.renderer, creature.species), new Promise((r) => setTimeout(r, 20000))]);
+    return this.picture(creature, opts);
+  }
+  // The painting in index.html comes off once there's an island under it.
+  unveil() {
+    if (this.renderer.info.render.frame < 2) return;
+    this.painted.classList.add('gone');
+    setTimeout((p) => p.remove(), 900, this.painted);
+    this.painted = null;
   }
   // How much is done, worked out every few seconds. Every tenth of the way gets a mention.
   reckon() {
@@ -730,14 +853,20 @@ class Game {
   }
   // One frame of game and picture. Tests call this directly.
   tick(dt) {
-    if (!this.world || this.still) return;
+    if (!this.world || this.still || this.waiting) return;
     this.hear(dt);
+    if (this.playing) this.ui.tickNews(dt);
     if (this.ui.home.on) return this.ui.home.tick(dt); // indoors: the island waits
     if (this.ui.knots.on) return this.ui.knots.tick(dt);
-    if (this.ui.dream.on) return this.ui.dream.tick(dt);
+    if (this.ui.dream.on) return this.ui.dream.tick(this.ui.settings.on ? 0 : dt); // nothing else holds a dream still
     if (!this.playing) {
       this.controls.want.yaw += dt * 0.04;
       Object.assign(this.controls.want, { x: -8, z: 0, dist: 58, pitch: 0.3 });
+    }
+    const real = dt;
+    if (this.stop > 0 && !this.paused) {
+      this.stop -= dt;
+      dt *= 0.06;
     }
     if (!this.paused) this.simulate(dt);
     const small = this.ui.small;
@@ -745,7 +874,7 @@ class Game {
       small.update(this.paused ? 0 : dt);
       this.hand.group.visible = false;
     } else {
-      this.controls.update(dt);
+      this.controls.update(real);
       (this.wear ||= new Handwear(this.hand, true)).set(this.world.s.tiny?.hand);
       this.wear.update(performance.now() / 1000);
       this.hand.group.visible &&= this.playing && !this.paused;
@@ -772,11 +901,18 @@ class Game {
         this.save();
       }
     } else this.view.setMarker(null);
+    this.view.calm = this.controls.calm;
+    this.view.landU.uRing.value = this.playing ? 0.6 : 0; // the edge of your reach means nothing on the title
     this.view.update(this.paused ? 0.0001 : dt, this.controls.cam);
     small.pose(this.paused ? 0 : dt);
+    this.jolt.update(this.paused ? 0 : real);
+    this.jolt.on(this.view.camera);
     this.renderer.render(this.view.scene, this.view.camera);
+    this.jolt.off(this.view.camera);
     if (small.on) small.develop(this.renderer.domElement);
     this.ui.bubble();
+    this.ui.toward();
+    this.ui.why.update();
     this.ui.names();
     this.ui.helpers.update(dt);
     this.ui.helpers.draw(dt);
@@ -816,7 +952,14 @@ class Game {
   }
 }
 
-const game = new Game();
+let game;
+try {
+  game = new Game();
+} catch (e) {
+  if (!canvas.getContext('webgl2')) noPicture(); // it's this computer, not the game
+  throw e;
+}
+watchPicture(canvas, game);
 fresh.start();
 // For playtesting: run the game forward without waiting for the screen.
 window.colossling = {

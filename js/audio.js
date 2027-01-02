@@ -41,6 +41,11 @@ let ctx = null,
 const sides = new Map(),
   LOUD = 0.9,
   TUNE = 0.44;
+// The player's own sliders, 0 to 1, for everything and for the music. Squared, because ears count loudness that way.
+let vol = 1,
+  mvol = 1;
+const loudest = () => (mood.on ? LOUD * vol * vol : 0),
+  tunes = () => (mood.music ? TUNE * mvol * mvol : 0);
 
 // ---- asking for sounds
 const kept = new Map(),
@@ -154,7 +159,7 @@ export function wake() {
   limit.attack.value = 0.003;
   limit.release.value = 0.18;
   limit.connect(ctx.destination);
-  out = g(mood.on ? LOUD : 0, limit);
+  out = g(loudest(), limit);
   const hall = ctx.createConvolver();
   hall.normalize = false;
   hall.connect(g(0.34, out));
@@ -166,7 +171,7 @@ export function wake() {
   echo = g(0.85, hall);
   echoFx = g(0.16, hall);
   duckBus = g(1, out, echo);
-  musicBus = g(mood.music ? TUNE : 0, duckBus);
+  musicBus = g(tunes(), duckBus);
   fxBus = g(1, out, echoFx);
   for (const n of ORDER) want(['f', n, 0, 0], 20 + ORDER.indexOf(n) * 0.1);
   for (const [n, f] of Object.entries(FX))
@@ -231,11 +236,17 @@ const ORDER = [
 ];
 export function setSound(on) {
   mood.on = on;
-  if (out) out.gain.setTargetAtTime(on ? LOUD : 0, ctx.currentTime, 0.05);
+  if (out) out.gain.setTargetAtTime(loudest(), ctx.currentTime, 0.05);
+}
+export function setVolume(all, music) {
+  vol = all;
+  mvol = music;
+  if (out) out.gain.setTargetAtTime(loudest(), ctx.currentTime, 0.05);
+  if (musicBus) musicBus.gain.setTargetAtTime(tunes(), ctx.currentTime, 0.1);
 }
 export function setMusic(on) {
   mood.music = on;
-  if (musicBus) musicBus.gain.setTargetAtTime(on ? TUNE : 0, ctx.currentTime, 0.2);
+  if (musicBus) musicBus.gain.setTargetAtTime(tunes(), ctx.currentTime, 0.2);
   if (!on) plan.length = 0;
 }
 export function hush(quiet) {

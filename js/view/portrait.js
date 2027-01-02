@@ -1,5 +1,5 @@
 // Takes a picture of a creature: for the save slots, and for the ending's "then and now".
-// It borrows a corner of the game's own canvas for a moment; the next frame paints over it.
+// It draws them where nobody can see, so nothing flashes up in the game.
 import * as THREE from 'three';
 import { CreatureView, SPEC } from './creatureView.js';
 import { clamp } from '../util.js';
@@ -9,7 +9,6 @@ import { DECOS, decoGeometry, spinGeometry } from './decos.js';
 import { wildGeometry } from './wildlings.js';
 
 const kept = new Map(),
-  port = new THREE.Vector4(),
   face = new THREE.Vector3();
 const OWN = { kettleback: [5.6, 9.4, 1.45], drowsel: [5.7, 9.4, 1.55, 1.9], gloamhare: [5.7, 11.2, 1.85] }; // [close distance, whole distance, height, room for a hat] for shapes unlike the first three
 let set = null;
@@ -62,23 +61,34 @@ export function warmPortrait(renderer, species) {
     1 / 20,
   );
   scene.background.set('#a9d5cf');
-  renderer.compileAsync?.(scene, cam).catch(() => {});
+  return renderer.compileAsync?.(scene, cam).catch(() => {});
 }
 
-// Borrows the corner of the canvas, and hands it back.
+let sheet = null;
 function take(renderer, scene, cam, side) {
-  const pr = renderer.getPixelRatio(),
-    el = renderer.domElement,
-    out = document.createElement('canvas');
-  out.width = out.height = Math.round(side * pr);
-  renderer.getViewport(port);
-  renderer.setViewport(0, 0, side, side);
-  renderer.setScissor(0, 0, side, side);
-  renderer.setScissorTest(true);
+  const n = Math.round(side * renderer.getPixelRatio());
+  if (sheet?.width !== n) {
+    sheet?.dispose();
+    sheet = new THREE.WebGLRenderTarget(n, n, {
+      samples: 4,
+      colorSpace: THREE.SRGBColorSpace,
+      internalFormat: 'RGBA8',
+    });
+    // three.js gives pictures drawn off screen plainer colors, and would make every shader again to do it (seconds of frozen game).
+    // This is how it marks the ones that should look just like the screen.
+    sheet.isXRRenderTarget = true;
+  }
+  const bytes = new Uint8Array(n * n * 4),
+    out = document.createElement('canvas'),
+    x = out.getContext('2d');
+  renderer.setRenderTarget(sheet);
   renderer.render(scene, cam);
-  out.getContext('2d').drawImage(el, 0, el.height - out.height, out.width, out.height, 0, 0, out.width, out.height);
-  renderer.setScissorTest(false);
-  renderer.setViewport(port);
+  renderer.readRenderTargetPixels(sheet, 0, 0, n, n, bytes);
+  renderer.setRenderTarget(null);
+  out.width = out.height = n;
+  const im = x.createImageData(n, n);
+  for (let y = 0; y < n; y++) im.data.set(bytes.subarray((n - 1 - y) * n * 4, (n - y) * n * 4), y * n * 4); // it comes upside down
+  x.putImageData(im, 0, 0);
   return out.toDataURL('image/jpeg', 0.9);
 }
 

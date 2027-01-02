@@ -16,8 +16,8 @@ export const GROUNDS = {
   snow: { name: 'Snow', look: 'snow', trees: 'Mittenfell trees' },
   shell: { name: 'Shell sand', look: 'tide', trees: 'Lowwater trees' },
   amber: { name: 'Amber dunes', look: 'sand', trees: 'Amberglass trees' },
-  moss: { name: 'Night moss', look: 'gloam', trees: 'Murkwood trees' },
-  gold: { name: 'Gold grass', look: 'crown', trees: 'Crown trees' },
+  moss: { name: 'Night moss', look: 'gloam', trees: 'Dusktangle trees' },
+  gold: { name: 'Gold grass', look: 'crown', trees: 'Quiet Isle trees' },
 };
 export const GROUND_IDS = Object.keys(GROUNDS),
   TREE_LOOKS = ['home', 'ember', 'snow', 'tide', 'sand', 'gloam', 'crown'];

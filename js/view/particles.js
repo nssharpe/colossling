@@ -46,7 +46,17 @@ class Pool {
       const k = q.t / q.life,
         fade = Math.min(1, k * 8) * (1 - k * k);
       this.pos.setXYZ(n, q.x, q.y, q.z);
-      this.col.setXYZW(n, q.c.r, q.c.g, q.c.b, q.a * fade);
+      if (q.to) {
+        // to: the color it turns into. turn: how soon; 1 is over its whole life
+        const m = Math.min(1, k * (q.turn || 2.2));
+        this.col.setXYZW(
+          n,
+          q.c.r + (q.to.r - q.c.r) * m,
+          q.c.g + (q.to.g - q.c.g) * m,
+          q.c.b + (q.to.b - q.c.b) * m,
+          q.a * fade,
+        );
+      } else this.col.setXYZW(n, q.c.r, q.c.g, q.c.b, q.a * fade);
       this.siz.setXY(n, q.size, q.streak);
       this.p[n++] = q;
     }
@@ -108,6 +118,9 @@ export class Particles {
   // While the game is paused nothing new appears, or it would all go off at once afterwards.
   frozen(on) {
     this.glow.frozen = this.solid.frozen = on;
+  }
+  clear() {
+    this.glow.p.length = this.solid.p.length = 0;
   }
   update(dt, px) {
     this.glow.mat.uniforms.uPx.value = this.solid.mat.uniforms.uPx.value = px;
@@ -224,17 +237,46 @@ export class Particles {
       case 'splash':
         this.burst('solid', 26, x, 0.2, z, ['#e9fbff', '#a7dfe8'], { up: 8, g: -18, size: [0.2, 0.5] });
         break;
-      case 'dust':
-        this.burst('solid', e.big ? 40 : 14, x, y + 0.3, z, ['#d8c7a6', '#b8a68a'], {
-          speed: e.big ? 8 : 3.5,
-          up: e.big ? 5 : 2,
+      case 'dust': {
+        const k = Math.min(1, (e.hit || 0) / 45), // the harder it lands, the farther it flies
+          put = e.hit < 5; // only put down
+        this.burst('solid', e.big ? 40 : put ? 6 : 14 + Math.round(22 * k), x, y + 0.3, z, ['#d8c7a6', '#b8a68a'], {
+          speed: e.big ? 8 : put ? 2 : 3.5 + 6 * k,
+          up: e.big ? 5 : put ? 0.8 : 2 + 3.5 * k,
           drag: 2,
           grow: 1.4,
           size: [0.4, 1.1],
           life: [0.6, 1.5],
           a: 0.6,
         });
+        if (k > 0.35)
+          this.burst('solid', Math.round(16 * k), x, y + 0.3, z, ['#7a6a5a', '#a08d78'], {
+            speed: 7,
+            up: 10,
+            g: -24,
+            size: [0.14, 0.36],
+            life: [0.5, 1],
+          });
         break;
+      }
+      // Two big creatures meeting, as a star between them.
+      case 'clash': {
+        const s = 0.8 + 0.7 * e.k;
+        for (const [size, c, life] of [
+          [3.2 * s, '#ffe9a8', 0.18],
+          [1.8 * s, '#ffffff', 0.14],
+        ])
+          this.solid.add({ x, y, z, size, grow: 7, life, c: C(c), a: 0.92 });
+        this.burst('solid', 12 + Math.round(14 * e.k), x, y, z, ['#ffffff', '#ffe27a', '#ffb13d'], {
+          speed: 15 * s,
+          up: 9,
+          drag: 3.2,
+          size: [0.25, 0.6],
+          life: [0.22, 0.5],
+        });
+        this.circle(x, y, z, 0.6, 20, ['#fff3c8'], { out: 15 * s, drag: 3, size: 0.5, life: 0.35, pool: 'solid' });
+        break;
+      }
       case 'crumbs':
         this.burst('solid', 12, x, y, z, ['#e9b13c', '#8fb34a', '#f3e4cf'], { up: 3, g: -14, size: [0.12, 0.24] });
         break;

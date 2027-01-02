@@ -919,7 +919,7 @@ export class RivalView {
                 align: RIVALS[R.id].align,
                 y: Math.max(0, w.h(c.x, c.z)),
                 size,
-                glad: R.done === 'friend' && c.anim === 'idle' ? 0.5 : 0,
+                glad: R.done === 'friend' && c.anim === 'idle' && t % 9 < 1.7 ? 0.5 : 0, // now and then it’s just pleased
               },
           dt,
         );

@@ -38,8 +38,8 @@ export const TALK = {
     'u:So if you want to bother people who live a long way off, bring the animal.',
   ],
   lessonsDone: [
-    'p:That’s all the lessons! Reedmere and Highcairn have never heard of you. Isn’t that exciting?',
-    'u:Amaze them or frighten them. Both work. They just tell the story differently afterward.',
+    'p:That’s all the lessons! Reedmere and Highcairn have never heard of you. Grant their wishes, and they’ll talk of nothing else.',
+    'u:Or frighten them. Both work. Just don’t do the same trick all day. Even terror gets boring.',
     'p:Click either of us whenever you’re stuck.',
   ],
   skipped: [
@@ -114,6 +114,14 @@ export const TALK = {
     'p:Everyone hides from you and runs to {n}. It makes up its own mind, you know.',
     'u:Upstaged by your own pet. I’d be furious.',
   ],
+  wonders: [
+    'p:{n} isn’t sure when you mean. Tap a picture to tell it. Leave it be, and it’ll take that as always.',
+    'u:It’s asking a question. Be careful how you answer. That’s how it gets opinions.',
+  ],
+  exception: [
+    'p:It remembered when! All by itself! I only taught mine “left.”',
+    'u:It follows instructions with conditions in them now. Next it’ll want to see them in writing.',
+  ],
   copied: [
     'p:{n} learned a miracle just by watching you!',
     'u:Now there are two of you. Has anybody thought about that?',
@@ -124,15 +132,19 @@ export const TALK = {
   ],
   finery: [
     'u:You found something for it to wear. We’ve raised a giant, and the giant has an outfit.',
-    'p:It’s in the Wardrobe, under Mind. Please, please try it on.',
+    'p:It’s in the Wardrobe. Press M, and you’ll see it. Please, please try it on.',
   ],
   shell: [
     'p:Did you hear that? There’s a line of a song in every shell.',
     'u:Somebody went to a lot of trouble to lose that song. Just saying.',
   ],
+  canbuild: [
+    'p:{v} has wood to spare. Click its name at the top, and choose something for them to build.',
+    'u:They’d build a wall, if anybody asked me. Nobody asked me.',
+  ],
   build: [
-    'p:They’re building! Villages put things up faster if you leave wood at the storehouse.',
-    'u:And you can choose what they build. Click the village’s name at the top.',
+    'p:They’re building! It goes up faster when more people are free to help.',
+    'u:You picked that one. If it’s ugly, it’s your ugly.',
   ],
   trial: [
     'u:A challenge. At last, something with a clock on it.',
@@ -230,7 +242,7 @@ export const TALK = {
   ],
   whelk: [
     'p:A whelk has washed up! Somebody corked a miracle inside. Pick it up and throw it, and out it comes.',
-    'u:Or set it down by the Spire and keep it for an emergency. You only get one go.',
+    'u:Or set it down by the Spire and keep it for an emergency. You only get to use it once.',
   ],
   kept: [
     'p:You can see your whelks just above your miracles. Click one when you need it.',
@@ -241,12 +253,12 @@ export const TALK = {
     'u:There’s a straw animal in there you’re allowed to hit. Best thing in it.',
   ],
   small: [
-    'p:Have you ever wanted to be our size? Press X. Your hand goes small, and you can walk about down here.',
+    'p:Have you ever wanted to be our size? Press X. Your hand goes small, and you can walk around down here.',
     'u:On two fingers. Bring {n}. You can ride it.',
   ],
   smallBack: [
     'p:You’re back! You were so little. I could nearly have carried you.',
-    'u:There are beads lying about down there. Very small, and they hum. I’m not saying whose bracelet they fell off.',
+    'u:There are beads lying around down there. Very small, and they hum. I’m not saying whose bracelet they fell off.',
   ],
   asleep: [
     'p:Shh. {n} is dreaming. If you went small and walked up very quietly, you could climb in by its ear.',
@@ -279,6 +291,74 @@ export const TALK = {
   fire: [
     'p:Something’s on fire in {v}! Rain would put it out.',
     'u:Or leave it. They’ll build a new one. They’ll also remember who was watching.',
+  ],
+};
+
+// Said as often as it happens: a village that believes in you is in trouble.
+export const TROUBLE_TALK = {
+  burning: [
+    'p:{v} is burning, and they believe in you! Rain puts a fire out. So does Frost.',
+    'u:They’re all looking up. Guess who at.',
+  ],
+  ate: [
+    'p:{n} has just eaten somebody! Tell it no, right now. Press B, or give it a swat.',
+    'u:That’s one less person to look up at you. Feed it something that hasn’t got a name.',
+  ],
+};
+// What to do with an island that’s already yours. Each comes with something to show. {v} a village, {b} a building, {t} what it’s
+// for or a challenge’s name, {k} a picture on the list and {h} its hint, {o} the island you shape, {f} a floor of the Ravel.
+export const IDEAS = {
+  knot: [
+    'p:There’s a Knot tied up behind the old door. Undo just one, and something big comes up out of the sea.',
+    'u:Something’s tied to the sea floor, and it’s been tugging all night. Undo a Knot. Some of us need sleep.',
+  ],
+  knotMore: [
+    'p:There are still Knots behind the old door here. Each one sends something new to build with.',
+    'u:More string behind that door. I’d love a word with whoever keeps tying it.',
+  ],
+  town: [
+    'p:{v} has wood to spare. How about a {b}? {t}',
+    'u:{v} is sitting on a heap of wood, waiting to be told what to do. Tell them to build a {b}.',
+  ],
+  trial: [
+    'p:Have you tried “{t}” yet? You can’t really lose. You just do it again, with more giggling.',
+    'u:“{t}.” There’s a clock, and there are medals. I’d be very good at it if I had arms.',
+  ],
+  dream: [
+    'p:When {n} is asleep, you can go small and climb in by its ear. There are winks to find in its dreams.',
+    'u:{n} dreams all day and never tells us anything. Go in and look. Bring me back a wink.',
+  ],
+  small: [
+    'p:There are lost beads on this island, too tiny for your big hand. Go small, and listen for humming.',
+    'u:Go small and play hide and seek in the village. Nobody’s allowed to hide behind me. It’s been tried.',
+  ],
+  pics: [
+    'p:There’s a list of pictures to take while you’re small. “{k}” is a good one. {h}',
+    'u:Somebody wants a picture called “{k}.” Go small and press P. If they want my good side, it’s all of me.',
+  ],
+  own: [
+    'p:{o} is waiting for you. A pond, some trees, a hill with a view, and somebody will move in.',
+    'u:You’ve got an island that’s mostly sand, and you’re standing on this one. Go and dig something.',
+  ],
+  turnBad: [
+    'p:{n} turned out so kind! There’s another side to it, if you’re ever curious. It all depends what you praise.',
+    'u:Bored of {n} being lovely? Praise it when it’s rude. It’ll look quite different in no time.',
+  ],
+  turnGood: [
+    'p:It’s never too late for {n}. Praise every kind thing it does, even the tiny ones, and watch its looks change.',
+    'u:{n} could go soft, if you praised it for being nice. I’m not saying do it. I’m saying it’d work.',
+  ],
+  shells: [
+    'p:There’s a singing shell here that you haven’t heard yet. Look for something pink that glitters.',
+    'u:Somebody hid shells all over this island. One of them is singing at me. Please find it.',
+  ],
+  wardrobe: [
+    'p:{n} has things in the Wardrobe that it’s never worn. A hat can change a whole day.',
+    'u:{n} owns clothes, and walks around with nothing on. I’m the one who has to look at it.',
+  ],
+  ravel: [
+    'p:The rope under the old door goes on down. I’m sure it’s lovely at the bottom.',
+    'u:You stopped at floor {f}. I’m not judging. The rope might be.',
   ],
 };
 

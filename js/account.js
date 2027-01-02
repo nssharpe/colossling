@@ -1,4 +1,5 @@
 // The screens for signing in, joining with an invitation, and choosing between two copies of a game.
+import { words } from './words.js';
 import { update } from './fresh.js';
 import * as cloud from './cloud.js';
 import { sync, deviceSlots, bringIn } from './store.js';
@@ -44,7 +45,7 @@ export class Account {
   line() {
     const me = cloud.player();
     if (!me)
-      return `<p class="soft">No account needed. Your progress saves by itself in this browser.${cloud.offered ? ' <button class="link" data-a="signin">Sign in</button>' : ''}</p>`;
+      return `<p class="soft">No account needed. Your progress saves by itself in this browser.${cloud.offered ? ' Have an invitation, or played on another computer? <button class="link" data-a="signin">Sign in</button>' : ''}</p>`;
     return `<p class="soft who"><b>Playing as ${esc(me.name)}</b><span id="cloudsay">${this.say()}</span><button class="link" data-a="account">Your account</button></p>`;
   }
   say() {
@@ -70,13 +71,13 @@ export class Account {
     const el = $('#cloudsay');
     if (el) {
       if (this.shown !== this.sign()) return this.ui.title();
-      el.innerHTML = this.say();
+      el.innerHTML = words(this.say());
     }
     if (!this.g.playing) return;
     const tell = (k, text) => {
       if (this.told[k]) return;
       this.told[k] = 1;
-      this.ui.toast(text, 'bad');
+      this.ui.toast(text, 'bad', 'first');
     };
     if (cloud.cloud.clash[this.g.slot])
       tell(
@@ -106,9 +107,12 @@ export class Account {
   }
 
   // ---- forms ----
-  form(html, go, back = () => this.ui.title()) {
-    const s = this.ui.show(
+  form(html, go, leave = () => this.ui.title()) {
+    // While the server is being asked there's no way back: the answer changes whose games these are.
+    const back = () => b.disabled || leave(),
+      s = this.ui.show(
         `<form class="card" autocomplete="on">${html}<p class="problem" hidden role="alert"></p><div class="row"><button type="button" class="link" data-a="back">Back</button><button class="big go" type="submit">${go.say}</button></div></form>`,
+        back,
       ),
       f = $('form', s),
       bad = $('.problem', s),
@@ -128,7 +132,7 @@ export class Account {
       b.disabled = true;
       b.textContent = 'One moment…';
       try {
-        await go.act(Object.fromEntries(new FormData(f)));
+        await go.act(Object.fromEntries(new FormData(f)), () => f.isConnected && !this.g.playing);
       } catch (err) {
         bad.textContent = cloud.sayWhy(err);
         bad.hidden = false;
@@ -136,8 +140,6 @@ export class Account {
         b.textContent = go.say;
       }
     };
-    s.onclick = null;
-    s.onkeydown = null;
     f.querySelector('input:not([readonly])')?.focus();
     return s;
   }
@@ -147,8 +149,8 @@ export class Account {
       `<h1>Sign in</h1>${field('name', 'Your player name', 'text', `maxlength="20" autocomplete="username" spellcheck="false" autocapitalize="none" value="${me ? esc(me.name) : ''}"`)}${field('word', 'Your secret word', 'password', 'data-word autocomplete="current-password"')}${SHOW}<p class="soft">New here? Open your invitation link. Whoever runs the game can send you one.</p>`,
       {
         say: 'Sign in',
-        act: async (d) => {
-          await cloud.signIn(d.name, d.word);
+        act: async (d, here) => {
+          await cloud.signIn(d.name, d.word, here);
           this.welcome();
         },
       },
@@ -159,6 +161,10 @@ export class Account {
     if (me) {
       const s = this.ui.show(
         `<div class="card"><h1>Already signed in</h1><p class="lead">This computer is signed in as ${esc(me.name)}. An invitation is for somebody new.</p><div class="row"><button class="link" data-a="out">Sign ${esc(me.name)} out and use it</button><button class="big go" data-a="stay">Carry on as ${esc(me.name)}</button></div></div>`,
+        () => {
+          this.dropHash();
+          this.ui.title();
+        },
       );
       s.onclick = async (e) => {
         const a = e.target.closest('button')?.dataset.a;
@@ -166,6 +172,7 @@ export class Account {
           this.dropHash();
           this.ui.title();
         } else if (a === 'out') {
+          this.ui.loading('Saving your games…');
           if (await cloud.signOut()) this.join(code);
           else this.stillIn();
         }
@@ -186,8 +193,8 @@ export class Account {
       `<h1>${inv.forgot ? 'Choose a new secret word' : c ? 'Carry on anywhere' : 'You’re invited'}</h1>${who || ''}<p class="lead">${inv.forgot ? 'Type the player name you already have, and a new secret word.' : 'Make up a player name and a secret word. With those two, your game follows you to any computer.'}</p>${field('name', inv.forgot ? 'Your player name' : 'Player name (a nickname is best)', 'text', 'minlength="2" maxlength="20" autocomplete="username" spellcheck="false" autocapitalize="none"')}${field('word', 'Secret word (6 letters or more, and not one you use anywhere else)', 'password', 'data-word minlength="6" autocomplete="new-password"')}${SHOW}`,
       {
         say: 'Start playing',
-        act: async (d) => {
-          await cloud.join(code, d.name, d.word);
+        act: async (d, here) => {
+          await cloud.join(code, d.name, d.word, here);
           this.dropHash();
           this.welcome();
         },
@@ -224,6 +231,7 @@ export class Account {
       free = sync().slots.findIndex((x) => !x);
     const s = this.ui.show(
       `<div class="card"><h1>Games on this computer</h1><p class="lead">These were played here without signing in. ${free < 0 ? 'Your three slots are full, so there’s no room to add one.' : 'If one is yours, add it to your account. The one here stays as it is.'}</p><div class="slots">${list.map(({ x, i }) => `<button class="big pick" data-i="${i}" ${free < 0 ? 'disabled' : ''}><strong>${esc(x.name)}</strong><span>${about({ ...x, isle: x.state?.isle || 'home' })}</span></button>`).join('')}</div><div class="row"><button class="big go" data-a="no">${free < 0 ? 'Back' : 'None of these are mine'}</button></div></div>`,
+      () => this.ui.title(),
     );
     s.onclick = (e) => {
       const b = e.target.closest('button');
@@ -251,6 +259,7 @@ export class Account {
       `<button class="big pick" data-a="${a}"><strong>${where}</strong><span>${esc(x.name)}. ${about(x)}</span><span>Last played ${ago(x.at)}</span></button>`;
     const s = this.ui.show(
       `<div class="card"><h1>Two versions</h1>${first ? `<p class="problem">${first}</p>` : ''}<p class="lead">This game was played on two computers without meeting up in between. Which one do you want to carry on with?</p><div class="slots">${side({ ...m, isle: m.state.isle || 'home' }, 'mine', 'The one on this computer')}${side(c.info, 'theirs', 'The one from the other computer')}</div><p class="soft">The other one isn’t deleted. You can get it back under Your account, then Older saves.</p><div class="row"><button class="link" data-a="back">Decide later</button></div></div>`,
+      () => this.ui.title(),
     );
     s.onclick = async (e) => {
       const a = e.target.closest('button')?.dataset.a;
@@ -268,9 +277,11 @@ export class Account {
     const me = cloud.player(),
       d = sync(),
       slots = d.slots.map((x, i) => ({ x, i })).filter((o) => o.x || d.revs[o.i] > 0);
-    const s = this.ui
-      .show(`<div class="card"><h1>${esc(me.name)}</h1><p class="lead">Sign in with this name and your secret word on any computer, and your games will be there.</p>
-<div class="slots">${slots.map(({ x, i }) => `<button class="big pick" data-older="${i}"><strong>Older saves ${x ? `of ${esc(x.name)}` : `from slot ${i + 1}`}</strong><span>${x ? 'Go back to how things were before' : 'Get back a game that was started over'}</span></button>`).join('')}${cloud.ready() && this.spare().length ? '<button class="big pick" data-a="bring"><strong>Games on this computer</strong><span>Add one that was played without signing in</span></button>' : ''}<button class="big pick" data-a="word"><strong>Change your secret word</strong><span>Your other computers will ask for the new one</span></button><button class="big pick" data-a="out"><strong>Sign out</strong><span>Your games stay safe online</span></button></div><div class="row"><button class="big go" data-a="back">Back</button></div></div>`);
+    const s = this.ui.show(
+      `<div class="card"><h1>${esc(me.name)}</h1><p class="lead">Sign in with this name and your secret word on any computer, and your games will be there.</p>
+<div class="slots">${slots.map(({ x, i }) => `<button class="big pick" data-older="${i}"><strong>Older saves ${x ? `of ${esc(x.name)}` : `from slot ${i + 1}`}</strong><span>${x ? 'Go back to how things were before' : 'Get back a game that was deleted'}</span></button>`).join('')}${cloud.ready() && this.spare().length ? '<button class="big pick" data-a="bring"><strong>Games on this computer</strong><span>Add one that was played without signing in</span></button>' : ''}<button class="big pick" data-a="word"><strong>Change your secret word</strong><span>Your other computers will ask for the new one</span></button><button class="big pick" data-a="out"><strong>Sign out</strong><span>Your games stay safe online</span></button></div><div class="row"><button class="big go" data-a="back">Back</button></div></div>`,
+      () => this.ui.title(),
+    );
     s.onclick = async (e) => {
       const b = e.target.closest('button'),
         a = b?.dataset.a;
@@ -311,6 +322,7 @@ export class Account {
     }
     const s = this.ui.show(
       `<div class="card"><h1>Older saves</h1><p class="lead">${was.length ? 'Pick one to go back to. The game you have now joins this list, so you can change your mind.' : 'There aren’t any older saves of this game yet.'}</p><div class="slots older">${was.map((h) => `<button class="big pick" data-rev="${h.rev}"><strong>${ago(h.at)}</strong><span>${esc(h.name)}. ${about(h)}</span></button>`).join('')}</div><div class="row"><button class="link" data-a="back">Back</button></div></div>`,
+      () => this.menu(),
     );
     s.onclick = async (e) => {
       const b = e.target.closest('button');

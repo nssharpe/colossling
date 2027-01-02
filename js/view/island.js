@@ -14,9 +14,18 @@ import * as S from './scenery.js';
 import { Extras } from './extras.js';
 import { reveal } from './rivalView.js';
 import { noiseTexture, cloudTexture, Patches } from './air.js';
+import { Faces } from './faces.js';
 
 const C = (c) => new THREE.Color(c),
   T2 = C('#000');
+// What the big things do to whatever stands close by: how hard trees and houses rock and how far that reaches, how much your creature
+// jumps and how near it has to be.
+const SHOCK = {
+  quake: { tilt: 1, far: 48, fright: 0.9, near: 30 },
+  slam: { tilt: 0.6, far: 30, fright: 0.7, near: 16 },
+  explode: { tilt: 0.45, far: 17, fright: 1, near: 20 },
+  bolt: { tilt: 0.3, far: 11, fright: 1, near: 20 },
+};
 const SKIN = ['#f0c9a4', '#d9a67c', '#b97f56', '#8d5a3b', '#6b4029', '#f6d9bd'].map(C),
   HAIR = ['#2a1c1a', '#5a3825', '#a5652e', '#d9b25c', '#8c8c94', '#7a2f25'].map(C);
 export const EGG = {
@@ -199,6 +208,7 @@ export class IslandView {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.05;
     this.flash = 0;
+    this.tip = [0, 0];
     this.scene.add(this.hemi, this.sun, this.sun.target);
     this.fx = new Particles(this.scene);
     this.world = null;
@@ -291,6 +301,7 @@ export class IslandView {
     this.creature?.dispose();
     this.creature = null;
     this.extras.dispose();
+    this.fx?.clear(); // no smoke or petals left over from the last island
     this.pop = 1;
     this.dyn.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
@@ -342,7 +353,8 @@ void main(){ vec3 d=normalize(vD); float y=max(d.y,0.); vec3 c=mix(uLow,uTop,pow
  // High thin cloud, lit from the sun's side.
  if(d.y>0.){ vec2 q=d.xz/(d.y+.22); float k=texture2D(uNoise,q*.085+uTime*.0011).a*.62+texture2D(uNoise,q*vec2(.21,.33)-uTime*.0008).a*.38; float cl=smoothstep(.43,.62,k)*smoothstep(.01,.13,d.y); c=mix(c,mix(uTop,vec3(1.),.2+.75*uDay)*(.6+.5*uDay)+uGlow*(.5+s*1.2),cl*.8); }
 
- vec3 g=floor(d*160.); float st=step(.9972,h(g))*uStars*smoothstep(.02,.25,d.y); c+=vec3(st)*(.6+.4*sin(uTime*2.+h(g+3.)*40.)); gl_FragColor=vec4(c,1.);
+ // Round stars, a few bright ones among the faint.
+ if(uStars>.01){ vec3 q=d*105., g=floor(q); float k=h(g); if(k>.9905){ float r=.13+.3*pow(h(g+7.),5.), s=smoothstep(r,r*.25,length(fract(q)-.5)); c+=mix(vec3(.75,.85,1.),vec3(1.,.9,.75),h(g+5.))*s*uStars*smoothstep(.02,.25,d.y)*(.65+.35*sin(uTime*2.+k*9000.)); } } gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`,
@@ -689,12 +701,13 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       armL: inst(f.arm, 320, plain, false),
       armR: inst(f.arm, 320, plain, false),
     };
+    this.faces = new Faces(inst);
     this.crops = inst(M.cropGeometry(), 9 * 30, landMaterial({ sway: 0.16, side: THREE.DoubleSide }), false);
     const soil = landMaterial({ soil: true });
     this.soils = this.world.s.fields.map((f) => inst(this.plot(f), 1, soil, false));
     this.cropY = [];
     this.shade = new Patches(this.dyn, 900, { color: '#2a3550' });
-    this.glows = new Patches(this.dyn, 90, { light: true, color: '#ff9d3c' });
+    this.glows = new Patches(this.dyn, 90, { light: true, color: '#ffdca4' });
     this.prints = [];
     this.stride = 0;
     this.fireballs = [...Array(4)].map(() => {
@@ -729,11 +742,21 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       this.dyn.add(m);
       return m;
     });
-    this.bolt = new THREE.LineSegments(
+    // Lightning: two ribbons turned to the camera, a white one inside a violet glow.
+    this.bolt = new THREE.Mesh(
       new THREE.BufferGeometry(),
-      new THREE.LineBasicMaterial({ color: '#f2ecff', transparent: true }),
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+        side: THREE.DoubleSide,
+      }),
     );
     this.bolt.frustumCulled = false;
+    this.bolt.renderOrder = 6;
+    this.bolt.visible = false;
     this.dyn.add(this.bolt);
     this.boltT = 0;
   }
@@ -961,30 +984,107 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
   }
 
   onFx(e) {
-    this.fx.play(e);
+    if (e.kind === 'clash') {
+      // The two of them are in the way of it, so it's drawn on the side you're watching from.
+      const p = this.tmp.p.copy(this.camera.position).sub({ x: e.x, y: e.y, z: e.z }).normalize();
+      this.fx.play({ ...e, x: e.x + p.x * 1.7 * e.r, y: e.y + p.y * 1.7 * e.r, z: e.z + p.z * 1.7 * e.r });
+      if (e.ouch) this.creature?.wince();
+    } else this.fx.play(e);
     if (e.kind === 'bolt') {
-      this.flash = 1;
-      this.boltT = 0.32;
-      const p = [];
-      let x = e.x + 6,
-        y = e.y + 60,
-        z = e.z - 4;
-      for (let i = 0; i < 16; i++) {
-        const t = (i + 1) / 16,
-          nx = lerp(e.x + 6, e.x, t) + (Math.random() - 0.5) * 5 * (1 - t),
-          ny = lerp(e.y + 60, e.y, t),
-          nz = lerp(e.z - 4, e.z, t) + (Math.random() - 0.5) * 5 * (1 - t);
-        for (const o of [0, 0.12, -0.12, 0.22]) p.push(x + o, y, z + o, nx + o, ny, nz + o);
-        if (i % 4 === 2) p.push(nx, ny, nz, nx + (Math.random() - 0.5) * 12, ny - 7, nz + (Math.random() - 0.5) * 12);
-        x = nx;
-        y = ny;
-        z = nz;
-      }
-      this.bolt.geometry.dispose();
-      this.bolt.geometry = new THREE.BufferGeometry();
-      this.bolt.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      this.flash = this.calm ? 0.3 : 0.9;
+      this.boltT = 0.46;
+      this.boltAt = e;
+      this.strike();
     }
-    if (e.kind === 'explode') this.flash = Math.max(this.flash, 0.4);
+    const S = SHOCK[e.kind];
+    if (S) {
+      this.tremble(e.x, e.z, S.tilt, S.far);
+      this.startle(e, S.fright, S.near);
+    }
+    if (e.kind === 'explode') this.flash = Math.max(this.flash, this.calm ? 0.15 : 0.4);
+  }
+  // A new path for the lightning, from the clouds to where it strikes.
+  strike() {
+    const e = this.boltAt,
+      eye = this.camera.position,
+      pos = [],
+      col = [],
+      idx = [],
+      far = Math.max(0.7, eye.distanceTo(this.tmp.p.set(e.x, e.y, e.z)) / 42),
+      A = new THREE.Vector3(),
+      B = new THREE.Vector3(),
+      side = new THREE.Vector3();
+    const run = (pts, k) => {
+      for (const [w, a, [r, g, b]] of [
+        [0.95, 0.5, [0.5, 0.36, 1]],
+        [0.2, 1, [1, 1, 1]],
+      ])
+        pts.forEach((p, i) => {
+          A.copy(pts[Math.min(i + 1, pts.length - 1)]).sub(pts[Math.max(0, i - 1)]);
+          side
+            .crossVectors(A, B.copy(eye).sub(p))
+            .normalize()
+            .multiplyScalar(w * far * k * (0.75 + 0.5 * Math.random()));
+          const n = pos.length / 3,
+            sharp = w < 0.5 ? 1 : 0;
+          pos.push(p.x - side.x, p.y - side.y, p.z - side.z, p.x, p.y, p.z, p.x + side.x, p.y + side.y, p.z + side.z);
+          col.push(r, g, b, sharp * 0.9, r, g, b, a, r, g, b, sharp * 0.9);
+          if (i < pts.length - 1)
+            idx.push(n, n + 3, n + 1, n + 1, n + 3, n + 4, n + 1, n + 4, n + 2, n + 2, n + 4, n + 5);
+        });
+    };
+    const jag = (from, to, n, wide) =>
+      [...Array(n + 1)].map((_, i) => {
+        const t = i / n,
+          loose = wide * (i && i < n ? 1 - t * 0.7 : 0);
+        return new THREE.Vector3(
+          lerp(from.x, to.x, t) + (Math.random() - 0.5) * loose,
+          lerp(from.y, to.y, t) + (Math.random() - 0.5) * loose * 0.5,
+          lerp(from.z, to.z, t) + (Math.random() - 0.5) * loose,
+        );
+      });
+    const main = jag({ x: e.x + 8, y: e.y + 62, z: e.z - 6 }, e, 17, 7);
+    run(main, 1);
+    for (const i of [4, 7, 10, 12]) {
+      const p = main[i],
+        q = Math.random() * 6.283,
+        r = 7 + Math.random() * 7;
+      run(jag(p, { x: p.x + Math.cos(q) * r, y: p.y - r * 0.9, z: p.z + Math.sin(q) * r }, 5, 3), 0.45);
+    }
+    const g = this.bolt.geometry;
+    g.dispose();
+    this.bolt.geometry = new THREE.BufferGeometry();
+    this.bolt.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    this.bolt.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    this.bolt.geometry.setIndex(idx);
+  }
+  // The ground jumps here, and everything standing on it rocks as the wave goes by.
+  tremble(x, z, k, far) {
+    const Q = this.tremor;
+    if (Q && Q.k * Math.exp(-2 * Q.t) > k) return;
+    this.tremor = { x, z, k: this.calm ? k * 0.5 : k, far, t: 0 };
+  }
+  // How far something here leans because of that, as [x, z]. high: how far its top swings.
+  rock(x, z, high = 1) {
+    const Q = this.tremor,
+      L = this.tip;
+    L[0] = L[1] = 0;
+    if (!Q) return L;
+    const d = dist2(x, z, Q.x, Q.z),
+      s = Q.t - d / 45,
+      a = s > 0 && d < Q.far ? high * Q.k * 0.19 * Math.exp(-2.3 * s) * Math.min(1, s * 9) * (1 - d / Q.far) : 0;
+    if (a > 0.001) {
+      L[0] = Math.sin(s * 21 + x) * a;
+      L[1] = Math.cos(s * 17 + z) * a;
+    }
+    return L;
+  }
+  // Your creature jumps at a bang close by, and looks to see what it was.
+  startle(e, k, near) {
+    const c = this.world.s.creature;
+    if (!c || !k || !this.creature || c.anim === 'sleep' || c.anim === 'cast' || this.world.s.tussle) return;
+    const d = dist2(c.x, c.z, e.x, e.z) - 1.5 * c.size;
+    if (d < near) this.creature.flinch(e, k * (1 - 0.6 * clamp(d / near)));
   }
 
   // ---- every frame ------------------------------------------------------------------------------
@@ -1093,7 +1193,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       blizzard: ['#e2ebf2', -6, 62, 0.95],
       sandstorm: ['#dba968', -4, 66, 0.92],
       silence: ['#c2c5cd', 20, 150, 0.8],
-      eruption: ['#7a4a42', 60, 280, 0.45],
+      eruption: ['#a8553a', 60, 280, 0.55],
       tide: ['#8fb4bc', 50, 260, 0.35],
       murks: ['#2a2348', 30, 190, 0.5],
     }[X.kind];
@@ -1143,8 +1243,15 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     this.waterU.uShallow.value.copy(this.waterC[0]).lerp(T.set('#7a5a5e'), bad * 0.7);
     this.waterU.uDeep.value.copy(this.waterC[1]).lerp(T.set('#2b1a2e'), bad * 0.75);
     this.flash = Math.max(0, this.flash - dt * 3.5);
-    this.boltT -= dt;
+    // It strikes, and strikes again a moment later along a new path. Only the lightning flickers, never the whole picture.
+    if (this.boltT > 0) {
+      const was = this.boltT;
+      this.boltT -= dt;
+      if (was > 0.3 && this.boltT <= 0.3) this.strike();
+      this.bolt.material.opacity = this.boltT > 0.34 ? 1 : this.boltT > 0.3 ? 0.25 : clamp(this.boltT / 0.26);
+    }
     this.bolt.visible = this.boltT > 0;
+    if (this.tremor && (this.tremor.t += dt) > 3) this.tremor = null;
     this.sun.color
       .set('#9bb0f2')
       .lerp(T.set('#fff0cf'), day)
@@ -1167,18 +1274,23 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       .lerp(low, 0.5)
       .lerp(T.set('#ffd9a8'), 0.35 * day)
       .multiplyScalar(0.25 + 0.5 * day);
-    T.set('#3c4670')
+    T.copy(top)
+      .lerp(low, 0.7)
+      .lerp(T2.set('#aab4d4'), 0.3) // at night the clouds are this island's own sky with the moon on it
       .lerp(T2.set('#ffffff'), day)
       .lerp(T2.set('#ffb48a'), dusk * 0.6)
       .lerp(T2.set('#8a5a62'), bad * 0.6);
     T.multiplyScalar(w.isle.dusk ? 0.75 : 1 + 0.75 * day);
     for (const m of this.cloudMats) {
       m.color.copy(T);
-      m.opacity = 0.95 * (1 - storm * 0.7);
+      m.opacity = (0.6 + 0.35 * day) * (1 - storm * 0.7);
     }
     this.clouds.forEach((c, i) => {
       c.position.x += dt * (0.7 + (i % 3) * 0.3);
       if (c.position.x > 320) c.position.x = -320;
+      const k = (46 + (i % 4) * 13) * smoothstep(35, 105, c.position.distanceTo(this.camera.position)); // none so near that it fills the view
+      c.scale.set(k, k * 0.5, 1);
+      c.visible = k > 1;
     });
     // The shadow picture sits a little ahead of where you're looking, since that's the part of the ground you can see.
     const fx = cam.focus.x - this.camera.position.x,
@@ -1228,10 +1340,17 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     for (const b of s.buildings) {
       S.add(w, b.x, b.z, b.kind === 'store' ? 5.2 : 3.4, k + 0.1, { id: b.id });
       if (night > 0.02 && b.progress >= 1)
-        this.glows.add(w, b.x, b.z, b.kind === 'house' ? 5.4 : 7, night * (0.62 + 0.05 * Math.sin(this.t * 7 + b.id)), {
-          id: b.id,
-          lift: 0.12,
-        });
+        this.glows.add(
+          w,
+          b.x,
+          b.z,
+          b.kind === 'house' ? 5.8 : 7.6,
+          night * (0.42 + 0.03 * Math.sin(this.t * 7 + b.id)),
+          {
+            id: b.id,
+            lift: 0.12,
+          },
+        );
     }
     if (c) {
       const z = c.size * (c.big || 1);
@@ -1318,7 +1437,8 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
         const m = (this.trees[e.type] ||= this.own.tree(e.type)),
           i = n.t[e.type]++;
         if (i >= 420) continue;
-        const k = e.size * 1.05 * this.aside(e);
+        const k = e.size * 1.05 * this.aside(e),
+          L = this.rock(e.x, e.z);
         this.put(
           m,
           i,
@@ -1329,8 +1449,8 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
           k,
           k * (0.92 + (e.id % 5) * 0.05),
           k,
-          tumble * 0.5,
-          e.mode === 'held' ? 0.35 : 0,
+          tumble * 0.5 + L[0],
+          (e.mode === 'held' ? 0.35 : 0) + L[1],
         );
         m.setColorAt(
           i,
@@ -1351,7 +1471,8 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
             e.size * (e.kind === 'boulder' ? 1.7 : 1) * this.aside(e),
             undefined,
             undefined,
-            tumble,
+            tumble + this.rock(e.x, e.z, 0.7)[0],
+            this.tip[1],
           );
       } else if (e.kind === 'food') {
         if (n.food < 80) this.put(this.food, n.food++, e.x, e.y, e.z, e.ry, 0.7 + e.amount * 0.045);
@@ -1425,8 +1546,9 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       if (b.kind !== 'house' || h >= 70) continue;
       const k = 0.25 + 0.75 * b.progress,
         v = 0.92 + (b.id % 4) * 0.04;
-      for (const m of [this.houses, this.windows])
-        this.put(m, h, b.x, b.y - 0.08, b.z, b.ry, v, v * k, v, b.hp < 0.6 ? (0.6 - b.hp) * 0.3 : 0);
+      const L = this.rock(b.x, b.z, 0.5),
+        tip = L[0] + (b.hp < 0.6 ? (0.6 - b.hp) * 0.3 : 0);
+      for (const m of [this.houses, this.windows]) this.put(m, h, b.x, b.y - 0.08, b.z, b.ry, v, v * k, v, tip, L[1]);
       T.set(VILLAGE[b.vid].hue[2]).offsetHSL(((b.id * 13) % 7) * 0.006 - 0.02, 0.12, -0.04);
       if (b.burn > 0 || b.hp < 0.6) T.lerp(tmpDark, clamp(1 - b.hp) * 0.7);
       this.houses.setColorAt(h, T);
@@ -1497,6 +1619,11 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     const kids = S?.game?.kids,
       J = this.thump;
     if (J && (J.t += this.dt) > 0.6) this.thump = null; // somebody very heavy has landed
+    const face = this.faces,
+      you = S || this.world.hand, // who they look at: you, whatever size you are
+      home = Object.fromEntries(this.world.s.villages.map((v) => [v.id, v])),
+      hm = (this.tmp.head ||= new THREE.Matrix4());
+    face.begin(this.camera.position, this.dt, t, this.day);
     for (const f of kids && this.world.small.game.t > 0 ? this.world.s.folk.concat(kids) : this.world.s.folk) {
       if (f.mode === 'hidden' || n >= 320) continue;
       const k = f.child ? 0.68 : 1,
@@ -1534,7 +1661,11 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
               : walking
                 ? Math.sin(ph) * 0.06
                 : 0;
-      for (const m of [F.robe, F.head, F.hair]) this.put(m, n, f.x, y, f.z, f.ry, k, k, k, rx, rz);
+      this.put(F.robe, n, f.x, y, f.z, f.ry, k, k, k, rx, rz);
+      const turn = face.turn(f, !rx && !air, you);
+      for (const m of [F.head, F.hair]) this.put(m, n, f.x, y, f.z, f.ry + turn, k, k, k, rx, rz);
+      F.head.getMatrixAt(n, hm);
+      face.add(f, home[f.vid], hm, HAIR[(f.look >> 3) % HAIR.length]);
       const up =
           air || f.st === 'flee' || cheer || f.carry || hop
             ? -2.8
@@ -1549,7 +1680,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
         [F.armR, -1],
       ]) {
         const a = f.ry,
-          ox = 0.21 * q * k;
+          ox = (up < -2 ? 0.14 : 0.21) * q * k; // raised, they still start at the shoulder
         this.put(
           m,
           n,
@@ -1583,6 +1714,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       }
       n++;
     }
+    face.end();
     for (const m of Object.values(F)) {
       m.count = n;
       m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
@@ -1717,7 +1849,9 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
       const o = this.world.get(c.plan.steps[c.plan.i].tid);
       this.look.set(o.x, o.y + 1, o.z);
     } else this.look.set(h.x, h.y, h.z);
-    v.update({ ...c, size: c.size * (1 - (1 - this.pop) ** 3) }, dt, held || near || c.plan ? this.look : null);
+    const touch = h.pat && h.touch > this.world.s.t;
+    if (touch) this.look.set(h.x, h.y, h.z);
+    v.update({ ...c, size: c.size * (1 - (1 - this.pop) ** 3), touch }, dt, held || near || c.plan ? this.look : null);
     const was = this.clear ?? 1;
     this.clear = damp(was, this.veil ? 0.22 : 1, 9, dt);
     if (this.clear > 0.985) this.clear = 1;

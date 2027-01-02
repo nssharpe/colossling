@@ -2,7 +2,19 @@
 // learning themselves are in brain.js.
 import { clamp, dist2, angleTo, dampAngle } from '../util.js';
 import { SOLO } from './miracles.js';
-import { ACTIONS, SPECIES, newMind, decide, teach, observe, watchMiracle, shiftAlign, opinion } from './brain.js';
+import {
+  ACTIONS,
+  SPECIES,
+  TAUGHT,
+  newMind,
+  decide,
+  appeal,
+  teach,
+  observe,
+  watchMiracle,
+  shiftAlign,
+  opinion,
+} from './brain.js';
 import { villageOf } from './village.js';
 import { TITANS, awake, sootheTitan, hitTitan, titanMood } from './titans.js';
 import { has, maxSize, findShell } from './growth.js';
@@ -10,6 +22,7 @@ import { finished } from './voyage.js';
 import { TALES, stepOf } from './tales.js';
 import { ballCaught, ballBack, nearDoor } from './play.js';
 import { tussling } from './tussle.js';
+import { tagsFor, tagsNow, because, teachWhen, wonder, keeps, only, tagWords } from './when.js';
 import { ridden, hiding, hideSelf } from './small.js';
 
 // How big it is right now, counting the Mighty miracle.
@@ -100,6 +113,7 @@ export function stepCreature(w, dt) {
     setAnim(c, 'cower');
     return;
   }
+  if (stays(w, c, dt, asleep)) return;
   // Food on its way over? It stops what it was about to do and waits for it.
   const treat = !asleep && c.hunger > 0.2 && !c.hold && !c.plan?.started && w.hand.hold && w.get(w.hand.hold);
   if (treat && treat.kind === 'food' && dist2(w.hand.x, w.hand.z, c.x, c.z) < 15 + c.size) {
@@ -144,6 +158,30 @@ export function stepCreature(w, dt) {
   }
 }
 
+// Under your hand it stands still and turns to you, whatever it was off to do, and goes on with that once it has finished beaming at
+// you. An open hand held over it does the same, for a while, if it isn't busy with anything yet. hand.touch: until when you're touching it. hand.over: until when your
+// open hand is right above it. (controls.js sets both.)
+function stays(w, c, dt, asleep) {
+  const h = w.hand,
+    t = w.s.t,
+    step = c.plan?.steps[c.plan.i]?.do,
+    off = c.order || !c.plan || step === 'goto' || step === 'catch';
+  if (h.over > t) h.waited = Math.min(9, (h.waited || 0) + dt);
+  else if (h.waited) h.waited = Math.max(0, h.waited - dt * 2);
+  if (asleep || !off) return false;
+  const near = h.over > t && h.waited < 7 && !c.order && !c.plan?.started && !c.hold,
+    touch = h.touch > t;
+  if (touch) h.petted = t + 1.8;
+  const beam = h.petted > t && c.glad > 0;
+  if (!touch && !near && !beam) return false;
+  // The hand hovers on the side you're looking from, so turning to it shows you its face.
+  if ((touch || near) && dist2(h.x, h.z, c.x, c.z) > 0.3) h.from = angleTo(c.x, c.z, h.x, h.z);
+  if (h.from !== undefined) c.ry = dampAngle(c.ry, h.from, near ? 2.5 : 4.5, dt);
+  setAnim(c, 'idle');
+  c.think = Math.max(c.think, 0.8);
+  return true;
+}
+
 function setAnim(c, name) {
   if (c.anim !== name) {
     c.anim = name;
@@ -151,11 +189,12 @@ function setAnim(c, name) {
   }
 }
 
+// How fast it walks.
+export const gait = (c) => (3.4 + bulk(c) * 1.25) * SPECIES[c.species].speed * (has(c, 'longlegs') ? 1.25 : 1);
 export function goTo(w, c, x, z, near, dt) {
   const d = dist2(c.x, c.z, x, z);
   if (d <= near) return true;
-  const speed =
-    (3.4 + bulk(c) * 1.25) * SPECIES[c.species].speed * (c.hold ? 0.85 : 1) * (has(c, 'longlegs') ? 1.25 : 1);
+  const speed = gait(c) * (c.hold ? 0.85 : 1);
   let a = angleTo(c.x, c.z, x, z);
   const deep = (ang) => w.h(c.x + Math.sin(ang) * 3, c.z + Math.cos(ang) * 3) < -0.3 * c.size;
   if (deep(a))
@@ -212,7 +251,7 @@ function followOrder(w, c, dt) {
           w.toast(`${c.name} heaves the boulder!`, 'good');
           return;
         }
-        w.toast(`${c.name} pushes and pushes, but isn't big enough yet.`);
+        w.toast(`${c.name} pushes and pushes, but isn’t big enough yet.`);
       }
     }
     return;
@@ -354,10 +393,22 @@ function choose(w, c) {
     if (p) plans[id] = p;
     return !!p;
   });
+  ctx.tags = Object.fromEntries(possible.map((id) => [id, tagsFor(w, c, id, ctx.v)]));
   const best = decide(c.mind, ctx, possible, w.rand);
   if (!best) return;
   c.plan = plans[best.id];
-  c.plan.why = best.why;
+  c.plan.vid = ctx.v.id;
+  const yes = because(c.mind, best.id, ctx.tags[best.id], 1);
+  c.plan.why = yes && best.why === TAUGHT ? `you said ${tagWords(yes, (v) => villageOf(w, v)?.name)}` : best.why;
+  // Something it would have done, if this weren't exactly when you said not to.
+  const wish = possible.find((id) => {
+    const no = because(c.mind, id, ctx.tags[id], -1);
+    return (
+      no &&
+      appeal(c.mind, id, ctx).total - only(c.mind, id, ctx.tags[id]) * 1.35 > appeal(c.mind, best.id, ctx).total + 0.15
+    );
+  });
+  if (wish) keeps(w, c, wish, because(c.mind, wish, ctx.tags[wish], -1), true);
   c.recent[best.id] = Math.min(1.4, (c.recent[best.id] || 0) + 0.8);
   if (!ACTIONS[best.id].quiet) w.emit('intends', { id: best.id, why: best.why });
 }
@@ -1056,7 +1107,10 @@ function endPlan(w, c) {
 // Remember this as the thing you'd be praising or scolding, and let the world react.
 function note(w, c) {
   const id = c.plan.id;
-  c.last = { id, at: w.s.t, credit: c.plan.credit };
+  const tags = tagsNow(w, c, id, c.plan),
+    yes = because(c.mind, id, tags, 1);
+  c.last = { id, at: w.s.t, credit: c.plan.credit, tags };
+  if (yes) keeps(w, c, id, yes, false);
   c.did ||= {};
   c.did[id] = (c.did[id] || 0) + 1;
   if (ACTIONS[id].moral && !c.sad) c.ask = w.s.t + 3.2;
@@ -1114,15 +1168,16 @@ export function feedback(w, amount) {
     room = clamp(1.6 - Math.abs(used), 0, 1);
   f.holder.credit = used + amount * room;
   const school = w.s.villages.some((v) => dist2(v.x, v.z, c.x, c.z) < 45 && w.town(v, 'school'));
-  const res = teach(
-    c.mind,
-    f.id,
-    amount * room,
-    SPECIES[c.species].learn * (has(c, 'cleverclogs') ? 1.35 : 1) * (school ? 1.3 : 1),
-  );
+  const rate = SPECIES[c.species].learn * (has(c, 'cleverclogs') ? 1.35 : 1) * (school ? 1.3 : 1),
+    tags = (!f.now && f.holder.tags) || tagsNow(w, c, f.id, c.plan);
+  let res = teachWhen(c.mind, f.id, tags, amount * room, rate);
+  if (!res) {
+    res = teach(c.mind, f.id, amount * room, rate);
+    if (room > 0.3) wonder(w, c, f.id, tags, amount * room * rate, res.from);
+  }
   // Caught in the act: it stops.
   if (!good && f.now) {
-    c.last = { id: f.id, at: w.s.t, credit: f.holder.credit };
+    c.last = { id: f.id, at: w.s.t, credit: f.holder.credit, tags };
     dropHeld(w, c);
     c.plan = null;
     c.think = 2;
@@ -1131,6 +1186,7 @@ export function feedback(w, amount) {
   // What you encourage says something about you too.
   const m = ACTIONS[f.id].moral;
   if (m && room > 0) w.s.god.align = shiftAlign(w.s.god.align, good ? m * 0.4 : -m * 0.3, 0.05);
+  res.rate = rate * room;
   w.emit('learn', { ...res, good, same: Math.abs(res.after - res.before) < 0.004 });
   return res;
 }
@@ -1174,7 +1230,7 @@ export function feedCreature(w, e) {
     ? 'eat_food'
     : { food: 'eat_food', tree: 'eat_tree', woollop: 'eat_woollop', folk: 'eat_folk' }[e.kind];
   if (!id || (id !== 'eat_food' && c.hunger < 0.3)) return false;
-  if (id === 'eat_folk' && (c.mind.act.eat_folk || 0) < -0.4) {
+  if (id === 'eat_folk' && (c.mind.act.eat_folk || 0) + only(c.mind, id, tagsNow(w, c, id)) < -0.4) {
     w.toast(`${c.name} looks at ${e.name} and shakes its head. You taught it better.`, 'good');
     return false;
   }

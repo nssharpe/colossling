@@ -1,10 +1,11 @@
 // Inside your creature's dream: the keys, the mouse, where the camera goes and the few words on the screen. The island waits.
+import { byFinger } from './screen.js';
 import * as THREE from 'three';
 import { DreamView } from './view/dreamView.js';
 import { ACTIONS, opinion } from './sim/brain.js';
 import { DREAMS, WINKS, asleep, makeDream, stepDream, wake, winksAll, winksIn } from './sim/dream.js';
 import { drawn } from './pictures.js';
-import { clamp, damp, dampAngle } from './util.js';
+import { clamp, damp, dampAngle, letter, pressing } from './util.js';
 import { wears } from './sim/handwear.js';
 
 const $ = (s, r = document) => r.querySelector(s),
@@ -29,7 +30,6 @@ const WAKES = {
     'It looks around for something to knock over. There’s only you. It decides not to.',
   ],
 };
-const touch = () => matchMedia('(pointer: coarse)').matches;
 export class DreamRoom {
   constructor(ui, game) {
     this.ui = ui;
@@ -39,7 +39,6 @@ export class DreamRoom {
     this.keys = new Set();
     this.ptr = null;
     this.cam = { yaw: 0, pitch: 0.36, dist: 8.5, x: 0, y: 0, z: 0 };
-    this.calm = matchMedia('(prefers-reduced-motion: reduce)');
   }
   hook() {
     const el = $('#dream'),
@@ -189,7 +188,7 @@ export class DreamRoom {
       N = w.s.creature.name;
     this.say(
       DREAMS[this.D.id].name,
-      `${DREAMS[this.D.id].text} ${first ? `Somewhere at the far end, ${N} is fast asleep, as small as the day it hatched. Hop across and find it. You can float in here: ${touch() ? 'keep your finger on Hop' : 'hold Space'}.` : `${N} is at the far end.`}`,
+      `${DREAMS[this.D.id].text} ${first ? `Somewhere at the far end, ${N} is fast asleep, as small as the day it hatched. Hop across and find it. You can float in here: ${byFinger() ? 'keep your finger on Hop' : 'hold Space'}.` : `${N} is at the far end.`}`,
       first ? 13 : 7,
     );
   }
@@ -215,7 +214,7 @@ export class DreamRoom {
     const n = D.got - this.old;
     this.ui.toast(
       D.done
-        ? `${N} woke up rested, and looked round for somebody small.`
+        ? `${N} woke up rested, and looked around for somebody small.`
         : `You climbed out. ${N} is still asleep, and dreaming about something else by now.`,
       D.done ? 'good' : 'plain',
     );
@@ -246,13 +245,14 @@ export class DreamRoom {
   key(e) {
     if (!this.on) return false;
     if (e.ctrlKey || e.metaKey || e.altKey) return true;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
+    if (pressing(e)) return true;
+    if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
     this.keys.add(e.code);
     this.g.wake();
     if (e.repeat) return true;
-    if (e.code === 'Escape' || e.code === 'KeyX') this.act('out');
+    if (e.code === 'Escape' || letter(e) === 'x') this.act('out');
     else if (e.code === 'Space') this.hop();
-    else if (e.code === 'KeyE' || e.code === 'Enter') this.act('pet');
+    else if (letter(e) === 'e' || e.code === 'Enter') this.act('pet');
     return true;
   }
   hop() {
@@ -269,7 +269,7 @@ export class DreamRoom {
       this.asked = performance.now();
       return this.say(
         'Leaving already?',
-        `${touch() ? 'Press “Climb out”' : 'Press X'} again to climb out. Any winks you’ve found are yours to keep.`,
+        `${byFinger() ? 'Press “Climb out”' : 'Press X'} again to climb out. Any winks you’ve found are yours to keep.`,
         5,
       );
     }
@@ -310,7 +310,7 @@ export class DreamRoom {
         this.rode = true;
         this.say(
           'In a bubble',
-          `It knows where it’s going. ${touch() ? 'Press Hop' : 'Press Space'} if you want to get out early.`,
+          `It knows where it’s going. ${byFinger() ? 'Press Hop' : 'Press Space'} if you want to get out early.`,
           4.5,
         );
       }
@@ -327,7 +327,7 @@ export class DreamRoom {
       if (this.D.falls === 3 && !this.keys.has('Space'))
         this.say(
           'Falling',
-          `It’s only a dream, so you land back on something solid. ${touch() ? 'Keep your finger on Hop' : 'Hold Space'} on the way down and you’ll float further.`,
+          `It’s only a dream, so you land back on something solid. ${byFinger() ? 'Keep your finger on Hop' : 'Hold Space'} on the way down and you’ll float further.`,
           7,
         );
     } else if (k === 'wink') {
@@ -477,7 +477,7 @@ export class DreamRoom {
       worn: w.s.tiny.hand,
       had: this.had,
       plain: !g.renderer.shadowMap.autoUpdate,
-      calm: this.calm.matches,
+      calm: this.ui.settings.calm,
     });
     g.renderer.render(V.scene, V.camera);
     if (D.done && this.out < 0) this.leave();

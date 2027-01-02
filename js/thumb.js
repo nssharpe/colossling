@@ -1,5 +1,6 @@
 // The thumb piano in the Spire. Ten tongues, three bars, and whatever you make up is played all over the island afterwards.
 import * as audio from './audio.js';
+import { letter, pressing } from './util.js';
 import { DEGREE, STEPS, TONGUES, gridOf, tuneOf } from './sim/small.js';
 
 const $ = (s, r = document) => r.querySelector(s),
@@ -187,7 +188,8 @@ export class Thumb {
   }
   key(e) {
     if (!this.on) return false;
-    if (e.code === 'Escape' || e.code === 'KeyH') this.close();
+    if (pressing(e)) return true;
+    if (e.code === 'Escape' || letter(e) === 'h') this.close();
     else if (KEYS.includes(e.code) && !e.repeat) this.pluck(KEYS.indexOf(e.code));
     else if (e.code === 'Space') {
       e.preventDefault();

@@ -1,0 +1,18 @@
+name: Something's broken
+description: The game did something it shouldn't have
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What were you doing, what did you expect, and what did it do instead?
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Which browser, and what kind of computer, tablet or phone?
+  - type: input
+    attributes:
+      label: Which island?
+  - type: markdown
+    attributes:
+      value: A picture helps. Please don't attach a saved game with anybody's real name in it.

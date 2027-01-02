@@ -33,7 +33,7 @@ export const LESSONS = [
   },
   {
     id: 'feed',
-    text: 'Your creature is hungry. Press and hold on Cocklebay’s storehouse to pick up food. Keep holding, move with W A S D or push against the edge of the screen, and let go at the creature’s feet.',
+    text: 'Your creature is hungry. Hold the button on Cocklebay’s storehouse to grab food. Keep holding, move with W A S D, and let go by its feet.',
     done: (w) => w.s.wishes.fed,
     at: (w) => w.storeOf('cocklebay'),
   },
@@ -50,7 +50,7 @@ export const LESSONS = [
   },
   {
     id: 'teach',
-    text: 'When your creature does something, stroke it slowly to say “good”, or swat it with a quick swipe to say “bad”. The G and B keys work too.',
+    text: 'When your creature does something, press G for good or B for bad. Or stroke it slowly, or give it a quick swat.',
     done: (w) => w.s.stats.praise + w.s.stats.scold > 0,
     at: (w) => w.s.creature,
   },
