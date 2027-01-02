@@ -11,6 +11,7 @@ import { FINERY, KNACKS } from './sim/growth.js';
 import { wishInfo, homeOf } from './sim/wishes.js';
 import { canSail } from './sim/voyage.js';
 import { warmTitan } from './view/titanView.js';
+import './view/quick.js';
 import { IslandView } from './view/island.js';
 import { HandView } from './view/handView.js';
 import { Handwear } from './view/handwearView.js';
@@ -19,13 +20,14 @@ import { Controls } from './controls.js';
 import { UI, esc, TAKEN } from './ui.js';
 import { knackText } from './panels.js';
 import { startPace, met } from './pace.js';
-import { noPicture, watchPicture } from './sorry.js';
+import { noPicture, watchPicture, wentWrong } from './sorry.js';
 import { Habits } from './news.js';
 import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe, changed, giveUp } from './store.js';
 import * as cloud from './cloud.js';
 import { unsaved } from './keeping.js';
 import { carryOn } from './early.js';
+import { Sharp, STEPS } from './sharp.js';
 import * as fresh from './fresh.js';
 import { readShape, SHAPES } from './shapes.js';
 import { tally } from './sim/tally.js';
@@ -54,7 +56,8 @@ class Game {
     this.acc = 0;
     this.saveIn = 20;
     this.quality = 0;
-    this.slow = 0;
+    this.sharp = new Sharp();
+    this.stood = 0; // seconds it has been paused
     this.painted = document.getElementById('dawn');
     const r = (this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -132,7 +135,8 @@ class Game {
   }
   resize() {
     const most = Math.min(devicePixelRatio, 1.5, Math.sqrt(2.5e6 / (innerWidth * innerHeight)));
-    this.renderer.setPixelRatio(most * [1, 0.86, 0.74, 0.62, 0.56][this.quality]);
+    this.stood = 0; // the picture went blank, so draw it again at once
+    this.renderer.setPixelRatio(most * STEPS[this.quality].size);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.view.camera.aspect = innerWidth / innerHeight;
     this.view.camera.updateProjectionMatrix();
@@ -242,7 +246,7 @@ class Game {
     if (this.ui.small.on) this.ui.small.reset();
     this.world = world;
     this.view.setWorld(world);
-    this.shadows(this.quality < 4);
+    this.shadows(STEPS[this.quality].shadows);
     this.listen(world);
   }
   // Gets an island ready to draw while a card is up. Until then the picture stands still.
@@ -811,11 +815,41 @@ class Game {
   frame() {
     const now = performance.now(),
       dt = Math.min(0.1, (now - this.last) / 1000);
+    if (dt <= this.gap()) return;
     this.last = now;
-    if (dt <= 0) return;
+    this.stood = this.paused ? this.stood + dt : 0;
     this.tune(dt);
-    this.tick(dt);
+    try {
+      this.tick(dt);
+      this.slips = Math.max(0, (this.slips || 0) - 0.1);
+    } catch (e) {
+      this.slip(e);
+    }
     if (this.painted) this.unveil();
+  }
+  // A mistake somewhere in the clockwork would stop the picture for good. Instead the creature drops what it was up to, which is
+  // nearly always what went wrong, and the game goes on. If that doesn't help it stops and says so, and nothing is saved over.
+  slip(e) {
+    if (!this.slips) console.error(e);
+    this.slips = (this.slips || 0) + 1;
+    const c = this.world?.s.creature;
+    if (c) c.plan = c.order = null;
+    if (this.slips < 40) return;
+    this.still = true;
+    this.playing = false;
+    wentWrong();
+  }
+  // How many seconds a picture can stay up, to save the battery. Nothing moves behind a card once the view has settled, so
+  // ten a second will do there, and thirty are plenty for the title.
+  gap() {
+    if (this.inside) return 0;
+    if (!this.playing) return 0.029;
+    return this.paused && this.stood > 1.5 ? 0.095 : 0;
+  }
+  // In the creature's home, a knot or a dream, which all keep the island waiting and have a picture of their own.
+  get inside() {
+    const U = this.ui;
+    return U.home.on || U.knots.on || U.dream.on;
   }
   // A creature's picture for the title, made without holding anything up.
   async face(creature, opts) {
@@ -922,38 +956,20 @@ class Game {
     this.ui.helpers.update(dt);
     this.ui.helpers.draw(dt);
   }
-  // Sharpness follows what this computer can manage: down a step when frames run long, back up after a calm spell. If a step up
-  // turns out to be too much, wait longer before trying it again. Shadows go last.
+  // Steps the sharpness up or down when this computer can't keep up, or can again.
   tune(dt) {
-    // One long frame is a hitch; several in a row mean this computer is struggling.
-    this.hitch = dt > 0.09 ? (this.hitch || 0) + 1 : 0;
-    if (document.hidden || this.hitch === 1) return;
-    this.pace = this.pace ? this.pace + (dt - this.pace) * 0.04 : 0.016;
-    this.since = (this.since || 0) + dt;
-    this.slow = this.pace > 0.0215 ? this.slow + dt : Math.max(0, this.slow - dt * 2);
-    this.calm = this.pace < 0.0178 ? (this.calm || 0) + dt : 0;
-    if (this.slow > 3.5 && this.quality < 4) {
-      if (this.rose && this.since < 25) this.patience = Math.min(900, (this.patience || 30) * 3);
-      this.sharp(this.quality + 1);
-      this.rose = false;
-    } else if (this.calm > (this.patience || 30) && this.quality > 0) {
-      this.sharp(this.quality - 1);
-      this.rose = true;
-    }
+    if (document.hidden || this.still || this.waiting || this.gap() || (this.paused && !this.inside)) return;
+    const was = STEPS[this.quality],
+      q = this.sharp.frame(dt);
+    if (q === null) return;
+    this.quality = q;
+    this.view.lean = !!STEPS[q].lean;
+    this.resize();
+    if (STEPS[q].shadows !== was.shadows) this.shadows(STEPS[q].shadows);
   }
-  // Shadows stop being drawn, and what's left of them fades to nothing. Turning them off in three.js itself would mean making every shader again: ten seconds of frozen game.
   shadows(on) {
     this.renderer.shadowMap.autoUpdate = on;
     this.view.sun.shadow.intensity = on ? 1 : 0;
-  }
-  sharp(q) {
-    const was = this.quality;
-    this.quality = q;
-    this.slow = this.calm = this.since = 0;
-    this.pace = 0.0185;
-    this.view.lean = q > 2;
-    this.resize();
-    if (q > 3 !== was > 3) this.shadows(q < 4);
   }
 }
 
