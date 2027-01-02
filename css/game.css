@@ -35,6 +35,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none; /* a sideways swipe on a panel is never "go back a page" */
   background: #9fd0d2;
   font:
     16px/1.4 'Colossling Text',
