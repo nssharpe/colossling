@@ -1,4 +1,5 @@
 // Going home: the room inside the Spire, and what you can do there. The island holds its breath while you're in.
+import { byFinger, tight } from './screen.js';
 import { words } from './words.js';
 import { tally } from './sim/tally.js';
 import { HomeView, settled } from './view/homeView.js';
@@ -42,6 +43,9 @@ export class Home {
     this.mouse = { x: innerWidth / 2, y: innerHeight / 2 };
     this.spot = null;
     addEventListener('pointermove', (e) => this.point(e));
+    // A finger that's gone isn't pointing at anything, so the hand goes too, instead of staying in front of the creature.
+    for (const up of ['pointerup', 'pointercancel'])
+      addEventListener(up, (e) => e.pointerType === 'touch' && setTimeout(() => (this.spot = null), 250));
   }
   // spot: what the pointer is on. 'room' is the open room, a name is that thing's tag, and nothing at all is a panel.
   point(e) {
@@ -118,7 +122,7 @@ export class Home {
     el.classList.remove('in');
     void el.offsetWidth;
     el.classList.add('in');
-    this.spot = 'room';
+    this.spot = byFinger() ? null : 'room';
     for (const b of el.querySelectorAll('.tag')) {
       const [name, , use] = SPOT_LIST[b.dataset.h];
       b.firstChild.textContent = name || s.creature.name;
@@ -291,12 +295,27 @@ export class Home {
     V.plain = !this.g.renderer.shadowMap.autoUpdate;
     V.update(dt, this.mouse);
     this.g.renderer.render(this.view.scene, this.view.camera);
+    const put = [];
     for (const b of $('#home').querySelectorAll('.tag')) {
       b.classList.toggle('on', b.dataset.h === V.over);
       const p = this.view.onScreen(SPOT_LIST[b.dataset.h][1]),
         W = b.offsetWidth;
       b.style.visibility = this.side && p.x + W / 2 > innerWidth - 2 * this.side - 24 ? 'hidden' : '';
-      b.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - W - 8, p.x - W / 2)))}px, ${Math.round(Math.min(innerHeight - b.offsetHeight - 8, p.y))}px)`;
+      const x = Math.max(8, Math.min(innerWidth - W - 8, p.x - W / 2)),
+        H = b.offsetHeight;
+      let y = Math.min(innerHeight - H - 8, p.y);
+      // No room for them all on a phone, so they step aside for each other: down where the space is below, otherwise up.
+      if (W && tight()) {
+        const way = innerHeight > innerWidth ? 1 : -1;
+        for (
+          let n = 0, o;
+          n < 9 && (o = put.find((o) => x < o.x + o.W + 4 && o.x < x + W + 4 && y < o.y + o.H + 4 && o.y < y + H + 4));
+          n++
+        )
+          y = way > 0 ? o.y + o.H + 5 : o.y - H - 5;
+        put.push({ x, y, W, H });
+      }
+      b.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     }
   }
 }

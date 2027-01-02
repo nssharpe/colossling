@@ -452,7 +452,7 @@ body.calm *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
-.keys {
+details.keys {
   width: 100%;
   font-size: 15px;
 }
@@ -4439,7 +4439,43 @@ html:not(.fingers) #shaper [data-a='turn'] {
     flex-wrap: wrap;
   }
 }
+.fingers #small .keys button,
+.fingers #dream .keys button,
+.fingers #home .tag {
+  min-height: 44px;
+}
+.fingers #dream .keys span {
+  display: none; /* "Run" is only the name of a key */
+}
 @media (max-width: 640px), (max-height: 520px) {
+  #small .chat,
+  #dream .chat {
+    width: min(320px, calc(100vw - 28px));
+    padding: 10px 14px;
+  }
+  #small .chat p,
+  #dream .chat p {
+    font-size: 16px;
+  }
+  #home header {
+    left: 8px;
+    top: 8px;
+    max-width: calc(100vw - 16px);
+    gap: 14px;
+    padding: 8px 8px 8px 14px;
+  }
+  #home h1 {
+    font-size: 22px;
+  }
+  #home header button {
+    white-space: nowrap;
+  }
+  #home .tag {
+    padding: 6px 12px;
+  }
+  #home .tag.on small {
+    display: none;
+  }
   #settings {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
