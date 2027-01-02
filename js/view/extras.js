@@ -7,6 +7,7 @@ import { VILLAGE } from '../sim/isles.js';
 import { TOWN } from '../sim/town.js';
 import { TITANS } from '../sim/titans.js';
 import { PERILS } from '../sim/perils.js';
+import { kindsOf } from '../sim/rings.js';
 import * as S from './scenery.js';
 import * as M from './models.js';
 import { TitanView } from './titanView.js';
@@ -730,7 +731,9 @@ export class Extras {
           o.g.add(o.lamp);
         }
         if (b.kind === 'shrine') {
-          const st = this.v.statue();
+          const c = this.v.world.s.creature,
+            r = kindsOf(c?.rings),
+            st = this.v.statue(r ? { species: c.species, rings: r } : null);
           if (st) {
             st.position.y = S.SHRINE_TOP;
             o.g.add(st);

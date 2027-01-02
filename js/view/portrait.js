@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CreatureView, SPEC } from './creatureView.js';
 import { clamp } from '../util.js';
-import { kindsOf } from '../sim/rings.js';
+import { kindsOf, stagesOf } from '../sim/rings.js';
 import { treeGeometries } from './models.js';
 import { treesFor } from './scenery.js';
 import { DECOS, decoGeometry, spinGeometry } from './decos.js';
@@ -145,7 +145,16 @@ export function portrait(renderer, c, { px = 160, close = false, room = c.size, 
     cam.lookAt(0, 1.62, 0);
   }
   const own = OWN[c.species],
-    tall = (c.wear?.head ? (close && own?.[3]) || 1 : 0) + (c.wear?.back === 'kite' && !close ? 1 : 0); // room for hats and kites
+    R = stagesOf(c.rings),
+    over = close
+      ? 0
+      : Math.max(
+          c.wear?.back === 'kite' ? 1 : 0,
+          R.b > 3 ? 2.6 : 0,
+          R.all ? 1.4 : 0,
+          R.w > 3 || R.t > 1 || R.h ? 0.7 : 0,
+        ),
+    tall = (c.wear?.head ? (close && own?.[3]) || 1 : 0) + over; // room for hats, kites and weather
   if (close && own) {
     const e = SPEC[c.species].eye,
       w = v.where.head;

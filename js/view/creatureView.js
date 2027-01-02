@@ -3069,14 +3069,18 @@ export class CreatureView {
     this.mesh.skeleton.update();
     this.group.traverseVisible((o) => {
       if (!o.isMesh || o.material.transparent || !o.geometry.index) return;
-      const base = pos.length / 3,
-        n = o.geometry.attributes.position.count,
-        t = o.geometry.index.array;
-      for (let i = 0; i < n; i++) {
-        o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld);
-        pos.push(v.x, v.y, v.z);
+      const t = o.geometry.index.array,
+        part = o === this.rings?.mesh && o.geometry.attributes.root,
+        to = new Map(); // what isn't showing is left out, points and all
+      for (let i = 0; i < t.length; i++) {
+        if (part && this.rings.grown(part.getW(t[i])) < 0.02) continue;
+        if (!to.has(t[i])) {
+          to.set(t[i], pos.length / 3);
+          o.getVertexPosition(t[i], v).applyMatrix4(o.matrixWorld);
+          pos.push(v.x, v.y, v.z);
+        }
+        idx.push(to.get(t[i]));
       }
-      for (let i = 0; i < t.length; i++) idx.push(base + t[i]);
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

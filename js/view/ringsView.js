@@ -2160,8 +2160,7 @@ function house(side, i, s) {
 }
 
 // ---- putting it together ------------------------------------------------------------------------
-const SIDES = ['evil', 'mid', '', 'good'], // in this order, what one mood needs is always next to itself
-  EXTRA = ['orbit', 'hoop', 'sky', 'star', 'sag'];
+const EXTRA = ['orbit', 'hoop', 'sky', 'star', 'sag'];
 function weave(view, now) {
   const S = survey(view),
     W = S.W,
@@ -2178,7 +2177,6 @@ function weave(view, now) {
         if (stage <= upTo) pieces.push({ kind, stage, side: '', ...spec, obj });
       }, S);
   }
-  pieces.sort((a, b) => SIDES.indexOf(a.side) - SIDES.indexOf(b.side));
   const B = view.mesh.geometry.attributes,
     skin = view.mesh.geometry.userData.skin ?? B.position.count,
     torso = new Set(['hips', 'spine', 'belly', 'chest', 'ribs'].map((n) => index[n]));
@@ -2203,10 +2201,9 @@ function weave(view, now) {
     more = [],
     si = [],
     sw = [],
-    idx = [],
+    order = { evil: [], mid: [], '': [], good: [] },
     parts = [],
     lights = [],
-    spans = { evil: [0, 0], mid: [0, 0], '': [0, 0], good: [0, 0] },
     v = new THREE.Vector3(),
     nm = new THREE.Matrix3();
   const partOf = (p) => {
@@ -2243,12 +2240,11 @@ function weave(view, now) {
       }
       const t = o.geometry.index?.array || [...Array(a.position.count).keys()];
       for (let i = 0; i < t.length; i += 3)
-        idx.push(base + t[i], base + t[i + (flip ? 2 : 1)], base + t[i + (flip ? 1 : 2)]);
+        order[p.side].push(base + t[i], base + t[i + (flip ? 2 : 1)], base + t[i + (flip ? 1 : 2)]);
       o.geometry.dispose();
     });
   };
   for (const p of pieces) {
-    spans[p.side][0] ||= idx.length;
     if (p.chain) {
       // Every link starts at the wrist, and the bones pull them out along a sagging line to the star.
       const links = 15;
@@ -2315,7 +2311,6 @@ function weave(view, now) {
         }
       });
     }
-    spans[p.side][1] = idx.length;
   }
   if (parts.length > PARTS) throw new Error(`${parts.length} ring parts, and room for ${PARTS}`);
   const g = new THREE.BufferGeometry(),
@@ -2328,8 +2323,12 @@ function weave(view, now) {
   store('more', more, 2);
   store('skinWeight', sw, 4);
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
-  g.setIndex(idx);
-  g.userData = { parts, lights, hinge, spans };
+  // What every mood has is listed twice, so that whatever one mood needs, or two next to each other, is all in one run.
+  const runs = [order.evil, order[''], order.mid, order[''], order.good],
+    ends = [0];
+  for (const r of runs) ends.push(ends[ends.length - 1] + r.length);
+  g.setIndex(runs.flat());
+  g.userData = { parts, lights, hinge, ends };
   return g;
 }
 
@@ -2495,9 +2494,11 @@ export class RingsView {
       );
     });
     // Only what this mood needs is drawn at all.
-    const S = this.mesh.geometry.userData.spans,
-      from = e > 0.1 ? 0 : g > 0.9 ? (S[''][1] > S[''][0] ? S[''][0] : S.good[0]) : S.evil[1],
-      to = g > 0.1 ? this.mesh.geometry.index.count : Math.max(S.evil[1], S.mid[1], S[''][1]);
+    const ends = this.mesh.geometry.userData.ends,
+      some = side.mid > 0.001,
+      [i0, i1] = evil > 0 ? [0, some ? 3 : 2] : good > 0 ? [some ? 2 : 3, 5] : [1, 3],
+      from = ends[i0],
+      to = ends[i1];
     this.range = [from, to - from];
 
     const T = u.uTone.value;

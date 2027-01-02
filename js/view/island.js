@@ -1802,6 +1802,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
   // The slow part, done side by side in the background: nothing may be drawn until it has finished.
   async prepare(species) {
     if (!this.creature) this.makeCreature(species);
+    this.creature.ready();
     const R = this.extras.rivals,
       own = this.creature.group;
     R?.warm(true);
@@ -1821,6 +1822,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     const R = this.extras.rivals,
       own = this.creature?.group;
     if (!own) return;
+    this.creature.ready();
     R?.warm(true);
     reveal(own, true);
     this.r.compile(this.scene, this.camera);
@@ -1829,6 +1831,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
   }
   warmUp(species) {
     if (!this.creature) this.makeCreature(species);
+    this.creature.ready();
     const R = this.extras.rivals,
       own = this.creature.group;
     R?.warm(true);

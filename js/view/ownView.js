@@ -458,7 +458,7 @@ export class OwnView {
     // Statues are carved from the creature itself, so each is its own shape.
     const keep = new Set();
     for (const o of by.likeness || []) {
-      const key = [o.x, o.z, o.look?.species, o.look?.align].join();
+      const key = [o.x, o.z, o.look?.species, o.look?.align, o.look?.rings].join();
       keep.add(key);
       let m = this.statues.get(key);
       if (!m) {

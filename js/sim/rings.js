@@ -333,7 +333,7 @@ const TELL = {
       'A ring of light has settled around {n}. It hums a little, and not in tune.',
     ],
     [
-      '{n} has its own weather now. Mostly fair, with a rainbow.',
+      '{n} has its own weather now. It’s only a small cloud, but it’s very loyal.',
       '{n} has its own weather now. It’s always the same weather.',
     ],
   ],
