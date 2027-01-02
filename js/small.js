@@ -149,7 +149,7 @@ export class Small {
     if (first) {
       this.say(
         'You',
-        `${byFinger() ? 'Hold a finger on the ground to walk that way.' : 'Walk with W A S D, or hold the mouse on the ground.'} Drag to look around. Walk up to people to talk to them, and to ${w.s.creature.name} to climb on.`,
+        `${byFinger() ? 'Hold a finger on the ground to walk that way, or farther off to run.' : 'Walk with W A S D, or hold the mouse on the ground.'} Drag to look around. Walk up to people to talk to them, and to ${w.s.creature.name} to climb on.`,
         12,
       );
     }
@@ -954,7 +954,7 @@ export class Small {
           by && !G && c.anim !== 'sleep' ? k('N', 'Hum it to sleep', 'hum') : '',
           k('Space', 'Hop', 'hop'),
           G ? '' : k('C', `Call ${c.name}`, 'call'),
-          '<span><kbd>Shift</kbd>Run</span>',
+          byFinger() ? '' : '<span><kbd>Shift</kbd>Run</span>',
         ];
     if (!G) keys.push(k('P', 'Picture', 'snap'), m.ride ? '' : k('B', 'Your bag', 'bits'));
     const line = `${keys.join('')}|${beadCount(w.s, w.s.isle)}|${w.s.isle}`;
