@@ -415,7 +415,7 @@ export const SAY = {
   'name-taken': 'Somebody has that name already. Try another.',
   'bad-name': 'Use 2 to 20 letters or numbers for your name.',
   'no-match': 'That name and secret word don’t match.',
-  'slow-down': 'Too many tries. Wait a minute, then have another go.',
+  'slow-down': 'Too many tries. Wait a minute, then try again.',
   'other-name': 'This invitation is for somebody else’s name.',
   full: 'There’s no room for more players just now.',
   'signed-out': 'You’ve been signed out. Sign in again to carry on.',

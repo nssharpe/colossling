@@ -1522,6 +1522,30 @@ class Shade extends Stage {
         }
     this.cells.setColorAt(0, C('#fff'));
     this.g.add(this.cells);
+    // A cross over every square that has a shadow and shouldn't, so nobody has to tell red from yellow.
+    const [l, h] = [0.48, 0.065],
+      plus = [
+        [-l, -h],
+        [-h, -h],
+        [-h, -l],
+        [h, -l],
+        [h, -h],
+        [l, -h],
+        [l, h],
+        [h, h],
+        [h, l],
+        [-h, l],
+        [-h, h],
+        [-l, h],
+      ],
+      cross = new THREE.ShapeGeometry(new THREE.Shape(plus.map((p) => new THREE.Vector2(...p))));
+    this.wrong = new THREE.InstancedMesh(
+      cross.rotateZ(Math.PI / 4).translate(0, 0, 0.012),
+      this.keep(plain('#2a0f0c')),
+      n * tall * 2,
+    );
+    this.wrong.frustumCulled = false;
+    this.g.add(this.wrong);
     this.cubes = new THREE.InstancedMesh(
       flat(box(0.9, 0.9, 0.9)),
       this.keep(new THREE.MeshStandardMaterial({ roughness: 0.65 })),
@@ -1567,12 +1591,20 @@ class Shade extends Stage {
     const d = this.d,
       n = d.n,
       c = KINDS.shade.cast(d, s),
+      M = new THREE.Matrix4(),
       want = [];
+    let crossed = 0;
     this.cellAt.forEach(([side, a, y], k) => {
       const goal = (side ? d.side : d.back)[a] > y,
         has = (side ? c.side : c.back)[a] > y;
       this.cells.setColorAt(k, C(goal ? (has ? GOLD : '#1f2c3c') : has ? '#e0503c' : '#9b93a6'));
+      if (!goal && has) {
+        this.cells.getMatrixAt(k, M);
+        this.wrong.setMatrixAt(crossed++, M);
+      }
     });
+    this.wrong.count = crossed;
+    this.wrong.instanceMatrix.needsUpdate = true;
     this.cells.instanceColor.needsUpdate = true;
     const close = new Set(KINDS.shade.touching(d, s));
     s.h.forEach((h, i) => {
