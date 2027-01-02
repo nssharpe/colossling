@@ -462,13 +462,15 @@ const calm = (w) => {
     w.small?.game
   );
 };
+// Nobody left to win over here, so there's no hurry about anything.
+const settled = (w) => !!w.s.won || w.s.isle === 'own';
 // Could the big one spare a moment? Never instead of something you've asked for, or something it's in the middle of.
 function spare(w) {
   const c = w.s.creature,
     p = c.plan;
   return (
     calm(w) &&
-    !c.order &&
+    (!c.order || (settled(w) && c.order.there && c.order.t > 6)) &&
     !c.hold &&
     !(c.sad > 0) &&
     c.anim !== 'sleep' &&
@@ -484,14 +486,15 @@ function wanted(w, R, L, late) {
   const c = w.s.creature,
     o = R.work;
   if (c.order) R.work = { x: c.order.x, z: c.order.z, t: w.s.t };
-  if (!o || w.s.t - o.t > 40 || dist2(o.x, o.z, L.x ?? w.isle.spire.x, L.z ?? w.isle.spire.z) < 26) return false;
+  if (!o || w.s.t - o.t > 25 || dist2(o.x, o.z, L.x ?? w.isle.spire.x, L.z ?? w.isle.spire.z) < 26) return false;
   // Once there's nobody left to win over here, it doesn't wait for long.
-  return late < (w.s.won || w.s.isle === 'own' ? 30 : L.n ? 240 : 60);
+  return late < (settled(w) ? 30 : L.n ? 420 : 60);
 }
 // An errand for the big one. To the rest of the rules it's only out for a wander: nothing you could praise it for, and it teaches it
 // nothing. `say` is what its card says.
-const errand = (w, kid, say, steps) =>
-  (w.s.creature.plan = {
+const errand = (w, kid, say, steps) => {
+  w.s.creature.order = null;
+  return (w.s.creature.plan = {
     id: 'explore',
     steps,
     i: 0,
@@ -502,7 +505,10 @@ const errand = (w, kid, say, steps) =>
     kid,
     say,
   });
+};
 const near = (c, extra = 0) => 0.7 + bulk(c) * 0.55 + extra;
+
+const NOTHING = { do: 'anim', name: 'idle', t: 0.05 };
 
 function errands(w, R, L, dt) {
   const c = w.s.creature,
@@ -510,7 +516,9 @@ function errands(w, R, L, dt) {
   if (p && !calm(w))
     c.plan = null; // sticks can wait
   else if (p) mindPlan(w, R, L, p, dt);
-  R.stick = !!(p?.kid === 'stick' && p.i >= 2 && !p.put);
+  // Called away with a stick in its mouth, it brings the stick.
+  if (p?.kid === 'stick' && p.i >= 2) R.got = !p.put;
+  R.stick = !!R.got && (!!p || !!c.order || !c.plan) && !['sleep', 'eat'].includes(c.anim);
   if (p?.put && p.i === 4) p.say = 'on its way back to you';
   if (L.st === 'rest') {
     L.t -= dt;
@@ -529,13 +537,17 @@ function errands(w, R, L, dt) {
     back = o && w.s.t - o.t < 40 ? [{ do: 'goto', x: o.x, z: o.z, near: near(c, 3) }] : [];
   if (L.st === 'sticks' && L.t <= 0) {
     if (!L.n) Object.assign(L, nestSpot(w), { isle: w.s.isle });
-    L.t = L.n ? 60 : 20; // and if you call it away, it'll try again later
+    L.t = R.got ? 8 : L.n ? 40 : 15; // and if you call it away, it'll try again later
     const t = w.nearest(w.s.things, c.x, c.z, (o) => o.kind === 'tree' && o.mode === 'rest' && o.size > 0.4, 70),
       a = die(R) * 6.28,
       from = t || w.ashore(L.x + Math.cos(a) * 14, L.z + Math.sin(a) * 14);
     errand(w, 'stick', 'looking for something', [
-      { do: 'goto', x: from.x, z: from.z, near: near(c, 0.3) },
-      { do: 'anim', name: 'grab', t: 0.9 },
+      ...(R.got
+        ? [NOTHING, NOTHING]
+        : [
+            { do: 'goto', x: from.x, z: from.z, near: near(c, 0.3) },
+            { do: 'anim', name: 'grab', t: 0.9 },
+          ]),
       { do: 'goto', x: L.x, z: L.z, near: near(c, 0.5) },
       { do: 'anim', name: 'give', t: 1.1 },
       ...back,
