@@ -118,6 +118,8 @@ const SAY = [
   ['press and hold', 'hold a finger down'],
   // Letters.
   ['(press M)', '(tap More)'],
+  ['Press M and', 'Tap More and'],
+  ['Press H and sit', 'Tap Spire and sit'],
   ['(press M, then Wardrobe)', '(tap More, then Wardrobe)'],
   [' (E)', ''],
   [' (H)', ''],
