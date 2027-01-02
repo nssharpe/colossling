@@ -7,6 +7,7 @@
 Colossling is a free god game that runs in a web browser. You raise one creature. It learns from what you praise, what you scold
 and what it sees you do, and its own deeds make it kind or wicked. Its coat, face and posture change to match. Along the way there are
 seven islands to win over, giants to calm or wrestle, puzzles under old doors, and a small empty island to shape yourself.
+Islands you've finished write you letters about what you did there. And one day there's an egg.
 
 It's made in the spirit of old god games, and everything in it is original.
 
