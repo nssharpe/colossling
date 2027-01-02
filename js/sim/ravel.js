@@ -23,6 +23,8 @@ const TURN = [[0, 1, 3, 2], [2, 1, 3, 0], [2, 0, 1, 3], [0, 3, 2, 1], [3, 1, 2, 
 const SLOTS = []; for (let f = 1; f <= FLOORS; f++) for (const side of [0, 1]) { const q = Math.floor((f - 1) / LANDING), p = q * LANDING + TURN[q][(f - 1) % LANDING], kind = f === FLOORS ? ['stitch', 'glimmer'][side] : ORDER[(p * 2 + side) % ORDER.length]; SLOTS.push({ f, side, kind, lv: levelOf(f, kind) }); }
 // Spread along each level's list, easiest first, so the second half of a level is harder than the first.
 for (const a of SLOTS) { const all = SLOTS.filter((b) => b.kind === a.kind && b.lv === a.lv); a.i = (n) => Math.min(n - 1, Math.round(((all.indexOf(a) + 0.5) / all.length) * n - 0.5)); }
+// Left to that, the last two floors jump to several times as hard as the one before. These lead down to the bottom steadily instead (about 2400, 5000, 7300).
+for (const [f, kind, i] of [[FLOORS - 1, 'slide', 4], [FLOORS, 'glimmer', 10]]) SLOTS.find((a) => a.f === f && a.kind === kind).i = () => i;
 // The two Knots on a floor: { key, f (which floor), kind, lv, def }. Past the last planned floor they're the hardest ones there are, turned about.
 const made = new Map();
 export function floorKnots(f) {
