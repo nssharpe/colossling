@@ -2,9 +2,15 @@
 // back from visits. Each is a list of [shape, color, color at the top] for merge(), about the middle of its own spot, front toward +z.
 // The whole yard ends up as one mesh (kinView.js), so nothing here moves.
 import * as THREE from 'three';
-import { at, ball, lathe, lump, tube } from './scenery.js';
+import { at, ball, lathe, lump as rough, tube } from './scenery.js';
 import { makeRng } from '../util.js';
 
+// Uneven about its own middle, wherever it's been put.
+const lump = (g, k, seed) => {
+  g.computeBoundingBox();
+  const c = g.boundingBox.getCenter(new THREE.Vector3());
+  return rough(g.translate(-c.x, -c.y, -c.z), k, seed).translate(c.x, c.y, c.z);
+};
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z),
   cyl = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n),
   ring = (r, t, arc = 6.283, n = 16) => new THREE.TorusGeometry(r, t, 6, n, arc),
@@ -315,12 +321,12 @@ const nest = () => {
   // A round wall with a doorway painted dark, and something on top.
   walls = (c, r = 1.75, h = 1.75) => [
     [lump(at(cyl(r, r * 1.06, h, 18), 0, h / 2, 0), 0.05, 5), ...c],
-    [at(cyl(0.72, 0.72, 0.16, 16), 0, 0.72, r * 0.99, 1, 1, 1, 1.57), '#2c1f28'],
-    slab(1.44, 0.74, 0.16, 0, 0.37, r * 0.99, ['#2c1f28']),
+    [at(cyl(0.72, 0.72, 0.16, 16), 0, 0.72, r * 1.06, 1, 1, 1, 1.57), '#2c1f28'],
+    slab(1.44, 0.74, 0.16, 0, 0.37, r * 1.06, ['#2c1f28']),
   ],
   frame = (r, c = WOOD) => [
-    [at(ring(0.76, 0.1, 3.14), 0, 0.72, r * 1.03), ...c],
-    ...[-0.76, 0.76].map((x) => slab(0.2, 0.74, 0.2, x, 0.37, r * 1.03, c)),
+    [at(ring(0.76, 0.1, 3.14), 0, 0.72, r * 1.09), ...c],
+    ...[-0.76, 0.76].map((x) => slab(0.2, 0.74, 0.34, x, 0.37, r * 1.06, c)),
   ],
   hut = () => [
     ...walls(['#b58a5c', '#dcb888']),
@@ -371,7 +377,7 @@ const nest = () => {
     [at(cyl(0.85, 0.95, 1.8, 12), -0.9, 3.5, -0.7), ...SLATE],
     [at(cone(1.2, 1.5, 12), -0.9, 5.1, -0.7), ...PLUM],
     // Teeth over the door, and horns on everything.
-    ...[-0.5, -0.25, 0, 0.25, 0.5].map((x) => spike(x, 1.28 - Math.abs(x) * 0.35, 2.08, 0.34, 3.14, 0, CREAM, 0.1)),
+    ...[-0.5, -0.25, 0, 0.25, 0.5].map((x) => spike(x, 1.28 - Math.abs(x) * 0.35, 2.28, 0.34, 3.14, 0, CREAM, 0.1)),
     ...[-1, 1].flatMap((s) => [
       [
         tube(
@@ -428,11 +434,13 @@ const bed = (x, z, ry, n, w = 2.6) => {
       );
     return put(p, x, z, { ry });
   },
+  // Some of it goes round everything, and doesn't get any bigger when its keeper does.
+  edge = (p) => Object.assign(p, { edge: true }),
   border = (n, r, fn) =>
     round(n, (a, i) => {
       // Open at the front, where the path comes in.
       const f = Math.atan2(Math.sin(a - 1.57), Math.cos(a - 1.57));
-      return Math.abs(f) < 0.5 ? [] : fn(Math.cos(a) * r, Math.sin(a) * r, i, a);
+      return Math.abs(f) < 0.5 ? [] : fn(Math.cos(a) * r, Math.sin(a) * r, i, a).map(edge);
     }),
   biter = (x, z, k, ry) =>
     put(
@@ -481,12 +489,19 @@ const TRADE = {
       : border(14 + n * 6, 8.6, (x, z, i) => (i % 2 ? flower(x, z, PETALS[i % 6], 0.45, 1.2) : tuft(x, z, 1.1)))),
     ...(n > 2
       ? [
-          [at(ring(1.5, 0.13, 3.14), 0.6, 1.9, 8), ...LEAF],
-          ...[-1.5, 1.5].map((x) => post(0.6 + x, 1.9, 8, 0.1, LEAF)),
-          ...[...Array(11)].flatMap((_, i) => {
-            const a = (i / 10) * 3.14;
-            return [dot(0.6 + Math.cos(a) * 1.5, 1.9 + Math.sin(a) * 1.5, 8.1, 0.2, PETALS[i % 6])];
-          }),
+          ...put(
+            [
+              [at(ring(1.5, 0.13, 3.14), 0, 1.9, 0), ...LEAF],
+              ...[-1.5, 1.5].map((x) => post(x, 1.9, 0, 0.1, LEAF)),
+              ...[...Array(11)].flatMap((_, i) => {
+                const a = (i / 10) * 3.14;
+                return [dot(Math.cos(a) * 1.5, 1.9 + Math.sin(a) * 1.5, 0.1, 0.2, PETALS[i % 6])];
+              }),
+            ],
+            -1.9,
+            8.6,
+            { k: 1.2, ry: -0.15 },
+          ).map(edge),
         ]
       : []),
     // The can it does it with.

@@ -141,7 +141,7 @@ export const PLOT = {
     [7.2, 1.6],
     [4.9, 5.6],
   ],
-  shelf: [-3.4, 6.6],
+  shelf: [3.3, 8.7],
 };
 export const ROOM = 9.5;
 export const inYard = (K, [dx, dz]) => {
@@ -224,6 +224,11 @@ export function invite(w, isle) {
   w.s.little.guest = { isle, t: -14 };
   tell(w, 'invited', { name: kinOf(w.s, isle).name });
   return true;
+}
+// Time it was getting back.
+export function sendHome(w) {
+  const G = w.s.little?.guest;
+  if (G) G.t = Math.max(G.t, STAY + 0.01);
 }
 function beachFor(w) {
   const c = w.s.creature,
@@ -481,7 +486,10 @@ function perform(w, R, who, dt) {
     if (A.t > 0.7) next();
   } else if (verb === 'perch') {
     // Up on the big one's head, holding on by the ears.
-    if (A.t <= dt * 1.5) noise(w, who, 'giggle', { rate: 1.2 });
+    if (A.t <= dt * 1.5) {
+      noise(w, who, 'giggle', { rate: 1.2 });
+      tell(w, 'perch', { name: who.L.name, secs: p });
+    }
     const up = smoothstep(0, 1, clamp(A.t / 0.8));
     b.x = damp(b.x, c.x, 9, dt);
     b.z = damp(b.z, c.z, 9, dt);
@@ -799,7 +807,15 @@ function stepCatch(w, R, who, dt) {
   if (!e || e.gone) return endGame(w, R, who);
   const held = h.hold === e.id,
     top = b.y + b.size * 2.7 + 0.9;
-  if (held) G.st = 'wait';
+  if (held) {
+    G.st = 'wait';
+    G.yours = false;
+  }
+  // It comes down by your hand and stops there, so you don't spend the game chasing it downhill.
+  if (G.yours && e.mode === 'fly' && e.touched) {
+    Object.assign(e, { mode: 'rest', y: Math.max(0, w.h(e.x, e.z)), vx: 0, vy: 0, vz: 0 });
+    G.yours = false;
+  }
   if (G.st === 'hold') {
     // Got it. A look at you, and back it goes.
     e.mode = 'held';
@@ -808,6 +824,13 @@ function stepCatch(w, R, who, dt) {
       z: b.z + Math.cos(b.ry) * b.size * 0.9,
       y: b.y + b.size * 1.5,
     });
+    // From a long way off, it brings it closer first.
+    const off = reach(w, b);
+    if (off > (G.carry ? 14 : 24) && off < 120 && (G.carry = (G.carry || 0) + dt) < 12) {
+      scamper(w, b, h.x, h.z, 12, dt, 1.3);
+      G.t = 0;
+      return;
+    }
     faceTo(b, h.x, h.z, dt * 1.6);
     setAnim(b, G.t > 0.7 ? 'throw' : 'idle');
     if (G.t < 1.1) return;
@@ -825,7 +848,7 @@ function stepCatch(w, R, who, dt) {
       out: 0,
     });
     noise(w, who, 'whoosh', { v: 0.3, rate: 1.3 });
-    Object.assign(G, { st: 'wait', t: 0 });
+    Object.assign(G, { st: 'wait', t: 0, yours: true, carry: 0 });
     return;
   }
   if (G.st === 'wait') {
@@ -834,9 +857,9 @@ function stepCatch(w, R, who, dt) {
       Object.assign(G, { st: 'fetch', t: 0 });
     if (G.t > 45) return endGame(w, R, who);
     // Far enough off to be worth throwing to.
-    if (held && (d < 9 || d > 26)) {
+    if (held && (d < 8 || d > 20)) {
       const a = angleTo(h.x, h.z, b.x, b.z),
-        p = w.ashore(h.x + Math.sin(a) * 15, h.z + Math.cos(a) * 15);
+        p = w.ashore(h.x + Math.sin(a) * 12, h.z + Math.cos(a) * 12);
       if (!scamper(w, b, p.x, p.z, 2, dt)) return;
     }
     faceTo(b, h.x, h.z, dt);
@@ -1199,6 +1222,7 @@ export const wantText = (w, K) => {
     f = (t) => fill(w, K, t);
   return {
     want: f(`{k} wants ${D.want}.`),
+    short: f(`Wants ${D.want}.`),
     why: f(D.why),
     hints: current(w, K).map((o) => ({
       side: o.side || 0,

@@ -63,6 +63,14 @@ export const TALK = {
     'p:It’s nearly grown. It would like an island to look after, but only when you’re ready.',
     'u:Say not yet until it’s forty. It won’t mind. I would.',
   ],
+  grownup: [
+    'p:Look how big it’s getting! Click it, and it’ll tell you how it has been. Or it can show you around.',
+    'u:It has its own place, and nobody telling it what to do. I’m not jealous. I’m a bracelet.',
+  ],
+  grownwant: [
+    'p:It wants something! There’s always more than one way to help. Look under {n}’s card.',
+    'u:And one of them’s usually funny. I’ve marked that one for you.',
+  ],
   lessonsDone: [
     'p:That’s all the lessons! Reedmere and Highcairn have never heard of you. Grant their wishes, and they’ll talk of nothing else.',
     'u:Or frighten them. Both work. Just don’t do the same trick all day. Even terror gets boring.',

@@ -336,6 +336,11 @@ export class Controls {
     if (mode === 'shape') this.g.ui.shaper.up();
     else if (mode === 'none') this.g.ui.shaper.release();
     if (!w || !this.active) return;
+    if (mode === 'pan' && this.press?.yard && this.press.far < 7 && this.press.t < 0.45) {
+      const e = this.press.yard;
+      this.press = null;
+      return this.g.ui.little.kin.read(e);
+    }
     if (mode === 'pan' && this.press?.home && this.press.far < 7 && this.press.t < 0.45) {
       this.press = null;
       return this.g.ui.home.enter();

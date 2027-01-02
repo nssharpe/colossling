@@ -5,17 +5,18 @@ import * as THREE from 'three';
 import { merge, woollopGeometry } from './models.js';
 import { HOME, FLOCK, trade, leftThing, shelfOf } from './kinThings.js';
 import { PLOT, ROOM, inYard, jobOf, moodOf, sizeOf, stageOf } from '../sim/kin.js';
-import { damp, dist2, makeRng, smoothstep } from '../util.js';
+import { clamp, damp, dist2, makeRng, smoothstep } from '../util.js';
 
 const C = (c) => new THREE.Color(c),
   TURF = {
-    1: ['#6fae52', '#8cc763'],
+    1: ['#7da85c', '#97ba6c'],
     0: ['#9a8a5c', '#a9a468'],
     '-1': ['#5b4a48', '#77625a'],
   },
   RAIN = C('#a9dcff');
 
-const roomy = (size) => 0.95 + 0.34 * size,
+const tools = (size) => clamp(0.9 + 0.13 * size, 1, 1.4),
+  roomy = (size) => 0.95 + 0.34 * size,
   porch = (k) => [PLOT.home[0], PLOT.home[1] - (k - 1) * 1.4];
 // Everything in one list, each thing on its own spot. Spots are from the middle of the yard, front toward +z.
 export function yardParts(K, stage, grownTo) {
@@ -32,9 +33,13 @@ export function yardParts(K, stage, grownTo) {
   // It has to be able to get at least most of itself indoors.
   const k = roomy(grownTo);
   set(HOME(stage, mood), porch(k), 0, k);
-  set(trade(job, mood, stage), [0, 0]);
+  // The tools of its trade get bigger with it, about the spot where it stands.
+  const [wx, wz] = PLOT.work,
+    q = tools(grownTo);
+  for (const p of trade(job, mood, stage))
+    parts.push(p.edge ? p : [p[0].translate(-wx, 0, -wz).scale(q, q, q).translate(wx, 0, wz), ...p.slice(1)]);
   (K.done || []).forEach(([id, side], i) => set(leftThing(id, side), PLOT.left[i], -0.35 * (1 - i), 1.25));
-  set(shelfOf(K.got || []), PLOT.shelf, 0.25, 1.3);
+  set(shelfOf(K.got || []), PLOT.shelf, -0.2, 1.3);
   return parts;
 }
 export const yardKey = (s, K) =>
@@ -101,9 +106,15 @@ export class KinView {
     }
     const [mood, spots] = FLOCK[jobOf(K) + moodOf(K)] || [0, []];
     this.feel = mood;
-    this.flock = spots
-      .slice(0, 1 + stageOf(s, K))
-      .map(([x, z], i) => ({ ...inYard(K, [x, z]), ry: i * 1.9, y: 0, v: 0, t: i * 0.7 }));
+    const q = tools(sizeOf(s, K)),
+      [wx, wz] = PLOT.work;
+    this.flock = spots.slice(0, 1 + stageOf(s, K)).map(([x, z], i) => ({
+      ...inYard(K, [wx + (x - wx) * q, wz + (z - wz) * q]),
+      ry: i * 1.9,
+      y: 0,
+      v: 0,
+      t: i * 0.7,
+    }));
     const k = roomy(sizeOf(s, K)),
       [hx, hz] = porch(k),
       top = { 1: [1, 3.6, -0.7], 0: [-1.1, 4.2, -0.3] }[moodOf(K)];
