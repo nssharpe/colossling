@@ -3,7 +3,7 @@
 // and one handful of lights. js/sim/rings.js says who has earned what. Everything has three forms: kind, undecided and wicked.
 import * as THREE from 'three';
 import { clamp, lerp, damp, makeRng, smoothstep } from '../util.js';
-import { stagesOf, KIND_IDS } from '../sim/rings.js';
+import { stagesOf, KIND_IDS, STAGES } from '../sim/rings.js';
 import { SPEC, dye, flower, limb, spike, twig, tint } from './creatureView.js';
 import { FIT, loft } from './finery.js';
 
@@ -466,11 +466,12 @@ const WAYS = {
       for (let i = 0; i <= nu; i++) {
         const u = (i / nu) * 2 - 1,
           v = j / nv,
-          tongue = 0.72 + 0.28 * Math.abs(Math.sin(u * 5.2 + 0.6)),
-          x = u * S.half * 1.35 * (1 - 0.16 * v),
+          tongue = (0.72 + 0.28 * Math.abs(Math.sin(u * 5.2 + 0.6))) * (1 - 0.4 * u ** 4), // no corners
+          x = u * S.half * 1.35 * (1 - 0.3 * v * v),
           y = lerp(hi + 0.1, lerp(hi, lo, 0.62), v * tongue);
         spots.push(S.cast([x * 0.5, y - 0.05, S.W.chest[2]], [x, 0.24 * (1 - v), -0.62], 0, 0.1).p);
       }
+    const skin = spots.slice();
     for (let k = 0; k < 2; k++)
       for (let j = 0; j <= nv; j++)
         for (let i = 0; i <= nu; i++) {
@@ -490,9 +491,15 @@ const WAYS = {
           const i = Math.round(u * nu),
             j = Math.round(v * nv),
             p = spots[j * (nu + 1) + i],
-            edge = i === 0 || i === nu || j === 0 || j === nv,
-            out = unit([p[0], 0.15, p[2] - S.W.chest[2] + 0.1]);
-          return plus(p, out, edge ? -0.03 : 0.05 + 0.03 * Math.sin(i * 2.3 + j * 1.7));
+            out = unit([p[0], 0.15, p[2] - S.W.chest[2] + 0.1]),
+            off = plus(p, skin[j * (nu + 1) + i], -1), // it lies on the hide, and doesn't hang off it
+            far = Math.hypot(...off),
+            inside = smoothstep(0, 0.3, Math.min(u, 1 - u, v, 1 - v));
+          return plus(
+            plus(skin[j * (nu + 1) + i], off, Math.min(1, 0.035 / (far || 1))),
+            out,
+            lerp(-0.05, 0.05 + 0.025 * Math.sin(i * 2.3 + j * 1.7), inside),
+          );
         },
         (u, v, i, j) => cols[(i * 2 + j * 3 + ((i * j) % 3)) % cols.length],
         { open: true },
@@ -510,7 +517,7 @@ const WAYS = {
         y = lerp(hi + 0.02, lerp(hi, lo, 0.42), (i * 0.618) % 1),
         q = S.back(u * S.half * 1.1, y, 0.03),
         out = unit(plus(q.n, [0, 0.5, -0.4])),
-        spec = { bone: 'ribs', at: q.p, under: 'back' };
+        spec = { bone: 'ribs', at: q.p, under: 'back', step: i < 6 ? 0 : 1 };
       const cushion = (c) => along(set(bit(lump(0.085 * s, i, 0.1, 7, 5), c), [0, 0, 0], [1, 0.6, 1]), out);
       put(1, { ...spec, side: 'mid' }, group(cushion(GREENS[i % 4]), i % 3 ? null : fern(0.2 * s, '#8fc25e', i, out)));
       put(
@@ -639,20 +646,14 @@ const WAYS = {
       ),
     );
 
-    // The garden. Another head of leaves on the tree, things growing all around it, and a nest.
+    // Another head of leaves on it, and then some fruit.
+    put(2, { ...T, side: 'mid', step: 1 }, group(canopy(second, 0.2 * s, ['#8cbb5a', '#74a34b'], 9)));
+    put(2, { ...T, side: 'mid', step: 2 }, group(fruit(crown, 0.27 * s, '#d9703f', 6)));
+    put(2, { ...T, side: 'good', step: 1 }, group(canopy(second, 0.22 * s, ['#fff1ee', '#ffd3de'], 12)));
+    put(2, { ...T, side: 'good', step: 2 }, group(fruit(crown, 0.3 * s, '#ffb23f', 6)));
     put(
-      3,
-      { ...T, side: 'mid' },
-      group(canopy(second, 0.2 * s, ['#8cbb5a', '#74a34b'], 9), fruit(crown, 0.27 * s, '#d9703f', 6)),
-    );
-    put(
-      3,
-      { ...T, side: 'good' },
-      group(canopy(second, 0.22 * s, ['#fff1ee', '#ffd3de'], 12), fruit(crown, 0.3 * s, '#ffb23f', 6)),
-    );
-    put(
-      3,
-      { ...T, side: 'evil' },
+      2,
+      { ...T, side: 'evil', step: 1 },
       group(
         [
           [0.2, 0.22, 0.1],
@@ -661,18 +662,20 @@ const WAYS = {
         ].map((d) =>
           rope([second, plus(second, [d[0], d[1] * 0.3, d[2]], s), plus(second, d, s)], 0.022 * s, 0.005, '#2b2420'),
         ),
-        thorns(crown, 0.3 * s),
       ),
     );
+    put(2, { ...T, side: 'evil', step: 2 }, group(thorns(crown, 0.3 * s)));
+
+    // The garden: things growing all around the tree, and a nest in it.
     const nest = plus(crown, [0.02 * s, 0.21 * s, 0.02]); // on the very top, where everybody can see it
     for (const side of ['good', 'mid', 'evil'])
-      put(3, { ...T, side }, set(nested(side, s), side === 'evil' ? plus(nest, [0, -0.1 * s, 0]) : nest, 1.3));
+      put(3, { ...T, side }, group(set(nested(side, s), side === 'evil' ? plus(nest, [0, -0.1 * s, 0]) : nest, 1.3)));
     for (let i = 0; i < 8; i++) {
       const u = i / 7 - 0.5,
         x = u * S.half * 2.5,
         q = S.back(x, lerp(hi, lo, 0.02 + 0.26 * Math.abs(Math.sin(i * 2.1))), 0.05),
         out = unit(plus(q.n, [u * 0.6, 0.8, -0.3])),
-        spec = { bone: 'ribs', at: q.p, under: 'back' },
+        spec = { bone: 'ribs', at: q.p, under: 'back', step: i % 4 === 1 ? 1 : 0 },
         big = (0.1 + 0.03 * (i % 3)) * s;
       put(
         3,
@@ -784,7 +787,7 @@ const WAYS = {
       }
     });
     // Old scars, lying flat in its hide: three of them, raked across its front.
-    const scar = (from, to, aim, w, bone, max) => {
+    const scar = (from, to, aim, w, bone, max, step) => {
       const rows = [];
       for (let i = 0; i <= 8; i++) {
         const t = i / 8,
@@ -796,7 +799,7 @@ const WAYS = {
       const at = rows[4][1];
       put(
         1,
-        { bone, at },
+        { bone, at, step },
         group(
           ink(
             loft(
@@ -816,7 +819,15 @@ const WAYS = {
       for (let i = 0; i < 3; i++) {
         const y = S.W.chest[1] - 0.02 - i * 0.075,
           x = S.fit.rib[0];
-        scar([-x * 0.28, y + 0.11, S.W.chest[2]], [-x * 0.78, y - 0.06, S.W.chest[2]], [0, 0, 1], 0.026, 'ribs', 2);
+        scar(
+          [-x * 0.28, y + 0.11, S.W.chest[2]],
+          [-x * 0.78, y - 0.06, S.W.chest[2]],
+          [0, 0, 1],
+          0.026,
+          'ribs',
+          2,
+          i > 1 ? 1 : 0,
+        );
       }
 
     // Knuckles like boulders, shag around the wrists, and the beginnings of horns.
@@ -862,7 +873,7 @@ const WAYS = {
             const [tone, col] = c.split('*');
             put(
               2,
-              { bone: 'foreF' + q, at, side, under: 'arms' },
+              { bone: 'foreF' + q, at, side, under: 'arms', step: row },
               along(
                 group(
                   plate((0.2 + 0.03 * (i % 3)) * s, 0.068 * s, 0.045 * s, {
@@ -930,7 +941,12 @@ const WAYS = {
     }
     row.forEach(([bone, p, d, h], i) => {
       const k = i % 2 ? 1 : -1,
-        spec = { bone, at: plus(p, [k * 0.045 * s, 0, 0]), under: bone === 'ribs' ? 'garden' : 'back' },
+        spec = {
+          bone,
+          at: plus(p, [k * 0.045 * s, 0, 0]),
+          under: bone === 'ribs' ? 'garden' : 'back',
+          step: i > 5 ? 1 : 0,
+        },
         way = plus(d, [k * 0.16, 0, 0]),
         fin = (len, w, thick, o) =>
           along(
@@ -981,10 +997,10 @@ const WAYS = {
               plus(out, d, -0.7),
               k > 0 ? 0.6 : -0.6,
             ),
-          spec = { bone: 'foreF' + q, at: p, under: 'arms' };
-        put(3, { ...spec, side: 'mid' }, m({ tone: 'horn' }));
-        put(3, { ...spec, side: 'good' }, m({ tone: 'accent' }));
-        put(3, { ...spec, side: 'evil' }, m({ tone: 'horn', notch: 0.3, bend: 0.05, fx: [0, 0, 0.5] }));
+          spec = { bone: 'foreF' + q, at: p, under: 'arms', step: 2 };
+        put(2, { ...spec, side: 'mid' }, m({ tone: 'horn' }));
+        put(2, { ...spec, side: 'good' }, m({ tone: 'accent' }));
+        put(2, { ...spec, side: 'evil' }, m({ tone: 'horn', notch: 0.3, bend: 0.05, fx: [0, 0, 0.5] }));
       }
     });
 
@@ -1167,7 +1183,7 @@ const WAYS = {
         m.userData.tone = TONES.indexOf('magic');
         return lightUp(m, MARK);
       },
-      chest = { bone: 'ribs', at: heart, cling: true };
+      chest = { bone: 'ribs', at: heart, cling: true, step: 1 };
     put(
       1,
       { ...chest, side: 'good' },
@@ -1220,7 +1236,7 @@ const WAYS = {
             [1, 1.1, 1],
             [i, i * 2, i * 0.7],
           ),
-        spec = { bone: 'orbit', at };
+        spec = { bone: 'orbit', at, step: Math.max(0, i - 2) }; // three to begin with
       put(
         2,
         { ...spec, side: 'mid' },
@@ -1345,7 +1361,7 @@ const WAYS = {
         len = [0.24, 0.36, 0.45, 0.5, 0.48, 0.42, 0.34, 0.24][i],
         k = i % 2 ? 1 : -1,
         up = [Math.sin(k * 0.2) * (t > 0.1 ? 1 : 0), Math.cos(a * 0.85), Math.sin(a * 0.85)],
-        spec = { bone: 'head', at: q.p, under: 'head' };
+        spec = { bone: 'head', at: q.p, under: 'head', step: i > 0 && i < 6 ? 0 : 1 };
       for (const side of ['mid', 'good', 'evil']) {
         const bad = side === 'evil',
           l = len * (bad ? 1.1 : 1),
@@ -1398,7 +1414,7 @@ const WAYS = {
         const bad = side === 'evil';
         put(
           2,
-          { bone: tb, at, side },
+          { bone: tb, at, side, step: Math.max(0, Math.abs(i - 4) - 2) },
           group(
             strip(
               path,
@@ -1455,7 +1471,7 @@ const WAYS = {
               (u, v) => (u === 0 || u === 1 ? edge : shade(c0, c1)(u, v)),
               { over: 4, fx: (u, v) => [0, 0.95 * v, 0.25] },
             ),
-          spec = { bone: 'ribs', at: p.p, under: 'cape' };
+          spec = { bone: 'ribs', at: p.p, under: 'cape', step: i > 1 ? 1 : 0 };
         put(
           3,
           { ...spec, side: 'mid' },
@@ -1619,13 +1635,13 @@ const WAYS = {
         );
       };
       const ORDER = [
-        // stage, from, how long, how wide at the top and at the edge, is it the cap
-        [1, 0.02, 0.5, 0, 1.7, true],
-        [1, 0.34, 0.66, 1.15, 1.6, false],
-        [2, 0.84, 0.66, 1.05, 1.5, false],
-        [2, 1.34, 0.6, 1, 1.36, false],
+        // stage, rings past it, from, how long, how wide at the top and at the edge, is it the cap
+        [1, 0, 0.02, 0.5, 0, 1.7, true],
+        [1, 1, 0.34, 0.66, 1.15, 1.6, false],
+        [2, 0, 0.84, 0.66, 1.05, 1.5, false],
+        [2, 1, 1.34, 0.6, 1, 1.36, false],
       ];
-      ORDER.forEach(([stage, t0, len, r0, r1, cap], i) => {
+      ORDER.forEach(([stage, step, t0, len, r0, r1, cap], i) => {
         for (const side of ['mid', 'good', 'evil']) {
           const g = group(band(side, t0, len, r0, r1, i * 1.3 + 1, cap));
           if (side === 'evil')
@@ -1663,6 +1679,7 @@ const WAYS = {
               share: i < 2 ? 0.3 : 0.2,
               at: joint,
               side,
+              step,
             },
             g,
           );
@@ -1702,7 +1719,7 @@ const WAYS = {
             bad = side === 'evil';
           put(
             2,
-            { bone: 'chest', at, side, under: 'mane' },
+            { bone: 'chest', at, side, under: 'mane', step: i > 1 ? 2 : 0 },
             along(
               group(
                 plate(h * (bad ? 1.25 : 1), h * (bad ? 0.34 : 0.36), 0.05 * s, {
@@ -1753,7 +1770,7 @@ const WAYS = {
         ])
           put(
             3,
-            { bone, at: pts[0], side, under },
+            { bone, at: pts[0], side, under, step: bone.startsWith('leg') || bone.startsWith('shin') ? 1 : 0 },
             group(
               strand(line, (v) => w * (1 - 0.6 * v) * (1 + 0.12 * Math.sin(v * 25)), 16, c, c2, 0, 0.9),
               side === 'good'
@@ -2219,9 +2236,8 @@ function weave(view, now) {
     v = new THREE.Vector3(),
     nm = new THREE.Matrix3();
   const partOf = (p) => {
-    const same = (o) => o.kind === p.kind && o.stage === p.stage && o.side === p.side && o.under === p.under;
-    let i = parts.findIndex(same);
-    if (i < 0) i = parts.push({ kind: p.kind, stage: p.stage, side: p.side, under: p.under }) - 1;
+    let i = parts.findIndex((o) => samePart(o, p));
+    if (i < 0) i = parts.push({ kind: p.kind, stage: p.stage, step: p.step || 0, side: p.side, under: p.under }) - 1;
     return i;
   };
   const add = (p, obj, at, weigh) => {
@@ -2346,6 +2362,10 @@ function weave(view, now) {
 
 // Made once for each creature and set of stages, and shared: its statues and pictures want the same one.
 const woven = new Map();
+// A piece with a step waits for that many rings of its kind past the ones its stage wanted, so there's something new in between.
+const samePart = (o, p) =>
+    o.kind === p.kind && o.stage === p.stage && o.step === (p.step || 0) && o.side === p.side && o.under === p.under,
+  past = (now, p) => now.count[p.kind] - STAGES[p.stage - 1];
 function geometryFor(view, now) {
   const key = [view.species, ...KIND_IDS.map((k) => now[k]), now.all].join();
   let g = woven.get(key);
@@ -2462,6 +2482,8 @@ export class RingsView {
         changed = true;
         for (let n = this.now[k] + 1; n <= now[k] && !first; n++) this.born[k + n] = t;
       }
+    for (const k of KIND_IDS)
+      for (let n = this.now.count[k] + 1; n <= now.count[k] && !first; n++) this.born[`${k}#${n}`] = t;
     if (now.all && !this.now.all && !first) this.born.all1 = t;
     if (first) this.born = {};
     this.now = now;
@@ -2472,9 +2494,7 @@ export class RingsView {
       this.mesh.geometry = some ? geometryFor(view, now) : blank();
       this.parts = this.mesh.geometry.userData.parts || [];
       this.parts.forEach((p, i) => {
-        const j = was
-          ? was.findIndex((o) => o.kind === p.kind && o.stage === p.stage && o.side === p.side && o.under === p.under)
-          : -1;
+        const j = was ? was.findIndex((o) => samePart(o, p)) : -1;
         this.size[i] = j < 0 ? -1 : sizes[j];
       });
       u.uHinge.value.set(...(this.mesh.geometry.userData.hinge || [0, 0, 0]));
@@ -2502,11 +2522,16 @@ export class RingsView {
         garden: now.t > 1 || wear.back ? 0 : 1,
       };
     this.parts.forEach((p, i) => {
+      const over = p.kind === 'all' ? 0 : past(now, p);
+      if (p.step > over) {
+        u.uGrow.value[i >> 2].setComponent(i & 3, 0);
+        return void (this.size[i] = -1);
+      }
       const more = p.kind === 'w' && p.stage === 2 ? 0.2 : 0.06,
-        to =
-          side[p.side] * (p.under ? cover[p.under] : 1) * (1 + more * (p.kind === 'all' ? 0 : now[p.kind] - p.stage)),
+        grown = p.kind === 'all' ? 1 : 1 + more * (now[p.kind] - p.stage) + 0.012 * Math.min(6, over - p.step), // and a bit for every ring
+        to = side[p.side] * (p.under ? cover[p.under] : 1) * grown,
         at = (this.size[i] = first || this.size[i] < 0 ? to : damp(this.size[i], to, 2.6, dt)),
-        born = this.born[p.kind + p.stage];
+        born = this.born[p.step ? `${p.kind}#${STAGES[p.stage - 1] + p.step}` : p.kind + p.stage];
       u.uGrow.value[i >> 2].setComponent(
         i & 3,
         at < 0.004 ? 0 : at * (born === undefined ? 1 : Math.max(0, rise(t - born))),

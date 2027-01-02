@@ -343,7 +343,10 @@ test('the stages are spread out, and the fourth wants more than the islands have
     STAGES,
     [...STAGES].sort((a, b) => a - b),
   );
-  assert.deepEqual(stagesOf('tt'), { t: 1, w: 0, b: 0, h: 0, s: 0, n: 2, all: false });
+  assert.deepEqual(stagesOf('tt'), {
+    ...{ t: 1, w: 0, b: 0, h: 0, s: 0, n: 2, all: false },
+    count: { t: 2, w: 0, b: 0, h: 0, s: 0 },
+  });
   assert.equal(stagesOf('t'.repeat(32)).t, 3);
   assert.equal(stagesOf('t'.repeat(33)).t, 3);
   assert.equal(stagesOf('t'.repeat(34)).t, 4);

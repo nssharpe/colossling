@@ -263,10 +263,10 @@ export const kindsOf = (r) =>
   (Array.isArray(r) ? r.map((x) => (typeof x === 'string' ? x[0] : '')).join('') : typeof r === 'string' ? r : '')
     .replace(/[^twbhs]/g, '')
     .slice(0, RINGS);
-// { t, w, b, h, s: 0 to 4, n, all }, from a creature's rings or from the short form a picture keeps. Rubbish gives none.
+// { t, w, b, h, s: 0 to 4, count: how many of each, n, all }, from a creature's rings or from the short form a picture keeps. Rubbish gives none.
 export function stagesOf(rings) {
   const r = kindsOf(rings),
-    out = { t: 0, w: 0, b: 0, h: 0, s: 0, n: r.length, all: r.length >= RINGS };
+    out = { t: 0, w: 0, b: 0, h: 0, s: 0, count: {}, n: r.length, all: r.length >= RINGS };
   for (const k of KIND_IDS) {
     let n = 0,
       late = 0;
@@ -275,6 +275,7 @@ export function stagesOf(rings) {
         n++;
         if (i >= LAST) late++;
       }
+    out.count[k] = n;
     out[k] = n < STAGES[0] ? 0 : n < STAGES[1] ? 1 : n < STAGES[2] ? 2 : n < STAGES[3] || late < LATE ? 3 : 4;
   }
   return out;
