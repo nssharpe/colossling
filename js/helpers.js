@@ -23,6 +23,7 @@ import { winksAll } from './sim/winks.js';
 import { WILD_IDS, ownOpen } from './sim/unmade.js';
 import { ISLES } from './sim/isles.js';
 import { wayTo } from './ways.js';
+import { met, pacing } from './pace.js';
 import { awake } from './sim/titans.js';
 import { TITANS } from './sim/titans.js';
 import { loadAll, sync, saveAll } from './store.js';
@@ -274,7 +275,12 @@ export class Helpers {
         way: fire.way,
       });
     const shrinkable = () => {
-      if (this.ui.small.ready && !s.tiny.been && (s.won || h.spire !== undefined || s.isle === 'own'))
+      if (
+        this.ui.small.ready &&
+        !s.tiny.been &&
+        met(s, 'small') &&
+        (s.won || h.spire !== undefined || s.isle === 'own')
+      )
         this.say('small', {}, undefined, { soon: true });
     };
     if (s.isle === 'own') {
@@ -291,15 +297,15 @@ export class Helpers {
       if (this.stuck > 40) this.say(`stuck_${id}`);
       return;
     }
-    if (this.ui.home.ready && h.home === undefined && !s.tussle) this.say('spire');
+    if (this.ui.home.ready && h.home === undefined && !s.tussle && met(s, 'spire')) this.say('spire');
     shrinkable();
     if (s.tiny.been && !s.tune.length && h.smallBack !== undefined && s.t - h.smallBack > 60) this.say('tune');
     const ball = theBall(w);
-    if (ball?.mode === 'rest' && !record(w).thrown) this.say('ball');
+    if (ball?.mode === 'rest' && !record(w).thrown && met(s, 'ball')) this.say('ball');
     const held = w.hand.hold && w.get(w.hand.hold);
     if (held?.kind === 'rock' && w.h(w.hand.x, w.hand.z) < 1.4 && !record(w).skips)
       this.say('skiphint', {}, undefined, { soon: true });
-    if (h.canbuild === undefined && h.build === undefined) {
+    if (h.canbuild === undefined && h.build === undefined && met(s, 'build')) {
       const v = s.villages.find((o) => canBuild(w, o));
       if (v) this.say('canbuild', { v: v.name }, undefined, { way: { village: v.id } });
     }
@@ -327,6 +333,7 @@ export class Helpers {
     if (D?.open && !Object.keys(s.knots).length && s.t - (D.at || 0) > 40)
       this.say('knots', {}, undefined, { way: { at: { x: D.x, z: D.z } } });
     if (D?.open && ravelOpen(s) && !s.ravel.n) this.say('ravel');
+    if (pacing(s)) return; // small talk can wait while there are still new things to meet
     if (c.anim === 'sleep' || c.plan?.id === 'sleep') this.say('sleep');
     if (w.night > 0.5 && s.isle !== 'gloam') this.say('night');
     if (a > 0.45) this.say('kindly');

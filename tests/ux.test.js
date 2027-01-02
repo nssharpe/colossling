@@ -6,11 +6,12 @@ import { two } from './lib/cloudlab.js';
 import * as store from '../js/store.js';
 import { startAt } from '../tools/pace.mjs';
 import { IDEAS } from '../js/talk.js';
+import { met, startPace } from '../js/pace.js';
 import { wayTo } from '../js/ways.js';
 import { tally, extras } from '../js/sim/tally.js';
 import { canSail } from '../js/sim/voyage.js';
 import { KNOTS } from '../js/sim/knots.js';
-import { stopWith } from '../js/panels.js';
+import { stopWith, knackText } from '../js/panels.js';
 import { PERILS } from '../js/sim/perils.js';
 import { News, Habits, stay } from '../js/news.js';
 import { startTussle, strawFoe } from '../js/sim/tussle.js';
@@ -430,4 +431,98 @@ test('nobody says it’s going well while a village that believes in you burns o
   assert.equal(H.queue[0].key, 'ate', 'the second time somebody is eaten counts too');
   H.poke('u');
   assert.match(H.now.lines[0].text, /one less person/);
+});
+test('a village that doesn’t believe yet says how to win it, instead of listing what it can’t build', () => {
+  const w = wishes(),
+    { ui } = play(w),
+    v = w.s.villages[1];
+  Object.assign(v, { want: 'wood', seen: { bounty: 3.4, dance: 5 } });
+  const html = ui.panels.unwon(v);
+  for (const t of [
+    /What they need now:<\/b> Wood/,
+    /Granting wishes counts most/,
+    /seen Bounty a lot/,
+    /A dance wins love/,
+  ])
+    assert.match(html, t);
+  assert.doesNotMatch(html, /undefined|data-b=/);
+});
+test('winning a village is a moment of its own, and then gets out of the way', () => {
+  const w = wishes(),
+    { ui } = play(w),
+    v = w.s.villages[1],
+    m = $('#moment');
+  ui.enter();
+  v.faithful = true;
+  w.s.villages[2].faithful = false;
+  $('#screen').hidden = true;
+  assert.equal(ui.won(v), true);
+  assert.equal(m.hidden, false);
+  assert.match(m.innerHTML, /believes in you!.*2 of 3 villages.*Choose what they build/s);
+  for (let i = 0; i < 40; i++) ui.tickNews(0.5);
+  assert.equal(m.hidden, true);
+  w.s.trial = {};
+  assert.equal(ui.won(v), false, 'not on top of a challenge');
+});
+test('the first knack opens by itself, once the player’s hand is free', () => {
+  const w = open(save('v1-won')),
+    { ui, g, c } = play(w),
+    C = w.s.creature;
+  let shown = 0;
+  ui.panels.knacks = () => {
+    shown++;
+    w.s.heard.firstknack = 1;
+  };
+  c.closeUp = () => {};
+  Object.assign(C, { choices: [['wrestler', 'spark', 'nightowl']], knacks: [] });
+  w.s.wishes.open = {};
+  w.s.heard = {};
+  ui.enter();
+  $('#screen').hidden = true;
+  w.hand.hold = 5;
+  for (let i = 0; i < 20; i++) ui.tickNews(0.5);
+  assert.equal(shown, 0, 'not while something is being carried');
+  w.hand.hold = null;
+  for (let i = 0; i < 20; i++) ui.tickNews(0.5);
+  assert.equal(shown, 1, 'and only the first time');
+  assert.equal(g.paused, false);
+  assert.match(knackText('wrestler'), /tussles/);
+  assert.match(knackText('thickhide'), /[Tt]ussle/);
+});
+test('after the lessons the main goal comes first, then the wish, and new things arrive one at a time', () => {
+  const w = wishes(),
+    { ui } = play(w),
+    s = w.s;
+  s.won = null;
+  s.heard = {};
+  s.wishes.quick = false;
+  s.wishes.open = {};
+  s.villages[1].faithful = false;
+  for (const k of ['spire', 'small', 'build', 'ball', 'dream', 'percent', 'whelks'])
+    assert.equal(met(s, k), true, `${k}: a game from before this has everything`);
+  startPace(s);
+  ui.enter();
+  const id = w.isle.tales[0];
+  s.wishes.open = { [id]: { since: s.t, ...(id === 'child' ? { fid: -1 } : {}) } };
+  assert.equal(ui.story, 'main');
+  ui.goal = null;
+  assert.match(ui.goalNow().title, /^Win over/);
+  assert.match(ui.goalNow().text, /wishes counts most.*same one again counts for less/);
+  const from = s.t,
+    seen = [];
+  for (let i = 0; i < 600; i++) {
+    s.t = from + i;
+    if (i === 31) assert.equal(ui.story, id, 'then it’s the wish’s turn');
+    for (const k of ['spire', 'small', 'build', 'ball', 'dream', 'percent', 'whelks'])
+      if (met(s, k) && !seen.some((o) => o[0] === k)) seen.push([k, i]);
+  }
+  assert.equal(seen.length, 7);
+  seen.forEach(([k, at], i) => assert.ok(at - (seen[i - 1]?.[1] ?? 0) >= 60, `${k} at ${at}`));
+  s.t = from;
+  ui.turnTo(id);
+  assert.equal(ui.story, id, 'a player who asks for the wish gets it');
+  s.heard = {};
+  s.wishes.quick = true;
+  startPace(s);
+  assert.equal(met(s, 'whelks'), true, 'skipping the lessons skips the waiting, too');
 });

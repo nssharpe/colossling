@@ -6,6 +6,7 @@ import { ACTIONS, SPECIES, opinion, alignWord } from './sim/brain.js';
 import { bulk, feedbackTarget, creatureThought } from './sim/creature.js';
 import { folkThought } from './sim/village.js';
 import { LESSONS, wishInfo, isleEnding } from './sim/wishes.js';
+import { met, goalFirst } from './pace.js';
 import { TITANS, awake } from './sim/titans.js';
 import { TRIALS } from './sim/trials.js';
 import { TOWN, canBuild } from './sim/town.js';
@@ -76,6 +77,14 @@ const doneIn = (s) => {
     return 0;
   }
 };
+// A village on a good day, or a village keeping its head down.
+const village = (love) =>
+  `<svg viewBox="0 0 120 100" width="120" height="100" aria-hidden="true">${
+    love
+      ? '<g class="rays" stroke="#ffc857" stroke-width="4" stroke-linecap="round"><path d="M60 34V22M38 40l-7-10M82 40l7-10M22 54l-11-6M98 54l11-6"/></g><circle cx="60" cy="56" r="17" fill="#ffc857"/>'
+      : '<g class="rays" fill="#ff8a66"><path d="M46 8 34 30h9l-7 18 21-26H47l8-14z"/></g><path d="M62 34a14 14 0 0 1 27-5 11 11 0 0 1 3 21H64a8 8 0 0 1-2-16z" fill="#5b7f88"/>'
+  }<path d="M4 92c16-16 96-20 112 0z" fill="${love ? '#9fd88a' : '#3d6670'}"/><g fill="#fff6e4"><path d="M22 66h20v18H22zM50 62h22v20H50zM80 68h18v16H80z"/></g><g fill="${love ? '#e5734f' : '#7c5a86'}"><path d="M18 67 32 53l14 14zM45 63l16-16 16 16zM76 69l13-13 13 13z"/></g><g fill="${love ? '#4f7f9a' : '#ffc857'}"><path d="M29 73h6v11h-6zM58 70h6v12h-6zM86 74h6v10h-6z"/></g></svg>`;
+
 export class UI {
   constructor(game) {
     this.g = game;
@@ -102,7 +111,7 @@ export class UI {
     <section id="storm" class="panel" hidden aria-live="polite"><b></b> <span></span> <button class="link" id="seestorm" hidden>Show me</button></section>
     <section id="giant" class="panel" hidden><header><b></b><button class="link" id="seegiant">Show me</button></header><div class="gauge"><i class="calm"></i><i class="hurt"></i></div><div class="ends"><span id="gc"></span><span id="gh"></span></div><p></p></section>
     <section id="trial" class="panel" hidden><h2></h2><div class="time"></div><div class="score"></div><p></p><button class="link" id="quittrial">Give up</button></section>${BOUT.top}</div>
-  <div id="ask" class="panel" hidden></div>
+  <section id="moment" class="panel" role="status" hidden></section><div id="ask" class="panel" hidden></div>
   <section id="beast" class="panel" hidden>
     <header><h2></h2><button class="link" id="mindbtn" title="What it has learned (M)">Mind</button></header>
     <p id="thought"></p>
@@ -494,6 +503,9 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     $('#hud').hidden = false;
     this.goal = this.wish = this.newer = null;
     this.busy = undefined;
+    this.knackIn = this.knackSeen = undefined;
+    this.turned = this.opening = false;
+    $('#moment').hidden = true;
     this.news.clear();
     this.lines = [];
     $('#toasts').innerHTML = '';
@@ -514,6 +526,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
   // Time only passes for the news while it can be read: not behind a card, and not during a fight.
   tickNews(dt) {
     if (!$('#screen').hidden) return;
+    this.tickMoment(dt);
     const st = this.g.world?.s.tussle?.st,
       up = this.news.tick(dt, innerHeight <= 700 ? 1 : 3, !!st && st !== 'after'),
       box = $('#toasts'),
@@ -527,6 +540,72 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       }
     for (const n of fresh) box.append(n.el);
     this.lines = [...up];
+  }
+  // Is the player's hand free, and nothing else going on? Then something small can happen in the middle of the screen.
+  get free() {
+    const g = this.g,
+      w = g.world,
+      C = g.controls;
+    return (
+      g.playing &&
+      !g.paused &&
+      !g.sailing &&
+      !w.hand.hold &&
+      !w.hand.charge &&
+      !C.casting &&
+      !C.mode &&
+      this.bannerUp &&
+      !this.shaper.here &&
+      !document.body.classList.contains('finale')
+    );
+  }
+  // A village has just started to believe. True if it gets its moment; if not, it's ordinary news.
+  won(v) {
+    const s = this.g.world.s,
+      here = s.villages,
+      ours = here.filter((o) => o.faithful).length,
+      last = ours === here.length;
+    if (!this.bannerUp || (last && !(s.titan && !s.titan.done))) return false; // the island's own ending is about to begin
+    const m = $('#moment'),
+      love = v.love >= v.fear;
+    this.news.note(`${v.name} believes in you!`, 'good');
+    m.innerHTML = `${village(love)}<div><h2>${esc(v.name)} believes in you!</h2><p>${love ? 'They’re waving at the sky. Somebody has made you a cake, and can’t work out how to send it up.' : 'They’ve gone very quiet, and they all look up before they cross the road.'}</p><p>${last ? 'That’s every village here.' : `That’s ${ours} of ${here.length} villages.`} Your power reaches all around it now, and they’ll build what you choose.</p><div class="row"><button data-v="${esc(v.id)}">Choose what they build</button><button class="link" data-see>Show me</button><button class="link" data-done>Close</button></div></div>`;
+    m.className = `panel ${love ? 'love' : 'fear'}`;
+    m.hidden = false;
+    this.momentLeft = 14;
+    m.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      m.hidden = true;
+      if (b.dataset.v) this.panels.village(b.dataset.v);
+      else if ('see' in b.dataset) this.g.controls.seeTo(v.x, v.z, 44);
+    };
+    if (this.free) this.g.controls.seeTo(v.x, v.z, 44);
+    return true;
+  }
+  // Counts down whatever is having its moment, and starts the next one when there's a quiet second for it.
+  tickMoment(dt) {
+    const m = $('#moment'),
+      w = this.g.world,
+      c = w.s.creature;
+    if (!m.hidden && $('#screen').hidden) {
+      if (!this.bannerUp) m.hidden = true;
+      else if (!m.matches(':hover') && !m.contains?.(document.activeElement) && (this.momentLeft -= dt) < 0)
+        m.hidden = true;
+    }
+    // The first knack isn't a button to notice. The creature comes up close, and then it's the player's choice.
+    if (c?.choices?.length && !c.knacks?.length && w.s.heard?.firstknack === undefined && this.free && m.hidden) {
+      this.knackIn = (this.knackIn ?? 2.5) - dt;
+      if (this.knackIn < 1.4 && !this.knackSeen) {
+        this.knackSeen = true;
+        this.g.controls.closeUp(c, 7 + 4.5 * c.size * (c.big || 1), 3);
+        for (const a of [0, 2, 4]) w.fx('party', c.x + Math.cos(a) * 3, c.z + Math.sin(a) * 3, { y: c.y + 3 * c.size });
+      }
+      if (this.knackIn < 0) {
+        this.knackIn = this.knackSeen = undefined;
+        this.panels.knacks();
+      }
+    } else this.knackIn = this.knackSeen = undefined;
   }
   // Is there a place at the top for the weather warning just now?
   get bannerUp() {
@@ -580,10 +659,19 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
   // Which wish is on the card, or 'main'. It stays until it's settled or the player turns to another.
   get story() {
     const s = this.g.world.s,
-      open = Object.keys(s.wishes.open);
+      open = Object.keys(s.wishes.open),
+      main = s.villages.some((v) => !v.faithful) || awake(s.titan);
+    // Straight after the lessons the main goal goes first, so nobody starts on wishes without knowing what they're for.
+    if (main && goalFirst(s) && !this.turned) {
+      this.opening = true;
+      return (this.wish = 'main');
+    }
+    if (this.opening) {
+      this.opening = false;
+      if (this.wish === 'main' && !this.turned) this.wish = null;
+    }
     if (open.includes(this.wish)) return this.wish;
     if (!open.length) return (this.wish = null);
-    const main = s.villages.some((v) => !v.faithful) || awake(s.titan);
     // A wish that turns up while they're busy with the main goal waits on the card's second line.
     if (main && (this.wish === 'main' || (!this.wish && this.working))) return (this.wish = 'main');
     return (this.wish = open[0]);
@@ -595,6 +683,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
   // The player asked for this one.
   turnTo(id) {
     this.wish = id;
+    this.turned = true;
     if (id === this.newer) this.newer = null;
     this.busy = this.g.world.s.t;
     this.goal = null;
@@ -664,7 +753,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       return {
         more: ids.length,
         title: `Win over ${left[0].name}`,
-        text: `Call your creature there so your power reaches, then amaze people. Kindness works. So does terror. Repeats impress them less.`,
+        text: 'Call your creature there so your power reaches. Granting wishes counts most. Miracles help too, but the same one again counts for less. Kindness works. So does terror.',
         at: left[0],
       };
     if (awake(T))
@@ -752,10 +841,11 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     this.villages(s);
     this.panels.hud();
     this.bouts.hud();
-    $('#donebtn').hidden = $('#homebtn').hidden;
     this.put('#donebtn', `${this.g.done?.pct ?? 0}%`);
-    $('#homebtn').hidden = !this.home.ready || !!s.trial || !!s.tussle;
-    $('#smallbtn').hidden = !this.small.ready || $('#homebtn').hidden;
+    const busy = !!s.trial || !!s.tussle;
+    $('#homebtn').hidden = !this.home.ready || busy || !met(s, 'spire');
+    $('#smallbtn').hidden = !this.small.ready || !this.home.ready || busy || !(met(s, 'small') || s.tiny.been);
+    $('#donebtn').hidden = !this.home.ready || busy || !met(s, 'percent');
     $('#smallbtn').classList.toggle('fresh', !s.tiny.been);
     const c = s.creature;
     $('#beast').hidden = !c;
@@ -790,7 +880,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
             .filter(Boolean)
             .join('. '),
         );
-      $('#dreambtn').hidden = c.anim !== 'sleep' || !this.small.ready;
+      $('#dreambtn').hidden = c.anim !== 'sleep' || !this.small.ready || !met(s, 'dream');
       $('#findbtn').setAttribute('aria-pressed', !!this.g.controls.follow);
       if (!$('#mind').hidden) this.mind();
     }
@@ -851,11 +941,11 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       this.write(
         b,
         '.small',
-        `${!v.pop ? 'Empty. A boat is on its way' : v.faithful ? `Believes · ${Number(v.pop)} ${v.pop === 1 ? 'person' : 'people'}` : `Belief ${Math.round(belief(v))} of ${need(v)}`}${want && v.pop ? ` · ${want}` : ''}`,
+        `${!v.pop ? 'Empty. A boat is on its way' : v.faithful ? (v.pop === 1 ? '1 person believes' : `${Number(v.pop)} people believe`) : `Belief ${Math.round(belief(v))} of ${need(v)}`}${want && v.pop ? ` · ${want}` : ''}`,
       );
       this.write(b, '.mix .love', love ? `Love ${love}` : '');
       this.write(b, '.mix .fear', fear ? `Fear ${fear}` : '');
-      if (look) b.querySelector('.todo').hidden = !canBuild(this.g.world, v);
+      if (look) b.querySelector('.todo').hidden = !canBuild(this.g.world, v) || !met(s, 'build');
     });
   }
   write(box, sel, text) {
