@@ -7,6 +7,7 @@ import { bulk, feedbackTarget, creatureThought } from './sim/creature.js';
 import { folkThought } from './sim/village.js';
 import { LESSONS, wishInfo, isleEnding } from './sim/wishes.js';
 import { met, goalFirst } from './pace.js';
+import { takeTo } from './ways.js';
 import { TITANS, awake } from './sim/titans.js';
 import { TRIALS } from './sim/trials.js';
 import { TOWN, canBuild } from './sim/town.js';
@@ -105,7 +106,7 @@ export class UI {
     this.toasts = [];
     this.root.innerHTML = `
 <div id="hud" hidden>
-  <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div>
+  <div id="names" aria-hidden="true" hidden></div><div id="bubble" hidden aria-hidden="true"></div><div id="toward" class="panel" hidden aria-hidden="true"><b></b><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 9h9V3l10 9-10 9v-6H3z" fill="currentColor"/></svg></div>
   <p id="newgoal" class="unseen" aria-live="polite"></p><section id="goal" class="panel"><h2></h2><p></p><button class="link" id="main" hidden></button><div class="row"><button class="link" id="showme">Show me</button><button class="link" id="other" hidden></button><button class="link" id="skip" hidden>Skip the lessons</button></div></section>
   <div id="top"><div id="villages"></div>
     <section id="storm" class="panel" hidden aria-live="polite"><b></b> <span></span> <button class="link" id="seestorm" hidden>Show me</button></section>
@@ -303,10 +304,11 @@ export class UI {
     document.body.classList.remove('finale');
     $('#hud').hidden = true;
     this.news.log = [];
-    const d = sync();
+    const d = sync(),
+      stranger = cloud.ready() && !cloud.player() && !d.slots.some(Boolean); // nothing here yet, so there's only one thing to do
     const s = this
-      .show(`<div class="card title"><h1>Colossling</h1><p class="lead">You are the hand over a scatter of small islands. Raise something enormous.</p>${problem ? `<p class="problem">${problem}</p>` : ''}
-<div class="slots">${d.slots.map((x, i) => (x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${cloud.cloud.clash[i] ? 'Played on two computers. Choose which to keep' : `${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min${x.state?.creature ? ` · ${doneIn(x.state)}% done` : ''}`}</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Delete</button></span></div>` : !cloud.ready() ? `<div class="slot"><button class="big new" disabled><strong>Slot ${i + 1}</strong><span>Waiting for your games</span></button></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`)).join('')}</div>
+      .show(`<div class="card title"><h1>Colossling</h1><p class="lead">A god game. You’re a giant hand over a few small islands. Hatch a creature, raise it kind or wicked, and win over everybody who lives there.</p>${problem ? `<p class="problem">${problem}</p>` : ''}
+${stranger ? '<div class="row play"><button class="big go" data-new="0">Play</button><button class="link" data-open="0">Load from a file</button></div>' : ''}<div class="slots"${stranger ? ' hidden' : ''}>${d.slots.map((x, i) => (x ? `<div class="slot"><button class="big" data-load="${i}">${x.state?.creature ? `<img class="face" data-face="${i}" alt="">` : `<span class="face">${eggArt(x.species)}</span>`}<strong>${esc(x.name)}</strong><span>${cloud.cloud.clash[i] ? 'Played on two computers. Choose which to keep' : `${SPECIES[x.species]?.name || ''}, ${alignWord(x.align).toLowerCase()} · ${Number(x.mins)} min${x.state?.creature ? ` · ${doneIn(x.state)}% done` : ''}`}</span></button><span class="side"><button class="link" data-save="${i}">Save to a file</button><button class="link" data-clear="${i}">Delete</button></span></div>` : !cloud.ready() ? `<div class="slot"><button class="big new" disabled><strong>Slot ${i + 1}</strong><span>Waiting for your games</span></button></div>` : `<div class="slot"><button class="big new" data-new="${i}"><strong>New game</strong><span>Slot ${i + 1}</span></button><span class="side"><button class="link" data-open="${i}">Load from a file</button></span></div>`)).join('')}</div>
 ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start another game or load one from a file, delete one first. You can save it to a file before you do.</p>' : ''}${this.account.line()}
 <div class="row"><button class="link" id="snd"></button><button class="link" id="full">Full screen</button>${fresh.canInstall() ? '<button class="link" id="install">Install</button>' : ''}</div></div>`);
     if ($('#install', s)) $('#install', s).onclick = () => fresh.install();
@@ -393,7 +395,7 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
     const have = Object.entries(SPECIES).filter(([k, v]) => !v.from || loadAll().eggs.includes(k)),
       more = Object.keys(SPECIES).length - have.length;
     const s = this.show(
-      `<div class="card wide"><h1>Choose an egg</h1>${old ? `<p class="lead">${esc(old.name)}’s game will be deleted when you press Begin. Until then, it’s safe. <button class="link" data-a="file">Load a game from a file instead</button></p>` : ''}<div class="eggs ${have.length > 3 ? 'many' : ''}" role="radiogroup">${have.map(([k, v]) => `<button role="radio" class="egg" data-s="${k}">${eggArt(k)}<strong>${v.name}</strong><span>${v.blurb}</span></button>`).join('')}</div>${more ? `<p class="soft">${more === 1 ? 'One more kind of egg is' : `${more} more kinds of egg are`} waiting on the far islands.</p>` : ''}
+      `<div class="card wide"><h1>Choose an egg</h1>${old ? `<p class="lead">${esc(old.name)}’s game will be deleted when you press Begin. Until then, it’s safe. <button class="link" data-a="file">Load from a file instead</button></p>` : ''}<div class="eggs ${have.length > 3 ? 'many' : ''}" role="radiogroup">${have.map(([k, v]) => `<button role="radio" class="egg" data-s="${k}">${eggArt(k)}<strong>${v.name}</strong><span>${v.blurb}</span></button>`).join('')}</div>${more ? `<p class="soft">${more === 1 ? 'One more kind of egg is' : `${more} more kinds of egg are`} waiting on the far islands.</p>` : ''}
 <label class="name">Give it a name, or skip this<input maxlength="16" autocomplete="off" spellcheck="false" placeholder="Brambuck"></label><div class="row"><button class="link" data-a="back">Back</button><button class="big go" data-a="go">Begin</button></div></div>`,
       () => this.title(),
     );
@@ -1096,6 +1098,42 @@ ${d.slots.every(Boolean) ? '<p class="soft">All three places are taken. To start
       if (ok) p.y = Math.max(p.y, 142); // below the cards along the top
       if (ok) b.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
     });
+  }
+  // Carrying something that belongs somewhere: when that's off the screen, a sign at the edge points the way.
+  toward() {
+    const g = this.g,
+      w = g.world,
+      e = $('#toward'),
+      to = g.playing && !g.paused && !this.small.on ? takeTo(w) : null,
+      W = innerWidth,
+      H = innerHeight,
+      wide = W > 900,
+      // Inside the panels at the sides, the top and the bottom.
+      [l, r, t, b] = wide ? [400, W - 360, 190, H - 150] : [90, W - 90, 200, H - 190],
+      p = to && g.onScreen(to.x, w.h(to.x, to.z) + 2, to.z);
+    if (!to || (p && p.x > l - 80 && p.x < r + 80 && p.y > t - 40 && p.y < b + 20)) {
+      e.hidden = true;
+      return;
+    }
+    // Which way it is, measured along the ground in front of the camera, so it's right even when the place is behind you.
+    const f = g.controls.cam.focus,
+      far = Math.hypot(to.x - f.x, to.z - f.z) || 1,
+      y = w.h(f.x, f.z),
+      a = g.onScreen(f.x, y, f.z),
+      n = g.onScreen(f.x + ((to.x - f.x) / far) * 4, y, f.z + ((to.z - f.z) / far) * 4);
+    if (!a || !n) {
+      e.hidden = true;
+      return;
+    }
+    const dx = n.x - a.x || 0.01,
+      dy = n.y - a.y || 0.01,
+      k = Math.min((dx > 0 ? r - W / 2 : W / 2 - l) / Math.abs(dx), (dy > 0 ? b - H / 2 : H / 2 - t) / Math.abs(dy)),
+      left = dx < 0;
+    this.put('#toward b', to.name);
+    e.classList.toggle('left', left);
+    e.style.transform = `translate(${(W / 2 + dx * k).toFixed(0)}px, ${(H / 2 + dy * k).toFixed(0)}px) translate(-50%, -50%)`;
+    e.querySelector('svg').style.transform = `rotate(${((Math.atan2(dy, dx) * 180) / Math.PI).toFixed(0)}deg)`;
+    e.hidden = false;
   }
   bubble() {
     const b = $('#bubble'),

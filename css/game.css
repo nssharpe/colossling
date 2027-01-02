@@ -277,6 +277,40 @@ span.fear {
   font-size: 15px;
   color: var(--soft);
 }
+.title .play {
+  gap: 22px;
+  margin: 6px 0 4px;
+}
+.title .play .go {
+  font-size: 26px;
+  padding: 16px 56px;
+}
+.slots[hidden] {
+  display: none;
+}
+/* Points to where the thing in your hand should go. */
+#toward {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 2px solid var(--sun);
+  border-radius: 22px;
+  color: var(--cream);
+  pointer-events: none;
+}
+#toward[hidden] {
+  display: none;
+}
+#toward.left {
+  flex-direction: row-reverse;
+}
+#toward svg {
+  color: var(--sun);
+}
 /* A village starts to believe. */
 #moment {
   position: absolute;

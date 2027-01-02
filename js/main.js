@@ -807,6 +807,7 @@ class Game {
     this.renderer.render(this.view.scene, this.view.camera);
     if (small.on) small.develop(this.renderer.domElement);
     this.ui.bubble();
+    this.ui.toward();
     this.ui.names();
     this.ui.helpers.update(dt);
     this.ui.helpers.draw(dt);

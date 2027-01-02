@@ -7,9 +7,10 @@ import * as store from '../js/store.js';
 import { startAt } from '../tools/pace.mjs';
 import { IDEAS } from '../js/talk.js';
 import { met, startPace } from '../js/pace.js';
-import { wayTo } from '../js/ways.js';
+import { wayTo, takeTo } from '../js/ways.js';
 import { tally, extras } from '../js/sim/tally.js';
 import { canSail } from '../js/sim/voyage.js';
+import { LESSONS } from '../js/sim/wishes.js';
 import { KNOTS } from '../js/sim/knots.js';
 import { stopWith, knackText } from '../js/panels.js';
 import { PERILS } from '../js/sim/perils.js';
@@ -525,4 +526,25 @@ test('after the lessons the main goal comes first, then the wish, and new things
   s.wishes.quick = true;
   startPace(s);
   assert.equal(met(s, 'whelks'), true, 'skipping the lessons skips the waiting, too');
+});
+test('something carried for a wish or a lesson knows where it belongs', () => {
+  const w = wishes(),
+    s = w.s,
+    c = s.creature,
+    [v0, v1] = s.villages,
+    child = s.folk.find((f) => f.vid === v0.id) || s.folk[0];
+  s.won = null;
+  s.wishes.quick = false;
+  s.wishes.open = { child: { fid: child.id, x: 0, z: 0 } };
+  assert.equal(takeTo(w), null, 'an empty hand isn’t sent anywhere');
+  w.hand.hold = child.id;
+  assert.equal(takeTo(w).name, 'Cocklebay');
+  const t = w.addThing('food', 0, 0, { amount: 5 });
+  w.hand.hold = t.id;
+  assert.equal(takeTo(w), null, 'food is for anybody once the lessons are over');
+  s.wishes.open = { some_tale: { st: [{ ids: [t.id], to: { x: v1.x, z: v1.z } }] } };
+  assert.equal(takeTo(w).name, v1.name);
+  s.wishes.open = {};
+  s.wishes.lesson = LESSONS.findIndex((l) => l.id === 'feed');
+  assert.deepEqual(takeTo(w), { x: c.x, z: c.z, name: c.name });
 });

@@ -11,12 +11,39 @@ import { ownOpen } from './sim/unmade.js';
 import { ravelOpen } from './sim/ravel.js';
 import { rivalHere } from './sim/rivals.js';
 import { awake } from './sim/titans.js';
-import { wishInfo } from './sim/wishes.js';
+import { wishInfo, LESSONS, WISHES } from './sim/wishes.js';
 import { FINERY } from './sim/growth.js';
 import { TRIALS } from './sim/trials.js';
 
 const IDS = Object.keys(ISLES),
   tied = (s, id) => Object.keys(KNOTS).some((k) => KNOTS[k].isle === id && !s.knots?.[k]);
+
+// Where the thing in your hand is supposed to go, if a lesson or a wish says so.
+export function takeTo(w) {
+  const s = w.s,
+    q = s.wishes,
+    e = w.hand.hold && w.get(w.hand.hold),
+    to = (o, name) => (o && Number.isFinite(o.x) ? { x: o.x, z: o.z, name } : null),
+    village = (id) => {
+      const v = s.villages.find((o) => o.id === id);
+      return to(v, v?.name);
+    };
+  if (!e) return null;
+  if (!s.won && !q.quick && q.lesson < LESSONS.length) {
+    const id = LESSONS[q.lesson].id;
+    if (id === 'feed' && e.kind === 'food') return to(s.creature, s.creature?.name);
+    if (id === 'wood' && (e.kind === 'tree' || e.kind === 'wood')) return to(w.storeOf('cocklebay'), 'Cocklebay');
+  }
+  if (q.open.child?.fid === e.id) return village('cocklebay');
+  if (q.open.strays?.ids?.includes(e.id) && !e.pen) return village(WISHES.strays.vid);
+  for (const d of Object.values(q.open))
+    for (const st of d.st || [])
+      if (st?.to && st.ids?.includes(e.id) && !e.home) {
+        const v = s.villages.find((o) => Math.hypot(o.x - st.to.x, o.z - st.to.z) < 20);
+        return to(st.to, v ? v.name : 'Take it here');
+      }
+  return null;
+}
 
 export function wayTo(w, part, from = { x: 0, z: 0 }) {
   const s = w.s,
