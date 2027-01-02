@@ -1101,7 +1101,7 @@ void main(){ vec2 uv=(vW.xz+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; float 
     const c = look || this.world.s.creature;
     if (!c) return null;
     const v = new CreatureView(c.species),
-      body = v.statue(look);
+      body = v.statue(look || undefined);
     v.dispose();
     if (!body) return null;
     const N = body.attributes.normal,

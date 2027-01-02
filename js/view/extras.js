@@ -733,7 +733,7 @@ export class Extras {
         if (b.kind === 'shrine') {
           const c = this.v.world.s.creature,
             r = kindsOf(c?.rings),
-            st = this.v.statue(r ? { species: c.species, rings: r } : null);
+            st = this.v.statue(r ? { species: c.species, rings: r } : undefined);
           if (st) {
             st.position.y = S.SHRINE_TOP;
             o.g.add(st);

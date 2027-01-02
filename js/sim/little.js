@@ -561,6 +561,8 @@ export function woodToCoat(w, e) {
     c = w.s.creature;
   if (!wood(w, e) || !(L.n + inCoat(L)) || (e.kind === 'tree' && c.hunger >= 0.3) || c.anim === 'sleep') return false;
   if (dist2(c.x, c.z, e.x, e.z) > 2.2 + bulk(c) * 1.1) return false;
+  // Set down at a storehouse, it's for the village, however close your creature is standing.
+  if (w.nearest(w.s.buildings, e.x, e.z, (b) => b.kind === 'store', 8.5)) return false;
   w.remove(e);
   L.coat = Math.min(STICKS, inCoat(L) + STICKY[e.kind]);
   L.t = Math.max(L.t, 12);

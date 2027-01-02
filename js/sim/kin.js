@@ -272,6 +272,7 @@ function stepGuest(w, R, dt) {
   }
   if (G.t > STAY && !R.guest.b.leave && !R.guest.b.act && calm(w)) {
     R.guest.b.leave = 1;
+    endGame(w, R, R.guest); // it can't take the ball with it
     R.guest.b.trick = R.guest.b.come = null;
     tell(w, 'guestbye', { name: K.name });
   }
@@ -699,7 +700,7 @@ function helping(w, R, who, dt) {
 }
 // Down to the tideline, and back with a shell with a miracle in it. It goes straight on the shelf, so nothing else about what
 // washes up changes.
-function findWhelk(w, R, who) {
+function findWhelk(w, R, who, done) {
   const list = corked().filter((m) => m !== 'mighty'),
     good = {
       garden: ['rain', 'grove'],
@@ -728,6 +729,7 @@ function findWhelk(w, R, who) {
       ['do', 'give', 1],
     ],
     () => {
+      done?.();
       const shelf = (w.s.shelf ||= []);
       if (shelf.length >= SHELF)
         return says(
@@ -1042,7 +1044,7 @@ function missed(w, b) {
     list = [
       ...s.glyphs.filter((g) => !g.found),
       ...s.shells.filter((g) => !g.found),
-      ...(s.spots.trials || []).filter((o) => !s.medals?.[o.id]?.medal),
+      ...(s.spots.trials || []).filter((o) => !(s.medals?.[o.id]?.medal >= 0)),
       ...(D && !D.open ? [D] : []),
     ].filter((o) => w.h(o.x, o.z) > 0);
   return list.sort((p, q) => dist2(p.x, p.z, b.x, b.z) - dist2(q.x, q.z, b.x, b.z))[0] || null;
@@ -1055,10 +1057,13 @@ export function favor(w, who, what) {
   if (whyNoFavor(w, who) || !favors(w, who).includes(what)) return null;
   const o = what === 'show' ? missed(w, who.b) : null;
   dusty(w, who);
-  who.L.fav = w.s.t;
-  company(w, who.L, 'f', 0.5);
+  // It only counts once it's done: if something happens on the way, you can ask again.
+  const done = () => {
+    who.L.fav = w.s.t;
+    company(w, who.L, 'f', 0.5);
+  };
   if (!o) {
-    findWhelk(w, w.little, who);
+    findWhelk(w, w.little, who, done);
     return { what };
   }
   const a = angleTo(o.x, o.z, who.b.x, who.b.z),
@@ -1071,7 +1076,7 @@ export function favor(w, who, what) {
       ['hop', 2],
       ['do', 'look', 3],
     ],
-    null,
+    done,
     p,
   );
   return { what, x: o.x, z: o.z };
@@ -1185,13 +1190,15 @@ const suits = (on, at, b, over = 0) =>
 export function wantedByKin(w, e) {
   const who = kinHere(w);
   if (!who?.L.want || !calm(w)) return false;
-  let { x, y, z, vy } = e;
+  let { x, y, z, vy } = e; // where it's going to come down
   for (let i = 0; i < 80 && y > Math.max(0, w.h(x, z)); i++) {
     vy -= 22 * 0.05;
     x += e.vx * 0.05;
     y += vy * 0.05;
     z += e.vz * 0.05;
   }
+  // A rock that comes down in a village is a rock in a village, whoever it was for.
+  if (e.thrown && w.s.villages.some((v) => dist2(v.x, v.z, x, z) < 27)) return false;
   const at = landing(w, who, { ...e, x, z }, w.h(x, z) < -0.4);
   return current(w, who.L).some((o) => o.on.land && suits(o.on, at, who.b, e.thrown ? 3 : 0));
 }
@@ -1205,7 +1212,7 @@ export function kinLand(w, e, sea) {
   if (who.L.want && at.by !== 'here') b.w ||= { t: 0, since: w.s.t };
   const spec = b.w && !taken(b) && current(w, who.L).find((o) => o.uses);
   if (taken(b) && b.w) {
-    b.w.late = at;
+    b.w.late = { ...at, id: e.id };
     return false;
   }
   const took = notice(w, w.little, who, 'land', at);
@@ -1312,9 +1319,13 @@ function stepWant(w, R, who, dt, only = false) {
   }
   const D = WANTS[K.want[0]];
   if (b.w?.late) {
-    const at = b.w.late;
+    const at = b.w.late,
+      e = w.get(at.id),
+      spec = current(w, K).find((o) => o.uses);
     b.w.late = null;
-    notice(w, R, who, 'land', at);
+    // If it needs the thing itself, the thing has to be there still.
+    if (spec && !(e && !e.gone && e.mode === 'rest' && dist2(e.x, e.z, at.x, at.z) < 2)) return true;
+    if (notice(w, R, who, 'land', at) && spec) w.remove(e);
     return true;
   }
   // Nobody to show it to: it gets on with its day, and it'll still want it later.

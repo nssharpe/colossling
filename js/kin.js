@@ -208,7 +208,7 @@ export class KinCard {
   }
   tall(K) {
     const r = sizeOf(this.w.s, K) / (this.w.s.creature?.size || 1),
-      n = this.big;
+      n = esc(this.big);
     return `Comes up to ${n}’s ${r < 0.3 ? 'knee' : r < 0.42 ? 'tummy' : r < 0.52 ? 'chest' : 'chin'}`;
   }
   // Everything there is to know about one of them, for its card and for the Family page.

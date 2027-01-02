@@ -8,6 +8,7 @@ import { SPECIES } from './brain.js';
 import { onHomes } from './town.js';
 import { rivalGets } from './rivals.js';
 import { kindsOf } from './rings.js';
+import { kinLand } from './kin.js';
 
 // ---- the ball ----------------------------------------------------------------------------------
 export const canPlay = (w) => !!w.s.creature && (w.s.wishes.lesson >= 7 || !!w.s.won);
@@ -117,6 +118,7 @@ export function stepBall(w, e, dt) {
   if ((sp < 0.5 && Math.hypot(sx, sz) < 0.45) || e.still > 1 || e.out > 20) {
     e.mode = 'rest';
     e.vx = e.vz = e.still = e.out = 0;
+    kinLand(w, e, false); // it might have been asked for
     e.by = null;
   }
 }

@@ -553,11 +553,12 @@ export class World {
       test('creature', c, c.x, c.y + 0.9 * k, c.z, 0.8 * k, 1);
       test('creature', c, c.x, c.y + 2.0 * k, c.z, 0.75 * k, 1);
     }
-    // The little one and its nest win over your creature, which is nearly always standing in the way.
+    // The little one, its nest and a grown one win over your creature, which is nearly always standing in the way. What's only
+    // standing in a grown one's yard doesn't.
     for (const p of littlePicks(this)) {
       const was = best,
         at = bt;
-      if (was?.type === 'creature') {
+      if (was?.type === 'creature' && p[0] !== 'left') {
         best = null;
         bt = 1e9;
       }
@@ -728,7 +729,7 @@ export class World {
     } else {
       // Clicking on somebody isn't offering them up: they have to be carried over.
       if (e.kind === 'ball' && forKin(this, e)) return;
-      if (offer && e.kind === 'ball') playBall(this, e, 'you brought it');
+      if (offer && e.kind === 'ball' && !wantedByKin(this, e)) playBall(this, e, 'you brought it');
       else if (
         offer &&
         !e.trial &&

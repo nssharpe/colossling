@@ -5,6 +5,7 @@ import { ACTIONS } from './brain.js';
 import { ISLES } from './isles.js';
 import { LESSONS } from './wishes.js';
 import { awake } from './titans.js';
+import { finished } from './voyage.js';
 import { PART_IDS, tally, extras } from './tally.js';
 import { clamp } from '../util.js';
 
@@ -167,6 +168,8 @@ function begin(w, C, owed) {
     ...(old ? { old } : {}),
   };
 }
+// Still being shown how everything works. Somebody who has won an island has worked it out without being told.
+const learning = (s) => s.wishes?.lesson < LESSONS.length && !s.won && !finished(s);
 // Not while there's anything going on that it, or you, should be attending to.
 export function ringsCanCome(w) {
   const s = w.s,
@@ -175,7 +178,7 @@ export function ringsCanCome(w) {
     !c ||
     w.title ||
     s.egg ||
-    s.wishes?.lesson < LESSONS.length ||
+    learning(s) ||
     s.tussle ||
     s.trial ||
     awake(s.titan) ||
@@ -196,7 +199,7 @@ export function stepRings(w, dt) {
   // The quiet things it does, which nobody else counts.
   if (c.ring) {
     const job = c.order?.there ? c.order : c.plan;
-    if (job && job !== w.ringJob) {
+    if (job && job !== w.ringJob && !job.kid) {
       w.ringJob = job;
       const id = job === c.order ? 'come' : job.id;
       if (CHORES.includes(id)) c.ring.quiet[id] = (c.ring.quiet[id] || 0) + 1;
@@ -444,6 +447,7 @@ export function nextRing(s) {
     p = pointsOf(s, C),
     due = ringsFor(p),
     it = `Ring ${n + 1}`;
+  if (learning(s)) return { n: n + 1, of: 0, text: 'The first one comes once you’ve been through the lessons.' };
   if (due > n)
     return {
       n: n + 1,
