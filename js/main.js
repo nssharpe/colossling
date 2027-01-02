@@ -20,7 +20,7 @@ import { Controls } from './controls.js';
 import { UI, esc, TAKEN } from './ui.js';
 import { knackText } from './panels.js';
 import { startPace, met } from './pace.js';
-import { noPicture, watchPicture } from './sorry.js';
+import { noPicture, watchPicture, wentWrong } from './sorry.js';
 import { Habits } from './news.js';
 import * as audio from './audio.js';
 import { loadAll, sync, saveAll, writeSlot, openSlot, addEgg, keepSafe, changed, giveUp } from './store.js';
@@ -818,8 +818,25 @@ class Game {
     this.last = now;
     this.stood = this.paused ? this.stood + dt : 0;
     this.tune(dt);
-    this.tick(dt);
+    try {
+      this.tick(dt);
+      this.slips = Math.max(0, (this.slips || 0) - 0.1);
+    } catch (e) {
+      this.slip(e);
+    }
     if (this.painted) this.unveil();
+  }
+  // A mistake somewhere in the clockwork would stop the picture for good. Instead the creature drops what it was up to, which is
+  // nearly always what went wrong, and the game goes on. If that doesn't help it stops and says so, and nothing is saved over.
+  slip(e) {
+    if (!this.slips) console.error(e);
+    this.slips = (this.slips || 0) + 1;
+    const c = this.world?.s.creature;
+    if (c) c.plan = c.order = null;
+    if (this.slips < 40) return;
+    this.still = true;
+    this.playing = false;
+    wentWrong();
   }
   // How many seconds a picture can stay up, to save the battery. Nothing moves behind a card once the view has settled, so
   // ten a second will do there, and thirty are plenty for the title.

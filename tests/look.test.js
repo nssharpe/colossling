@@ -153,3 +153,17 @@ test('a villager’s face says how they feel', () => {
     assert.ok(mood({ ...f, ...o }, v).smile < 0, JSON.stringify(o));
   assert.ok(mood({ ...f, st: 'sleep' }, v).lid < 0.2, 'asleep with their eyes open');
 });
+
+test('a deed that turns out to be impossible doesn’t stop the world', () => {
+  const w = World.create({ seed: 5, species: 'brambuck' });
+  while (w.s.egg) w.rubEgg(0.5);
+  w.s.wishes.lesson = 7;
+  const c = w.s.creature;
+  for (const none of [false, undefined, null]) {
+    c.plan = none;
+    c.order = null;
+    c.ask = 0;
+    for (let i = 0; i < 24; i++) w.step(1 / 12);
+  }
+  assert.ok(c.plan === null || c.plan.steps);
+});

@@ -114,6 +114,7 @@ export class Controls {
       this.fingers.set(e.pointerId, [e.clientX, e.clientY]);
       if (this.fingers.size > 1) return this.another();
       this.lead = e.pointerId;
+      this.path = [[e.timeStamp, e.clientX, e.clientY]];
       this.land(e);
     }
     this.mouse.x = e.clientX;
@@ -219,7 +220,23 @@ export class Controls {
     m.py = e.clientY;
     m.speed = 0;
     h.vx = h.vy = h.vz = 0;
-    this.landed = true;
+    this.landed = { x: e.clientX, y: e.clientY };
+  }
+  // How fast the finger was really going over its last tenth of a second, by its own clock. A slow phone can miss a whole
+  // flick between two pictures, and then the hand hasn't moved yet, so here it gets the speed the finger had.
+  swift(e) {
+    if (e.pointerType !== 'touch' || !this.path || !(e.timeStamp > 0)) return false;
+    let from = this.path[0];
+    for (const s of this.path) if (e.timeStamp - s[0] >= 100) from = s;
+    const secs = (e.timeStamp - from[0]) / 1000,
+      h = this.world.hand;
+    if (!(secs > 0) || Math.hypot(e.clientX - from[1], e.clientY - from[2]) / secs < 350) return false;
+    const a = this.onPlane(from[1], from[2], h.y),
+      b = this.onPlane(e.clientX, e.clientY, h.y);
+    const vx = a && b ? (b.x - a.x) / secs : 0,
+      vz = a && b ? (b.z - a.z) / secs : 0;
+    if (Math.hypot(vx, vz) > Math.hypot(h.vx, h.vz)) Object.assign(h, { vx, vz });
+    return true;
   }
   // One more finger. Two at once zoom and turn. In the middle of something, the first finger carries on with it, and
   // if it's holding a thing it keeps hold.
@@ -250,6 +267,8 @@ export class Controls {
       this.fingers.set(e.pointerId, [e.clientX, e.clientY]);
       if (this.active && this.pinch && this.fingers.size === 2) this.squeeze();
       if (e.pointerId !== this.lead || this.mode === 'pinch') return; // the hand goes with the first finger
+      this.path.push([e.timeStamp, e.clientX, e.clientY]);
+      if (this.path.length > 40) this.path.shift();
     }
     const m = this.mouse,
       dx = e.clientX - m.x,
@@ -321,7 +340,8 @@ export class Controls {
       return this.g.ui.home.enter();
     }
     // A tap never throws, and neither does letting go slowly.
-    const flick = (this.press?.far || 0) > 24 && this.mouse.speed >= 350;
+    const swift = this.swift(e),
+      flick = (this.press?.far || 0) > 24 && (swift || this.mouse.speed >= 350);
     if (mode === 'hold') {
       // Only a real flick of the wrist throws, however far out you are. The view sliding along under
       // the hand doesn't count, and neither does letting go over a panel.
@@ -892,12 +912,15 @@ export class Controls {
         );
     }
     if (this.landed) {
-      h.set(tx, ty, tz);
-      w.hand.x = tx;
-      w.hand.y = ty;
-      w.hand.z = tz;
-      this.landed = false;
-    } else if (this.mode !== 'orbit') {
+      // It starts where the finger came down. However far the finger has got since (a whole flick, on a slow phone) is movement.
+      const a = this.onPlane(this.landed.x, this.landed.y, ty);
+      h.set(a ? a.x : tx, ty, a ? a.z : tz);
+      w.hand.x = h.x;
+      w.hand.y = h.y;
+      w.hand.z = h.z;
+      this.landed = null;
+    }
+    if (this.mode !== 'orbit') {
       h.x = damp(h.x, tx, 26, dt);
       h.y = damp(h.y, ty, 18, dt);
       h.z = damp(h.z, tz, 26, dt);
